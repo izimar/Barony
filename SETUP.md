@@ -113,6 +113,25 @@ Build the FMOD engine once with `Launch-Content.ps1 -Build` from the engine scri
 - Setup syncs missing assets. After a compatible Steam update, back up any local asset edits, then use `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BaronyDev\Sync.ps1` to refresh selected files. This can replace local asset edits and leaves stale files in place. It excludes saves, mods and the managed XP file. Rerun setup if DLL exports changed. Check compatibility first if Steam updated to another game version.
 - The profile disables Steamworks, Epic Online Services, PlayFab, Opus, Theora, CURL, OpenAL and the editor. See [known issues](KNOWN_ISSUES.md) for remaining differences.
 
+### Optional Steamworks multiplayer build
+
+Close Barony first. This profile uses the FMOD prerequisites above, Steamworks SDK 1.65
+and Native File Dialog release_116. Build NFD from nfd_common.c and nfd_win.cpp
+as an x64 Release static library with /MT. Place nfd.lib in BaronyDev/deps/lib
+and nfd.h in BaronyDev/deps/include. Keep the SDK outside both repositories.
+From the engine checkout, adjust the SDK folder as needed.
+
+```powershell
+.\scripts\Build.ps1 -SteamworksSdk ..\BaronyDev\steam165\sdk
+.\scripts\Sync.ps1 -Steamworks
+Push-Location ..\BaronyDev\runtime-steam
+try { Start-Process .\barony.exe -WorkingDirectory $PWD.Path } finally { Pop-Location }
+```
+
+Sync refreshes the executable, DLLs, Steam app ID and selected purchased assets.
+Keep Steam running. This profile does not deploy gameplay modifiers. Steam account
+statistics and achievements can still be shared with the purchased game.
+
 ## Troubleshooting and boundaries
 
 - For an incomplete VS workload, use the installer to add C++, CMake and SDK components. Run builds under the desktop user if a restricted environment blocks MSBuild FileTracker. If a checkout moved or CMake cached a different toolchain, preserve the old build folder under a different name and rerun setup.

@@ -913,6 +913,14 @@ extern SteamStat_t g_SteamStats[NUM_STEAM_STATISTICS];
 
 #ifdef STEAMWORKS
  #include <steam/steam_api.h>
+ inline bool baronyIsSteamDeck()
+ {
+#ifdef BARONY_STEAM_HARDWARE_API
+     return SteamUtils()->IsRunningOnSteamHardware() == k_ESteamHardwareTypeSteamDeck;
+#else
+     return SteamUtils()->IsSteamRunningOnSteamDeck();
+#endif
+ }
  struct SteamGlobalStat_t
  {
 	 int m_ID;

@@ -1,9 +1,17 @@
 [CmdletBinding()]
-param([string]$FmodRoot, [switch]$Fallback)
+param([string]$FmodRoot, [switch]$Fallback, [ValidateNotNullOrEmpty()][string]$SteamworksSdk)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\windows\Common.ps1"
+if ($SteamworksSdk) {
+    if ($Fallback) { throw 'Steamworks requires the FMOD profile in this script.' }
+    $sdk = (Resolve-Path -LiteralPath $SteamworksSdk).Path
+    $steamBin = "$sdk\redistributable_bin\win64"
+    foreach ($file in @("$sdk\public\steam\steam_api.h", "$steamBin\steam_api64.lib", "$steamBin\steam_api64.dll")) {
+        if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing Steamworks SDK file: $file" }
+    }
+}
 $tools = Get-BaronyTools
-$profile = if ($Fallback) { 'build' } else { 'build-fmod' }
+$profile = if ($SteamworksSdk) { 'build-steam' } elseif ($Fallback) { 'build' } else { 'build-fmod' }
 $build = "$BaronyDev\$profile"
 $deps = "$BaronyDev\deps"
 Assert-BaronyDirectory $BaronyDev
@@ -34,6 +42,11 @@ $profileEnv = @{
     THEORAPLAYER_ENABLED='0'; CURL_ENABLED='0'; OPUS_ENABLED='0'
 }
 $old = @{}
+if ($SteamworksSdk) {
+    Assert-BaronyX64 $tools "$steamBin\steam_api64.dll"
+    $profileEnv.STEAMWORKS_ENABLED = '1'
+    $options += @('-DSTEAMWORKS:BOOL=ON', "-DSTEAMWORKS_INCLUDE_DIR:PATH=$sdk\public", "-DSTEAMWORKS_LIBRARY:FILEPATH=$steamBin\steam_api64.lib")
+}
 try {
     foreach ($key in $profileEnv.Keys) {
         $old[$key] = [Environment]::GetEnvironmentVariable($key)
@@ -50,6 +63,10 @@ try {
         throw 'Executable dependencies do not match the requested audio profile.'
     }
     if (!$Fallback) { Copy-Item -LiteralPath $fmod.Dll -Destination "$build\Release\fmod.dll" -Force }
+    if ($SteamworksSdk) {
+        if (!($imports -match '^\s*steam_api64\.dll\s*$')) { throw 'Missing Steamworks import in barony.exe.' }
+        Copy-Item -LiteralPath "$steamBin\steam_api64.dll" -Destination "$build\Release\steam_api64.dll" -Force
+    }
 } finally {
     foreach ($key in $old.Keys) { [Environment]::SetEnvironmentVariable($key,$old[$key]) }
 }

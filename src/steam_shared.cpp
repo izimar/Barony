@@ -211,7 +211,16 @@ bool CSteamStatistics::RequestStats()
 		return false;
 	}
 	// Request user stats.
+#ifdef BARONY_STEAM_AUTO_STATS
+	// The Steam client synchronizes local stats before the game starts.
+	UserStatsReceived_t callback{};
+	callback.m_nGameID = STEAM_APPID;
+	callback.m_eResult = k_EResultOK;
+	OnUserStatsReceived(&callback);
+	return m_bInitialized;
+#else
 	return SteamUserStats()->RequestCurrentStats();
+#endif
 }
 
 bool CSteamStatistics::RequestGlobalStats()

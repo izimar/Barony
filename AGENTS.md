@@ -1,5 +1,12 @@
 # Barony on Windows
 
+Before implementing any gameplay change, read the sibling
+`../Barony-Content/CAPABILITIES.md`. Check both the engine consumer and the
+deployment rules against the current source. Whenever a loader, gameplay
+system, schema, build or tool changes what content can do, update the
+affected entries in that reference as part of the same work. Record source
+locations and distinguish tested behavior from source inspection.
+
 Start with [SETUP.md](SETUP.md) for onboarding, then [status](PROJECT_STATUS.md),
 [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [roadmap](ROADMAP.md),
 [changes](CHANGELOG.md) and [known issues](KNOWN_ISSUES.md). Read

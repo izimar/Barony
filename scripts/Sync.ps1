@@ -1,14 +1,20 @@
 [CmdletBinding()]
-param([string]$SteamPath, [switch]$Fallback, [switch]$MissingOnly)
+param([string]$SteamPath, [switch]$Fallback, [switch]$MissingOnly, [switch]$Steamworks)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\windows\Common.ps1"
 $steam = Find-BaronyGame $SteamPath
-$runtime = if ($Fallback) { "$BaronyDev\runtime" } else { "$BaronyDev\runtime-fmod" }
+if ($Steamworks -and $Fallback) { throw 'Choose one runtime profile.' }
+$runtime = if ($Steamworks) { "$BaronyDev\runtime-steam" } elseif ($Fallback) { "$BaronyDev\runtime" } else { "$BaronyDev\runtime-fmod" }
+if ($Steamworks) { Assert-BaronyDirectory $runtime }
 Assert-BaronyStopped $runtime
 $folders = 'books','data','fonts','images','items','lang','maps','models','music','sound','themes'
 $files = @('gamecontrollerdb.txt','npcnames-female.txt','npcnames-male.txt','playernames-female.txt','playernames-male.txt',
            'physfs.dll','libpng16.dll','zlib.dll','zlib1.dll','glew32.dll') | ForEach-Object { "$steam\$_" }
 $files += @(Get-ChildItem -LiteralPath $steam -Filter 'LICENSE*.txt' -File | ForEach-Object { $_.FullName })
+if ($Steamworks) {
+    $files += "$steam\steam_appid.txt"
+    $files += 'barony.exe','fmod.dll','steam_api64.dll' | ForEach-Object { "$BaronyDev\build-steam\Release\$_" }
+}
 $lock = Get-Content -LiteralPath "$PSScriptRoot\windows\dependencies.json" -Raw | ConvertFrom-Json
 foreach ($a in $lock.archives) {
     if ($a.name -notlike 'SDL2*') { continue }
