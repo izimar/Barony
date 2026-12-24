@@ -1,0 +1,87 @@
+{
+  "archives": [
+    {
+      "name": "SDL2",
+      "folder": "SDL2-2.32.10",
+      "url": "https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-devel-2.32.10-VC.zip",
+      "sha256": "AF347939395A58B365846AAEA27391E69F9EC9D4DD650D6AC40802159B418A6E"
+    },
+    {
+      "name": "SDL2_image",
+      "folder": "SDL2_image-2.8.8",
+      "url": "https://github.com/libsdl-org/SDL_image/releases/download/release-2.8.8/SDL2_image-devel-2.8.8-VC.zip",
+      "sha256": "076CEBE070C5762BFF0C854D2307078E53348D0225E04748FEEB7C944453A86E"
+    },
+    {
+      "name": "SDL2_net",
+      "folder": "SDL2_net-2.2.0",
+      "url": "https://github.com/libsdl-org/SDL_net/releases/download/release-2.2.0/SDL2_net-devel-2.2.0-VC.zip",
+      "sha256": "F364E55BABB44E47B41D039A43C640AA1F76615B726855591B555321C7D870DD"
+    },
+    {
+      "name": "SDL2_ttf",
+      "folder": "SDL2_ttf-2.24.0",
+      "url": "https://github.com/libsdl-org/SDL_ttf/releases/download/release-2.24.0/SDL2_ttf-devel-2.24.0-VC.zip",
+      "sha256": "2DEA8EA01E04756EAD27E196A681034ED71342562A75B512EA279FCDFDE83307"
+    },
+    {
+      "name": "glew",
+      "folder": "glew-2.2.0",
+      "url": "https://github.com/nigels-com/glew/releases/download/glew-2.2.0/glew-2.2.0-win32.zip",
+      "sha256": "EA6B14A1C6C968D0034E61FF6CB242CFF2CE0EDE79267A0F2B47B1B0B652C164"
+    },
+    {
+      "name": "rapidjson",
+      "folder": "rapidjson-297637bc0a0f00dc504dbc1a47ebdaa577f8ae19",
+      "url": "https://codeload.github.com/Tencent/rapidjson/zip/297637bc0a0f00dc504dbc1a47ebdaa577f8ae19",
+      "sha256": "59C2919B6CE918DBC8336E904873806FA8ACDA9372DC9A8C43434ACCD79818B8"
+    }
+  ],
+  "headers": [
+    {
+      "path": "dirent.h",
+      "url": "https://raw.githubusercontent.com/tronkko/dirent/31db6474b5231c180bd4618c8c90e43af50c86d0/include/dirent.h",
+      "sha256": "DE26601714921E855F45C3318EF01AE19A892DB3D77D0C9B769A4F5C5F8478A7"
+    },
+    {
+      "path": "physfs.h",
+      "url": "https://raw.githubusercontent.com/icculus/physfs/release-3.0.2/src/physfs.h",
+      "sha256": "7F7DB919F61E27E4381DA723217D674AA619F1AE5AAFA6B3A131169D785097C1"
+    },
+    {
+      "path": "png.h",
+      "url": "https://raw.githubusercontent.com/pnggroup/libpng/v1.6.44/png.h",
+      "sha256": "17BBBAF18DD953EB70316A9C12CE3EC96EDBAE6290D06DD480F1B25E2475931A"
+    },
+    {
+      "path": "pngconf.h",
+      "url": "https://raw.githubusercontent.com/pnggroup/libpng/v1.6.44/pngconf.h",
+      "sha256": "EA30AF7D9303252DEA2F6D3F977544E70EF772178403471E539BA2147DDF5F88"
+    },
+    {
+      "path": "pnglibconf.h",
+      "url": "https://raw.githubusercontent.com/pnggroup/libpng/v1.6.44/scripts/pnglibconf.h.prebuilt",
+      "sha256": "42B42E28082FE3E6560F036EF3AA6B1CF8FA28B7A60738FB7E81F8F9F2D829D0"
+    },
+    {
+      "path": "zconf.h",
+      "url": "https://raw.githubusercontent.com/madler/zlib/v1.3.1/zconf.h",
+      "sha256": "F5134250A67D57459234B63858F0D9D3EF8DCC48E9E1028D3F4FDCF6EAE677AE"
+    },
+    {
+      "path": "zlib.h",
+      "url": "https://raw.githubusercontent.com/madler/zlib/v1.3.1/zlib.h",
+      "sha256": "8A5579AF72EA4F427FF00A4150F0CCB3FC5C1E4379F726E101133B1AB9FC600C"
+    },
+    {
+      "path": "GL/glext.h",
+      "url": "https://raw.githubusercontent.com/KhronosGroup/OpenGL-Registry/6af574a14089ccfee87efe230ebcdd8742859813/api/GL/glext.h",
+      "sha256": "D7B6F15B1BB209E08BD6ADA36983F8BB40429E66C24083AA2474D55205D97047"
+    },
+    {
+      "path": "KHR/khrplatform.h",
+      "url": "https://raw.githubusercontent.com/KhronosGroup/EGL-Registry/aa39a34729e6d20b0b982e279c351976a5c91075/api/KHR/khrplatform.h",
+      "sha256": "7B1E01AAA7AD8F6FC34B5C7BDF79EBF5189BB09E2C4D2E79FC5D350623D11E83"
+    }
+  ]
+}

@@ -17,7 +17,8 @@ OPTIONAL dependencies:
  * FMOD Core API 2.02.14.
 
 FMOD Studio API can be downloaded at https://www.fmod.com/download (you do need an account to download it).
-You can disable FMOD by running cmake with -DFMOD_ENABLED=OFF (it's also disabled if not found).
+Use `-DFMOD_ENABLED=OFF` for a silent build. When FMOD is enabled,
+CMake requires the Core headers and import library.
 
 OpenAL can be used with -DOPENAL_ENABLED
  * Note - OpenAL support has been deprecated and is currently unmaintained.
@@ -29,6 +30,29 @@ You will also need the following tools:
  * Linux users will also need Make, or whatever alternate you may generate build files for.
 
 # Windows Instructions
+
+For the two-repository Windows development game, follow [SETUP.md](SETUP.md).
+It includes automatic dependency installation, the x64 Release build, FMOD
+deployment and the steps for launching with local game data. The following
+sections describe the individual dependencies and manual build options.
+
+## FMOD audio on Windows x64
+
+Install the FMOD Studio API for Windows 2.02.14. Set `FMOD_DIR` to the
+SDK folder containing `api\core`. Add these options to the PowerShell
+CMake configure command for an x64 build.
+
+```powershell
+-DFMOD_ENABLED=ON -DOPENAL_ENABLED=OFF `
+  "-DFMOD_INCLUDE_DIR:PATH=$env:FMOD_DIR\api\core\inc" `
+  "-DFMOD_LIBRARY:FILEPATH=$env:FMOD_DIR\api\core\lib\x64\fmod_vc.lib"
+```
+
+Copy the matching `api\core\lib\x64\fmod.dll` beside the Release executable
+in the development runtime. Keep SDK files and runtime binaries outside Git.
+After launch, check the new `log.txt` for `[FMOD]: Current audio device`
+and `running main loop.` Check for any `DISABLING AUDIO` messages, then
+verify music and effects by listening. Voice chat also uses Opus.
 
 ## Acquire Dependencies
 
