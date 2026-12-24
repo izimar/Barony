@@ -3903,7 +3903,8 @@ void item_ScrollMagicMapping(Item*& item, int player)
 	if ( item->beatitude >= 0 )
 	{
 		messagePlayer(player, MESSAGE_HINT, Language::get(868));
-		mapLevel(player, 16 + 8 * item->beatitude, players[player]->entity->x / 16, players[player]->entity->y / 16, false);
+		const int radius = gameplayCustomManager.getScrollMagicMappingRadius(item->beatitude);
+		mapLevel(player, radius, players[player]->entity->x / 16, players[player]->entity->y / 16, false);
 
 		/*int pingx = players[player]->entity->x / 16;
 		int pingy = players[player]->entity->y / 16;

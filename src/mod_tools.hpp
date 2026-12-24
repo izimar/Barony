@@ -1852,6 +1852,21 @@ public:
 	std::pair<std::unordered_set<int>, std::unordered_set<int>> minimapDisableFloors;
 	int globalXPPercent = 100;
 	int globalGoldPercent = 100;
+	static constexpr int DEFAULT_SCROLL_MAGIC_MAPPING_BASE_RADIUS = 16;
+	static constexpr int DEFAULT_SCROLL_MAGIC_MAPPING_RADIUS_PER_BEATITUDE = 8;
+	// mapLevel squares the radius using signed int arithmetic.
+	static constexpr int MAX_SCROLL_MAGIC_MAPPING_RADIUS = 46340;
+	int scrollMagicMappingBaseRadius = DEFAULT_SCROLL_MAGIC_MAPPING_BASE_RADIUS;
+	int scrollMagicMappingRadiusPerBeatitude = DEFAULT_SCROLL_MAGIC_MAPPING_RADIUS_PER_BEATITUDE;
+
+	int getScrollMagicMappingRadius(Sint16 beatitude)
+	{
+		const int base = inUse() ? scrollMagicMappingBaseRadius : DEFAULT_SCROLL_MAGIC_MAPPING_BASE_RADIUS;
+		const int bonus = inUse() ? scrollMagicMappingRadiusPerBeatitude : DEFAULT_SCROLL_MAGIC_MAPPING_RADIUS_PER_BEATITUDE;
+		// Zero maps the whole floor, even for blessed scrolls.
+		return base == 0 ? 0 : std::min<int>(base + bonus * beatitude, MAX_SCROLL_MAGIC_MAPPING_RADIUS);
+	}
+
 	bool minimapShareProgress = false;
 	int playerWeightPercent = 100;
 	double playerSpeedMax = 12.5;
@@ -1862,6 +1877,8 @@ public:
 		xpShareRange = XPSHARERANGE;
 		globalXPPercent = 100;
 		globalGoldPercent = 100;
+		scrollMagicMappingBaseRadius = DEFAULT_SCROLL_MAGIC_MAPPING_BASE_RADIUS;
+		scrollMagicMappingRadiusPerBeatitude = DEFAULT_SCROLL_MAGIC_MAPPING_RADIUS_PER_BEATITUDE;
 		minimapShareProgress = false;
 		playerWeightPercent = 100;
 		playerSpeedMax = 12.5;
@@ -1928,6 +1945,8 @@ public:
 		CustomHelpers::addMemberToRoot(d, "version", rapidjson::Value(1));
 		CustomHelpers::addMemberToRoot(d, "xp_share_range", rapidjson::Value(xpShareRange));
 		CustomHelpers::addMemberToRoot(d, "global_xp_award_percent", rapidjson::Value(globalXPPercent));
+		CustomHelpers::addMemberToRoot(d, "scroll_magic_mapping_base_radius", rapidjson::Value(scrollMagicMappingBaseRadius));
+		CustomHelpers::addMemberToRoot(d, "scroll_magic_mapping_radius_per_beatitude", rapidjson::Value(scrollMagicMappingRadiusPerBeatitude));
 		CustomHelpers::addMemberToRoot(d, "global_gold_drop_scale_percent", rapidjson::Value(globalGoldPercent));
 		CustomHelpers::addMemberToRoot(d, "player_share_minimap_progress", rapidjson::Value(minimapShareProgress));
 		CustomHelpers::addMemberToRoot(d, "player_speed_weight_impact_percent", rapidjson::Value(playerWeightPercent));
@@ -2104,6 +2123,17 @@ public:
 		else if ( name.compare("global_xp_award_percent") == 0 )
 		{
 			globalXPPercent = itr->value.GetInt();
+			return true;
+		}
+		else if ( name == "scroll_magic_mapping_base_radius" || name == "scroll_magic_mapping_radius_per_beatitude" )
+		{
+			if ( !itr->value.IsInt() || itr->value.GetInt() < 0 || itr->value.GetInt() > MAX_SCROLL_MAGIC_MAPPING_RADIUS )
+			{
+				return false;
+			}
+			int& radius = name == "scroll_magic_mapping_base_radius"
+				? scrollMagicMappingBaseRadius : scrollMagicMappingRadiusPerBeatitude;
+			radius = itr->value.GetInt();
 			return true;
 		}
 		else if ( name.compare("global_gold_drop_scale_percent") == 0 )

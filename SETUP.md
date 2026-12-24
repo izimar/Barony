@@ -91,6 +91,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BaronyDev\Launch.ps1 -
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BaronyDev\Launch.ps1 -Fallback
 ```
 
+### Magic Mapping scrolls
+
+The rebuilt engine reads optional `scroll_magic_mapping_base_radius` and `scroll_magic_mapping_radius_per_beatitude` integers (0 through 46340). Defaults are 16 and 8 tiles. A zero base reveals the entire floor for uncursed and blessed scrolls. Curses and the spell are unchanged.
+
+Build the FMOD engine once with `Launch-Content.ps1 -Build` from the engine scripts directory. Later JSON edits need only a relaunch. Remove both optional keys to restore the vanilla scroll radius while retaining XP settings. Use a fresh character to compare with `-Vanilla`.
+
 ### Edit and undo XP changes
 
 1. Edit the integer `global_xp_award_percent` in `Barony-Content\game\data\gameplaymodifiers.json`. Preserve `"version": 1` and use UTF-8 without BOM. The development baseline uses **100** for normal XP (1×). For a temporary double-XP test, use `200`, then restore `100` and relaunch. Check the file or validator output for the active percentage.

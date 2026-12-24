@@ -63,9 +63,9 @@ Edit the repository sources. Setup preserves differing local shortcuts.
 ## Content and source map
 
 The default launcher validates and applies the enabled manifest on every launch.
-Only `game/data/gameplaymodifiers.json` is supported. Read the integer XP setting
+Only `game/data/gameplaymodifiers.json` is supported. Read XP and optional scroll radius settings
 from the source file. Its unit is percent. Use **Play Game** and a new character.
-There is no mod selection, automatic live reload or C++ rebuild for this data.
+There is no mod selection or automatic live reload. Build once for scroll support.
 Verify with `Test-Content.ps1 -Log ..\BaronyDev\runtime-fmod\log.txt` after starting
 a fresh run. Actual XP awards need a separate gameplay check.
 

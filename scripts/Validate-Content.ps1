@@ -9,7 +9,7 @@ function Assert-PlainEntry([string]$Path) {
     if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Links are unsupported: $Path" }
 }
 
-function Read-ContentObject([string]$Path, [string[]]$Fields) {
+function Read-ContentObject([string]$Path, [string[]]$Fields, [string[]]$Optional = @()) {
     Assert-PlainEntry $Path
     $file = Get-Item -LiteralPath $Path
     if ($file.Length -ge 65536) { throw "File must be smaller than 64 KiB: $Path" }
@@ -23,7 +23,8 @@ function Read-ContentObject([string]$Path, [string[]]$Fields) {
         throw "Expected a flat JSON object in UTF-8 without BOM: $Path"
     }
     $names = @([regex]::Matches($raw, '"([a-z_]+)"\s*:') | ForEach-Object { $_.Groups[1].Value })
-    if ($names.Count -ne $Fields.Count -or (Compare-Object $Fields $names -CaseSensitive)) {
+    $expected = $Fields + @($Optional | Where-Object { $names -ccontains $_ })
+    if ($names.Count -ne $expected.Count -or (Compare-Object $expected $names -CaseSensitive)) {
         throw "Unexpected, missing or duplicate property in $Path"
     }
     $raw | ConvertFrom-Json
@@ -54,7 +55,16 @@ if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or
 $payload = Join-Path $game $manifest.files[0]
 Test-GameDirectory $game
 $before = (Get-FileHash -LiteralPath $payload).Hash
-$config = Read-ContentObject $payload @('version','global_xp_award_percent')
+$radiusFields = @('scroll_magic_mapping_base_radius','scroll_magic_mapping_radius_per_beatitude')
+$config = Read-ContentObject $payload @('version','global_xp_award_percent') $radiusFields
+foreach ($field in $radiusFields) {
+    if ($config.PSObject.Properties.Name -ccontains $field) {
+        $value = $config.$field
+        if (($value -isnot [int] -and $value -isnot [long]) -or $value -lt 0 -or $value -gt 46340) {
+            throw "$field must be an integer from 0 through 46340."
+        }
+    }
+}
 foreach ($n in $config.version,$config.global_xp_award_percent) {
     if ($n -isnot [int] -and $n -isnot [long]) { throw 'Modifier values must be JSON integers.' }
 }

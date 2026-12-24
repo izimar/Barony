@@ -44,7 +44,24 @@ try {
     if ((Get-Content $target -Raw | ConvertFrom-Json).global_xp_award_percent -ne $nextXP) {
         throw 'Content edit was not installed.'
     }
+    $base = 'scroll_magic_mapping_base_radius'
+    $bonus = 'scroll_magic_mapping_radius_per_beatitude'
+    foreach ($pair in @(@(16,8), @(0,0), @(32,16), @(0,8), @(46340,$null), @($null,8))) {
+        $sample = @{version=1;global_xp_award_percent=100}
+        if ($null -ne $pair[0]) { $sample[$base] = $pair[0] }
+        if ($null -ne $pair[1]) { $sample[$bonus] = $pair[1] }
+        $sample | ConvertTo-Json -Compress | Set-Content $file -Encoding ASCII
+        & $deploy
+        if ((Get-FileHash $target).Hash -cne (Get-FileHash $file).Hash) { throw 'Mapping settings changed on deployment.' }
+    }
     $lastGood = (Get-FileHash $target).Hash
+    foreach ($field in $base,$bonus) {
+        foreach ($badValue in '-1','1.5','"8"','true','46341',('1,"' + $field + '":2')) {
+            '{"version":1,"global_xp_award_percent":100,"' + $field + '":' + $badValue + '}' |
+                Set-Content $file -Encoding ASCII
+            Assert-Rejected { & $deploy } 'flat JSON|duplicate property|integer from 0'
+        }
+    }
     $bad = @(
         '{"version":2,"global_xp_award_percent":100}'
         '{"version":1,"global_xp_award_percent":2147483648}'

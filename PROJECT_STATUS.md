@@ -1,5 +1,7 @@
 # Engine project status
 
+The development payload now enables full-floor Magic Mapping scrolls. Disposable deployment tests passed. In-game and multiplayer behavior still need verification.
+
 ## 2026-12-23 | Windows onboarding audit
 
 Follow [SETUP.md](SETUP.md) from the common parent directory. All active Windows tools now have source files in this checkout. The audit tested a separate workspace made from Git-visible sources in a path containing spaces. It used the existing VS toolchain, Steam files and FMOD SDK on the reference PC.
@@ -7,7 +9,7 @@ Follow [SETUP.md](SETUP.md) from the common parent directory. All active Windows
 - Verified SHA-256 for all 15 public inputs, built x64 Release, repeated setup from cache, and verified both the normal FMOD and silent profiles. Each launcher reached the main loop. The silent profile contained no gameplay modifier.
 - Checked automatic Steam discovery, explicit Steam and FMOD overrides, an alternate library with a simulated Steam manifest and rejection of a damaged cached archive.
 - The FMOD game selected an audio device. An isolated solo quickstart loaded start.lmp and logged a successful read of the native modifier. Test-Content confirmed the deployed bytes matched the test file. The development baseline restores `global_xp_award_percent` to `100` for normal XP (1×).
-- Outstanding checks include a second machine, first-time optional WinGet installation, audible playback on the target machine and measured XP awards. No gameplay or multiplayer code changed.
+- Outstanding checks include a second machine, first-time optional WinGet installation, audible playback on the target machine and measured XP awards. The original XP experiment used the stock engine.
 
 ### Local files and their sources
 
