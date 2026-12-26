@@ -159,6 +159,9 @@ try {
     Set-Content "$abilities/focus.json" $sample -Encoding ascii
     Set-Content "$root/definitions/abilities/focus.json" $sample -Encoding ascii
     Assert-Probe $root 1 'Duplicate definition'
+    # Exercise recovery and leave the last native process status successful for GitHub's pwsh runner.
+    Move-Item "$root/definitions/abilities/focus.json" "$root/duplicate.json"
+    Assert-Probe $root 0 'start 3 7 rally 0 8 ration 7' wizard
     if (!$FixturesOnly) {
         $package = & "$PSScriptRoot/Validate-Content.ps1" -ContentRoot $ContentRoot
         $candidate = $package.Root
