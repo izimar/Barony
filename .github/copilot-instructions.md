@@ -19,6 +19,7 @@
 - Follow existing style and limit edits to the task. For new mechanics update the native consumer, content reader, schemas, tooling, tests and docs together. Keep Lua calls bounded and results checked. Preserve numeric IDs and saves. Check host authority, package digest and lobby version.
 
 ## Verify and hand off
+- For interactive reskin work, launch Voxel Studio after each batch of changes with the updated models selected for review. Verify the editor loaded the changed assets. Preserve unsaved editor work and keep any running playtest open.
 - Run `scripts/Team.ps1 Test` in the engine. Run Native for JSON, Lua or loaders, Test-Worktrees.ps1 for setup, and rebuild plus Smoke for engine changes. Test the intended effect and a control. Check fresh characters, saves and multiplayer when affected.
 - Review both diffs, including new files. Report changed paths, tests and results, unverified behavior, risks and rollback. Keep shared instructions synchronized. Require another developer's review before merging.
 - Obtain explicit authorization for commits, pushes, merges, publishing, permission changes or external messages. Stage only reviewed paths. Never assume a push authorizes a merge.

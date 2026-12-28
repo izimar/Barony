@@ -16,7 +16,7 @@ class Studio : Form {
     Point start,last;
     Viewport viewport;
     Rectangle right;
-    ComboBox parts;
+    ComboBox parts,skins;
     CheckBox solo,bent,alternate;
     Button[] tools=new Button[4],chips=new Button[16];
     Label status,info;
@@ -49,9 +49,13 @@ class Studio : Form {
         MinimumSize=new Size(900,690); ClientSize=new Size(1170,718);
         StartPosition=FormStartPosition.CenterScreen;
         TextAt("VOXEL  /  STUDIO",18,16,220,34,accent).Font=new Font("Segoe UI",15,FontStyle.Bold);
-        TextAt(Project.Dwarves?(Project.Guard?"GUARD":"MERCHANT"):Project.Beast?"FELL BEAST   /   FLIGHT":"URUK-HAI   /   INFANTRY",20,53,Project.Dwarves?100:224,24,muted);
+        if(Project.Skins) {
+            skins=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(20,54),Width=212};
+            skins.Items.AddRange(p.catalog.names);
+            Controls.Add(skins);
+        } else TextAt(Project.Dwarves?(Project.Guard?"GUARD":"MERCHANT"):Project.Beast?"FELL BEAST   /   FLIGHT":"URUK-HAI   /   INFANTRY",20,53,Project.Dwarves?100:224,24,muted);
         parts=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(20,93),Width=212};
-        parts.Items.AddRange(Project.Parts); Controls.Add(parts);
+        if(!Project.Skins) parts.Items.AddRange(Project.Parts); Controls.Add(parts);
         info=TextAt("",20,120,216,24,muted);
         solo=Check("Isolate selected part",150);
         bent=Check(Project.Beast?"Sweep wings back":"Bent arms",177);
@@ -64,6 +68,18 @@ class Studio : Form {
             });
         }
         parts.SelectedIndexChanged+=delegate {
+            if(parts.SelectedIndex<0) return;
+            if(Project.Skins) {
+                int index=parts.SelectedIndex;
+                active=p.catalog.Keys(p.catalog.group)[index];
+                if(!p.catalog.Whole) {
+                    if(index==4 || index==10) bent.Checked=false;
+                    if(index==5 || index==11) bent.Checked=true;
+                    if(index==8 || index==9) alternate.Checked=index==9;
+                }
+                RefreshUI();
+                return;
+            }
             active=(string)parts.SelectedItem;
             if(Project.Beast) { if(active.StartsWith("Wing")) alternate.Checked=false; }
             else if(active.StartsWith("Arm")) bent.Checked=active.EndsWith("Bent");
@@ -90,11 +106,29 @@ class Studio : Form {
         play.BackColor=accent;play.ForeColor=ink;
         status=TextAt("Click the right model to edit.",253,ClientSize.Height-44,ClientSize.Width-275,32,accent);
         status.Anchor=AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
-        parts.SelectedIndex=0;
+        if(Project.Skins) {
+            play.Visible=false;
+            bent.Text="Bend sword arm";
+            alternate.Text="Show polearm";
+            bent.Checked=true;
+            skins.SelectedIndexChanged+=delegate {
+                var c=p.catalog;
+                c.group=skins.SelectedIndex;
+                Text="Barony Voxel Studio  /  "+skins.Text+"  /  68 models";
+                solo.Visible=bent.Visible=alternate.Visible=!c.Whole;
+                solo.Checked=alternate.Checked=false;
+                zoom=1;
+                viewport=null;
+                parts.Items.Clear();
+                foreach(string key in c.Keys(c.group)) parts.Items.Add(c.Caption(int.Parse(key)));
+                parts.SelectedIndex=0;
+            };
+            skins.SelectedIndex=0;
+        } else parts.SelectedIndex=0;
         ResizeRedraw=true;
         FormClosing+=delegate(object sender,FormClosingEventArgs e) {
             if(!dirty) return;
-            var result=MessageBox.Show(this,"Save changes to the "+Project.Title+"?","Voxel Studio",MessageBoxButtons.YesNoCancel);
+            var result=MessageBox.Show(this,Project.Skins?"Save all changed monster skins?":"Save changes to the "+Project.Title+"?","Voxel Studio",MessageBoxButtons.YesNoCancel);
             if(result==DialogResult.Yes) { Safe(Save);e.Cancel=dirty; }
             if(result==DialogResult.Cancel) e.Cancel=true;
         };
@@ -109,7 +143,8 @@ class Studio : Form {
         Invalidate();
     }
     void Save() {
-        p.Save();dirty=false;status.Text="Saved "+Project.Parts.Length+" native parts in "+Project.Work;
+        p.Save();dirty=false;
+        status.Text=Project.Skins?"Saved changed skin files. Restart the game to see edits.":"Saved "+Project.Parts.Length+" native parts in "+Project.Work;
         p.Preview();
     }
     void Play() {
@@ -142,10 +177,11 @@ class Studio : Form {
         using(var subtle=new SolidBrush(muted)) {
             for(int i=0;i<2;i++) {
                 Rectangle r=new Rectangle(254+i*(width+6),78,width,ClientSize.Height-132);
-                g.DrawString(i==0?Project.Reference:Project.Title,title,Brushes.White,r.X,16);
+                g.DrawString(Project.Skins?(i==0?p.catalog.Reference:skins.Text):(i==0?Project.Reference:Project.Title),title,Brushes.White,r.X,16);
                 g.DrawString(i==0?"Reference   /   read only":"Prototype   /   editable",Font,subtle,r.X,46);
-                var view=new Viewport(r.Width/3,r.Height/3,angle,elevation,zoom,solo.Checked);
-                view.Draw(i==0?p.original:p.custom,solo.Checked?active:null,bent.Checked,alternate.Checked);
+                var view=new Viewport(r.Width/3,r.Height/3,angle,elevation,zoom,solo.Checked && !Project.Skins);
+                if(Project.Skins) p.catalog.Draw(view,i==0?p.original:p.custom,active,solo.Checked,bent.Checked,alternate.Checked);
+                else view.Draw(i==0?p.original:p.custom,solo.Checked?active:null,bent.Checked,alternate.Checked);
                 view.Paint(g,r);
                 if(i==1) {viewport=view; right=r;}
             }
@@ -174,7 +210,8 @@ class Studio : Form {
     }
     void Edit(Hit h,int action) {
         if(h.part==null) return;
-        parts.SelectedItem=h.part;
+        if(Project.Skins) parts.SelectedIndex=Array.IndexOf(p.catalog.Keys(p.catalog.group),h.part);
+        else parts.SelectedItem=h.part;
         var m=p.custom[active];
         if(action==3) {swatch=m.cells[h.index]; RefreshUI(); status.Text="Picked color from "+active;return;}
         int i=action==1?h.adjacent:h.index;
@@ -188,7 +225,14 @@ class Studio : Form {
     public void CheckEditing() {
         using(var image=new Bitmap(Width,Height)) {
             DrawToBitmap(image,new Rectangle(Point.Empty,Size));
-            var hit=viewport.hits.First(h=>h.part=="Head" && h.adjacent>=0);
+            if(Project.Skins) {
+                for(int g=skins.Items.Count-1;g>=0;g--) {
+                    skins.SelectedIndex=g;
+                    DrawToBitmap(image,new Rectangle(Point.Empty,Size));
+                    if(!viewport.hits.Any(h=>h.part==active)) throw new Exception("Missing model "+skins.Text);
+                }
+            }
+            var hit=viewport.hits.First(h=>h.part==(Project.Skins?active:"Head") && h.adjacent>=0);
             var m=p.custom[hit.part];
             var before=(byte[])m.cells.Clone();
             Edit(hit,3);

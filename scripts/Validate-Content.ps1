@@ -94,6 +94,22 @@ $root = (Get-Item -LiteralPath $ContentRoot).FullName
 Assert-PlainEntry $root
 # Keep non-runtime project files out of both the package and multiplayer signature.
 $files = @(Get-Inventory)
+if ($files -cmatch '^game/models/monster_skins/') {
+    foreach ($slot in 0..67) {
+        $path = "game/models/monster_skins/$slot.vox"
+        if ($files -cnotcontains $path) { throw "Missing monster skin $path" }
+        $reader = [IO.BinaryReader]::new([IO.File]::OpenRead("$root/$path"))
+        try {
+            $size = 1
+            foreach ($axis in 1..3) {
+                $n = $reader.ReadInt32()
+                if ($n -lt 1 -or $n -gt 64) { throw "Invalid dimensions in $path" }
+                $size *= $n
+            }
+            if ($reader.BaseStream.Length -ne (780 + $size)) { throw "Invalid size in $path" }
+        } finally { $reader.Dispose() }
+    }
+}
 $digest = Get-PackageDigest $files
 $manifest = Read-ContentObject "$root/content.json" @('id','version','base_game','content_schema','requires_engine_api','enabled')
 if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or

@@ -18,6 +18,10 @@ class Viewport {
     double[] depth;
     double[] u,v,n;
     double scale,center;
+    public void Frame(double span,double z) {
+        scale*=Math.Min(width/span,height/span)/Math.Min(width/21.0,height/26.0);
+        center=z;
+    }
     public Viewport(int w,int h,double angle,double elevation,double zoom,bool solo) {
         width=w; height=h;
         pixels=new int[w*h]; depth=new double[w*h]; hits=new Hit[w*h];
@@ -104,7 +108,7 @@ class Viewport {
         int last=Array.FindLastIndex(hits,h=>h.part!=null);
         return first<0?0:last/width-first/width+1;
     }
-    void Part(string part,Slab m,double ox,double oy,double oz) {
+    public void Part(string part,Slab m,double ox,double oy,double oz) {
         for(int x=0;x<m.X;x++) for(int y=0;y<m.Y;y++) for(int z=0;z<m.Z;z++) {
             int index=m.Index(x,y,z);
             if(m.cells[index]==255) continue;

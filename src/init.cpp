@@ -58,6 +58,7 @@ static ConsoleVariable<bool> cvar_sdl_disablejoystickrawinput("/sdl_joystick_raw
 #include <chrono>
 
 #include "content/ContentManager.hpp"
+#include "content/MonsterSkins.hpp"
 #include <cstdlib>
 
 bool mountBaseDataFolders() {
@@ -732,7 +733,17 @@ int initApp(char const * const title, int fullscreen)
 		modelFileNames.clear();
 #endif
 
-		models = (voxel_t**) malloc(sizeof(voxel_t*)*nummodels);
+		namespace skins = Overhaul::MonsterSkins;
+		skins::firstModel() = -1;
+#ifndef EDITOR
+		if ( Overhaul::package().files.count(skins::path(0)) )
+		{
+			skins::firstModel() = nummodels;
+			nummodels += skins::count;
+
+		}
+#endif
+		models = (voxel_t**) calloc(nummodels, sizeof(voxel_t*));
 		fp = openDataFile(modelsDirectory.c_str(), "rb");
 		for ( int c = 0; !fp->eof(); c++ )
 		{
@@ -771,6 +782,23 @@ int initApp(char const * const title, int fullscreen)
 			}
 			modelFileNames[c] = filename;
 #endif
+		}
+		if ( skins::firstModel() >= 0 )
+		{
+			for ( int i = 0; i < skins::count; ++i )
+			{
+				auto name = skins::path(i).substr(5); // mounted at the game root
+				auto& model = models[skins::firstModel() + i];
+				model = loadVoxel(&name[0]);
+				if ( !model )
+				{
+					printlog("Failed to load monster skin %s", name.c_str());
+					FileIO::close(fp);
+					loading_done = true;
+					return 12;
+				}
+			}
+			printlog("Loaded %d monster skin models", skins::count);
 		}
 		updateLoadingScreen(30);
 		generatePolyModels(0, nummodels, false);

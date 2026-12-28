@@ -7,13 +7,14 @@ using System.Windows.Forms;
 
 class Project {
     public static string Root=AppDomain.CurrentDomain.BaseDirectory;
+    public static readonly bool Skins=Path.GetFileNameWithoutExtension(Application.ExecutablePath)=="MonsterSkinStudio";
     public static readonly bool Beast=Path.GetFileNameWithoutExtension(Application.ExecutablePath)=="FellBeastStudio";
     public static readonly bool Dwarves=Path.GetFileNameWithoutExtension(Application.ExecutablePath)=="DwarfStudio";
     public static readonly bool Guard=Dwarves && Environment.GetCommandLineArgs().Contains("--guard");
     public static string Id=Dwarves?(Guard?"DwarfGuard":"DwarfMerchant"):Beast?"FellBeast":"UrukHai";
     public static string Title=Dwarves?(Guard?"Dwarf guard":"Dwarf merchant"):Beast?"Fell Beast":"Uruk-hai";
     public static string Reference=Dwarves?(Guard?"Automaton":"Shopkeeper"):Beast?"Cockatrice":"Goblin";
-    public static string Work=Path.Combine(Root,Id);
+    public static string Work=Skins?Path.GetFullPath(Path.Combine(Root,@"..\..\Barony-Content\game\models\monster_skins")):Path.Combine(Root,Id);
     public static string Stock=Path.GetFullPath(Path.Combine(Root,@"..\runtime-fmod\models\creatures",Reference.ToLowerInvariant()));
     public static string[] Parts=Guard?new[]{"Head","Torso","ArmLeft","ArmRight","ArmLeftBent","ArmRightBent","LegLeft","LegRight","Head_F"}
         :Dwarves?new[]{"Head","Torso","ArmLeft","ArmRight","LegLeft","LegRight"}
@@ -23,7 +24,12 @@ class Project {
     public Dictionary<string,Slab> original=new Dictionary<string,Slab>();
     public Dictionary<string,Slab> custom=new Dictionary<string,Slab>();
     public static string FileName(string part) { return Path.Combine(Work,Id+part+".vox"); }
+    public SkinCatalog catalog;
     public Project() {
+        if(Skins) {
+            catalog=new SkinCatalog(this);
+            return;
+        }
         Directory.CreateDirectory(Work);
         foreach(string part in Parts) {
             Slab m=Slab.Read(Path.Combine(Stock,(Beast||Dwarves?Reference.ToLowerInvariant()+"_"+part.ToLowerInvariant().Replace("_f","_F"):"Goblin"+part)+".vox"));
@@ -38,9 +44,11 @@ class Project {
         }
     }
     public void Save() {
+        if(Skins) {catalog.Save(custom);return;}
         foreach(string part in Parts) custom[part].Write(FileName(part));
     }
     public void Preview() {
+        if(Skins) return;
         if(Dwarves) HeightChart();
         int width=Beast?600:420;
         using(var b=new Bitmap(width*2,480))
@@ -92,6 +100,7 @@ class Project {
         }
     }
     public void Test() {
+        if(Skins) {catalog.Test(this);return;}
         foreach(string part in Parts) {
             Slab m=custom[part];
             var file=Path.Combine(Root,Guid.NewGuid().ToString("N")+".vox");

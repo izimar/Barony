@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/MonsterSkins.hpp"
 
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -4137,6 +4138,14 @@ bool physfsModelIndexUpdate(int &start, int &end)
 
 -------------------------------------------------------------------------------*/
 
+// Appended package meshes can change without a game version change.
+// Keep them out of the shared base cache in both directions.
+static Uint32 cachedModelCount()
+{
+	const int first = Overhaul::MonsterSkins::firstModel();
+	return first < 0 ? nummodels : static_cast<Uint32>(first);
+}
+
 void saveModelCache() {
 	File* model_cache;
 	const std::string cache_path = std::string(outputdir) + "/models.cache";
@@ -4144,7 +4153,7 @@ void saveModelCache() {
 		char modelCacheHeader[32] = "BARONY";
 		strcat(modelCacheHeader, VERSION);
 		model_cache->write(&modelCacheHeader, sizeof(char), strlen(modelCacheHeader));
-		for (size_t model_index = 0; model_index < nummodels; model_index++) {
+		for (size_t model_index = 0; model_index < cachedModelCount(); model_index++) {
 			polymodel_t* cur = &polymodels[model_index];
 			model_cache->write(&cur->numfaces, sizeof(cur->numfaces), 1);
 			model_cache->write(cur->faces, sizeof(polytriangle_t), cur->numfaces);
@@ -4228,7 +4237,7 @@ void generatePolyModels(int start, int end, bool forceCacheRebuild)
 					goto generate;
 				}
                 
-                for ( size_t model_index = 0; model_index < nummodels; model_index++ ) {
+                for ( size_t model_index = 0; model_index < cachedModelCount(); model_index++ ) {
                     updateLoadingScreen(30 + ((real_t)model_index / nummodels) * 30.0);
                     polymodel_t* cur = &polymodels[model_index];
   
@@ -4254,6 +4263,12 @@ void generatePolyModels(int start, int end, bool forceCacheRebuild)
                     }
                 }
                 
+                if ( cachedModelCount() < nummodels )
+                {
+                    FileIO::close(model_cache);
+                    start = cachedModelCount();
+                    goto generate;
+                }
                 printlog("successfully loaded model cache.\n");
                 FileIO::close(model_cache);
                 return;
@@ -5211,7 +5226,7 @@ void generatePolyModels(int start, int end, bool forceCacheRebuild)
 		list_FreeAll(&quads);
 	}
 #ifndef NINTENDO
-    if (!isCurrentHoliday() && useModelCache) {
+    if (!isCurrentHoliday() && useModelCache && start < cachedModelCount()) {
 		saveModelCache();
     }
 #endif

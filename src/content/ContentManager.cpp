@@ -2,6 +2,7 @@
 
 #include "Abilities.hpp"
 #include "ClassNames.hpp"
+#include "MonsterSkins.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <memory>
@@ -367,6 +368,27 @@ bool readPackage(Package& result, std::string& error)
 	for ( const std::string id : { "captain", "cook" } )
 	{
 		if ( !result.definitions.count("classes/" + id) ) { error = "Missing class " + id; return false; }
+	}
+	const std::string prefix = "game/models/monster_skins/";
+	auto skin = result.files.lower_bound(prefix);
+	if ( skin != result.files.end() && skin->compare(0, prefix.size(), prefix) == 0 )
+	{
+		for ( int i = 0; i < MonsterSkins::count; ++i )
+		{
+			const auto file = MonsterSkins::path(i);
+			std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> stream(
+				PHYSFS_openRead(("content/" + file).c_str()), PHYSFS_close);
+			PHYSFS_uint32 x, y, z;
+			if ( !result.files.count(file) || !stream
+				|| !PHYSFS_readULE32(stream.get(), &x) || !PHYSFS_readULE32(stream.get(), &y)
+				|| !PHYSFS_readULE32(stream.get(), &z)
+				|| !x || !y || !z || x > 64 || y > 64 || z > 64
+				|| PHYSFS_fileLength(stream.get()) != 780 + x * y * z )
+			{
+				error = "Missing or invalid monster skin " + file;
+				return false;
+			}
+		}
 	}
 	return validateAbilities(result, error);
 }

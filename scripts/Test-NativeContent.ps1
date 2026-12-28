@@ -27,6 +27,13 @@ function Assert-Paths([string]$Directory, [string[]]$Files) {
         throw "PhysFS could not open the exact launch inventory. Native files: $opened"
     }
 }
+function New-SyntheticSkins([string]$Directory) {
+    [void][IO.Directory]::CreateDirectory($Directory)
+    # One occupied voxel plus the 256-entry RGB palette.
+    $bytes = New-Object byte[] 781
+    $bytes[0] = $bytes[4] = $bytes[8] = 1
+    foreach ($slot in 0..67) { [IO.File]::WriteAllBytes("$Directory/$slot.vox",$bytes) }
+}
 function Test-ContentFolders([string]$Source, [string]$Layout) {
     # Mirror the directory names in a disposable package, including empty authoring folders.
     # Each file has a known path independent of the validator and the engine.
@@ -43,6 +50,11 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
             $relative = $dir.FullName.Substring($Source.Length + 1).Replace('\','/')
             $id = 'folder_' + (++$index)
             [void][IO.Directory]::CreateDirectory("$Layout/$relative")
+            if ($relative -ceq 'game/models/monster_skins') {
+                New-SyntheticSkins "$Layout/$relative"
+                foreach ($slot in 0..67) { $expected += "$relative/$slot.vox" }
+                continue
+            }
             $ext = 'json'
             $record = [ordered]@{id=$id;version=1}
             if ($relative -cmatch '^definitions/abilities(/|$)') {
@@ -97,6 +109,15 @@ try {
     Set-Content $globalPath '{"version":1,"global_xp_award_percent":175}' -Encoding ascii
     Assert-Probe $root 1 'unexpected property'
     Set-Content $globalPath $globals -Encoding ascii
+    $skins = "$root/game/models/monster_skins"
+    [void][IO.Directory]::CreateDirectory($skins)
+    [IO.File]::WriteAllBytes("$skins/1.vox",[byte[]](0))
+    Assert-Probe $root 1 'monster_skins/0.vox'
+    New-SyntheticSkins $skins
+    [IO.File]::WriteAllBytes("$skins/67.vox",[byte[]](0))
+    Assert-Probe $root 1 'monster_skins/67.vox'
+    New-SyntheticSkins $skins
+    Assert-Probe $root 0 'monster_skins/67.vox' '--files'
     $items = "$root/definitions/items/scrolls"
     New-Item -ItemType Directory -Path $items -Force | Out-Null
     $scroll = "$items/scroll_magicmapping.json"

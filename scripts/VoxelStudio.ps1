@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$Test, [switch]$Play, [switch]$Deploy, [switch]$Restore, [string]$SteamPath, [switch]$FellBeast, [switch]$Dwarves)
+param([switch]$Test, [switch]$Play, [switch]$Deploy, [switch]$Restore, [string]$SteamPath, [switch]$FellBeast, [switch]$Dwarves, [switch]$MonsterSkins)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\windows\Common.ps1"
 $studio = "$BaronyDev\VoxelStudio"
@@ -29,6 +29,16 @@ if ($Dwarves) {
     )
 } else {
     $sets = @(@{ Creature=$creature; Project=$project; Parts=$parts })
+}
+if ($MonsterSkins) {
+    if ($FellBeast -or $Dwarves -or $Play -or $Deploy -or $Restore) {
+        throw 'The monster skin editor supports interactive editing and -Test only.'
+    }
+    $exe = "$studio\MonsterSkinStudio.exe"
+    $sets = @()
+    $skinRoot = Join-Path (Split-Path $BaronyRoot) 'Barony-Content\game\models\monster_skins'
+    Assert-BaronyDirectory $skinRoot
+    if (!(Test-Path -LiteralPath "$skinRoot\0.vox")) { throw "Missing monster skins in $skinRoot" }
 }
 function Get-VoxelFilename([string]$Creature,[string]$Part) {
     if ($Creature -ne 'goblin') { return "${Creature}_$($Part.ToLowerInvariant().Replace('_f','_F')).vox" }

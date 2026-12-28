@@ -53,8 +53,15 @@ The loader recognizes native settings for `rally`, `commanding_presence` and `do
 
 ## Networking, versions and saves
 
-[The lobby check](src/content/LobbyCompatibility.hpp) adds a team suffix to the join version, followed at byte 69 by protocol 2 and a 64-character SHA-256 value. This changes only lobby compatibility. The display and save versions remain v5.0.2. Stock games cannot join team lobbies in either profile. [net.cpp](src/net.cpp) checks the request before assigning a player slot.
+[The lobby check](src/content/LobbyCompatibility.hpp) adds a team suffix to the join version, followed at byte 69 by protocol 3 and a 64-character SHA-256 value. This changes only lobby compatibility. The display and save versions remain v5.0.2. Stock games cannot join team lobbies in either profile. [net.cpp](src/net.cpp) checks the request before assigning a player slot.
 
 [Validate-Content.ps1](scripts/Validate-Content.ps1) computes SHA-256 twice, before and after validation, over a path-ordered listing of hashes for the entire runtime inventory. LF and CRLF normalize identically for text. Binary assets retain their bytes. Other byte changes can require a matching package even when values are equivalent. No package uses the all-zero digest. The check establishes compatibility only. Other mods, executable and Steam data are outside its scope.
 
 Keep numeric IDs stable. Cook and Captain extend the original 26 classes at 26 and 27. Rally uses spell ID 225. Recheck packet widths, arrays and save fields for new IDs. Test direct-IP and platform lobbies and saved games before distributing. No automatic content distribution or save migration is implemented.
+
+
+## Optional monster models
+
+A package can supply the complete set of 68 numbered slab files under `game/models/monster_skins/`. See [the slot mapping](src/content/MonsterSkins.hpp). Each axis must be 1 to 64 cells. Incomplete sets and invalid sizes fail preflight. The package digest covers the binary files.
+
+The runtime appends the set after the model list and regenerates those meshes separately from the base cache. The renderer selects a pose from the original sprite or humanoid limb. Network and save data retain the original sprite IDs. Monster initialization applies minimum collision half-widths of 5 for rats, skeletons and shadows and 6 for slimes when the set is active. The wider collision bounds require matching protocol 3 peers.

@@ -2,11 +2,18 @@
 #include "content/Abilities.hpp"
 #include <physfs.h>
 #include "content/LobbyCompatibility.hpp"
+#include "content/MonsterSkins.hpp"
 #include <iostream>
 
 int main(int argc, char** argv)
 {
 	using namespace Overhaul::Lobby;
+	namespace skins = Overhaul::MonsterSkins;
+	if ( skins::frame(1066) != skins::rat + 5 || skins::frame(1073) != skins::rat + 12
+		|| skins::frame(1117) != skins::slime + 11 || skins::frame(1397) != skins::skeleton - 1
+		|| skins::frame(1103) != skins::skeleton || skins::frame(1095) != skins::shadow
+		|| skins::radius(skins::frame(131)) != 5 || skins::radius(skins::frame(210)) != 6
+		|| skins::radius(skins::frame(180)) != 0 ) { return 8; }
 	unsigned char packet[joinSize] = {};
 	const std::string digest(64, 'B');
 	if ( !write(packet, sizeof(packet), "v5.0.2", digest)
