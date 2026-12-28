@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateSet('Doctor','Test','Update','Feature','Prepare','Smoke','Native','Status','Paths')][string]$Action='Doctor',
+param([ValidateSet('Doctor','Test','Update','Feature','Prepare','Smoke','Native','Check','Status','Paths')][string]$Action='Doctor',
       [ValidatePattern('^(feature|fix|refactor|tooling|docs|hotfix)/[a-z0-9-]+$')][string]$Name,
       [ValidateSet('Barony','Barony-Content','Both')][string]$Project='Both')
 $ErrorActionPreference = 'Stop'
@@ -15,6 +15,29 @@ if ($Action -eq 'Paths') {
     Write-Host "Content root $($package.Root)"
     Write-Host "Runtime files=$($package.Files.Count) enabled=$($package.Enabled)"
     $package.Files
+    return
+}
+if ($Action -eq 'Check') {
+    foreach ($repo in $repos) {
+        $path = Join-Path $source $repo
+        $stable = if ($repo -eq 'Barony') { 'master' } else { 'main' }
+        Write-Host "$repo against origin/$stable"
+        Invoke-TeamGit $path @('status','--short','--branch','--untracked-files=all')
+        Invoke-TeamGit $path @('fetch','--no-tags','origin',"refs/heads/$stable")
+        $tip = Invoke-TeamGit $path @('rev-parse','FETCH_HEAD')
+        $base = Invoke-TeamGit $path @('merge-base','HEAD',$tip)
+        $counts = (Invoke-TeamGit $path @('rev-list','--left-right','--count',"HEAD...$tip")) -split '\s+'
+        Write-Host "Base $base, stable $tip, ahead $($counts[0]), behind $($counts[1])"
+        if ($base -eq $tip) { continue }
+
+        $incoming = @(Invoke-TeamGit $path @('diff','--no-renames','--name-only',$base,$tip,'--'))
+        $local = @(Invoke-TeamGit $path @('diff','--no-renames','--name-only',$base,'--'))
+        $local += Invoke-TeamGit $path @('diff','--cached','--no-renames','--name-only',$base,'--')
+        $local += Invoke-TeamGit $path @('ls-files','--others','--exclude-standard')
+        foreach ($file in $incoming) {
+            if ($file -in $local) { Write-Warning "Potential overlap in $repo/$file" }
+        }
+    }
     return
 }
 if ($Action -eq 'Status') {
@@ -85,7 +108,12 @@ $plans = foreach ($repo in $repos) {
     if (!$branch -or $branch -in 'master','main' -or (Invoke-TeamGit $path @('status','--porcelain'))) {
         throw "Need a clean feature worktree at $path"
     }
-    if ($Action -eq 'Feature' -and (Invoke-TeamGit $path @('branch','--list',$Name))) { throw "$Name exists in $repo" }
+    if ($Action -eq 'Feature') {
+        if ((Invoke-TeamGit $path @('branch','--list',$Name)) -or
+            (Invoke-TeamGit $path @('ls-remote','--heads','origin',"refs/heads/$Name"))) {
+            throw "$Name exists in $repo locally or on origin"
+        }
+    }
     [pscustomobject]@{Path=$path;Stable=$stable;Tip=$null}
 }
 foreach ($plan in $plans) {

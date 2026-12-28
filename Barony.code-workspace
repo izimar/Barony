@@ -176,6 +176,20 @@
         "problemMatcher": []
       },
       {
+        "label": "Barony Check updates",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Team.ps1",
+          "Check"
+        ],
+        "problemMatcher": []
+      },
+      {
         "label": "Barony Content paths",
         "type": "process",
         "command": "powershell.exe",
