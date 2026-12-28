@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([ValidatePattern('^(feature|fix|refactor|tooling|docs|hotfix)/[a-z0-9-]+$')][string]$Branch='tooling/onboarding',
-      [switch]$Setup)
+      [switch]$Setup, [switch]$Open)
 $ErrorActionPreference = 'Stop'
 $base = (Resolve-Path "$PSScriptRoot\..\..").Path
 if ((Split-Path $base -Leaf) -eq 'source' -and (Split-Path (Split-Path $base) -Leaf) -eq 'BaronyDev') {
@@ -32,5 +32,25 @@ foreach ($plan in $pending) {
     git -C $plan.Stable worktree add -b $Branch $plan.Work HEAD
     if ($LASTEXITCODE) { throw "Worktree creation failed for $($plan.Work). Existing files preserved." }
 }
-if ($Setup) { & "$source\Barony\scripts\Setup.ps1" }
-Write-Host "Open $source\Barony\Barony.code-workspace"
+$engine = "$source\Barony"
+$workspace = "$engine\Barony.code-workspace"
+if ($Setup -or $Open) {
+    if (!(Test-Path -LiteralPath $workspace -PathType Leaf)) {
+        throw "Missing $workspace. Check the paired revisions before setup."
+    }
+}
+if ($Setup) {
+    & "$engine\scripts\Team.ps1" Test
+    & "$engine\scripts\Setup.ps1"
+    & "$engine\scripts\Test-Setup.ps1" -Prepared
+}
+Write-Host "Open $workspace"
+if ($Open) {
+    $editor = Get-Command code.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (!$editor) {
+        Write-Warning 'VS Code CLI unavailable. Use File > Open Workspace from File with the path above.'
+        return
+    }
+    & $editor.Source $workspace
+    if ($LASTEXITCODE) { throw "VS Code could not open $workspace" }
+}

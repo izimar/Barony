@@ -28,11 +28,24 @@ try {
     $null = New-Item -ItemType Directory "$work\tools\scripts"
     $team = "$work\tools\scripts\Team.ps1"
     Copy-Item -LiteralPath "$PSScriptRoot\Team.ps1" -Destination $team
+    & $team Check
     & $team Update
+    # Reserve a remote-only name in the second fixture. Both local branches must survive.
+    git -C "$root\Barony-Content" branch 'feature/taken'
+    if ($LASTEXITCODE) { throw 'Could not create the fixture branch.' }
+    try {
+        & $team Feature -Name 'feature/taken'
+        throw 'A remote branch must block creation.'
+    } catch {
+        if ($_.Exception.Message -notmatch 'exists in Barony-Content') { throw }
+    }
+    foreach ($repo in 'Barony','Barony-Content') { Assert-TeamBranch "$work\$repo" 'tooling/onboarding' }
     & $team Feature -Name 'feature/fixture'
     $dirty = "$work\Barony-Content\README.md"
     Add-Content -LiteralPath $dirty -Value 'local edit'
     $hash = (Get-FileHash $dirty).Hash
+    & $start
+    & $team Check
     try {
         & $team Feature -Name 'fix/blocked'
         throw 'A dirty pair must block switching.'
@@ -46,6 +59,28 @@ try {
     Assert-TeamBranch "$work\Barony-Content" 'feature/fixture'
     Assert-TeamBranch "$root\Barony" 'master'
     Assert-TeamBranch "$root\Barony-Content" 'main'
+    # Exercise the setup sequence and editor argument without downloads or a GUI.
+    $engine = "$work\Barony"
+    $scripts = "$engine\scripts"
+    [void][IO.Directory]::CreateDirectory($scripts)
+    Copy-Item -LiteralPath "$source\Barony\Barony.code-workspace" -Destination $engine -Force
+    $steps = "$root\steps.txt"
+    foreach ($script in 'Team','Setup','Test-Setup') {
+        Set-Content -LiteralPath "$scripts\$script.ps1" -Value "Add-Content -LiteralPath `"$steps`" -Value `"$script `$args`""
+    }
+    Set-Content -LiteralPath "$root\code.cmd" -Value '@echo %~1>>"%~dp0steps.txt"'
+    $savedPath = $env:Path
+    try {
+        $env:Path = "$root;$savedPath"
+        & $start -Setup -Open
+    } finally {
+        $env:Path = $savedPath
+    }
+    $actual = (Get-Content -LiteralPath $steps | ForEach-Object { $_.Trim() }) -join '|'
+    if ($actual -ne "Team Test|Setup|Test-Setup -Prepared|$engine\Barony.code-workspace") {
+        throw "Unexpected onboarding sequence $actual"
+    }
+    Write-Host 'PASS: setup, verification and VS Code workspace selection.'
     # Exercise instruction drift in the disposable pair, including a private-only policy change.
     $check = "$work\Barony\scripts\Test-AgentGuidance.ps1"
     Copy-Item -LiteralPath "$PSScriptRoot\Test-AgentGuidance.ps1" -Destination $check -Force

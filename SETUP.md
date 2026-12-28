@@ -4,6 +4,7 @@ Use this guide for the Windows x64 development game and its sibling content chec
 
 ## 1. Prepare your machine
 
+- Install VS Code with its `code` command on PATH for automatic workspace opening. Install the workspace recommendations when prompted.
 - Use Windows 10 or 11 x64 with Git for Windows, `curl.exe`, `tar.exe` and `robocopy.exe`. If Git is missing, run `winget.exe install --id Git.Git --exact --source winget` and reopen PowerShell. Confirm access to both project repositories through your own Git account.
 - Install [Barony from Steam](https://store.steampowered.com/app/371970/Barony/) using your own purchase. Let Steam finish downloading. Check game version 5.0.2 for the verified setup. A different build needs a compatibility check. Close the game before setup. The scripts only read the purchased installation.
 - For audio, sign in to [FMOD downloads](https://www.fmod.com/download) and install **FMOD Studio API for Windows 2.02.14**. Select the programmer API package. The Studio authoring application alone lacks the required Core SDK. Keep the SDK outside both clones. If unavailable, see the silent profile below.
@@ -32,14 +33,16 @@ git clone -- $contentUrl Barony-Content
 
 ## 3. Create the worktrees and build
 
+Use this procedure once both stable branches include the paired tooling. Before rollout, reviewers with access to the matching infrastructure tips can use the extra-worktree procedure in TEAM.md with those verified bases. Open the resulting workspace directly and use **Barony Setup**. Wait for both stable branches to include the tools before using **Barony New feature** from stable.
+
 After both repositories contain the paired changes, run from the parent folder of the stable clones. First-time setup downloads pinned dependencies, builds the FMOD profile and prepares a private runtime using your Steam assets.
 
 ~~~powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Start-Team.ps1 -Setup
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Start-Team.ps1 -Setup -Open
 Set-Location .\BaronyDev\source
 ~~~
 
-Open **Barony/Barony.code-workspace** from this directory. Running Start-Team again reuses linked worktrees without switching branches. For a custom Steam or FMOD path, offline setup, silent fallback or tool installation, omit `-Setup` first, enter `BaronyDev\source` and run the appropriate command below.
+Setup checks the paired guides and content, verifies the prepared runtime and opens **Barony/Barony.code-workspace**. If VS Code is unavailable, open that file manually. Confirm Explorer shows **Engine** and **Content**. Use **Terminal > Run Task > Barony Check updates** before starting work. Reopen this workspace each day or rerun Start-Team from the stable parent with just `-Open`. Running Start-Team again reuses linked worktrees without switching branches. For a custom Steam or FMOD path, offline setup, silent fallback or tool installation, omit `-Setup` first, enter `BaronyDev\source` and run the appropriate command below.
 
 **All remaining paths in this guide are relative to BaronyDev\source**, except commands explicitly run from the engine folder. The generated `BaronyDev` directory inside it is separate from older installations. Close the game before any build or runtime update.
 

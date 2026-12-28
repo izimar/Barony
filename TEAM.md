@@ -12,6 +12,17 @@ Start with the engine's [Windows setup guide](https://github.com/izimar/Barony/b
 
 The nested runtime keeps older installations separate and preserves the sibling paths used by the Windows tools. The outer launch shortcuts still target the older installation. Use the workspace tasks for this project.
 
+## One workspace per contributor
+Once both stable clones contain the paired tools, install the prerequisites in SETUP.md and run this from the clones' parent directory in Windows PowerShell.
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Start-Team.ps1 -Setup -Open
+~~~
+
+This creates missing worktrees, runs team checks, builds and verifies the isolated FMOD runtime, then opens VS Code. Use **File > Open Workspace from File** with the printed path if needed. On later days reopen the workspace or use just `-Open`. Existing branches and edits stay in place. Keep `tooling/onboarding` local and start a unique topic before editing.
+
+For parallel tasks or a busy workspace, run `git worktree add -b <topic> <path> <verified-base>` once per repository from its stable clone. Choose a fresh short parent and sibling paths `<parent>/BaronyDev/source/Barony` and `<parent>/BaronyDev/source/Barony-Content`. Use the same topic and each repository's matching base. Check both with `git worktree list`, open that pair's workspace and run **Barony Setup** there before playtesting. Each pair gets its own runtime. Keep infrastructure reviews separate from gameplay and art.
+
 ## Working with AI
 Open both development folders in the workspace. Every developer is responsible for the code their assistant produces. Start each task by giving the assistant the issue, acceptance checks and files you own. Ask it to name the active branches, intended files and validation plan. If the tool skips project instructions, attach both root guides manually before giving it work.
 
@@ -23,9 +34,9 @@ To revise shared instructions, review matching edits to AGENTS.md and TEAM.md in
 
 ## A normal change
 1. Pick an issue. Record the owner, expected outcome, acceptance checks and dependencies. Move it through Ready, In progress, Review, Testing and Done.
-2. Run **Barony Status**. Save and review local work first. Run **Barony New feature** and select Engine, Content or Both. The helper fetches the stable tip for each selected repository and creates a branch. Use a short name such as `feature/cook-balance`, `fix/rally`, `tooling/setup`, `refactor/loader`, `docs/playtest` or `hotfix/startup`.
-3. Edit the smallest relevant files. Run **Barony Test**. Rebuild after C++ changes. Restart after JSON or Lua edits. Choose **Play Game** and use new characters. The FMOD profiles share development saves.
-4. Review `git diff`, `git diff --cached` and `git status --short` in each changed folder. Stage specific files. Commit and push the feature branch when authorized. Open a pull request (PR) against the corresponding stable branch. Keep private data, assets, links and logs out of public reviews. Put cross-repository details in the private PR.
+2. Run **Barony Check updates** and **Barony Status**. Check fetches each stable tip and reports ahead/behind counts and potential path overlaps, including staged, unstaged and untracked files. Review GitHub branches and PRs for shared contracts. Retry unavailable checks before integration. Save and review local work first. Run **Barony New feature** and select Engine, Content or Both. The helper fetches the stable tip for each selected repository and creates a branch. Use a short name such as `feature/cook-balance`, `fix/rally`, `tooling/setup`, `refactor/loader`, `docs/playtest` or `hotfix/startup`.
+3. Edit the smallest relevant files. Update affected documentation. Run **Barony Test**. Rebuild after C++ changes. Restart after JSON or Lua edits. Choose **Play Game** and use new characters. The FMOD profiles share development saves.
+4. Review `git diff`, `git diff --cached` and `git status --short` in each changed folder. Repeat the update check. Have Codex draft commit messages and PR descriptions with verification, risks and rollback. With explicit authorization for each action, stage reviewed paths, commit, push and open a pull request (PR) against the corresponding stable branch. Keep private data, assets, links and logs out of public reviews. Put cross-repository details in the private PR.
 5. A second developer reviews the diff and results. Resolve comments and run the relevant tests before a squash merge. Start the next feature from the latest stable tip. After a squash, the old topic may have diverged. Leave it intact and create a new branch.
 
 **Barony Update** fetches the stable tip and fast-forwards clean development branches where possible. It leaves stable checkouts untouched. Both branches are checked before switching. Git operations run sequentially, so inspect both statuses after an interruption. `Sync.ps1` refreshes purchased game assets only.
@@ -34,6 +45,7 @@ To revise shared instructions, review matching edits to AGENTS.md and TEAM.md in
 Run from the development engine in 64-bit Windows PowerShell. If execution policy blocks a script, invoke `powershell.exe -NoProfile -ExecutionPolicy Bypass -File` followed by the script and its arguments. The VS Code tasks already use this form.
 
 ~~~powershell
+.\scripts\Team.ps1 Check
 .\scripts\Team.ps1 Status
 .\scripts\Team.ps1 Paths
 .\scripts\Team.ps1 Doctor
