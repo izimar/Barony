@@ -110,6 +110,24 @@ if ($files -cmatch '^game/models/monster_skins/') {
         } finally { $reader.Dispose() }
     }
 }
+# Scenery slots are numbered from zero without gaps. Limits match content/Scenery.hpp.
+$scenery = @($files -cmatch '^game/models/scenery/')
+if ($scenery.Count -gt 256) { throw 'At most 256 scenery models.' }
+for ($slot = 0; $slot -lt $scenery.Count; ++$slot) {
+    $path = "game/models/scenery/$slot.vox"
+    if ($files -cnotcontains $path) { throw "Missing scenery $path" }
+    $reader = [IO.BinaryReader]::new([IO.File]::OpenRead("$root/$path"))
+    try {
+        if ($reader.BaseStream.Length -lt 781) { throw "Invalid size in $path" }
+        $size = 1
+        foreach ($axis in 1..3) {
+            $n = $reader.ReadInt32()
+            if ($n -lt 1 -or $n -gt 256) { throw "Invalid dimensions in $path" }
+            $size *= $n
+        }
+        if ($reader.BaseStream.Length -ne (780 + $size)) { throw "Invalid size in $path" }
+    } finally { $reader.Dispose() }
+}
 $digest = Get-PackageDigest $files
 $manifest = Read-ContentObject "$root/content.json" @('id','version','base_game','content_schema','requires_engine_api','enabled')
 if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or

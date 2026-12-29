@@ -25,6 +25,7 @@
 #include "ui/Slider.hpp"
 #include "lobbies.hpp"
 #include "ui/MainMenu.hpp"
+#include "content/Scenery.hpp"
 
 #ifdef NINTENDO
 #include "nintendo/baronynx.hpp"
@@ -4354,7 +4355,11 @@ void Player::WorldUI_t::setTooltipActive(Entity& tooltip)
 			}
 			else
 			{
-				if ( parent->portalCustomSpriteAnimationFrames > 0 )
+				if ( Overhaul::Scenery::isModel(parent->portalCustomSprite) )
+				{
+					interactText += Language::get(5608); // "Enter Dungeon";
+				}
+				else if ( parent->portalCustomSpriteAnimationFrames > 0 )
 				{
 					interactText += Language::get(4035); // "Enter portal";
 				}

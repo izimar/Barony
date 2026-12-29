@@ -12,6 +12,7 @@
 #include "main.hpp"
 #include "content/ContentManager.hpp"
 #include "content/MonsterSkins.hpp"
+#include "content/Scenery.hpp"
 
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -4143,7 +4144,8 @@ bool physfsModelIndexUpdate(int &start, int &end)
 // Keep them out of the shared base cache in both directions.
 static Uint32 cachedModelCount()
 {
-	const int first = Overhaul::MonsterSkins::firstModel();
+	int first = Overhaul::MonsterSkins::firstModel();
+	if ( first < 0 ) { first = Overhaul::Scenery::models().first; }
 	return first < 0 ? nummodels : static_cast<Uint32>(first);
 }
 
@@ -4179,6 +4181,83 @@ static ConsoleCommand ccmd_writeModelCache("/write_model_cache", "",
 	saveModelCache();
 	});
 #endif
+
+// The surface optimizer above compares every new quad with all earlier ones, which
+// takes minutes on a landscape. Scenery only merges runs of equal cells along one axis.
+static void generateSceneryModel(const voxel_t& model, polymodel_t& mesh)
+{
+	namespace scenery = Overhaul::Scenery;
+	const int size[3] = { model.sizex, model.sizey, model.sizez };
+	const int stride[3] = { model.sizey * model.sizez, model.sizez, 1 };
+	std::vector<polytriangle_t> faces;
+	for ( int axis = 0; axis < 3; ++axis )
+	{
+		const int u = (axis + 1) % 3;
+		const int v = (axis + 2) % 3;
+		for ( int side = 0; side < 2; ++side )
+		{
+			const int step = side ? stride[axis] : -stride[axis];
+			for ( int a = 0; a < size[axis]; ++a )
+			{
+				const bool edge = a == (side ? size[axis] - 1 : 0);
+				for ( int b = 0; b < size[u]; ++b )
+				{
+					for ( int c = 0; c < size[v]; )
+					{
+						const int begin = c;
+						int index = a * stride[axis] + b * stride[u] + c * stride[v];
+						const int color = model.data[index];
+						auto exposed = [&](int cell) {
+							return edge || model.data[cell + step] == scenery::empty;
+						};
+						++c;
+						if ( color >= scenery::hidden || !exposed(index) ) { continue; }
+						for ( index += stride[v]; c < size[v] && model.data[index] == color
+							&& exposed(index); index += stride[v] ) { ++c; }
+
+						vertex_t corner[4];
+						for ( int i = 0; i < 4; ++i )
+						{
+							real_t position[3];
+							position[axis] = a + side;
+							position[u] = b + (i == 1 || i == 2 ? 1 : 0);
+							position[v] = i >= 2 ? c : begin;
+							corner[i].x = (position[0] - size[0] / 2.0) * scenery::scale;
+							corner[i].y = (position[1] - size[1] / 2.0) * scenery::scale;
+							corner[i].z = (position[2] - size[2] / 2.0) * scenery::scale;
+						}
+						real_t normal[3] = { 0.0, 0.0, 0.0 };
+						normal[axis] = side ? 1.0 : -1.0;
+						polytriangle_t face;
+						face.normal.x = normal[0];
+						face.normal.y = normal[1];
+						face.normal.z = normal[2];
+						face.r = model.palette[color][0];
+						face.g = model.palette[color][1];
+						face.b = model.palette[color][2];
+						for ( int half = 0; half < 2; ++half )
+						{
+							// Winding follows the side that faces outward.
+							const int second = half + 1;
+							const int third = half + 2;
+							face.vertex[0] = corner[0];
+							face.vertex[1] = corner[side ? second : third];
+							face.vertex[2] = corner[side ? third : second];
+							faces.push_back(face);
+						}
+					}
+				}
+			}
+		}
+	}
+	mesh.numfaces = faces.size();
+	mesh.faces = nullptr;
+	if ( !faces.empty() )
+	{
+		mesh.faces = (polytriangle_t*)malloc(sizeof(polytriangle_t) * faces.size());
+		memcpy(mesh.faces, faces.data(), sizeof(polytriangle_t) * faces.size());
+	}
+}
 
 void generatePolyModels(int start, int end, bool forceCacheRebuild)
 {
@@ -4315,6 +4394,11 @@ void generatePolyModels(int start, int end, bool forceCacheRebuild)
 		voxel_t* model = models[c];
 		if ( !model )
 		{
+			continue;
+		}
+		if ( Overhaul::Scenery::isModel(c) )
+		{
+			generateSceneryModel(*model, polymodels[c]);
 			continue;
 		}
 		indexdown[0] = model->sizez * model->sizey;

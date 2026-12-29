@@ -28,6 +28,7 @@
 #include "mod_tools.hpp"
 #include "menu.hpp"
 #include "ui/MainMenu.hpp"
+#include "content/Scenery.hpp"
 
 int startfloor = 0;
 BaronyRNG map_rng;
@@ -9767,6 +9768,13 @@ void assignActions(map_t* map)
 				entity->x += 8;
 				entity->y += 8;
 				entity->sprite = entity->floorDecorationModel;
+				if ( Overhaul::Scenery::isReference(entity->sprite) )
+				{
+					// Scenery spans many tiles, so the visibility of its center says little.
+					entity->flags[BRIGHT] = Overhaul::Scenery::isGlowing(entity->sprite);
+					entity->flags[ENTITY_SKIP_CULLING] = true;
+					entity->sprite = Overhaul::Scenery::resolve(entity->sprite);
+				}
 				entity->sizex = 0;
 				entity->sizey = 0;
 				entity->z = 7.5 - entity->floorDecorationHeightOffset * 0.25;
@@ -9945,10 +9953,16 @@ void assignActions(map_t* map)
 			case 161:
 				entity->x += 8;
 				entity->y += 8;
+				if ( Overhaul::Scenery::isReference(entity->portalCustomSprite) )
+				{
+					entity->flags[BRIGHT] = Overhaul::Scenery::isGlowing(entity->portalCustomSprite);
+					entity->flags[ENTITY_SKIP_CULLING] = true;
+					entity->portalCustomSprite = Overhaul::Scenery::resolve(entity->portalCustomSprite);
+				}
 				entity->sprite = entity->portalCustomSprite;
 				entity->sizex = 4;
 				entity->sizey = 4;
-				entity->yaw = PI / 2;
+				entity->yaw = Overhaul::Scenery::isModel(entity->portalCustomSprite) ? 0.0 : PI / 2; // scenery is authored in place
 				entity->behavior = &actCustomPortal;
 				entity->flags[PASSABLE] = true;
 				if ( entity->portalCustomRequiresPower )

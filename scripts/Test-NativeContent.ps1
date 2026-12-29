@@ -27,12 +27,12 @@ function Assert-Paths([string]$Directory, [string[]]$Files) {
         throw "PhysFS could not open the exact launch inventory. Native files: $opened"
     }
 }
-function New-SyntheticSkins([string]$Directory) {
+function New-SyntheticSkins([string]$Directory, [int]$Last = 67) {
     [void][IO.Directory]::CreateDirectory($Directory)
     # One occupied voxel plus the 256-entry RGB palette.
     $bytes = New-Object byte[] 781
     $bytes[0] = $bytes[4] = $bytes[8] = 1
-    foreach ($slot in 0..67) { [IO.File]::WriteAllBytes("$Directory/$slot.vox",$bytes) }
+    foreach ($slot in 0..$Last) { [IO.File]::WriteAllBytes("$Directory/$slot.vox",$bytes) }
 }
 function Test-ContentFolders([string]$Source, [string]$Layout) {
     # Mirror the directory names in a disposable package, including empty authoring folders.
@@ -53,6 +53,11 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
             if ($relative -ceq 'game/models/monster_skins') {
                 New-SyntheticSkins "$Layout/$relative"
                 foreach ($slot in 0..67) { $expected += "$relative/$slot.vox" }
+                continue
+            }
+            if ($relative -ceq 'game/models/scenery') {
+                New-SyntheticSkins "$Layout/$relative" 1
+                foreach ($slot in 0..1) { $expected += "$relative/$slot.vox" }
                 continue
             }
             $ext = 'json'
@@ -118,6 +123,15 @@ try {
     Assert-Probe $root 1 'monster_skins/67.vox'
     New-SyntheticSkins $skins
     Assert-Probe $root 0 'monster_skins/67.vox' '--files'
+    $scenery = "$root/game/models/scenery"
+    [void][IO.Directory]::CreateDirectory($scenery)
+    New-SyntheticSkins $scenery 2
+    Assert-Probe $root 0 'scenery/2.vox' '--files'
+    Remove-Item "$scenery/1.vox"
+    Assert-Probe $root 1 'scenery/1.vox'
+    [IO.File]::WriteAllBytes("$scenery/1.vox",[byte[]](0))
+    Assert-Probe $root 1 'scenery/1.vox'
+    New-SyntheticSkins $scenery 2
     $items = "$root/definitions/items/scrolls"
     New-Item -ItemType Directory -Path $items -Force | Out-Null
     $scroll = "$items/scroll_magicmapping.json"
