@@ -3,6 +3,7 @@
 #include "Abilities.hpp"
 #include "ClassNames.hpp"
 #include "MonsterSkins.hpp"
+#include "Scenery.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <memory>
@@ -388,6 +389,28 @@ bool readPackage(Package& result, std::string& error)
 				error = "Missing or invalid monster skin " + file;
 				return false;
 			}
+		}
+	}
+	const std::string scenery = "game/models/scenery/";
+	int count = 0;
+	for ( auto file = result.files.lower_bound(scenery); file != result.files.end()
+		&& file->compare(0, scenery.size(), scenery) == 0; ++file ) { ++count; }
+	for ( int i = 0; i < count; ++i )
+	{
+		// Slots are contiguous, so a gap or stray name also ends up here.
+		const auto file = Scenery::path(i);
+		std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> stream(
+			PHYSFS_openRead(("content/" + file).c_str()), PHYSFS_close);
+		PHYSFS_uint32 x, y, z;
+		const PHYSFS_uint32 limit = Scenery::maxSize;
+		if ( count > Scenery::maxModels || !result.files.count(file) || !stream
+			|| !PHYSFS_readULE32(stream.get(), &x) || !PHYSFS_readULE32(stream.get(), &y)
+			|| !PHYSFS_readULE32(stream.get(), &z)
+			|| !x || !y || !z || x > limit || y > limit || z > limit
+			|| PHYSFS_fileLength(stream.get()) != 780 + x * y * z )
+		{
+			error = "Missing or invalid scenery " + file;
+			return false;
 		}
 	}
 	return validateAbilities(result, error);

@@ -9033,7 +9033,8 @@ void doNewGame(bool makeHighscore) {
 					Mods::disableSteamAchievements = true;
 				}
 
-				if ( quickStartPortal && !strcmp(map.name, "Start Map") && currentlevel == 0 )
+				if ( quickStartPortal && !strcmp(map.name, "Start Map") && currentlevel == 0
+					&& !map.tiles[OBSTACLELAYER + 25 * MAPLAYERS + 6 * MAPLAYERS * map.height] ) // replacement maps may have no cave
 				{
 					Entity* portal = newEntity(118, 0, map.entities, map.creatures);
 					setSpriteAttributes(portal, nullptr, nullptr);
@@ -9436,7 +9437,8 @@ void doNewGame(bool makeHighscore) {
 					Mods::disableSteamAchievements = true;
 				}
 
-				if ( quickStartPortal && !strcmp(map.name, "Start Map") && currentlevel == 0 )
+				if ( quickStartPortal && !strcmp(map.name, "Start Map") && currentlevel == 0
+					&& !map.tiles[OBSTACLELAYER + 25 * MAPLAYERS + 6 * MAPLAYERS * map.height] ) // replacement maps may have no cave
 				{
 					Entity* portal = newEntity(118, 0, map.entities, map.creatures);
 					setSpriteAttributes(portal, nullptr, nullptr);

@@ -3,6 +3,7 @@
 #include <physfs.h>
 #include "content/LobbyCompatibility.hpp"
 #include "content/MonsterSkins.hpp"
+#include "content/Scenery.hpp"
 #include <iostream>
 
 int main(int argc, char** argv)
@@ -14,6 +15,15 @@ int main(int argc, char** argv)
 		|| skins::frame(1103) != skins::skeleton || skins::frame(1095) != skins::shadow
 		|| skins::radius(skins::frame(131)) != 5 || skins::radius(skins::frame(210)) != 6
 		|| skins::radius(skins::frame(180)) != 0 ) { return 8; }
+	namespace scenery = Overhaul::Scenery;
+	if ( scenery::resolve(scenery::lit) != 0 ) { return 10; } // nothing loaded
+	scenery::models().first = 100;
+	scenery::models().count = 3;
+	if ( scenery::resolve(scenery::lit + 2) != 102 || scenery::resolve(scenery::glowing) != 100
+		|| scenery::resolve(scenery::lit + 3) != 0 || scenery::resolve(673) != 0
+		|| scenery::isReference(673) || scenery::isGlowing(scenery::lit) || !scenery::isGlowing(scenery::glowing + 1)
+		|| !scenery::isModel(102) || scenery::isModel(103) || scenery::isModel(99) ) { return 10; }
+	scenery::models() = {};
 	unsigned char packet[joinSize] = {};
 	const std::string digest(64, 'B');
 	if ( !write(packet, sizeof(packet), "v5.0.2", digest)

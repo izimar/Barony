@@ -59,6 +59,7 @@ static ConsoleVariable<bool> cvar_sdl_disablejoystickrawinput("/sdl_joystick_raw
 
 #include "content/ContentManager.hpp"
 #include "content/MonsterSkins.hpp"
+#include "content/Scenery.hpp"
 #include <cstdlib>
 
 bool mountBaseDataFolders() {
@@ -742,6 +743,14 @@ int initApp(char const * const title, int fullscreen)
 			nummodels += skins::count;
 
 		}
+		auto& scenery = Overhaul::Scenery::models();
+		scenery = {};
+		while ( Overhaul::package().files.count(Overhaul::Scenery::path(scenery.count)) ) { ++scenery.count; }
+		if ( scenery.count )
+		{
+			scenery.first = nummodels;
+			nummodels += scenery.count;
+		}
 #endif
 		models = (voxel_t**) calloc(nummodels, sizeof(voxel_t*));
 		fp = openDataFile(modelsDirectory.c_str(), "rb");
@@ -805,6 +814,22 @@ int initApp(char const * const title, int fullscreen)
 			}
 			printlog("Loaded %d monster skin models", skins::count);
 		}
+#ifndef EDITOR
+		for ( int i = 0; i < scenery.count; ++i )
+		{
+			auto name = Overhaul::Scenery::path(i).substr(5);
+			auto& model = models[scenery.first + i];
+			model = loadVoxel(&name[0]);
+			if ( !model )
+			{
+				printlog("Failed to load scenery %s", name.c_str());
+				FileIO::close(fp);
+				loading_done = true;
+				return 12;
+			}
+		}
+		if ( scenery.count ) { printlog("Loaded %d scenery models", scenery.count); }
+#endif
 		updateLoadingScreen(30);
 		generatePolyModels(0, nummodels, false);
 		applyPackageModels();

@@ -25,6 +25,7 @@
 #include "mod_tools.hpp"
 #include "ui/MainMenu.hpp"
 #include "colors.hpp"
+#include "content/Scenery.hpp"
 
 /*-------------------------------------------------------------------------------
 
@@ -1451,13 +1452,14 @@ void actCustomPortal(Entity* my)
 						return;
 					}
 				}
+				const bool scenery = Overhaul::Scenery::isModel(my->portalCustomSprite); // a doorway, not a ladder
 				if ( playercount == 1 )
 				{
-					messagePlayer(i, MESSAGE_INTERACTION, Language::get(506));
+					messagePlayer(i, MESSAGE_INTERACTION, Language::get(scenery ? 510 : 506));
 				}
 				else
 				{
-					messagePlayer(i, MESSAGE_INTERACTION, Language::get(507));
+					messagePlayer(i, MESSAGE_INTERACTION, Language::get(scenery ? 511 : 507));
 				}
 				loadnextlevel = true;
 				Compendium_t::Events_t::previousCurrentLevel = currentlevel;
