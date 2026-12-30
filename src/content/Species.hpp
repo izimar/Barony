@@ -33,6 +33,10 @@ void loadSpeciesTables();
 // whose members override the others.
 void applySounds(Entity& monster, Stat* stats, int type, const char* variant = nullptr);
 
+// A species' name (which 0), plural (1) or injury word (2) from the record's "names": the literal
+// text if it gives any, else the language line. False when the record has none.
+bool speciesWord(int type, int which, bool arachnophobia, const char*& text, int& line);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }

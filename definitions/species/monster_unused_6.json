@@ -18,5 +18,6 @@
   "random_gold": 0,
   "sight": 256,
   "blood": "red",
-  "damage_taken": {"sword": 1, "mace": 1, "axe": 1, "polearm": 1, "ranged": 1, "magic": 1, "unarmed": 1}
+  "damage_taken": {"sword": 1, "mace": 1, "axe": 1, "polearm": 1, "ranged": 1, "magic": 1, "unarmed": 1},
+  "names": {"name": 6586, "plural": 6595, "injury": 6604}
 }

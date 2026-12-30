@@ -23,5 +23,6 @@
   "blood": "none",
   "damage_taken": {"sword": 0.7, "mace": 1.5, "axe": 1, "polearm": 1, "ranged": 0.7, "magic": 1.5, "unarmed": 0.7},
   "sounds": {"spot": 797, "spot_count": 1, "idle": 800, "idle_count": 3},
-  "allies": ["earth_elemental"]
+  "allies": ["earth_elemental"],
+  "names": {"name": 6584, "plural": 6593, "injury": 6602}
 }

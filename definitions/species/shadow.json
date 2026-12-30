@@ -42,5 +42,6 @@
   "sounds": {"spot": 318, "spot_count": 2, "idle": 313, "idle_count": 3},
   "enemies": ["human", "sentrybot", "spellbot", "gyrobot", "dummybot"],
   "allies": ["devil", "incubus", "vampire", "shadow", "lichice", "lichfire"],
-  "death": {"gibs": [{"count": 5}], "blood": 681, "sound": [316, 2, 128]}
+  "death": {"gibs": [{"count": 5}], "blood": 681, "sound": [316, 2, 128]},
+  "names": {"name": 2005, "plural": 2055, "injury": 2105}
 }

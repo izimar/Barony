@@ -27,5 +27,6 @@
   "sounds": {"spot": 747, "spot_count": 2, "idle": 742, "idle_count": 3},
   "enemies": ["human", "automaton"],
   "allies": ["myconid"],
-  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 8}], "blood": true, "sound": [745, 2, 128]}
+  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 8}], "blood": true, "sound": [745, 2, 128]},
+  "names": {"name": 6359, "plural": 6363, "injury": 6367}
 }

@@ -42,5 +42,6 @@
   "damage_taken": {"sword": 0.9, "mace": 1, "axe": 1, "polearm": 0.9, "ranged": 1.1, "magic": 1.1, "unarmed": 1},
   "sounds": {"spot": 220, "spot_count": 5, "idle": 217, "idle_count": 3, "gnome2": {"spot": 693, "idle": 683}},
   "enemies": ["human", "rat", "goblin", "slime", "bat", "spider", "ghoul", "skeleton", "scorpion", "imp", "demon", "succubus", "lich", "minotaur", "devil", "kobold", "scarab", "crystalgolem", "vampire", "insectoid", "goatman", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
-  "allies": ["troll", "gnome"]
+  "allies": ["troll", "gnome"],
+  "names": {"name": 103, "plural": 124, "injury": 145}
 }

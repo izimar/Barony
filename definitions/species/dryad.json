@@ -29,5 +29,6 @@
   "sounds": {"spot": 725, "spot_count": 2, "idle": 720, "idle_count": 3},
   "enemies": ["human", "automaton"],
   "allies": ["dryad"],
-  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 8}], "blood": true, "sound": [723, 2, 128], "leaf_pile": true}
+  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 8}], "blood": true, "sound": [723, 2, 128], "leaf_pile": true},
+  "names": {"name": 6358, "plural": 6362, "injury": 6366}
 }

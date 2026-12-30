@@ -24,5 +24,6 @@
   "sight": 64,
   "blood": "none",
   "damage_taken": {"sword": 0.5, "mace": 1, "axe": 0.7, "polearm": 0.5, "ranged": 0.5, "magic": 1.5, "unarmed": 0.5},
-  "sounds": {"spot": -1, "spot_count": 1, "idle": -1, "idle_count": 1}
+  "sounds": {"spot": -1, "spot_count": 1, "idle": -1, "idle_count": 1},
+  "names": {"name": 6580, "plural": 6589, "injury": 6598}
 }

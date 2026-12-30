@@ -30,6 +30,7 @@
 #include "ui/MainMenu.hpp"
 #include "menu.hpp"
 #include "content/GameScripts.hpp"
+#include "content/Species.hpp"
 #include "content/Enemies.hpp"
 
 float limbs[NUMMONSTERS][30][3];
@@ -37,106 +38,33 @@ float limbs[NUMMONSTERS][30][3];
 int monsterGlobalAnimationMultiplier = 10;
 int monsterGlobalAttackTimeMultiplier = 1;
 
+// Names, plurals and injury words are "names" in definitions/species/*.json.
+static std::string monsterWord(Monster creature, int which, const char* fallback)
+{
+	const bool arachnophobia = (!intro && arachnophobia_filter) || (intro && MainMenu::arachnophobia_filter);
+	const char* text = nullptr;
+	int line = -1;
+	if ( !Overhaul::speciesWord(creature, which, arachnophobia, text, line) ) { return fallback; }
+	return text ? text : Language::get(line);
+}
+
 std::string getMonsterLocalizedName(Monster creature, Stat* optionalStats)
 {
-	if ( creature == BUGBEAR )
-	{
-		return Language::get(6256);
-	}
-	else if ( creature == MOTH_SMALL && optionalStats && MonsterData_t::nameMatchesSpecialNPCName(*optionalStats, "fire sprite") )
+	if ( creature == MOTH_SMALL && optionalStats && MonsterData_t::nameMatchesSpecialNPCName(*optionalStats, "fire sprite") )
 	{
 		return optionalStats->name;
 	}
-	else if ( creature >= DRYAD && creature <= GREMLIN )
-	{
-		return Language::get(6358 + (creature - DRYAD));
-	}
-	else if ( creature >= REVENANT_SKULL && creature <= MINIMIMIC )
-	{
-		return Language::get(6568 + (creature - REVENANT_SKULL));
-	}
-	else if ( creature >= MONSTER_ADORCISED_WEAPON && creature <= MONSTER_UNUSED_8 )
-	{
-		return Language::get(6580 + (creature - MONSTER_ADORCISED_WEAPON));
-	}
-	else if ( creature < KOBOLD )
-	{
-	    if (creature == SPIDER && ((!intro && arachnophobia_filter) || (intro && MainMenu::arachnophobia_filter)) ) {
-		    return Language::get(102);
-	    } else {
-		    return Language::get(90 + creature);
-	    }
-	}
-	else
-	{
-		return Language::get(2000 + creature - KOBOLD);
-	}
-	return "nothing";
+	return monsterWord(creature, 0, "nothing");
 }
 
 std::string getMonsterLocalizedPlural(Monster creature)
 {
-	if ( creature == BUGBEAR )
-	{
-		return Language::get(6257);
-	}
-	else if ( creature >= DRYAD && creature <= GREMLIN )
-	{
-		return Language::get(6362 + (creature - DRYAD));
-	}
-	else if ( creature >= REVENANT_SKULL && creature <= MINIMIMIC )
-	{
-		return Language::get(6570 + (creature - REVENANT_SKULL));
-	}
-	else if ( creature >= MONSTER_ADORCISED_WEAPON && creature <= MONSTER_UNUSED_8 )
-	{
-		return Language::get(6589 + (creature - MONSTER_ADORCISED_WEAPON));
-	}
-	if ( creature < KOBOLD )
-	{
-	    if (creature == SPIDER && ((!intro && arachnophobia_filter) || (intro && MainMenu::arachnophobia_filter))) {
-		    return Language::get(123);
-	    } else {
-		    return Language::get(111 + creature);
-	    }
-	}
-	else
-	{
-		return Language::get(2050 + creature - KOBOLD);
-	}
-	return "nothings";
+	return monsterWord(creature, 1, "nothings");
 }
+
 std::string getMonsterLocalizedInjury(Monster creature)
 {
-	if ( creature == BUGBEAR )
-	{
-		return Language::get(6258);
-	}
-	else if ( creature >= DRYAD && creature <= GREMLIN )
-	{
-		return Language::get(6366 + (creature - DRYAD));
-	}
-	else if ( creature >= REVENANT_SKULL && creature <= MINIMIMIC )
-	{
-		return Language::get(6572 + (creature - REVENANT_SKULL));
-	}
-	else if ( creature >= MONSTER_ADORCISED_WEAPON && creature <= MONSTER_UNUSED_8 )
-	{
-		return Language::get(6598 + (creature - MONSTER_ADORCISED_WEAPON));
-	}
-	if ( creature < KOBOLD )
-	{
-	    if (creature == SPIDER && ((!intro && arachnophobia_filter) || (intro && MainMenu::arachnophobia_filter)) ) {
-		    return Language::get(144);
-	    } else {
-		    return Language::get(132 + creature);
-	    }
-	}
-	else
-	{
-		return Language::get(2100 + creature - KOBOLD);
-	}
-	return "hit type";
+	return monsterWord(creature, 2, "hit type");
 }
 
 void ShopkeeperPlayerHostility_t::reset()

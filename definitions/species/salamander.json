@@ -25,5 +25,6 @@
   "sounds": {"spot": 853, "spot_count": 3, "idle": 850, "idle_count": 3},
   "enemies": ["human"],
   "allies": ["salamander"],
-  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 8}], "blood": true, "sound": [856, 4, 128]}
+  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 8}], "blood": true, "sound": [856, 4, 128]},
+  "names": {"name": 6360, "plural": 6364, "injury": 6368}
 }

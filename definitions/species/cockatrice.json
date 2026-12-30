@@ -39,5 +39,6 @@
   "sounds": {"spot": 385, "spot_count": 3, "idle": 382, "idle_count": 2},
   "enemies": ["human", "bat", "kobold", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot"],
   "allies": ["cockatrice"],
-  "death": {"gibs": [{"models": [413, 414, 415, 416, 417, 418, 419, 420], "poof": true}, {"count": 4}], "blood": true, "sound": [388, 2, 128]}
+  "death": {"gibs": [{"models": [413, 414, 415, 416, 417, 418, 419, 420], "poof": true}, {"count": 4}], "blood": true, "sound": [388, 2, 128]},
+  "names": {"name": 2006, "plural": 2056, "injury": 2106}
 }

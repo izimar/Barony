@@ -27,5 +27,6 @@
   "sounds": {"spot": 310, "spot_count": 3, "idle": 306, "idle_count": 2},
   "enemies": ["human", "goblin", "slime", "troll", "bat", "ghoul", "skeleton", "gnome", "demon", "minotaur", "shopkeeper", "kobold", "crystalgolem", "vampire", "cockatrice", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
   "allies": ["rat", "spider", "scorpion", "devil", "scarab", "insectoid"],
-  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 2}], "blood": 212, "sound": [308, 2, 64]}
+  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 2}], "blood": 212, "sound": [308, 2, 64]},
+  "names": {"name": 2001, "plural": 2051, "injury": 2101}
 }

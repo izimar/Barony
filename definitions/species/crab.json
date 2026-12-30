@@ -7,5 +7,6 @@
   "blood": "green",
   "damage_taken": {"sword": 1, "mace": 1.1, "axe": 1, "polearm": 1.2, "ranged": 1.1, "magic": 1, "unarmed": 1.1},
   "enemies": ["human", "rat", "goblin", "troll", "ghoul", "scorpion", "imp", "gnome", "demon", "devil", "shopkeeper", "kobold", "crystalgolem", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot"],
-  "allies": ["spider", "crab", "scarab", "insectoid"]
+  "allies": ["spider", "crab", "scarab", "insectoid"],
+  "names": {"name": 102, "plural": 123, "injury": 144}
 }

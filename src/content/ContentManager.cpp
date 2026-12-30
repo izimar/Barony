@@ -1105,6 +1105,22 @@ bool validDeath(const rapidjson::Value& death)
 	return true;
 }
 
+// "name", "plural" and "injury", each a language line or the text itself.
+bool validNames(const rapidjson::Value& names, bool top)
+{
+	if ( !names.IsObject() ) { return false; }
+	for ( auto member = names.MemberBegin(); member != names.MemberEnd(); ++member )
+	{
+		const std::string key = member->name.GetString();
+		const rapidjson::Value& value = member->value;
+		const bool ok = key == "name" || key == "plural" || key == "injury"
+			? wholeNumber(value, 0, 100000) || (value.IsString() && value.GetStringLength() > 0 && value.GetStringLength() < 64)
+			: key == "arachnophobia" && top && validNames(value, false);
+		if ( !ok ) { return false; }
+	}
+	return true;
+}
+
 bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& error)
 {
 	for ( const auto& member : record.GetObject() )
@@ -1132,6 +1148,7 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		else if ( key == "version" || key == "id" || key == "sprites" ) { ok = true; }
 		else if ( key == "sounds" ) { ok = validSounds(value, true); }
 		else if ( key == "death" ) { ok = validDeath(value); }
+		else if ( key == "names" ) { ok = validNames(value, true); }
 		else if ( key == "enemies" || key == "allies" )
 		{
 			ok = value.IsArray();

@@ -20,5 +20,6 @@
   "damage_taken": {"sword": 1, "mace": 1, "axe": 1, "polearm": 1, "ranged": 1, "magic": 1, "unarmed": 1},
   "sounds": {"spot": -1, "spot_count": 1, "idle": -1, "idle_count": 3},
   "enemies": ["human", "goblin", "slime", "bat", "spider", "ghoul", "skeleton", "gnome", "minotaur", "crystalgolem", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
-  "allies": ["moth"]
+  "allies": ["moth"],
+  "names": {"name": 6583, "plural": 6592, "injury": 6601}
 }

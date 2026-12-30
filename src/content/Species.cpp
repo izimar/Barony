@@ -109,8 +109,36 @@ void applyRelations(bool (&table)[NUMMONSTERS], const rapidjson::Value& record, 
 	}
 }
 
+struct Word
+{
+	int line = -1;
+	std::string text;
+};
+Word words[NUMMONSTERS][2][3]; // [arachnophobia][name, plural, injury]
+
+void applyNames(int type, const rapidjson::Value& record)
+{
+	if ( !record.HasMember("names") ) { return; }
+	const char* const keys[] = { "name", "plural", "injury" };
+	const auto apply = [&](const rapidjson::Value& names, int set)
+	{
+		for ( int which = 0; which < 3; ++which )
+		{
+			if ( !names.HasMember(keys[which]) ) { continue; }
+			const rapidjson::Value& value = names[keys[which]];
+			words[type][set][which].line = value.IsInt() ? value.GetInt() : -1;
+			words[type][set][which].text = value.IsString() ? value.GetString() : "";
+		}
+	};
+	const rapidjson::Value& names = record["names"];
+	apply(names, 0);
+	apply(names, 1);
+	if ( names.HasMember("arachnophobia") ) { apply(names["arachnophobia"], 1); }
+}
+
 void applyTables(int type, const rapidjson::Value& record)
 {
+	applyNames(type, record);
 	applyRelations(swornenemies[type], record, "enemies");
 	applyRelations(monsterally[type], record, "allies");
 	if ( record.HasMember("sight") ) { sightranges[type] = record["sight"].GetDouble(); }
@@ -211,6 +239,13 @@ void loadSpeciesTables()
 		std::fill(std::begin(damagetables[type]), std::end(damagetables[type]), 1.0);
 	}
 	gibtype[NOTHING] = 0; // not a creature, so it has no record
+	for ( auto& type : words )
+	{
+		for ( auto& set : type )
+		{
+			for ( Word& word : set ) { word = Word(); }
+		}
+	}
 	memset(swornenemies, 0, sizeof(swornenemies));
 	memset(monsterally, 0, sizeof(monsterally));
 
@@ -224,6 +259,15 @@ void loadSpeciesTables()
 		const auto content = package().definitions.find("species/" + id);
 		if ( content != package().definitions.end() ) { applyTables(type, *parse(content->second)); }
 	}
+}
+
+bool speciesWord(int type, int which, bool arachnophobia, const char*& text, int& line)
+{
+	if ( type < 0 || type >= NUMMONSTERS || which < 0 || which > 2 ) { return false; }
+	const Word& word = words[type][arachnophobia ? 1 : 0][which];
+	text = word.text.empty() ? nullptr : word.text.c_str();
+	line = word.line;
+	return text || line >= 0;
 }
 
 #ifndef EDITOR

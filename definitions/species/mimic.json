@@ -21,5 +21,6 @@
   "damage_taken": {"sword": 0.5, "mace": 0.5, "axe": 1, "polearm": 0.5, "ranged": 0.5, "magic": 1.3, "unarmed": 0.5},
   "sounds": {"spot": 619, "spot_count": 3, "idle": -1, "idle_count": 1},
   "enemies": ["human", "rat", "goblin", "slime", "ghoul", "skeleton", "scorpion", "gnome", "succubus", "kobold", "scarab", "incubus", "vampire", "insectoid", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
-  "allies": ["mimic", "minimimic"]
+  "allies": ["mimic", "minimimic"],
+  "names": {"name": 106, "plural": 127, "injury": 148}
 }
