@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Rig.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -230,60 +231,12 @@ void actLichLimb(Entity* my)
 
 void lichAnimate(Entity* my, double dist)
 {
-	node_t* node;
-	Entity* entity;
-	int bodypart;
-
-	// remove old light field
+	// The boss's glow and second phase. How the limbs move is in definitions/bodies/lich.json.
+	Stat* myStats = nullptr;
 	my->removeLightField();
-
-	// set invisibility //TODO: isInvisible()?
 	if ( multiplayer != CLIENT )
 	{
-		Stat* myStats = my->getStats();
-		if ( myStats->getEffectActive(EFF_INVISIBLE) )
-		{
-			my->flags[INVISIBLE] = true;
-			my->flags[BLOCKSIGHT] = false;
-			bodypart = 0;
-			for (node = my->children.first; node != NULL; node = node->next)
-			{
-				if ( bodypart < 2 )
-				{
-					bodypart++;
-					continue;
-				}
-				entity = (Entity*)node->element;
-				if ( !entity->flags[INVISIBLE] )
-				{
-					entity->flags[INVISIBLE] = true;
-					serverUpdateEntityBodypart(my, bodypart);
-				}
-				bodypart++;
-			}
-		}
-		else
-		{
-			my->flags[INVISIBLE] = false;
-			my->flags[BLOCKSIGHT] = true;
-			bodypart = 0;
-			for (node = my->children.first; node != NULL; node = node->next)
-			{
-				if ( bodypart < 2 )
-				{
-					bodypart++;
-					continue;
-				}
-				entity = (Entity*)node->element;
-				if ( entity->flags[INVISIBLE] )
-				{
-					entity->flags[INVISIBLE] = false;
-					serverUpdateEntityBodypart(my, bodypart);
-					serverUpdateEntityFlag(my, INVISIBLE);
-				}
-				bodypart++;
-			}
-		}
+		myStats = my->getStats();
 		if ( myStats->HP > myStats->MAXHP / 2 )
 		{
 			my->light = addLight(my->x / 16, my->y / 16, "herx_glow");
@@ -294,138 +247,9 @@ void lichAnimate(Entity* my, double dist)
 			serverUpdateEntitySkill(my, 27);
 		}
 	}
-	else
+	else if ( !my->monsterLichBattleState )
 	{
-		if ( !my->monsterLichBattleState )
-		{
-			my->light = addLight(my->x / 16, my->y / 16, "herx_glow");
-		}
+		my->light = addLight(my->x / 16, my->y / 16, "herx_glow");
 	}
-
-	// move arms
-	Entity* rightarm = NULL;
-	for (bodypart = 0, node = my->children.first; node != NULL; node = node->next, bodypart++)
-	{
-		if ( bodypart < 2 )
-		{
-			continue;
-		}
-		entity = (Entity*)node->element;
-		entity->x = my->x;
-		entity->y = my->y;
-		entity->z = my->z;
-		if ( bodypart != 4 )
-		{
-			entity->yaw = my->yaw;
-		}
-		if ( bodypart == 2 )
-		{
-			rightarm = entity;
-			if ( !MONSTER_ATTACK )
-			{
-				entity->pitch = 0;
-			}
-			else
-			{
-				if ( !MONSTER_ATTACKTIME )
-				{
-					entity->pitch = -3 * PI / 4;
-					MONSTER_WEAPONYAW = PI / 3;
-					MONSTER_ATTACKTIME = 1;
-				}
-				else
-				{
-					entity->pitch += .15;
-					MONSTER_WEAPONYAW -= .15;
-					if ( entity->pitch > -PI / 4 )
-					{
-						entity->pitch = 0;
-						MONSTER_WEAPONYAW = 0;
-						MONSTER_ATTACKTIME = 0;
-						MONSTER_ATTACK = 0;
-					}
-				}
-			}
-		}
-		else if ( bodypart == 3 )
-		{
-			entity->pitch = rightarm->pitch;
-		}
-		switch ( bodypart )
-		{
-			// right arm
-			case 2:
-				entity->x += 2.75 * cos(my->yaw + PI / 2);
-				entity->y += 2.75 * sin(my->yaw + PI / 2);
-				entity->z -= 3.25;
-				entity->yaw += MONSTER_WEAPONYAW;
-				break;
-			// left arm
-			case 3:
-				entity->x -= 2.75 * cos(my->yaw + PI / 2);
-				entity->y -= 2.75 * sin(my->yaw + PI / 2);
-				entity->z -= 3.25;
-				entity->yaw -= MONSTER_WEAPONYAW;
-				break;
-			// head
-			case 4:
-			{
-				entity->z -= 4.25;
-				node_t* tempNode;
-				Entity* playertotrack = nullptr;
-				for ( tempNode = map.creatures->first; tempNode != nullptr; tempNode = tempNode->next ) //Only searching for players, so don't search full map.entities.
-				{
-					Entity* tempEntity = (Entity*)tempNode->element;
-					double lowestdist = 5000;
-					if ( tempEntity->behavior == &actPlayer )
-					{
-						double disttoplayer = entityDist(my, tempEntity);
-						if ( disttoplayer < lowestdist )
-						{
-							playertotrack = tempEntity;
-						}
-					}
-				}
-				if ( playertotrack && !MONSTER_ATTACK )
-				{
-					double tangent = atan2( playertotrack->y - entity->y, playertotrack->x - entity->x );
-					double dir = entity->yaw - tangent;
-					while ( dir >= PI )
-					{
-						dir -= PI * 2;
-					}
-					while ( dir < -PI )
-					{
-						dir += PI * 2;
-					}
-					entity->yaw -= dir / 8;
-
-					double dir2 = my->yaw - tangent;
-					while ( dir2 >= PI )
-					{
-						dir2 -= PI * 2;
-					}
-					while ( dir2 < -PI )
-					{
-						dir2 += PI * 2;
-					}
-					if ( dir2 > PI / 2 )
-					{
-						entity->yaw = my->yaw - PI / 2;
-					}
-					else if ( dir2 < -PI / 2 )
-					{
-						entity->yaw = my->yaw + PI / 2;
-					}
-				}
-				else
-				{
-					entity->yaw = my->yaw;
-				}
-				break;
-			}
-			default:
-				break;
-		}
-	}
+	Overhaul::Rigs::run(my, myStats, dist, LICH);
 }
