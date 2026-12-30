@@ -19,6 +19,7 @@
 #include "../net.hpp"
 #include "../player.hpp"
 #include "magic.hpp"
+#include "../content/GameScripts.hpp"
 #include "../collision.hpp"
 #include "../classdescriptions.hpp"
 #include "../scores.hpp"
@@ -3442,6 +3443,11 @@ bool Entity::spellEffectPreserveItem(Item* item)
 		if ( !itemIsEquipped(item, skill[2]) )
 		{
 			return false;
+		}
+		// Every durability loss passes through here, so content can stop one too.
+		if ( Overhaul::GameScripts::preventDurabilityLoss(skill[2], *item) )
+		{
+			return true;
 		}
 		if ( myStats->getEffectActive(EFF_PRESERVE) )
 		{

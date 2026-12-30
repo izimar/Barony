@@ -3950,10 +3950,10 @@ void Entity::handleEffects(Stat* myStats)
 		}
 	}
 
-	if ( myStats->HP > 0 )
+	if ( myStats->HP > 0 && Overhaul::GameScripts::modifiersSettled() )
 	{
-		int maxHPMod = 0;
-		int maxMPMod = 0;
+		int maxHPMod = myStats->modifiers.total(Overhaul::MOD_MAX_HP);
+		int maxMPMod = myStats->modifiers.total(Overhaul::MOD_MAX_MP);
 		bool updateHPMPForClients = false;
 		if ( myStats->ring && myStats->ring->type == RING_RESOLVE )
 		{
@@ -20301,7 +20301,7 @@ int checkEquipType(const Item *item)
 	{
 		return TYPE_OFFHAND;
 	}
-	switch ( item->type ) {
+	switch ( itemLookType(item->type) ) {
 
 		case LEATHER_BOOTS:
 		case LEATHER_BOOTS_SPEED:
@@ -20468,57 +20468,58 @@ int setGloveSprite(Stat* myStats, Entity* ent, int spriteOffset)
 	{
 		return 0;
 	}
+	const ItemType gloves = itemLookType(myStats->gloves->type);
 
-	if ( myStats->gloves->type == GLOVES || myStats->gloves->type == GLOVES_DEXTERITY ) {
+	if ( gloves == GLOVES || gloves == GLOVES_DEXTERITY ) {
 		ent->sprite = 132 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == BRACERS || myStats->gloves->type == BRACERS_CONSTITUTION ) {
+	else if ( gloves == BRACERS || gloves == BRACERS_CONSTITUTION ) {
 		ent->sprite = 323 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == GAUNTLETS || myStats->gloves->type == GAUNTLETS_STRENGTH ) {
+	else if ( gloves == GAUNTLETS || gloves == GAUNTLETS_STRENGTH ) {
 		ent->sprite = 140 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == CRYSTAL_GLOVES )
+	else if ( gloves == CRYSTAL_GLOVES )
 	{
 		ent->sprite = 491 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == ARTIFACT_GLOVES )
+	else if ( gloves == ARTIFACT_GLOVES )
 	{
 		ent->sprite = 513 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == BRASS_KNUCKLES )
+	else if ( gloves == BRASS_KNUCKLES )
 	{
 		ent->sprite = 531 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == IRON_KNUCKLES )
+	else if ( gloves == IRON_KNUCKLES )
 	{
 		ent->sprite = 539 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == SPIKED_GAUNTLETS )
+	else if ( gloves == SPIKED_GAUNTLETS )
 	{
 		ent->sprite = 547 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == SUEDE_GLOVES )
+	else if ( gloves == SUEDE_GLOVES )
 	{
 		ent->sprite = 804 + (spriteOffset > 0 ? 1 : 0);
 	}
-	else if ( myStats->gloves->type == BONE_BRACERS )
+	else if ( gloves == BONE_BRACERS )
 	{
 		ent->sprite = 2087 + (spriteOffset > 0 ? 1 : 0);
 	}
-	else if ( myStats->gloves->type == BLACKIRON_GAUNTLETS )
+	else if ( gloves == BLACKIRON_GAUNTLETS )
 	{
 		ent->sprite = 2091 + (spriteOffset > 0 ? 1 : 0);
 	}
-	else if ( myStats->gloves->type == SILVER_GAUNTLETS )
+	else if ( gloves == SILVER_GAUNTLETS )
 	{
 		ent->sprite = 2095 + (spriteOffset > 0 ? 1 : 0);
 	}
-	else if ( myStats->gloves->type == QUILTED_GLOVES )
+	else if ( gloves == QUILTED_GLOVES )
 	{
 		ent->sprite = 2099 + (spriteOffset > 0 ? 1 : 0);
 	}
-	else if ( myStats->gloves->type == CHAIN_GLOVES )
+	else if ( gloves == CHAIN_GLOVES )
 	{
 		ent->sprite = 2103 + (spriteOffset > 0 ? 1 : 0);
 	}
@@ -20594,6 +20595,7 @@ bool Entity::setBootSprite(Entity* leg, int spriteOffset, bool forceShort)
 	{
 		return false;
 	}
+	const ItemType shoes = itemLookType(myStats->shoes->type);
 
 	Monster monsterType = myStats->type;
 	if ( behavior == &actPlayer )
@@ -20625,55 +20627,55 @@ bool Entity::setBootSprite(Entity* leg, int spriteOffset, bool forceShort)
 		case HUMAN:
 			if ( !shortSprite )
 			{
-				if ( myStats->shoes->type == LEATHER_BOOTS || myStats->shoes->type == LEATHER_BOOTS_SPEED )
+				if ( shoes == LEATHER_BOOTS || shoes == LEATHER_BOOTS_SPEED )
 				{
 					leg->sprite = 148 + myStats->sex + spriteOffset;
 				}
-				else if ( myStats->shoes->type == IRON_BOOTS || myStats->shoes->type == IRON_BOOTS_WATERWALKING )
+				else if ( shoes == IRON_BOOTS || shoes == IRON_BOOTS_WATERWALKING )
 				{
 					leg->sprite = 152 + myStats->sex + spriteOffset;
 				}
-				else if ( myStats->shoes->type >= STEEL_BOOTS && myStats->shoes->type <= STEEL_BOOTS_FEATHER )
+				else if ( shoes >= STEEL_BOOTS && shoes <= STEEL_BOOTS_FEATHER )
 				{
 					leg->sprite = 156 + myStats->sex + spriteOffset;
 				}
-				else if ( myStats->shoes->type == CRYSTAL_BOOTS )
+				else if ( shoes == CRYSTAL_BOOTS )
 				{
 					leg->sprite = 499 + myStats->sex + spriteOffset;
 				}
-				else if ( myStats->shoes->type == ARTIFACT_BOOTS )
+				else if ( shoes == ARTIFACT_BOOTS )
 				{
 					leg->sprite = 521 + myStats->sex + spriteOffset;
 				}
-				else if ( myStats->shoes->type == SUEDE_BOOTS )
+				else if ( shoes == SUEDE_BOOTS )
 				{
 					leg->sprite = 808 + (spriteOffset > 0 ? 1 : 0);
 				}
-				else if ( myStats->shoes->type == BONE_BOOTS )
+				else if ( shoes == BONE_BOOTS )
 				{
 					leg->sprite = 2067 + (spriteOffset > 0 ? 1 : 0);
 				}
-				else if ( myStats->shoes->type == BLACKIRON_BOOTS )
+				else if ( shoes == BLACKIRON_BOOTS )
 				{
 					leg->sprite = 2065 + (spriteOffset > 0 ? 1 : 0);
 				}
-				else if ( myStats->shoes->type == SILVER_BOOTS )
+				else if ( shoes == SILVER_BOOTS )
 				{
 					leg->sprite = 2069 + (spriteOffset > 0 ? 1 : 0);
 				}
-				else if ( myStats->shoes->type == QUILTED_BOOTS )
+				else if ( shoes == QUILTED_BOOTS )
 				{
 					leg->sprite = 2073 + (spriteOffset > 0 ? 1 : 0);
 				}
-				else if ( myStats->shoes->type == LOAFERS )
+				else if ( shoes == LOAFERS )
 				{
 					leg->sprite = 1439 + (spriteOffset > 0 ? -1 : 0);
 				}
-				else if ( myStats->shoes->type == CHAIN_BOOTS )
+				else if ( shoes == CHAIN_BOOTS )
 				{
 					leg->sprite = 2071 + (spriteOffset > 0 ? 1 : 0);
 				}
-				else if ( myStats->shoes->type == CLEAT_BOOTS )
+				else if ( shoes == CLEAT_BOOTS )
 				{
 					leg->sprite = 2063 + (spriteOffset > 0 ? 1 : 0);
 				}
@@ -20718,55 +20720,55 @@ bool Entity::setBootSprite(Entity* leg, int spriteOffset, bool forceShort)
 
 	if ( !shortSprite )
 	{
-		if ( myStats->shoes->type == LEATHER_BOOTS || myStats->shoes->type == LEATHER_BOOTS_SPEED )
+		if ( shoes == LEATHER_BOOTS || shoes == LEATHER_BOOTS_SPEED )
 		{
 			leg->sprite = 148 + spriteOffset;
 		}
-		else if ( myStats->shoes->type == IRON_BOOTS || myStats->shoes->type == IRON_BOOTS_WATERWALKING )
+		else if ( shoes == IRON_BOOTS || shoes == IRON_BOOTS_WATERWALKING )
 		{
 			leg->sprite = 152 + spriteOffset;
 		}
-		else if ( myStats->shoes->type >= STEEL_BOOTS && myStats->shoes->type <= STEEL_BOOTS_FEATHER )
+		else if ( shoes >= STEEL_BOOTS && shoes <= STEEL_BOOTS_FEATHER )
 		{
 			leg->sprite = 156 + spriteOffset;
 		}
-		else if ( myStats->shoes->type == CRYSTAL_BOOTS )
+		else if ( shoes == CRYSTAL_BOOTS )
 		{
 			leg->sprite = 499 + spriteOffset;
 		}
-		else if ( myStats->shoes->type == ARTIFACT_BOOTS )
+		else if ( shoes == ARTIFACT_BOOTS )
 		{
 			leg->sprite = 521 + spriteOffset;
 		}
-		else if ( myStats->shoes->type == SUEDE_BOOTS )
+		else if ( shoes == SUEDE_BOOTS )
 		{
 			leg->sprite = 808 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == BONE_BOOTS )
+		else if ( shoes == BONE_BOOTS )
 		{
 			leg->sprite = 2067 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == BLACKIRON_BOOTS )
+		else if ( shoes == BLACKIRON_BOOTS )
 		{
 			leg->sprite = 2065 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == SILVER_BOOTS )
+		else if ( shoes == SILVER_BOOTS )
 		{
 			leg->sprite = 2069 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == QUILTED_BOOTS )
+		else if ( shoes == QUILTED_BOOTS )
 		{
 			leg->sprite = 2073 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == LOAFERS )
+		else if ( shoes == LOAFERS )
 		{
 			leg->sprite = 1439 + (spriteOffset > 0 ? -1 : 0);
 		}
-		else if ( myStats->shoes->type == CHAIN_BOOTS )
+		else if ( shoes == CHAIN_BOOTS )
 		{
 			leg->sprite = 2071 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == CLEAT_BOOTS )
+		else if ( shoes == CLEAT_BOOTS )
 		{
 			leg->sprite = 2063 + (spriteOffset > 0 ? 1 : 0);
 		}
@@ -20777,55 +20779,55 @@ bool Entity::setBootSprite(Entity* leg, int spriteOffset, bool forceShort)
 	}
 	else
 	{
-		if ( myStats->shoes->type == LEATHER_BOOTS || myStats->shoes->type == LEATHER_BOOTS_SPEED )
+		if ( shoes == LEATHER_BOOTS || shoes == LEATHER_BOOTS_SPEED )
 		{
 			leg->sprite = 1463 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == IRON_BOOTS || myStats->shoes->type == IRON_BOOTS_WATERWALKING )
+		else if ( shoes == IRON_BOOTS || shoes == IRON_BOOTS_WATERWALKING )
 		{
 			leg->sprite = 1467 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type >= STEEL_BOOTS && myStats->shoes->type <= STEEL_BOOTS_FEATHER )
+		else if ( shoes >= STEEL_BOOTS && shoes <= STEEL_BOOTS_FEATHER )
 		{
 			leg->sprite = 1471 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == CRYSTAL_BOOTS )
+		else if ( shoes == CRYSTAL_BOOTS )
 		{
 			leg->sprite = 1465 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == ARTIFACT_BOOTS )
+		else if ( shoes == ARTIFACT_BOOTS )
 		{
 			leg->sprite = 1461 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == SUEDE_BOOTS )
+		else if ( shoes == SUEDE_BOOTS )
 		{
 			leg->sprite = 1473 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == BONE_BOOTS )
+		else if ( shoes == BONE_BOOTS )
 		{
 			leg->sprite = 2079 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == BLACKIRON_BOOTS )
+		else if ( shoes == BLACKIRON_BOOTS )
 		{
 			leg->sprite = 2077 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == SILVER_BOOTS )
+		else if ( shoes == SILVER_BOOTS )
 		{
 			leg->sprite = 2081 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == QUILTED_BOOTS )
+		else if ( shoes == QUILTED_BOOTS )
 		{
 			leg->sprite = 2085 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == LOAFERS )
+		else if ( shoes == LOAFERS )
 		{
 			leg->sprite = 1469 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == CHAIN_BOOTS )
+		else if ( shoes == CHAIN_BOOTS )
 		{
 			leg->sprite = 2083 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == CLEAT_BOOTS )
+		else if ( shoes == CLEAT_BOOTS )
 		{
 			leg->sprite = 2075 + (spriteOffset > 0 ? 1 : 0);
 		}

@@ -745,11 +745,11 @@ bool readPackage(Package& result, std::string& error)
 		|| !manifest.HasMember("id") || manifest["id"] != "barony-overhaul"
 		|| !manifest.HasMember("version") || !manifest["version"].IsString() || !manifest["version"].GetStringLength()
 		|| !manifest.HasMember("base_game") || manifest["base_game"] != "5.0.2"
-		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 9
-		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 7
+		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 10
+		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 8
 		|| !manifest.HasMember("enabled") || !manifest["enabled"].IsBool() || !manifest["enabled"].GetBool() )
 	{
-		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 9, API 7)";
+		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 10, API 8)";
 		return false;
 	}
 	rapidjson::Document globals;

@@ -12,6 +12,7 @@
 #include "ClassNames.hpp"
 #include "ContentManager.hpp"
 #include <algorithm>
+#include <cstdlib>
 
 static_assert(NUMCLASSES == firstAddedClass + addedClassSlots, "class slots");
 
@@ -213,6 +214,21 @@ public:
 		return 0;
 	}
 
+	bool worn(uint32_t id, int type, int& blessing) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats ) { return false; }
+		const Item* items[wornSlots];
+		wornItems(*found.stats, items);
+		for ( const Item* item : items )
+		{
+			if ( !item || item->type != type ) { continue; }
+			blessing = shouldInvertEquipmentBeatitude(found.stats) ? std::abs(item->beatitude) : item->beatitude;
+			return true;
+		}
+		return false;
+	}
+
 	int random(int count) override { return count > 0 ? local_rng.rand() % count : 0; }
 
 	void log(const char* message) override { printlog("[Content] %s", message); }
@@ -295,6 +311,7 @@ void sync(int player)
 void reset()
 {
 	session.close();
+	elapsed = 0;
 	std::fill(std::begin(seenWorn), std::end(seenWorn), false);
 }
 
@@ -383,6 +400,26 @@ Buff beforeConsume(int player, const Item& item, const char* category)
 	buff.strength = event.strength;
 	return buff;
 }
+
+bool preventDurabilityLoss(int player, const Item& item)
+{
+	if ( player < 0 || player >= MAXPLAYERS || !ready() ) { return false; }
+	Scripting::Event event;
+	event.name = "before_durability_loss";
+	event.item = itemNameStrings[item.type + 2];
+	for ( const auto& set : package().sets )
+	{
+		if ( std::find(set.pieces.begin(), set.pieces.end(), static_cast<int>(item.type)) != set.pieces.end() )
+		{
+			event.set = set.id;
+			break;
+		}
+	}
+	fire(event, player);
+	return event.cancel;
+}
+
+bool modifiersSettled() { return elapsed >= 2 * updateInterval; }
 
 void spellCast(Entity& caster, const char* spell)
 {

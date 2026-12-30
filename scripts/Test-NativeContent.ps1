@@ -87,7 +87,7 @@ $classes = "$root/definitions/classes"
 $globalPath = "$root/game/data/gameplaymodifiers.json"
 New-Item -ItemType Directory -Path $classes,"$root/game/data" -Force | Out-Null
 try {
-    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":9,"requires_engine_api":7}'
+    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":10,"requires_engine_api":8}'
     $globals = '{"version":1}'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Set-Content $globalPath $globals -Encoding ascii
@@ -143,7 +143,7 @@ try {
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping","scroll_magic_mapping_base_radius":0,"scroll_magic_mapping_radius_per_beatitude":4}' -Encoding ascii
     Assert-Probe $root 0 '^51 34 iron_spear 0 4$'
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping"}' -Encoding ascii
-    Set-Content "$root/content.json" ($manifest.Replace('api":7','api":8')) -Encoding ascii
+    Set-Content "$root/content.json" ($manifest.Replace('api":8','api":9')) -Encoding ascii
     Assert-Probe $root 1 'Incompatible'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     # An ability setting must name a defined class; its number stays reserved without one.
@@ -209,6 +209,14 @@ try {
     $worn = "$root/lua/abilities/shared/worn.lua"
     Set-Content $worn 'on("equipment_changed", function(e) assert(e.unit:set_count("pair") == 2) end)' -Encoding ascii
     Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    Set-Content $worn 'on("before_durability_loss", { set = "pair" }, function(e) e.cancel = e.unit:worn("test_ring") == 1 end)' -Encoding ascii
+    $result = & $Probe $root '--gear' test_ring 1 -99 2 0
+    if ("$result" -notmatch 'cancel 1$') { throw "Durability event did not cancel: $result" }
+    foreach ($bad in 'e.cancel = 1', 'e.unit:worn("test_nothing")') {
+        Set-Content $worn "on(`"before_durability_loss`", function(e) $bad end)" -Encoding ascii
+        $result = @(& $Probe $root '--gear' test_ring 1 -99 2 0)
+        if ("$result" -notmatch 'worn\.lua.*disabled.*cancel 0') { throw "Bad durability handler was not isolated: $result" }
+    }
     Remove-Item $worn,"$gear/test_ring.json","$gear/test_charm.json","$sets/pair.json","$loot/finds.json"
     Set-Content $lock $baseLock -Encoding ascii
     # Scripts: events, filters, data, the sandbox, limits and failure isolation.
@@ -329,6 +337,15 @@ on("before_consume", function(e) e.strength = 2 end)
         Assert-Probe $candidate 0 '^\d+ \d+ [a-z0-9_]+ \d+ \d+$'
         Assert-Paths $candidate $package.Files
         Write-Host "PASS: PhysFS opened all $($package.Files.Count) runtime files in the launch inventory."
+        # The package may list its own gear script cases: item, blessing, ally's blessing (-99 wears
+        # none), set pieces, random roll and the expected probe output.
+        $casePath = Join-Path $package.Root 'tests/gear_cases.json'
+        if (Test-Path -LiteralPath $casePath) {
+            foreach ($case in (Get-Content -LiteralPath $casePath -Raw | ConvertFrom-Json).cases) {
+                $result = & $Probe $candidate '--gear' $case.item $case.blessing $case.ally $case.pieces $case.roll
+                if ($LASTEXITCODE -or "$result" -cne $case.expect) { throw "Gear scripts: $($case.item) $($case.blessing) gave $result" }
+            }
+        }
         Test-ContentFolders $package.Root "$root/layout"
     }
     Write-Host 'PASS: native mounts, nested data, all script events, limits, lobby compatibility and invalid packages.'

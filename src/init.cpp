@@ -81,9 +81,11 @@ bool mountBaseDataFolders() {
         const auto added = package.items.find(firstAddedItem + i);
         snprintf(itemNameStrings[firstAddedItem + i + 2], sizeof(itemNameStrings[0]), "%s",
             added == package.items.end() ? "" : added->second.id.c_str());
+        const int base = added == package.items.end() ? -1 : itemTypeByName(added->second.base);
+        addedItemLooks[i] = static_cast<ItemType>(base < 0 ? firstAddedItem + i : base);
     }
     if (!package.root.empty()) {
-        printlog("[Content] Mounted %s (schema 9, API 7, files=%zu, definitions=%zu, Lua scripts=%zu, native abilities=%zu)",
+        printlog("[Content] Mounted %s (schema 10, API 8, files=%zu, definitions=%zu, Lua scripts=%zu, native abilities=%zu)",
             package.root.c_str(), package.files.size(), package.definitions.size(), package.scripts.size(),
             package.nativeAbilities.size());
     }

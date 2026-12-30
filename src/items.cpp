@@ -1259,6 +1259,14 @@ int getItemVariationFromSpellbookOrTome(const Item& item)
 	return -1;
 }
 
+ItemType addedItemLooks[ITEM_ADDED_LAST - ITEM_ADDED_FIRST + 1] = {};
+
+ItemType itemLookType(ItemType type)
+{
+	if ( type < ITEM_ADDED_FIRST || type > ITEM_ADDED_LAST ) { return type; }
+	return addedItemLooks[type - ITEM_ADDED_FIRST];
+}
+
 /*-------------------------------------------------------------------------------
 
 	itemModel
@@ -1273,10 +1281,11 @@ Sint32 itemModel(const Item* const item, bool shortModel, Entity* creature)
 	{
 		return 0;
 	}
+	const ItemType type = itemLookType(item->type);
 
 	if ( creature && creature->behavior == &actMonster )
 	{
-		if ( item->type == IRON_PAULDRONS )
+		if ( type == IRON_PAULDRONS )
 		{
 			if ( creature->sprite == 1569 )
 			{
@@ -1288,52 +1297,52 @@ Sint32 itemModel(const Item* const item, bool shortModel, Entity* creature)
 			}
 			return 0;
 		}
-		else if ( item->type == SHAWL )
+		else if ( type == SHAWL )
 		{
 			if ( creature->sprite == 1569 )
 			{
-				if ( item->appearance % items[item->type].variations < 2 )
+				if ( item->appearance % items[type].variations < 2 )
 				{
-					return 2144 + item->appearance % items[item->type].variations;
+					return 2144 + item->appearance % items[type].variations;
 				}
 			}
 			else if ( creature->sprite == 1570 )
 			{
-				if ( item->appearance % items[item->type].variations < 2 )
+				if ( item->appearance % items[type].variations < 2 )
 				{
-					return 2146 + item->appearance % items[item->type].variations;
+					return 2146 + item->appearance % items[type].variations;
 				}
 			}
 			return 0;
 		}
 		else if ( !shortModel &&
-			(item->type == ROBE_WIZARD
-				|| item->type == ROBE_MONK
-				|| item->type == ROBE_CULTIST
-				|| item->type == ROBE_HEALER) )
+			(type == ROBE_WIZARD
+				|| type == ROBE_MONK
+				|| type == ROBE_CULTIST
+				|| type == ROBE_HEALER) )
 		{
-			if ( item->type == ROBE_WIZARD )
+			if ( type == ROBE_WIZARD )
 			{
 				return 2148;
 			}
-			else if ( item->type == ROBE_MONK )
+			else if ( type == ROBE_MONK )
 			{
 				return 2151;
 			}
-			else if ( item->type == ROBE_CULTIST )
+			else if ( type == ROBE_CULTIST )
 			{
 				return 2149;
 			}
-			else if ( item->type == ROBE_HEALER )
+			else if ( type == ROBE_HEALER )
 			{
 				return 2150;
 			}
 		}
 	}
 
-	int index = shortModel ? items[item->type].indexShort : items[item->type].index;
+	int index = shortModel ? items[type].indexShort : items[type].index;
 
-	if ( item->type == TOOL_PLAYER_LOOT_BAG )
+	if ( type == TOOL_PLAYER_LOOT_BAG )
 	{
 		if ( colorblind_lobby )
 		{
@@ -1363,7 +1372,7 @@ Sint32 itemModel(const Item* const item, bool shortModel, Entity* creature)
 			return index + item->getLootBagPlayer();
 		}
 	}
-	else if ( item->type == MAGICSTAFF_SCEPTER )
+	else if ( type == MAGICSTAFF_SCEPTER )
 	{
 		if ( item->appearance % MAGICSTAFF_SCEPTER_CHARGE_MAX == 0 )
 		{
@@ -1374,19 +1383,19 @@ Sint32 itemModel(const Item* const item, bool shortModel, Entity* creature)
 			return index;
 		}
 	}
-	else if ( item->type == TOOL_DUCK )
+	else if ( type == TOOL_DUCK )
 	{
-		return items[TOOL_DUCK].index + (item->appearance % items[item->type].variations) / MAXPLAYERS;
+		return items[TOOL_DUCK].index + (item->appearance % items[type].variations) / MAXPLAYERS;
 	}
 	else if ( itemCategory(item) == SPELLBOOK || itemCategory(item) == TOME_SPELL )
 	{
 		int variation = getItemVariationFromSpellbookOrTome(*item);
-		if ( variation >= 0 && variation < items[item->type].variations )
+		if ( variation >= 0 && variation < items[type].variations )
 		{
 			return index + variation;
 		}
 	}
-	return index + item->appearance % items[item->type].variations;
+	return index + item->appearance % items[type].variations;
 }
 
 /*-------------------------------------------------------------------------------

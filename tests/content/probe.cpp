@@ -4,7 +4,9 @@
 #include "content/LobbyCompatibility.hpp"
 #include "content/MonsterSkins.hpp"
 #include "content/Scenery.hpp"
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include "ItemNames.inc" // generated from the engine's item table
 
@@ -33,15 +35,22 @@ struct FakeWorld : Overhaul::Scripting::World
 		return true;
 	}
 	int ac(uint32_t id) override { return 17 + bonuses[id].total(Overhaul::MOD_AC); }
-	int setCount(uint32_t, const char*) override { return 2; }
+	int setCount(uint32_t, const char*) override { return pieces; }
 	Overhaul::Modifiers* modifiers(uint32_t id) override { return &bonuses[id]; }
+	// What the acting player and the near ally (unit 100) wear, and the set pieces counted.
+	int wornItem = 0, blessing = 0, allyBlessing = -99, pieces = 2, roll = -1;
+	bool worn(uint32_t id, int item, int& out) override
+	{
+		out = id == present ? blessing : allyBlessing;
+		return item == wornItem && (id == present || (id == 100 && allyBlessing != -99));
+	}
 	int allies(uint32_t, uint32_t* out, int) override { out[0] = 100; out[1] = 101; return 2; }
 	bool banner(uint32_t, double& x, double& y) override { x = 3; y = 4; return planted; }
 	void heal(uint32_t, int amount) override { hp += amount; }
 	void restoreMp(uint32_t, int amount) override { mp += amount; }
 	void addMaxHp(uint32_t, int amount) override { maxHp += amount; }
 	void addMaxMp(uint32_t, int amount) override { maxMp += amount; }
-	int random(int count) override { return count - 1; }
+	int random(int count) override { return roll < 0 ? count - 1 : roll; }
 	void log(const char* message) override { std::cout << "log " << message << '\n'; }
 };
 
@@ -114,7 +123,7 @@ int main(int argc, char** argv)
 		|| matches(packet, joinSize, "v5.0.2", "") ) { return 6; }
 	packet[protocolOffset]++;
 	if ( matches(packet, joinSize, "v5.0.2", digest) ) { return 7; }
-	if ( (argc != 2 && argc != 3) || !PHYSFS_init(argv[0]) ) { return 2; }
+	if ( (argc != 2 && argc != 3 && argc != 8) || !PHYSFS_init(argv[0]) ) { return 2; }
 	std::string error;
 	const std::string root(argv[1]);
 	const bool mounted = Overhaul::mount(root, error, knownItem);
@@ -171,6 +180,47 @@ int main(int argc, char** argv)
 		{
 			std::cout << table.id << ' ' << table.chestPercent << ' ' << table.minFloor << ' ' << table.items.size() << '\n';
 		}
+	}
+	// --gear <item id> <blessing> <ally blessing, -99 for none> <set pieces> <random roll>
+	else if ( argc == 8 && std::string(argv[2]) == "--gear" )
+	{
+		namespace scripting = Overhaul::Scripting;
+		FakeWorld world;
+		for ( const auto& item : pkg.items )
+		{
+			if ( item.second.id == argv[3] ) { world.wornItem = item.first; }
+		}
+		world.blessing = std::atoi(argv[4]);
+		world.allyBlessing = std::atoi(argv[5]);
+		world.pieces = std::atoi(argv[6]);
+		world.roll = std::atoi(argv[7]);
+		scripting::Session session;
+		if ( !session.load(pkg, &world, error) )
+		{
+			std::cout << error << '\n';
+			result = 8;
+		}
+		scripting::Event update;
+		update.name = "update";
+		update.unit = 1;
+		update.ticks = 5;
+		session.fire(update);
+		scripting::Event loss;
+		loss.name = "before_durability_loss";
+		loss.unit = 1;
+		loss.item = argv[3];
+		for ( const auto& set : pkg.sets )
+		{
+			if ( std::find(set.pieces.begin(), set.pieces.end(), world.wornItem) != set.pieces.end() ) { loss.set = set.id; }
+		}
+		session.fire(loss);
+		for ( uint32_t unit : { 1u, 100u, 101u } )
+		{
+			const auto& bonus = world.bonuses[unit];
+			std::cout << bonus.total(Overhaul::MOD_AC) << ',' << bonus.total(Overhaul::MOD_CHR) << ','
+				<< bonus.total(Overhaul::MOD_MAX_HP) << ',' << bonus.total(Overhaul::MOD_MAX_MP) << ' ';
+		}
+		std::cout << "cancel " << loss.cancel << '\n';
 	}
 	else if ( argc == 3 && std::string(argv[2]) == "--native-abilities" )
 	{

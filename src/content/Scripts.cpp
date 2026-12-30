@@ -40,6 +40,7 @@ const EventType eventTypes[] = {
 	{ "equipment_changed", { "class" } },
 	{ "before_consume", { "class", "item", "category" } },
 	{ "spell_cast", { "class", "spell" } },
+	{ "before_durability_loss", { "class", "item", "set" } },
 };
 
 struct Handler
@@ -356,6 +357,24 @@ int setCount(lua_State* L)
 	return luaL_error(L, "unknown set %s", set);
 }
 
+// unit:worn(item id): the blessing of the added item if the unit wears it, otherwise nil.
+int worn(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* name = luaL_checkstring(L, 2);
+	for ( const auto& item : state.source->items )
+	{
+		if ( item.second.id != name ) { continue; }
+		int blessing = 0;
+		if ( state.world->worn(id, item.first, blessing) ) { lua_pushinteger(L, blessing); }
+		else { lua_pushnil(L); }
+		return 1;
+	}
+	return luaL_error(L, "unknown added item %s", name);
+}
+
 // A position in tiles, from a unit or a table with x and y.
 void checkPosition(lua_State* L, State& state, int index, double& x, double& y)
 {
@@ -419,6 +438,7 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "clear_modifier") ) { pushFunction(L, state, clearModifier); }
 	else if ( !std::strcmp(key, "modifier_total") ) { pushFunction(L, state, modifierTotal); }
 	else if ( !std::strcmp(key, "set_count") ) { pushFunction(L, state, setCount); }
+	else if ( !std::strcmp(key, "worn") ) { pushFunction(L, state, worn); }
 	else if ( !std::strcmp(key, "allies") ) { pushFunction(L, state, allies); }
 	else if ( !std::strcmp(key, "distance_to") ) { pushFunction(L, state, distanceTo); }
 	else if ( !std::strcmp(key, "banner") ) { pushFunction(L, state, banner); }
@@ -525,6 +545,7 @@ struct Call
 	const Event& event;
 	int minutes;
 	int strength;
+	bool cancel;
 };
 
 // A field a handler may change: a whole number from 1 to limit.
@@ -552,12 +573,19 @@ int dispatch(lua_State* L)
 {
 	Call& call = *static_cast<Call*>(lua_touserdata(L, 1));
 	const bool consume = call.event.name == "before_consume";
+	const bool durability = call.event.name == "before_durability_loss";
 	lua_rawgeti(L, LUA_REGISTRYINDEX, call.handler.function);
 	lua_createtable(L, 0, 8);
 	setText(L, "class", call.event.classId);
 	setText(L, "item", call.event.item);
 	setText(L, "category", call.event.category);
 	setText(L, "spell", call.event.spell);
+	setText(L, "set", call.event.set);
+	if ( durability )
+	{
+		lua_pushboolean(L, call.cancel);
+		lua_setfield(L, -2, "cancel");
+	}
 	pushUnit(L, call.event.unit);
 	lua_setfield(L, -2, "unit");
 	if ( consume )
@@ -581,6 +609,13 @@ int dispatch(lua_State* L)
 		const int minutes = readBack(L, "minutes", minutesLimit);
 		call.strength = readBack(L, "strength", strengthLimit);
 		call.minutes = minutes;
+	}
+	if ( durability )
+	{
+		lua_getfield(L, -1, "cancel");
+		if ( !lua_isboolean(L, -1) ) { return luaL_error(L, "e.cancel must be true or false"); }
+		call.cancel = lua_toboolean(L, -1) != 0;
+		lua_pop(L, 1);
 	}
 	return 0;
 }
@@ -607,7 +642,8 @@ bool matches(const Handler& handler, const Event& event)
 	{
 		const std::string& value = filter.first == "class" ? event.classId
 			: filter.first == "item" ? event.item
-			: filter.first == "category" ? event.category : event.spell;
+			: filter.first == "category" ? event.category
+			: filter.first == "set" ? event.set : event.spell;
 		if ( value != filter.second ) { return false; }
 	}
 	return true;
@@ -653,12 +689,13 @@ void Session::fire(Event& event)
 	for ( auto& handler : state->handlers )
 	{
 		if ( !matches(handler, event) ) { continue; }
-		Call call{ handler, event, event.minutes, event.strength };
+		Call call{ handler, event, event.minutes, event.strength, event.cancel };
 		std::string error;
 		if ( protectedCall(*state, dispatch, &call, error) )
 		{
 			event.minutes = call.minutes;
 			event.strength = call.strength;
+			event.cancel = call.cancel;
 			continue;
 		}
 		handler.disabled = true;

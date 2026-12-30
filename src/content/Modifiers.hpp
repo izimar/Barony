@@ -10,13 +10,14 @@
 namespace Overhaul
 {
 // MOD_MAGIC_RESIST is percent less magic damage, MOD_MP_REGEN percent faster MP regeneration.
+// MOD_MAX_HP and MOD_MAX_MP raise the maximums while the modifier lasts.
 enum ModifierStat { MOD_AC, MOD_STR, MOD_DEX, MOD_CON, MOD_INT, MOD_PER, MOD_CHR,
-	MOD_MAGIC_RESIST, MOD_MP_REGEN, MOD_COUNT };
+	MOD_MAGIC_RESIST, MOD_MP_REGEN, MOD_MAX_HP, MOD_MAX_MP, MOD_COUNT };
 
 inline int modifierStat(const char* name) // -1 if unknown
 {
 	const char* const names[MOD_COUNT] = { "ac", "str", "dex", "con", "int", "per", "chr",
-		"magic_resist", "mp_regen" };
+		"magic_resist", "mp_regen", "max_hp", "max_mp" };
 	for ( int i = 0; i < MOD_COUNT; ++i )
 	{
 		if ( !std::strcmp(names[i], name) ) { return i; }
@@ -106,7 +107,7 @@ public:
 // "MODS", version, player, then each total as a big-endian 16-bit number.
 namespace ModifierPacket
 {
-constexpr unsigned char version = 2;
+constexpr unsigned char version = 3;
 constexpr int size = 6 + 2 * MOD_COUNT;
 
 inline void write(unsigned char* data, int player, const ModifierValues& values)

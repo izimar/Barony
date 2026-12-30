@@ -26,5 +26,9 @@ struct Buff
 };
 Buff beforeConsume(int player, const Item& item, const char* category);
 void spellCast(Entity& caster, const char* spell);
+// A player's equipped item is about to lose durability: true if a script stops it.
+bool preventDurabilityLoss(int player, const Item& item);
+// False for the first moments of a run or load, before unsaved modifiers have been set again.
+bool modifiersSettled();
 }
 }

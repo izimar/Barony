@@ -47,7 +47,7 @@ function Get-ItemNames {
 
 function Assert-Keys($Object, [string[]]$Allowed, [string]$Where) {
     if ($Object -isnot [pscustomobject]) { throw "$Where must be an object" }
-    foreach ($name in $Object.PSObject.Properties.Name) {
+    foreach ($name in @($Object.PSObject.Properties | ForEach-Object { $_.Name })) {
         if ($Allowed -cnotcontains $name) { throw "Unexpected property $name in $Where" }
     }
 }
@@ -189,7 +189,7 @@ function Update-Ids {
 }
 
 # Items, sets and loot tables, mirroring loadItems in content/ContentManager.cpp.
-$bonusNames = @('ac') + $attributeNames + @('magic_resist','mp_regen')
+$bonusNames = @('ac') + $attributeNames + @('magic_resist','mp_regen','max_hp','max_mp')
 
 function Assert-Bonuses($Value, [string]$Where) {
     Assert-Keys $Value $bonusNames "$Where bonuses"
@@ -349,8 +349,8 @@ $manifest = Read-ContentObject "$root/content.json" @('id','version','base_game'
 if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or
     $manifest.base_game -isnot [string] -or $manifest.base_game -cne '5.0.2' -or
     $manifest.version -isnot [string] -or $manifest.version -cnotmatch '^\d+\.\d+\.\d+(-poc\.\d+)?$' -or
-    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 9 -or
-    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 7 -or
+    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 10 -or
+    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 8 -or
     $manifest.enabled -isnot [bool]) { throw 'Incompatible game content manifest.' }
 $payload = Join-Path $root 'game/data/gameplaymodifiers.json'
 if ($files -cnotcontains 'game/data/gameplaymodifiers.json') { throw 'Missing gameplaymodifiers.json' }

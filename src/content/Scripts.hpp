@@ -28,6 +28,8 @@ public:
 	virtual void addMaxMp(uint32_t id, int amount) = 0;
 	virtual int ac(uint32_t id) = 0;
 	virtual int setCount(uint32_t id, const char* set) = 0; // pieces of a set worn
+	// Whether an item is worn in its own slot, and its blessing as the engine counts it for this unit.
+	virtual bool worn(uint32_t id, int item, int& blessing) = 0;
 	virtual Modifiers* modifiers(uint32_t id) = 0; // null once the unit is gone
 	virtual int allies(uint32_t id, uint32_t* out, int capacity) = 0; // friendly players and followers
 	virtual bool banner(uint32_t id, double& x, double& y) = 0; // the unit's standing Rally banner
@@ -37,12 +39,14 @@ public:
 
 struct Event
 {
-	std::string name;     // run_start, update, equipment_changed, before_consume or spell_cast
+	std::string name;     // one of the events in Scripts.cpp
 	uint32_t unit = 0;
 	std::string classId;  // the unit's class
-	std::string item;     // before_consume: item name
+	std::string item;     // before_consume and before_durability_loss: item name
 	std::string category; // before_consume: "ration"
 	std::string spell;    // spell_cast: "rally"
+	std::string set;      // before_durability_loss: the item's set, if any
+	bool cancel = false;  // before_durability_loss: handlers may change this
 	int minutes = 0;      // before_consume: handlers may change this
 	int strength = 1;     // before_consume: handlers may change this
 	int ticks = 0;        // update: game ticks since the last one
