@@ -10203,7 +10203,9 @@ void GenericGUIMenu::alchemyCombinePotions()
 						potency = potency * std::min(100, copy + skillLVL * Overhaul::package().duplicatePotencyPerSkill) / 100;
 					}
 				}
-				appearance = dilutedAppearance(result, appearance, std::max(1, potency));
+				// A copy looks like its source, at its own strength.
+				const Uint32 look = duplicateSucceed && duplicatedPotion ? duplicatedPotion->appearance : appearance;
+				appearance = dilutedAppearance(result, look, std::max(1, potency));
 			}
 			Item* newPotion = newItem(result, status, blessing, count, appearance, knewBothBaseIngredients, nullptr);
 			if ( tryDuplicatePotion )
@@ -10224,7 +10226,10 @@ void GenericGUIMenu::alchemyCombinePotions()
 				{
 					if ( duplicatedPotion )
 					{
-						newPotion->appearance = duplicatedPotion->appearance;
+						if ( !Overhaul::package().duplicatePotency )
+						{
+							newPotion->appearance = duplicatedPotion->appearance; // a weaker copy keeps its strength
+						}
 						newPotion->beatitude = duplicatedPotion->beatitude;
 						newPotion->identified = duplicatedPotion->identified;
 						newPotion->status = duplicatedPotion->status;
