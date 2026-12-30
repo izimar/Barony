@@ -15,6 +15,11 @@ See LICENSE for details.
 #include "json.hpp"
 #include "files.hpp"
 
+// The engine's number for a spell's internal name, -1 if unknown.
+int spellIdByName(const std::string& name);
+// Whether an added class's definition grants the spell at the start.
+bool classStartsWith(int classnum, int spellID);
+
 class PlayerCharacterClassManager
 {
 	Stat* classStats = nullptr;

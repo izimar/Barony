@@ -1,68 +1,146 @@
 #pragma once
 
 #include "FloorKit.hpp"
+#include "Modifiers.hpp"
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace Overhaul
 {
-struct CaptainSettings
+struct StartingItem
 {
-	int rally_cost = 20;
-	int rally_seconds = 10;
-	int rally_ac = 3;
-	int rally_mp_interval = 2;
-	int presence_divisor = 8;
-	int hp = 30;
-	int mp = 20;
-	int str = 1;
-	int dex = 1;
-	int con = 0;
-	int intelligence = -2;
-	int per = -1;
-	int cha = 1;
-	int leadership = 40;
-	int ranged = 25;
-	int sword = 25;
-	int polearm = 50;
-	int shield = 25;
-	int unarmed = 10;
-	int bread = 1;
-	int fish = 1;
-	std::string weapon = "steel_halberd";
-	std::string offhand = "bronze_shield";
-	std::string helm = "leather_helm";
-	std::string armor = "iron_breastpiece";
-	std::string boots = "leather_boots";
+	std::string item;                   // internal item name
+	std::string status = "serviceable"; // see itemStatusNames
+	int count = 1;
+	int appearance = 0;
+	int hotbar = -1;    // hotbar slot from 0, -1 for none
+	bool equip = false; // worn or wielded at the start
 };
 
-struct CookSettings
+// Index order matches the engine's PRO_ numbers, STATUS values and attributes.
+constexpr const char* skillNames[] = { "lockpicking", "stealth", "trading", "appraisal", "thaumaturgy",
+	"leadership", "mysticism", "sorcery", "ranged", "sword", "mace", "axe", "polearm", "shield",
+	"unarmed", "alchemy" };
+constexpr const char* attributeNames[] = { "str", "dex", "con", "int", "per", "chr" };
+constexpr const char* itemStatusNames[] = { "broken", "decrepit", "worn", "serviceable", "excellent" };
+
+struct StartingSpell
 {
-	int hp = 30;
-	int mp = 20;
-	int str = 0;
-	int dex = 0;
-	int con = 1;
-	int intelligence = 1;
-	int per = 0;
-	int cha = 0;
-	int alchemy = 50;
-	int lore = 20;
-	int unarmed = 10;
-	int pans = 1;
-	int food_scrolls = 3;
-	int fruit_juice = 2;
-	int rations = 2;
-	int torches = 2;
-	int duration = 4;
-	int double_percent = 5;
+	std::string spell; // internal spell name, such as spell_rally
+	int hotbar = -1;
 };
 
-struct Ability
+constexpr const char* ratingNames[] = { "bad", "poor", "average", "decent", "good" };
+
+struct ClassDefinition
 {
-	std::string event, target, script, data;
-	int power = 0;
+	std::string id;
+	std::string name;        // shown in menus
+	std::string lowerName;   // used in sentences, like the stock class names
+	std::string description;
+	std::string icon;        // "/items/images/x.png", a leading slash marks a game path
+	int survival = 3;        // menu stars, 1 to 5
+	int complexity = 3;
+	std::string ratings[6];  // menu stat ratings, from the growth weights unless given
+	int growth[6] = {};      // level-up weights per attribute
+	int hpGrowth = 3;
+	int mpGrowth = 3;
+	int hpRegen = 3;
+	int mpRegen = 3;
+	std::vector<StartingSpell> spells;
+	bool hasSpell(const std::string& spell) const;
+	int hp = 30;
+	int mp = 20;
+	int attributes[6] = {};
+	std::map<std::string, int> skills;
+	std::vector<StartingItem> items; // given in this order
+	int rationCost = 4;              // cooking costs, checked by the client that cooks
+	int torchCost = 4;
+};
+
+// An added item behaves like its base item, apart from what is listed here.
+struct ItemDefinition
+{
+	std::string id;      // also its internal item name
+	std::string base;    // stock item that gives the slot, category, models and icons
+	std::string name;    // identified name
+	std::string tooltip; // description lines
+	std::string icon;    // game image path, empty to use the base item's
+	int value = -1;      // gold, -1 for the base item's
+	int weight = -1;     // -1 for the base item's
+	int attack = -1;     // weapon damage before blessing and condition, -1 for the base item's
+	ModifierValues bonuses; // applied while worn
+	std::string teaches;    // spellbooks: the added spell it teaches
+	std::string casts;      // scrolls: the stock spell reading it casts
+};
+
+// A new spell built from a stock one, or new numbers for a stock spell.
+struct SpellDefinition
+{
+	std::string id;           // its internal spell name without the spell_ prefix
+	std::string internalName; // "spell_<id>"
+	std::string base;         // stock spell that gives the behavior, empty to change a stock spell
+	std::string name;
+	std::string tooltip;
+	std::string icon;         // game image path, empty to use the base spell's
+	int number = 0;           // added spells only
+	int mana = 0;
+	int seconds = 0;          // how long its effect lasts, 0 for the base spell's
+};
+
+struct SetDefinition
+{
+	std::string id;
+	std::vector<int> pieces;               // item numbers
+	std::map<int, ModifierValues> bonuses; // by pieces worn; every step reached applies
+};
+
+// Extra items found in chests, on monsters and in shops. Each use picks one at random.
+struct LootTable
+{
+	std::string id;
+	int chestPercent = 0;
+	int minFloor = 0;
+	std::vector<int> items; // item numbers
+	int monsterPermille = 0; // chance, in thousandths, that a dying monster drops one
+	int bossPermille = 0;    // the same for the monsters named in bosses
+	std::set<std::string> bosses; // monster type names or special NPC names
+	int shopPrice = 0;       // if set, shops stock one and these items cost this much
+};
+
+// The limb slots of a humanoid model set, for base species whose limbs change with equipment.
+constexpr const char* enemyPartNames[] = { "head", "torso", "right_leg", "left_leg", "right_arm",
+	"right_arm_bent", "left_arm", "left_arm_bent", "sword", "polearm", "hidden_blade", "hidden_blade_bent" };
+constexpr int enemyParts = sizeof(enemyPartNames) / sizeof(enemyPartNames[0]);
+
+// A new creature built on a stock species: its body, animation and behavior, with its own
+// numbers, gear and looks.
+struct EnemyDefinition
+{
+	std::string id;
+	std::string base;    // stock species name, such as "goblin"
+	std::string name;    // shown in game, empty to keep the base's
+	std::string special; // if set, replaces this named stock monster and no ordinary one
+	int spawnPercent = 0; // chance that a naturally spawned base monster is this instead
+	int minFloor = 0;
+	std::map<std::string, int> stats;
+	std::map<std::string, std::string> equipment; // slot to item
+	std::vector<std::string> inventory;
+	int radius = 0;                  // minimum collision half-width, 0 for the base's
+	std::map<int, int> models;       // stock model number to index in Package::enemyModels
+	std::vector<int> parts;          // by enemyPartNames, indices into enemyModels; empty if unused
+};
+
+// Read natively because clients show these or the engine draws with them.
+// Lua reads the same files for the behavior.
+struct RallySettings
+{
+	int cost = 20;
+	int seconds = 10;
+	int ac = 3;
+	int mp_interval = 2;
 };
 
 struct Package
@@ -72,17 +150,38 @@ struct Package
 	std::map<std::string, std::string> definitionKeys;
 	std::map<std::string, std::string> patches;
 	std::set<std::string> nativeAbilities;
+	std::map<std::string, std::string> abilityOwners; // setting id to class id
 	const std::string* findData(const std::string& reference) const;
 
 	// A definition is indexed by category/id, independent of organizational subfolders.
 	std::map<std::string, std::string> definitions;
 	std::map<std::string, std::string> scripts;
-	std::map<std::string, Ability> abilities;
 	std::map<std::string, FloorKit::Kit> floorKits; // by level set
 	std::string root;
 	std::string digest = std::string(64, '0');
-	CaptainSettings captain;
-	CookSettings cook;
+	std::map<int, ClassDefinition> classes; // added classes by class number
+	std::map<int, ItemDefinition> items;    // added items by item number
+	std::vector<SetDefinition> sets;
+	std::vector<EnemyDefinition> enemies;  // by id; the position is the number sent to clients
+	std::vector<std::string> enemyModels;  // package paths of the models they use
+	std::set<std::string> enemyModelFiles; // the same, for lookup: these replace no stock model
+	std::vector<LootTable> loot;
+	std::vector<SpellDefinition> spells;
+	// Floor rules, from dungeons/floor_rules: main dungeon floors where no minotaur hunts, and
+	// whether a classic mode run still ends at Baron Herx instead of going on to Baphomet.
+	std::set<int> noMinotaurFloors;
+	bool baronEndsClassicRun = true;
+	// Potion copies, from items/potion_duplication: a copy always succeeds, with this much of
+	// the original's strength. Zero keeps the stock chance to fail.
+	int duplicatePotency = 0;
+	int duplicatePotencyPerSkill = 0;
+	// Tinkering, from progression/tinkering: how much likelier each action is to teach, and the
+	// least chance it has below basic skill.
+	int tinkeringRate = 100;
+	int tinkeringNovice = 0;
+	RallySettings rally;
+	int presenceDivisor = 8;
+	int doublePercent = 5;
 	int mappingBase = 16;
 	int mappingBonus = 8;
 	int monsterSpawnPercent = 100; // randomly placed monsters, from dungeons/floor_rules
@@ -90,6 +189,14 @@ struct Package
 
 // Published only after the entire package validates. No disk reads during class selection.
 const Package& package();
-bool mount(const std::string& root, std::string& error);
+// Without knownItem, item names in class definitions are not checked.
+using ItemCheck = bool (*)(const std::string&);
+bool mount(const std::string& root, std::string& error, ItemCheck knownItem = nullptr);
+// Null for compiled classes and for numbers without a class.
+const ClassDefinition* classDefinition(int classId);
+const SpellDefinition* spellDefinition(const std::string& internalName); // null if not defined
+bool classExists(int classId); // compiled or added; empty slots are hidden everywhere
+std::string classInternalName(int classId); // "class_<id>", empty without a class
+int classNumber(const std::string& internalName); // -1 if unknown
 bool isPackagePath(const std::string& path);
 }

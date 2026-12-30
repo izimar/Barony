@@ -13202,6 +13202,45 @@ failed:
 	bool RaceDescriptions::init = false;
 	std::unordered_map<std::string, RaceDescriptions::DescData_t> RaceDescriptions::data;
 
+	std::vector<int> listedClasses()
+	{
+		std::vector<int> result;
+		for ( int c = 0; c < NUMCLASSES; ++c )
+		{
+			if ( Overhaul::classExists(c) ) { result.push_back(c); }
+		}
+		return result;
+	}
+
+	const char* classKey(int classnum)
+	{
+		if ( const auto* added = Overhaul::classDefinition(classnum) ) { return added->id.c_str(); }
+		constexpr int compiled = sizeof(classes_in_order) / sizeof(classes_in_order[0]);
+		return classnum >= 0 && classnum < compiled ? classes_in_order[classnum] : "";
+	}
+
+	int classFromKey(const char* key)
+	{
+		for ( const int c : listedClasses() )
+		{
+			if ( !strcmp(key, classKey(c)) ) { return c; }
+		}
+		return -1;
+	}
+
+	bool classIcons(int classnum, Class& out)
+	{
+		if ( const auto* added = Overhaul::classDefinition(classnum) )
+		{
+			out = { DLC::Base, added->icon.c_str(), added->icon.c_str(), added->icon.c_str() };
+			return true;
+		}
+		const auto find = classes.find(classKey(classnum));
+		if ( find == classes.end() ) { return false; }
+		out = find->second;
+		return true;
+	}
+
 	void ClassDescriptions::readFromFile()
 	{
 		const std::string filename = "data/class_descriptions.json";
@@ -13244,6 +13283,24 @@ failed:
 		static constexpr Uint32 poor = makeColorRGB(255, 64, 0);
 		static constexpr Uint32 bad = makeColorRGB(255, 64, 0);
 
+		// Stars for survival (column 0, more is better) and complexity (column 1, more is worse).
+		auto starRating = [](int value, int column) {
+			const Uint32 survival[] = { bad, poor, average, decent, good };
+			const Uint32 complexity[] = { good, decent, average, poor, bad };
+			if ( value < 1 || value > 5 ) { return std::make_tuple(value, std::string(), Uint32(0)); }
+			return std::make_tuple(value, std::string(value, '*'), (column == 0 ? survival : complexity)[value - 1]);
+		};
+		auto addStatRating = [](DescData_t& entry, const std::string& value) {
+			const Uint32 colors[] = { bad, poor, average, decent, good };
+			Uint32 color = 0;
+			for ( int i = 0; i < 5; ++i )
+			{
+				if ( value == Overhaul::ratingNames[i] ) { color = colors[i]; }
+			}
+			entry.statRatingsStrings.push_back(value);
+			entry.statRatings.push_back(color);
+		};
+
 		auto& classes = d["descriptions"];
 		Stat tmpStats(0);
 		for ( auto it = classes.MemberBegin(); it != classes.MemberEnd(); ++it )
@@ -13281,90 +13338,28 @@ failed:
 			int c = 0;
 			for ( auto it2 = it->value["survival_complexity"].Begin(); it2 != it->value["survival_complexity"].End(); ++it2 )
 			{
-				int value = it2->GetInt();
-				classEntry.survivalComplexity.push_back(std::make_tuple(value, "", 0));
-				auto& survivalComplexity = classEntry.survivalComplexity.back();
-				switch ( value )
-				{
-					case 1: 
-						std::get<1>(survivalComplexity) = "*"; 
-						std::get<2>(survivalComplexity) = (c == 0 ? bad : good);
-						break;
-					case 2: 
-						std::get<1>(survivalComplexity) = "**"; 
-						std::get<2>(survivalComplexity) = (c == 0 ? poor : decent);
-						break;
-					case 3: 
-						std::get<1>(survivalComplexity) = "***"; 
-						std::get<2>(survivalComplexity) = (c == 0 ? average : average);
-						break;
-					case 4: 
-						std::get<1>(survivalComplexity) = "****"; 
-						std::get<2>(survivalComplexity) = (c == 0 ? decent : poor);
-						break;
-					case 5: 
-						std::get<1>(survivalComplexity) = "*****"; 
-						std::get<2>(survivalComplexity) = (c == 0 ? good : bad); 
-						break;
-					default:
-						break;
-				}
+				classEntry.survivalComplexity.push_back(starRating(it2->GetInt(), c));
 				++c;
 			}
 			for ( auto it2 = it->value["stats"].Begin(); it2 != it->value["stats"].End(); ++it2 )
 			{
-				std::string value = it2->GetString();
-				classEntry.statRatingsStrings.push_back(value);
-				if ( value == "bad" )
-				{
-					classEntry.statRatings.push_back(bad);
-				}
-				else if ( value == "poor" )
-				{
-					classEntry.statRatings.push_back(poor);
-				}
-				else if ( value == "average" )
-				{
-					classEntry.statRatings.push_back(average);
-				}
-				else if ( value == "decent" )
-				{
-					classEntry.statRatings.push_back(decent);
-				}
-				else if ( value == "good" )
-				{
-					classEntry.statRatings.push_back(good);
-				}
-				else
-				{
-					classEntry.statRatings.push_back(0);
-				}
+				addStatRating(classEntry, it2->GetString());
 			}
 		}
-		auto& cook = data[CLASS_COOK];
-		// Class selection runs before the session loads its modifiers.
-		GameplayCustomManager preview;
-		preview.readFromFile();
-		const auto& settings = preview.cook;
-		gameplayCustomManager.cook = settings;
-		gameplayCustomManager.captain = preview.captain;
-		auto& captain = data[CLASS_CAPTAIN];
-		captain = data.at(CLASS_WARRIOR);
-		captain.internal_name = "captain";
-		captain.hp = preview.captain.hp;
-		captain.mp = preview.captain.mp;
-		captain.linePaddings.clear();
-		captain.text = "Captain\nLead your allies.\nNearby allies gain 1 AC per\n"
-			+ std::to_string(preview.captain.presence_divisor) + " of your own AC.\n\nRally plants a banner.\nInside its ring, you and\nyour allies gain armor\nand recover mana.";
-		cook.internal_name = "cook";
-		cook.hp = settings.hp;
-		cook.mp = settings.mp;
-		cook.text = "Cook\nTurn scraps into meals with\nfewer rations and torches.\nYour meal buffs last longer\nand can grant double stats.\n\nUse your scrolls for food\nand find fuel for your pan.";
-		cook.survivalComplexity = { {3, "***", average}, {3, "***", average} };
-		for ( int weight : classStatGrowth[CLASS_COOK] )
+		for ( const auto& added : Overhaul::package().classes )
 		{
-			cook.statRatingsStrings.push_back(weight > 4 ? "good" : "poor");
-			cook.statRatings.push_back(weight > 4 ? good : poor);
+			const auto& definition = added.second;
+			auto& classEntry = data[added.first];
+			classEntry = DescData_t();
+			classEntry.internal_name = definition.id;
+			classEntry.text = definition.name + "\n" + definition.description;
+			classEntry.hp = definition.hp;
+			classEntry.mp = definition.mp;
+			classEntry.survivalComplexity = { starRating(definition.survival, 0), starRating(definition.complexity, 1) };
+			for ( const auto& rating : definition.ratings )
+			{
+				addStatRating(classEntry, rating);
+			}
 		}
 		init = true;
 		printlog("[JSON]: Successfully read json file %s", inputPath.c_str());
@@ -13555,7 +13550,6 @@ failed:
 		printlog("[JSON]: Successfully read json file %s", inputPath.c_str());
 	}
 
-	constexpr int num_classes = sizeof(classes_in_order) / sizeof(classes_in_order[0]);
 
     constexpr Uint32 color_dlc0 = makeColorRGB(169, 185, 212);
     constexpr Uint32 color_dlc1 = makeColorRGB(241, 129, 78);
@@ -13568,10 +13562,10 @@ failed:
 
 	std::vector<const char*> reducedClassList(int index) {
 		std::vector<const char*> result;
-		result.reserve(num_classes);
+		result.reserve(NUMCLASSES);
 		for (int c = CLASS_BARBARIAN; c < NUMCLASSES; ++c) {
 			if (isCharacterValidFromDLC(*stats[index], c) == VALID_OK_CHARACTER) {
-				result.emplace_back(classes_in_order[c]);
+				result.emplace_back(classKey(c));
 			}
 		}
 		return result;
@@ -16663,7 +16657,6 @@ failed:
 
 	int playerClassLangEntryCapitalized(int classnum)
 	{
-		if ( classnum == CLASS_COOK ) { return 6773; }
 		if ( classnum >= CLASS_BARBARIAN && classnum <= CLASS_HUNTER )
 		{
 			return 5348 + classnum;
@@ -16673,6 +16666,18 @@ failed:
 			return 6789 + (classnum - CLASS_BARD);
 		}
 		return 5348;
+	}
+
+	static std::string classTitle(int classnum)
+	{
+		if ( const auto* added = Overhaul::classDefinition(classnum) ) { return added->name; }
+		return Language::get(playerClassLangEntryCapitalized(classnum));
+	}
+
+	// The description card to show, falling back to the first class.
+	static int descriptionIndex(int classnum)
+	{
+		return ClassDescriptions::data.count(classnum) ? classnum : 0;
 	}
 
 	static void characterCardClassMenu(int index, bool details, int selection) {
@@ -16718,9 +16723,9 @@ failed:
 
         if (details) {
   		    static auto class_desc_fn = [](Field& field, int index){
-			    const int i = std::min(std::max(0, client_classes[index]), (Sint32)(ClassDescriptions::data.size() - 1));
+			    const int i = descriptionIndex(client_classes[index]);
 				field.setText(ClassDescriptions::data[i].text.c_str());
-			    if (i < CLASS_CONJURER || i == CLASS_COOK || i == CLASS_CAPTAIN) {
+			    if (i < CLASS_CONJURER || Overhaul::classDefinition(i)) {
 			        field.addColorToLine(0, color_dlc0);
 			    } else if (i < CLASS_MACHINIST) {
 			        field.addColorToLine(0, color_dlc1);
@@ -16760,7 +16765,7 @@ failed:
 
 		    for (int c = 0; c < num_class_stats; ++c) {
 		        static auto class_stat_fn = [](Field& field, int index){
-			        const int i = std::min(std::max(0, client_classes[index]), (Sint32)(ClassDescriptions::data.size() - 1));
+			        const int i = descriptionIndex(client_classes[index]);
 			        const int s = (int)strtol(field.getName(), nullptr, 10);
 			        field.setColor(ClassDescriptions::data[i].statRatings[s]);
 
@@ -16864,7 +16869,7 @@ failed:
 
 				static constexpr int hpmp_buf_size = 32;
 				static auto hpmp_fn = [](Field& field, int index) {
-					const int i = std::min(std::max(0, client_classes[index]), (Sint32)(ClassDescriptions::data.size() - 1));
+					const int i = descriptionIndex(client_classes[index]);
 					char buf[hpmp_buf_size];
 					snprintf(buf, sizeof(buf), "%d\n%d",
 						ClassDescriptions::data[i].hp,
@@ -16903,7 +16908,7 @@ failed:
 		    // difficulty stars
 		    static constexpr int star_buf_size = 32;
 	        static auto stars_fn = [](Field& field, int index){
-		        const int i = std::min(std::max(0, client_classes[index]), (Sint32)(ClassDescriptions::data.size() - 1));
+		        const int i = descriptionIndex(client_classes[index]);
 		        for (int c = 0; c < 2; ++c) {
 					field.addColorToLine(c, std::get<2>(ClassDescriptions::data[i].survivalComplexity[c]));
 		        }
@@ -16924,9 +16929,9 @@ failed:
 	        (*difficulty_stars->getTickCallback())(*difficulty_stars);
         } else {
 		    static auto class_name_fn = [](Field& field, int index){
-			    const int i = std::min(std::max(0, client_classes[index]), num_classes - 1);
-			    field.setText(i == CLASS_CAPTAIN ? "Captain" : Language::get(playerClassLangEntryCapitalized(i)));
-			    if (i < CLASS_CONJURER || i == CLASS_COOK || i == CLASS_CAPTAIN) {
+			    const int i = client_classes[index];
+			    field.setText(classTitle(i).c_str());
+			    if (i < CLASS_CONJURER || Overhaul::classDefinition(i)) {
 			        field.setColor(color_dlc0);
 			    } else if (i < CLASS_MACHINIST) {
 			        field.setColor(color_dlc1);
@@ -16948,7 +16953,9 @@ failed:
 		    (*class_name->getTickCallback())(*class_name);
 		}
 
-		const int height = std::max(254, 6 + 54 * (int)(num_classes / 4 + ((num_classes % 4) ? 1 : 0)));
+		const auto listed = listedClasses();
+		const int num_listed = static_cast<int>(listed.size());
+		const int height = std::max(254, 6 + 54 * (int)(num_listed / 4 + ((num_listed % 4) ? 1 : 0)));
 
 		auto subframe = card->addFrame("subframe");
 		subframe->setScrollBarsEnabled(false);
@@ -17071,17 +17078,12 @@ failed:
 
             auto reduced_class_list = reducedClassList(index);
             auto random_class = reduced_class_list[RNG.uniform(0, (int)reduced_class_list.size() - 1)];
-            for (int c = 0; c < num_classes; ++c) {
-               if (strcmp(random_class, classes_in_order[c]) == 0) {
-                   client_classes[index] = c;
-                   break;
-               }
-            }
+            client_classes[index] = std::max(0, classFromKey(random_class));
             if (inputs.hasController(index)) {
                 auto frame = static_cast<Frame*>(button.getParent());
                 auto subframe = frame->findFrame("subframe"); assert(subframe);
                 for (auto button : subframe->getButtons()) {
-                    if (strcmp(button->getName(), classes_in_order[client_classes[index]]) == 0) {
+                    if (strcmp(button->getName(), classKey(client_classes[index])) == 0) {
                         button->select();
                         break;
                     }
@@ -17094,16 +17096,16 @@ failed:
             saveLastCharacter(index, multiplayer);
         });
 
-		const int current_class = std::min(std::max(0, client_classes[index]), num_classes - 1);
-		auto current_class_name = classes_in_order[current_class];
+		auto current_class_name = classKey(Overhaul::classExists(client_classes[index]) ? client_classes[index] : 0);
 
         bool selected_button = false;
 		static const std::string prefix = "*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/";
-		for (int c = num_classes - 1; c >= 0; --c) {
-			auto name = classes_in_order[c];
-			auto find = classes.find(name);
-			assert(find != classes.end());
-			auto& full_class = find->second;
+		for (int n = num_listed - 1; n >= 0; --n) {
+			const int c = listed[n]; // class number; n is the grid position
+			auto name = classKey(c);
+			Class full_class;
+			const bool found = classIcons(c, full_class);
+			assert(found);
 			auto button = subframe->addButton(name);
 			switch (full_class.dlc) {
 			case DLC::Base:
@@ -17138,7 +17140,7 @@ failed:
 			}
 			button->setColor(makeColor(255, 255, 255, 255));
 			button->setHighlightColor(makeColor(255, 255, 255, 255));
-			button->setSize(SDL_Rect{8 + (c % 4) * 54, 6 + (c / 4) * 54, 54, 54});
+			button->setSize(SDL_Rect{8 + (n % 4) * 54, 6 + (n / 4) * 54, 54, 54});
 			if ((!selection && !strcmp(name, current_class_name)) ||
 			    (selection && c == selection)) {
 			    button->select();
@@ -17146,11 +17148,11 @@ failed:
 			    selected_button = true;
 			}
 			button->setWidgetSearchParent(((std::string("card") + std::to_string(index)).c_str()));
-			button->setWidgetLeft(c == 0 ? classes_in_order[num_classes - 1] : classes_in_order[c - 1]);
-            button->setWidgetRight(c == num_classes - 1 ? classes_in_order[0] : classes_in_order[c + 1]);
-			const int bottom = c % 4 + 4 * ((num_classes - 1 - c % 4) / 4);
-			button->setWidgetUp(classes_in_order[c < 4 ? bottom : c - 4]);
-			button->setWidgetDown(classes_in_order[c == bottom ? c % 4 : c + 4]);
+			button->setWidgetLeft(classKey(listed[(n + num_listed - 1) % num_listed]));
+			button->setWidgetRight(classKey(listed[(n + 1) % num_listed]));
+			const int bottom = n % 4 + 4 * ((num_listed - 1 - n % 4) / 4);
+			button->setWidgetUp(classKey(listed[n < 4 ? bottom : n - 4]));
+			button->setWidgetDown(classKey(listed[n == bottom ? n % 4 : n + 4]));
 			button->addWidgetAction("MenuStart", "confirm");
 			button->addWidgetAction("MenuPageRightAlt", "chat");
 			button->addWidgetAction("MenuPageLeftAlt", "privacy");
@@ -17188,16 +17190,11 @@ failed:
 
 			static auto button_fn = [](Button& button, int index){
 				// figure out which class button we clicked based on name
-				int c = 0;
-				for (; c < num_classes; ++c) {
-					if (strcmp(button.getName(), classes_in_order[c]) == 0) {
-						break;
-					}
-				}
+				const int c = classFromKey(button.getName());
 
                 // set class
                 bool success = false;
-                if (c < num_classes) {
+                if (c >= 0) {
 					if ( gameModeManager.currentSession.challengeRun.isActive() 
 						&& gameModeManager.currentSession.challengeRun.classnum >= 0
 						&& gameModeManager.currentSession.challengeRun.classnum < NUMCLASSES
@@ -17262,15 +17259,10 @@ failed:
 			    auto button = static_cast<Button*>(&widget);
 				const int index = widget.getOwner();
 
-				int class_index = 0;
-				for (int c = 0; c < num_classes; ++c) {
-					if (strcmp(button->getName(), classes_in_order[c]) == 0) {
-						if (button->isSelected()) {
-							class_selection[widget.getOwner()] = c;
-						}
-						class_index = c;
-						break;
-					}
+				const int found_class = classFromKey(button->getName());
+				const int class_index = std::max(0, found_class);
+				if (found_class >= 0 && button->isSelected()) {
+					class_selection[widget.getOwner()] = found_class;
 				}
 
 				// you can request a particular class from your party with a hotkey online
@@ -17302,9 +17294,8 @@ failed:
 
 				// update highlight state for class icon
 				const auto name = button->getName();
-				const auto find = classes.find(name);
-				if (find != classes.end()) {
-					const auto& full_class = find->second;
+				Class full_class;
+				if (classIcons(class_index, full_class)) {
                     
                     // preview the class
                     if (button->isSelected() || button->isHighlighted() || client_classes[index] == class_index) {
@@ -17938,12 +17929,7 @@ failed:
 				const auto reduced_class_list = reducedClassList(index);
 				const auto class_choice = RNG.uniform(0, (int)reduced_class_list.size() - 1);
 				const auto random_class = reduced_class_list[class_choice];
-				for (int c = 0; c < num_classes; ++c) {
-					if (strcmp(random_class, classes_in_order[c]) == 0) {
-						client_classes[index] = c;
-						break;
-					}
-				}
+				client_classes[index] = std::max(0, classFromKey(random_class));
 			}
 			else
 			{
@@ -17976,8 +17962,7 @@ failed:
 		auto class_text = card->addField("class_text", 64);
 		class_text->setSize(SDL_Rect{96, 236, 138, 32});
 		static auto class_text_fn = [](Field& field, int index){
-			int i = std::min(std::max(0, client_classes[index]), num_classes - 1);
-            field.setText(i == CLASS_CAPTAIN ? "Captain" : Language::get(playerClassLangEntryCapitalized(i)));
+            field.setText(classTitle(client_classes[index]).c_str());
 		};
 		class_text->setFont(smallfont_outline);
 		class_text->setJustify(Field::justify_t::CENTER);
@@ -17985,10 +17970,8 @@ failed:
 		(*class_text->getTickCallback())(*class_text);
 
 		static auto class_button_tick_fn = [](Button& button, int index) {
-			int i = std::min(std::max(0, client_classes[index]), num_classes - 1);
-			auto find = classes.find(classes_in_order[i]);
-			if (find != classes.end()) {
-				auto& class_info = find->second;
+			Class class_info;
+			if (classIcons(client_classes[index], class_info)) {
 				switch (class_info.dlc) {
 				case DLC::Base:
 					button.setBackground("*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_IconBGBase_00.png");
@@ -18011,7 +17994,7 @@ failed:
 					button.setBackgroundActivated("*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_IconBGDesertersPress_00.png");
 					break;
 				}
-				button.setIcon(find->second.icon("*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/", find->second.image_highlighted).c_str());
+				button.setIcon(class_info.icon("*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/", class_info.image_highlighted).c_str());
 			}
 		};
 
@@ -24142,13 +24125,11 @@ failed:
         lvl->setText(buf);
         
         // class image
-        const int num_classes = sizeof(classes_in_order) / sizeof(classes_in_order[0]);
-        const int class_index = (info.players[player].char_class) % num_classes;
-        const auto class_name = classes_in_order[class_index];
-        const auto class_find = classes.find(class_name);
-        if (class_find != classes.end()) {
+        const int saved_class = info.players[player].char_class;
+        Class class_info;
+        if (classIcons(Overhaul::classExists(saved_class) ? saved_class : 0, class_info)) {
             std::string class_img_path = "#*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/";
-            class_img_path = class_find->second.icon(class_img_path, class_find->second.image_highlighted);
+            class_img_path = class_info.icon(class_img_path, class_info.image_highlighted);
             auto class_img = subframe->addImage(
                 SDL_Rect{2, 0, 54, 54},
                 0xffffffff,
@@ -33072,12 +33053,12 @@ failed:
 						txt->setText(Language::get(6161));
 						txt->setColor(makeColor(255, 255, 255, 255));
 					}
-					else if ( e.scenarioInfo.classnum >= 0 && e.scenarioInfo.classnum < NUMCLASSES )
+					else if ( Overhaul::classExists(e.scenarioInfo.classnum) )
 					{
 						std::string s = playerClassLangEntry(e.scenarioInfo.classnum, 0);
 						camelCaseString(s);
 						txt->setText(s.c_str());
-						if ( e.scenarioInfo.classnum <= CLASS_MONK )
+						if ( e.scenarioInfo.classnum <= CLASS_MONK || Overhaul::classDefinition(e.scenarioInfo.classnum) )
 						{
 							txt->setColor(hudColors.characterBaseClassText);
 						}
@@ -36760,7 +36741,8 @@ failed:
 
 				std::vector<std::pair<int, int>> rankedScores;
 				std::map<int, int> classRank;
-				for ( int j = 0; j < NUMCLASSES; ++j )
+				const auto listed = listedClasses();
+				for ( const int j : listed )
 				{
 					auto r = Compendium_t::Events_t::getCustomEventValue("CUSTOM_CLASS_PLAYTIME", "codex", "", j);
 					if ( r.size() > 0 )
@@ -36796,7 +36778,7 @@ failed:
 					{
 						for ( auto& pair : rankedScores )
 						{
-							for ( int i = 0; i < NUMCLASSES; ++i )
+							for ( const int i : listed )
 							{
 								if ( pair.second == i )
 								{
@@ -36809,7 +36791,7 @@ failed:
 					}
 					else
 					{
-						for ( int i = 0; i < NUMCLASSES; ++i )
+						for ( const int i : listed )
 						{
 							std::string classname = playerClassLangEntry(i, 0);
 							camelCaseString(classname);
@@ -36836,7 +36818,7 @@ failed:
 					auto& data = entries[i];
 					auto entry = page_right->addFrame(data.c_str());
 
-					int classnum = *cvar_compendium_class_sort_playtime ? rankedScores[i].second : i;
+					int classnum = *cvar_compendium_class_sort_playtime ? rankedScores[i].second : listed[i];
 
 					entry->setHollow(true);
 					entry->setClickable(false);
@@ -37084,7 +37066,7 @@ failed:
 								{
 									txt += findLang->second["format"];
 								}
-								txt += std::to_string(*cvar_compendium_class_sort_playtime ? rankedScores[i].first : classRank[i]);
+								txt += std::to_string(*cvar_compendium_class_sort_playtime ? rankedScores[i].first : classRank[classnum]);
 								itemNameRight->setText(txt.c_str());
 							}
 						}
@@ -37098,12 +37080,11 @@ failed:
 							itemName->addWordToHighlight(i + Field::TEXT_HIGHLIGHT_WORDS_PER_LINE, makeColorRGB(192, 192, 192));
 						}
 
-						const auto class_name = classes_in_order[classnum];
-						const auto class_find = classes.find(class_name);
-						if ( class_find != classes.end() )
+						Class class_info;
+						if ( classIcons(classnum, class_info) )
 						{
 							itemImg->path = "*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/";
-							itemImg->path = class_find->second.icon(itemImg->path, class_find->second.image_highlighted);
+							itemImg->path = class_info.icon(itemImg->path, class_info.image_highlighted);
 						}
 					}
 

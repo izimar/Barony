@@ -1,0 +1,23 @@
+#pragma once
+class Stat;
+
+// The stock species' starting numbers: definitions/species/*.json, compiled in. A content
+// package replaces a species' whole record with a definitions/species file of the same ID.
+namespace Overhaul
+{
+// Keys a record may set, shared by the loader's validation and the code that applies them.
+constexpr const char* speciesStatNames[] = { "hp", "maxhp", "oldhp", "mp", "maxmp", "str", "dex",
+	"con", "int", "per", "chr", "exp", "lvl", "gold", "hunger", "random_str", "random_dex",
+	"random_con", "random_int", "random_per", "random_chr", "random_lvl", "random_gold",
+	"random_hp", "random_maxhp", "random_mp", "random_maxmp" };
+// By PRO_ number.
+constexpr const char* speciesSkillNames[] = { "lockpicking", "stealth", "trading", "appraisal",
+	"thaumaturgy", "leadership", "mysticism", "sorcery", "ranged", "sword", "mace", "axe",
+	"polearm", "shield", "unarmed", "alchemy" };
+// Map editor item slots, in the order of the ITEM_SLOT_ offsets.
+constexpr const char* speciesSlotNames[] = { "helm", "weapon", "shield", "armor", "boots", "ring",
+	"amulet", "cloak", "mask", "gloves", "inv_1", "inv_2", "inv_3", "inv_4", "inv_5", "inv_6" };
+
+// sprite is an editor sprite number, or 1000 plus a species number.
+void applySpecies(Stat& stats, int sprite);
+}

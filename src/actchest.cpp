@@ -20,6 +20,7 @@
 #include "player.hpp"
 #include "prng.hpp"
 #include "mod_tools.hpp"
+#include "content/GameScripts.hpp"
 
 /*
  * Chest theme ideas:
@@ -760,6 +761,8 @@ void createChestInventory(Entity* my, int chestType)
 
 	if ( my->behavior == &::actChest )
 	{
+		Overhaul::GameScripts::chestLoot(*inventory, rng);
+
 		// sort items into slots
 		int slotx = 0;
 		int sloty = 0;

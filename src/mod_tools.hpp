@@ -1854,8 +1854,6 @@ public:
 	int globalXPPercent = 100;
 	// The team package supplies scroll settings without taking over challenge XP.
 	bool useNativeXPScaling = false;
-	Overhaul::CookSettings cook;
-	Overhaul::CaptainSettings captain;
 	int globalGoldPercent = 100;
 	static constexpr int DEFAULT_SCROLL_MAGIC_MAPPING_BASE_RADIUS = 16;
 	static constexpr int DEFAULT_SCROLL_MAGIC_MAPPING_RADIUS_PER_BEATITUDE = 8;
@@ -1884,8 +1882,6 @@ public:
 		useNativeXPScaling = false;
 		globalGoldPercent = 100;
 		scrollMagicMappingBaseRadius = DEFAULT_SCROLL_MAGIC_MAPPING_BASE_RADIUS;
-		cook = Overhaul::package().cook;
-		captain = Overhaul::package().captain;
 		scrollMagicMappingRadiusPerBeatitude = DEFAULT_SCROLL_MAGIC_MAPPING_RADIUS_PER_BEATITUDE;
 		minimapShareProgress = false;
 		playerWeightPercent = 100;

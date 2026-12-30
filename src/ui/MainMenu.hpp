@@ -383,18 +383,6 @@ namespace MainMenu {
 			"ClassSelect_Icon_HermitOn_00.png",
 			"ClassSelect_Icon_HermitLocked_00.png",
 			}},
-		{ "captain", {
-			DLC::Base,
-			"/items/images/SteelHalberd.png",
-			"/items/images/SteelHalberd.png",
-			"/items/images/SteelHalberd.png",
-			}},
-		{ "cook", {
-			DLC::Base,
-			"/items/images/frypan.png",
-			"/items/images/frypan.png",
-			"/items/images/frypan.png",
-			}},
 		{ "paladin", {
 			DLC::DesertersAndDisciples,
 			"ClassSelect_Icon_Paladin_00.png",
@@ -409,8 +397,14 @@ namespace MainMenu {
 		"wizard", "arcanist", "joker", "sexton",
 		"ninja", "monk", "conjurer", "accursed",
 		"mesmer", "brewer", "mechanist", "punisher",
-		"shaman", "hunter", "bard", "sapper", "scion", "hermit", "paladin", "cook", "captain"
+		"shaman", "hunter", "bard", "sapper", "scion", "hermit", "paladin"
 	};
+
+	// classes_in_order and classes hold only the compiled classes. These cover added ones too.
+	std::vector<int> listedClasses(); // every class that exists, in number order
+	const char* classKey(int classnum); // widget name; "" without a class
+	int classFromKey(const char* key); // -1 if unknown
+	bool classIcons(int classnum, Class& out);
 
 #ifdef STEAMWORKS
 	class RichPresence

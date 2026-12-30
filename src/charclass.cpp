@@ -10,7 +10,6 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
-#include "content/Abilities.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "interface/interface.hpp"
@@ -21,6 +20,24 @@
 #include "charclass.hpp"
 #include "player.hpp"
 #include "mod_tools.hpp"
+#include "content/ContentManager.hpp"
+
+int spellIdByName(const std::string& name)
+{
+	for ( const auto& spell : allGameSpells )
+	{
+		if ( spell.second && name == spell.second->spell_internal_name ) { return spell.first; }
+	}
+	return -1;
+}
+
+bool classStartsWith(const int classnum, const int spellID)
+{
+	const auto* definition = Overhaul::classDefinition(classnum);
+	const auto spell = allGameSpells.find(spellID);
+	return definition && spell != allGameSpells.end() && spell->second
+		&& definition->hasSpell(spell->second->spell_internal_name);
+}
 
 /*-------------------------------------------------------------------------------
 
@@ -29,6 +46,57 @@
 	Sets up a character class for the given player
 
 -------------------------------------------------------------------------------*/
+
+// Classes described by a definition. Values are relative to the standard starting stats.
+static void applyClassStats(const Overhaul::ClassDefinition& definition, Stat& stat)
+{
+	stat.MAXHP += definition.hp - DEFAULT_HP;
+	stat.HP += definition.hp - DEFAULT_HP;
+	stat.MAXMP += definition.mp - DEFAULT_MP;
+	stat.MP += definition.mp - DEFAULT_MP;
+	Sint32* const attributes[] = { &stat.STR, &stat.DEX, &stat.CON, &stat.INT, &stat.PER, &stat.CHR };
+	for ( int i = 0; i < 6; ++i )
+	{
+		*attributes[i] += definition.attributes[i];
+	}
+	for ( int i = 0; i < NUMPROFICIENCIES; ++i )
+	{
+		const auto skill = definition.skills.find(Overhaul::skillNames[i]);
+		if ( skill != definition.skills.end() ) { stat.setProficiency(i, skill->second); }
+	}
+}
+
+// Gives a definition's starting items. Only the owner gets an inventory; other players are
+// dressed in what is equipped.
+static void giveStartingItems(const Overhaul::ClassDefinition& definition, const int player)
+{
+	auto& hotbar = players[player]->hotbar.slots();
+	const bool local = players[player]->isLocalPlayer();
+	for ( const auto& entry : definition.items )
+	{
+		const int type = itemTypeByName(entry.item);
+		if ( type < 0 || (!local && !entry.equip) ) { continue; }
+		int status = BROKEN;
+		while ( status < EXCELLENT && entry.status != Overhaul::itemStatusNames[status] ) { ++status; }
+		Item* item = newItem(static_cast<ItemType>(type), static_cast<Status>(status), 0,
+			entry.count, entry.appearance, true, nullptr);
+		const Category category = itemCategory(item);
+		// Using one of these would consume or read it rather than equip it.
+		const bool equip = entry.equip && category != POTION && category != SCROLL && category != FOOD
+			&& category != SPELLBOOK && category != BOOK && category != GEM && category != TOME_SPELL;
+		if ( !local )
+		{
+			if ( equip ) { useItem(item, player); }
+			else { free(item); }
+			continue;
+		}
+		Item* held = itemPickup(player, item);
+		free(item);
+		if ( !held ) { continue; }
+		if ( entry.hotbar >= 0 ) { hotbar[entry.hotbar].item = held->uid; }
+		if ( equip ) { useItem(held, player); }
+	}
+}
 
 void initClassStats(const int classnum, void* myStats)
 {
@@ -80,25 +148,9 @@ void initClassStats(const int classnum, void* myStats)
 		stat->setProficiency(PRO_SHIELD, 25);
 		stat->setProficiency(PRO_UNARMED, 10);
 	}
-	else if ( classnum == CLASS_CAPTAIN )
+	else if ( const auto* definition = Overhaul::classDefinition(classnum) )
 	{
-		const auto& c = gameplayCustomManager.captain;
-		stat->MAXHP += c.hp - DEFAULT_HP;
-		stat->HP += c.hp - DEFAULT_HP;
-		stat->MAXMP += c.mp - DEFAULT_MP;
-		stat->MP += c.mp - DEFAULT_MP;
-		stat->STR += c.str;
-		stat->DEX += c.dex;
-		stat->CON += c.con;
-		stat->INT += c.intelligence;
-		stat->PER += c.per;
-		stat->CHR += c.cha;
-		stat->setProficiency(PRO_LEADERSHIP, c.leadership);
-		stat->setProficiency(PRO_RANGED, c.ranged);
-		stat->setProficiency(PRO_SWORD, c.sword);
-		stat->setProficiency(PRO_POLEARM, c.polearm);
-		stat->setProficiency(PRO_SHIELD, c.shield);
-		stat->setProficiency(PRO_UNARMED, c.unarmed);
+		applyClassStats(*definition, *stat);
 	}
 	// healer
 	else if ( classnum == CLASS_HEALER )
@@ -629,21 +681,6 @@ void initClassStats(const int classnum, void* myStats)
 		stat->setProficiency(PRO_STEALTH, 25);
 		stat->setProficiency(PRO_ALCHEMY, 10);
 	}
-	else if ( classnum == CLASS_COOK )
-	{
-		const auto& c = gameplayCustomManager.cook;
-		stat->HP = stat->MAXHP = stat->OLDHP = c.hp;
-		stat->MP = stat->MAXMP = c.mp;
-		stat->STR = c.str;
-		stat->DEX = c.dex;
-		stat->CON = c.con;
-		stat->INT = c.intelligence;
-		stat->PER = c.per;
-		stat->CHR = c.cha;
-		stat->setProficiency(PRO_ALCHEMY, c.alchemy);
-		stat->setProficiency(PRO_APPRAISAL, c.lore);
-		stat->setProficiency(PRO_UNARMED, c.unarmed);
-	}
 	else if ( classnum == CLASS_PALADIN )
 	{
 		// attributes
@@ -666,22 +703,6 @@ void initClassStats(const int classnum, void* myStats)
 		stat->setProficiency(PRO_APPRAISAL, 25);
 		stat->setProficiency(PRO_SHIELD, 10);
 		stat->setProficiency(PRO_LEADERSHIP, 10);
-	}
-
-	if ( !Overhaul::package().abilities.empty() && classnum >= 0 && classnum < playerClassInternalNames.size() )
-	{
-		Overhaul::Effects bonus;
-		std::string error;
-		if ( Overhaul::runAbilities(Overhaul::package(), "class_start", playerClassInternalNames[classnum].substr(6),
-			stat->HP, stat->MP, bonus, error) )
-		{
-			stat->HP += bonus.hp;
-			stat->MAXHP += bonus.hp;
-			if ( bonus.hp ) { stat->OLDHP = stat->HP; }
-			stat->MP += bonus.mp;
-			stat->MAXMP += bonus.mp;
-		}
-		else { printlog("[Content] %s", error.c_str()); }
 	}
 
 	if ( gameModeManager.currentSession.challengeRun.isActive() )
@@ -874,7 +895,7 @@ void initClass(const int player)
 		}
 	}
 	// warrior
-	else if ( client_classes[player] == CLASS_WARRIOR || client_classes[player] == CLASS_CAPTAIN )
+	else if ( client_classes[player] == CLASS_WARRIOR )
 	{
 		initClassStats(client_classes[player], stats[player]);
 
@@ -883,10 +904,7 @@ void initClass(const int player)
 			return;
 		}
 
-		const bool captain = client_classes[player] == CLASS_CAPTAIN;
-		const auto& gear = gameplayCustomManager.captain;
-		item = newItem(captain && gear.weapon == "steel_halberd" ? STEEL_HALBERD : IRON_SPEAR,
-			SERVICABLE, 0, 1, 0, true, nullptr);
+		item = newItem(IRON_SPEAR, SERVICABLE, 0, 1, 0, true, nullptr);
 		if ( isLocalPlayer )
 		{
 			item2 = itemPickup(player, item);
@@ -899,7 +917,7 @@ void initClass(const int player)
 			useItem(item, player);
 		}
 
-		item = newItem(captain && gear.offhand == "steel_shield" ? STEEL_SHIELD : BRONZE_SHIELD, SERVICABLE, 0, 1, 1, true, nullptr);
+		item = newItem(BRONZE_SHIELD, SERVICABLE, 0, 1, 1, true, nullptr);
 		if ( isLocalPlayer )
 		{
 			item2 = itemPickup(player, item);
@@ -912,7 +930,7 @@ void initClass(const int player)
 			useItem(item, player);
 		}
 
-		item = newItem(captain && gear.helm == "iron_helm" ? IRON_HELM : LEATHER_HELM, WORN, 0, 1, 0, true, nullptr);
+		item = newItem(LEATHER_HELM, WORN, 0, 1, 0, true, nullptr);
 		if ( isLocalPlayer )
 		{
 			item2 = itemPickup(player, item);
@@ -924,7 +942,7 @@ void initClass(const int player)
 			useItem(item, player);
 		}
 
-		item = newItem(captain && gear.armor == "leather_breastpiece" ? LEATHER_BREASTPIECE : IRON_BREASTPIECE, SERVICABLE, 0, 1, 0, true, nullptr);
+		item = newItem(IRON_BREASTPIECE, SERVICABLE, 0, 1, 0, true, nullptr);
 		if ( isLocalPlayer )
 		{
 			item2 = itemPickup(player, item);
@@ -936,7 +954,7 @@ void initClass(const int player)
 			useItem(item, player);
 		}
 
-		item = newItem(captain && gear.boots == "iron_boots" ? IRON_BOOTS : LEATHER_BOOTS, WORN, 0, 1, 0, true, nullptr);
+		item = newItem(LEATHER_BOOTS, WORN, 0, 1, 0, true, nullptr);
 		if ( isLocalPlayer )
 		{
 			item2 = itemPickup(player, item);
@@ -956,8 +974,8 @@ void initClass(const int player)
 				itemPickup(player, food);
 				free(food);
 			};
-			giveFood(FOOD_BREAD, captain ? gear.bread : 1);
-			giveFood(FOOD_FISH, captain ? gear.fish : 1);
+			giveFood(FOOD_BREAD, 1);
+			giveFood(FOOD_FISH, 1);
 		}
 	}
 	// healer
@@ -3332,24 +3350,16 @@ void initClass(const int player)
 			free(item);
 		}
 	}
-	else if ( client_classes[player] == CLASS_COOK )
+	else if ( const auto* definition = Overhaul::classDefinition(client_classes[player]) )
 	{
-		initClassStats(CLASS_COOK, stats[player]);
-		const auto& c = gameplayCustomManager.cook;
-		auto give = [&](ItemType type, int count, int slot, int appearance) {
-			if ( !count || (!isLocalPlayer && type != TOOL_FRYING_PAN) ) { return; }
-			auto* start = newItem(type, EXCELLENT, 0, count, appearance, true, nullptr);
-			auto* held = isLocalPlayer ? itemPickup(player, start) : start;
-			if ( isLocalPlayer )
-			{
-				hotbar[slot].item = held->uid;
-				free(start);
-			}
-			if ( type == TOOL_FRYING_PAN ) { useItem(held, player); }
-		};
-		give(TOOL_FRYING_PAN, c.pans, 0, 0);
-		give(SCROLL_FOOD, c.food_scrolls, 1, 0);
-		give(POTION_JUICE, c.fruit_juice, 2, 3);
+		initClassStats(client_classes[player], stats[player]);
+
+		if ( !isLocalPlayer && multiplayer == CLIENT && intro == false ) {
+			// don't do anything crazy with items on players we don't own
+			return;
+		}
+
+		giveStartingItems(*definition, player);
 	}
 	else if ( client_classes[player] == CLASS_PALADIN )
 	{
@@ -3645,9 +3655,14 @@ void initClass(const int player)
 			addSpell(SPELL_TROLLS_BLOOD, player, true);
 			addSpell(SPELL_AMPLIFY_MAGIC, player, true);
 		}
-		else if ( client_classes[player] == CLASS_CAPTAIN )
+		else if ( const auto* definition = Overhaul::classDefinition(client_classes[player]) )
 		{
-			addSpell(SPELL_RALLY, player, true);
+			for ( const auto& entry : definition->spells )
+			{
+				const int spellID = spellIdByName(entry.spell);
+				if ( spellID < 0 ) { printlog("[Content] Unknown class spell %s", entry.spell.c_str()); continue; }
+				addSpell(spellID, player, true);
+			}
 		}
 		else if ( client_classes[player] == CLASS_PUNISHER )
 		{
@@ -3701,7 +3716,9 @@ void initClass(const int player)
 				if ( items[item->type].item_slot == EQUIPPABLE_IN_SLOT_HELM
 					|| items[item->type].item_slot == EQUIPPABLE_IN_SLOT_MASK )
 				{
-					assert(achievementObserver.playerAchievements->startingClassItems.find(item->type)
+					// Definitions may start a class with any headgear.
+					assert(Overhaul::classDefinition(client_classes[player])
+						|| achievementObserver.playerAchievements->startingClassItems.find(item->type)
 						!= achievementObserver.playerAchievements->startingClassItems.end());
 				}
 				if ( players[player]->paperDoll.enabled && itemIsEquipped(item, player) && item->type != SPELL_ITEM )

@@ -10,6 +10,8 @@ See LICENSE for details.
 -------------------------------------------------------------------------------*/
 #include "items.hpp"
 #include "mod_tools.hpp"
+#include "content/ContentManager.hpp"
+#include <sstream>
 #include "menu.hpp"
 #include "classdescriptions.hpp"
 #include "draw.hpp"
@@ -975,6 +977,51 @@ void ItemTooltips_t::readItemsFromFile()
 	}
 
 	printlog("[JSON]: Successfully read %d items from '%s'", itemsRead, inputPath.c_str());
+	const int stockItems = itemsRead;
+
+	// Added items copy their base item. Unused slots are rocks that are never generated.
+	if ( itemsRead > GEM_ROCK && itemsRead <= ITEM_ADDED_FIRST )
+	{
+		tmpItem_t empty = tmpItems[GEM_ROCK];
+		empty.internalName = "content_empty";
+		empty.itemLevel = -1;
+		while ( static_cast<int>(tmpItems.size()) < NUMITEMS )
+		{
+			empty.itemId = static_cast<Sint32>(tmpItems.size());
+			tmpItems.push_back(empty);
+		}
+		for ( const auto& added : Overhaul::package().items )
+		{
+			const int base = itemTypeByName(added.second.base);
+			if ( base < 0 || base >= stockItems ) { continue; }
+			tmpItem_t t = tmpItems[base];
+			t.itemId = added.first;
+			t.internalName = added.second.id;
+			t.itemLevel = -1; // found through loot tables, not the stock random generation
+			t.attributes.clear();
+			if ( t.category == "WEAPON" ) // the tooltip shows damage from these
+			{
+				t.attributes = tmpItems[base].attributes;
+				if ( added.second.attack >= 0 )
+				{
+					// stock axes list one less than they hit for
+					const bool axe = tmpItems[base].tooltip.find("tooltip_axe") != std::string::npos;
+					t.attributes["ATK"] = added.second.attack - (axe ? 1 : 0);
+				}
+			}
+			// the formatter picks a weapon's number lines by finding the base's name in this
+			t.tooltip = (t.category == "WEAPON" ? tmpItems[base].tooltip : std::string("tooltip")) + "_content_" + added.second.id;
+			if ( const auto* spell = Overhaul::spellDefinition(added.second.teaches) )
+			{
+				t.attributes["spellbook_spell"] = spell->number;
+			}
+			if ( added.second.value >= 0 ) { t.gold = added.second.value; }
+			if ( added.second.weight >= 0 ) { t.weight = added.second.weight; }
+			if ( !added.second.icon.empty() ) { t.imagePaths = { added.second.icon }; }
+			tmpItems[added.first] = t;
+		}
+		itemsRead = NUMITEMS;
+	}
 
 	//itemValueTable.clear();
 	//itemValueTableByCategory.clear();
@@ -1129,9 +1176,12 @@ void ItemTooltips_t::readItemsFromFile()
 			items[i].item_slot = ItemEquippableSlot::EQUIPPABLE_IN_SLOT_HELM;
 		}
 
-		hash += (Uint32)((Uint32)items[i].weight << (shift % 32)); ++shift;
-		hash += (Uint32)((Uint32)items[i].gold_value << (shift % 32)); ++shift;
-		hash += (Uint32)((Uint32)items[i].level << (shift % 32)); ++shift;
+		if ( i < stockItems )
+		{
+			hash += (Uint32)((Uint32)items[i].weight << (shift % 32)); ++shift;
+			hash += (Uint32)((Uint32)items[i].gold_value << (shift % 32)); ++shift;
+			hash += (Uint32)((Uint32)items[i].level << (shift % 32)); ++shift;
+		}
 		/*{
 			auto pair = std::make_pair(items[i].value, i);
 			auto lower = std::lower_bound(itemValueTable.begin(), itemValueTable.end(), pair,
@@ -1621,7 +1671,7 @@ void ItemTooltips_t::readItemLocalizationsFromFile(bool forceLoadBaseDirectory)
 	}
 
 	printlog("[JSON]: Successfully read %d item names, %d spell names from '%s'", itemNameLocalizations.size(), spellNameLocalizations.size(), inputPath.c_str());
-	assert(itemNameLocalizations.size() == (NUMITEMS));
+	assert(itemNameLocalizations.size() <= (NUMITEMS));
 #ifndef NDEBUG
 	//assert(spellNameLocalizations.size() == (NUM_SPELLS - 1)); // ignore SPELL_NONE
 #endif
@@ -1632,6 +1682,19 @@ void ItemTooltips_t::readItemLocalizationsFromFile(bool forceLoadBaseDirectory)
 		items[i].setIdentifiedName("default_identified_item_name");
 		items[i].setUnidentifiedName("default_unidentified_item_name");
 	}
+	// Added items take their own name and their base item's unidentified name.
+	for ( const auto& added : Overhaul::package().items )
+	{
+		if ( added.first >= static_cast<int>(tmpItems.size()) ) { continue; }
+		auto& localization = itemNameLocalizations[added.second.id];
+		localization.name_identified = added.second.name;
+		localization.name_unidentified = itemNameLocalizations[added.second.base].name_unidentified;
+	}
+	if ( static_cast<int>(tmpItems.size()) == NUMITEMS )
+	{
+		const auto rock = itemNameLocalizations[tmpItems[GEM_ROCK].internalName];
+		itemNameLocalizations["content_empty"] = rock;
+	}
 	for ( auto& item : tmpItems )
 	{
 		if ( item.itemId >= WOODEN_SHIELD && item.itemId < NUMITEMS )
@@ -1639,6 +1702,58 @@ void ItemTooltips_t::readItemLocalizationsFromFile(bool forceLoadBaseDirectory)
 			items[item.itemId].setIdentifiedName(itemNameLocalizations[item.internalName].name_identified);
 			items[item.itemId].setUnidentifiedName(itemNameLocalizations[item.internalName].name_unidentified);
 		}
+	}
+	// Spells from the content package, registered here so they stay out of the stock hash.
+	for ( const auto& added : Overhaul::package().spells )
+	{
+		const auto base = spellNameStringToSpellID.find(added.base.empty() ? added.internalName : added.base);
+		if ( base == spellNameStringToSpellID.end() || !spellItems.count(base->second) )
+		{
+			printlog("[Content] spells/%s names no stock spell", added.id.c_str());
+			continue;
+		}
+		const int id = added.base.empty() ? base->second : added.number;
+		spellItem_t next = spellItems[base->second];
+		next.id = id;
+		next.internalName = added.internalName;
+		next.mana = added.mana;
+		if ( added.seconds ) { next.duration = added.seconds * TICKS_PER_SECOND; }
+		if ( !added.base.empty() )
+		{
+			next.spellbookInternalName = next.magicstaffInternalName = next.fociInternalName = "";
+			next.spellbookId = next.magicstaffId = next.fociId = -1;
+			next.drop_table = 1000; // known to the player's lists, never rolled into stock loot
+			for ( const auto& item : Overhaul::package().items )
+			{
+				if ( item.second.teaches == added.internalName )
+				{
+					next.spellbookId = item.first;
+					next.spellbookInternalName = item.second.id;
+				}
+			}
+		}
+		spellItems[id] = next;
+		spellNameStringToSpellID[next.internalName] = id;
+		// Spell icons are looked up by spell number.
+		list_t& images = items[SPELL_ITEM].images;
+		node_t* source = list_Node(&images, base->second);
+		if ( !added.base.empty() && source )
+		{
+			const std::string icon = added.icon.empty() ? static_cast<string_t*>(source->element)->data : added.icon;
+			while ( static_cast<int>(list_Size(&images)) <= id )
+			{
+				string_t* string = static_cast<string_t*>(malloc(sizeof(string_t)));
+				string->data = static_cast<char*>(calloc(64, 1));
+				string->lines = 1;
+				node_t* node = list_AddNodeLast(&images);
+				node->element = string;
+				node->deconstructor = &stringDeconstructor;
+				node->size = sizeof(string_t);
+				string->node = node;
+			}
+			snprintf(static_cast<string_t*>(list_Node(&images, id)->element)->data, 64, "%s", icon.c_str());
+		}
+		spellNameLocalizations[next.internalName] = added.name;
 	}
 	for ( auto& spell : spellItems )
 	{
@@ -2082,6 +2197,27 @@ void ItemTooltips_t::readTooltipsFromFile(bool forceLoadBaseDirectory)
 	}
 
 	printlog("[JSON]: Successfully read %d item tooltips from '%s'", tooltips.size(), inputPath.c_str());
+
+	// Added items keep the base tooltip's colors and size with their own description.
+	for ( const auto& added : Overhaul::package().items )
+	{
+		const int base = itemTypeByName(added.second.base);
+		if ( base < 0 || base >= static_cast<int>(tmpItems.size()) ) { continue; }
+		ItemTooltip_t tooltip = tooltips[tmpItems[base].tooltip];
+		// Weapons keep the base's damage and skill lines, which follow their own numbers.
+		if ( tmpItems[base].category != "WEAPON" )
+		{
+			tooltip.icons.clear();
+			tooltip.detailsText.clear();
+			tooltip.detailsTextInsertOrder.clear();
+			tooltip.descriptionText.clear();
+		}
+		std::vector<std::string> own;
+		std::istringstream lines(added.second.tooltip);
+		for ( std::string line; std::getline(lines, line); ) { own.push_back(line); }
+		tooltip.descriptionText.insert(tooltip.descriptionText.begin(), own.begin(), own.end());
+		tooltips[tmpItems[added.first].tooltip] = tooltip;
+	}
 	/*for ( auto tmp : tagsRead )
 	{
 		printlog("%s", tmp.c_str());
@@ -2479,10 +2615,14 @@ std::string ItemTooltips_t::getSpellDescriptionText(const int player, Item& item
 	}
 	if ( spell->ID == SPELL_RALLY )
 	{
-		const auto& c = gameplayCustomManager.captain;
-		return "Plant a banner for " + std::to_string(c.rally_seconds)
-			+ " seconds.\nAllies within 8 tiles gain +" + std::to_string(c.rally_ac)
-			+ " AC\nand 1 MP every " + std::to_string(c.rally_mp_interval) + " seconds.";
+		const auto& rally = Overhaul::package().rally;
+		return "Plant a banner for " + std::to_string(rally.seconds)
+			+ " seconds.\nAllies within 8 tiles gain +" + std::to_string(rally.ac)
+			+ " AC\nand 1 MP every " + std::to_string(rally.mp_interval) + " seconds.";
+	}
+	if ( const auto* added = Overhaul::spellDefinition(spellItems[spell->ID].internalName) )
+	{
+		return added->tooltip;
 	}
 	std::string templateName = "template_desc_";
 	templateName += spellItems[spell->ID].internalName;
@@ -9693,7 +9833,8 @@ void ClassHotbarConfig_t::writeToFile(HotbarConfigType fileWriteType, HotbarConf
 
 	if ( fileWriteType == HOTBAR_LAYOUT_CUSTOM_CONFIG )
 	{
-		std::string classname = playerClassInternalNames[client_classes[clientnum]];
+		std::string classname = Overhaul::classInternalName(client_classes[clientnum]);
+		if ( classname.empty() ) { return; }
 		if ( writeNewFile )
 		{
 			CustomHelpers::addMemberToRoot(exportDocument, "version", rapidjson::Value(VERSION));
@@ -9787,10 +9928,10 @@ void ClassHotbarConfig_t::writeToFile(HotbarConfigType fileWriteType, HotbarConf
 		rapidjson::Value allClassesObject(rapidjson::kObjectType);
 		CustomHelpers::addMemberToRoot(exportDocument, "classes", allClassesObject);
 
-		int classIndex = -1;
-		for ( auto& classname : playerClassInternalNames )
+		for ( int classIndex = 0; classIndex < NUMCLASSES; ++classIndex )
 		{
-			++classIndex;
+			const std::string classname = Overhaul::classInternalName(classIndex);
+			if ( classname.empty() ) { continue; }
 			rapidjson::Value classObj(rapidjson::kObjectType);
 			classObj.AddMember("classic", rapidjson::Value(rapidjson::kObjectType), exportDocument.GetAllocator());
 			classObj.AddMember("modern", rapidjson::Value(rapidjson::kObjectType), exportDocument.GetAllocator());
@@ -9917,16 +10058,8 @@ void ClassHotbarConfig_t::readFromFile(ClassHotbarConfig_t::HotbarConfigType fil
 
 	for ( auto classes = d["classes"].MemberBegin(); classes != d["classes"].MemberEnd(); ++classes )
 	{
-		int classIndex = -1;
-		for ( auto& s : playerClassInternalNames )
-		{
-			++classIndex;
-			if ( s == classes->name.GetString() )
-			{
-				break;
-			}
-		}
-		if ( !(classIndex >= CLASS_BARBARIAN && classIndex < NUMCLASSES) )
+		const int classIndex = Overhaul::classNumber(classes->name.GetString());
+		if ( classIndex < 0 )
 		{
 			continue;
 		}
@@ -10045,24 +10178,36 @@ void ClassHotbarConfig_t::init()
 	}
 
 	readFromFile(HOTBAR_LAYOUT_DEFAULT_CONFIG);
-	auto& captain = ClassHotbarsDefault[CLASS_CAPTAIN];
-	for ( auto* layout : { &captain.layoutClassic, &captain.layoutModern } )
+	for ( const auto& added : Overhaul::package().classes )
 	{
-		if ( layout->hasData ) { continue; }
-		const auto& gear = Overhaul::package().captain;
-		layout->hotbar[0].itemTypes = { gear.weapon == "iron_spear" ? IRON_SPEAR : STEEL_HALBERD };
-		layout->hotbar[1].itemTypes = { gear.offhand == "steel_shield" ? STEEL_SHIELD : BRONZE_SHIELD };
-		layout->hotbar[2].itemTypes = { 10000 + SPELL_RALLY };
-		layout->hasData = true;
-	}
-	auto& cook = ClassHotbarsDefault[CLASS_COOK];
-	for ( auto* layout : { &cook.layoutClassic, &cook.layoutModern } )
-	{
-		if ( layout->hasData ) { continue; }
-		layout->hotbar[0].itemTypes = { TOOL_FRYING_PAN };
-		layout->hotbar[1].itemTypes = { SCROLL_FOOD };
-		layout->hotbar[2].itemTypes = { POTION_JUICE };
-		layout->hasData = true;
+		const int classnum = added.first;
+		const auto* definition = &added.second;
+		auto& classHotbar = ClassHotbarsDefault[classnum];
+		for ( auto* layout : { &classHotbar.layoutClassic, &classHotbar.layoutModern } )
+		{
+			if ( layout->hasData ) { continue; }
+			int spellSlot = 0;
+			for ( const auto& entry : definition->items )
+			{
+				const int type = itemTypeByName(entry.item);
+				if ( entry.hotbar < 0 || type < 0 ) { continue; }
+				layout->hotbar[entry.hotbar].itemTypes = { type };
+				spellSlot = std::max(spellSlot, entry.hotbar + 1);
+			}
+			// Spells are not set up yet, so these are resolved by name through the tooltip table.
+			for ( const auto& entry : definition->spells )
+			{
+				if ( entry.hotbar < 0 ) { continue; }
+				for ( const auto& spellItem : ItemTooltips.spellItems )
+				{
+					if ( spellItem.second.internalName == entry.spell )
+					{
+						layout->hotbar[entry.hotbar].itemTypes = { 10000 + spellItem.first };
+					}
+				}
+			}
+			layout->hasData = true;
+		}
 	}
 	readFromFile(HOTBAR_LAYOUT_CUSTOM_CONFIG);
 }
@@ -10104,7 +10249,7 @@ void ClassHotbarConfig_t::assignHotbarSlots(const int player)
 	}
 	if ( layoutCustom.hasData )
 	{
-		printlog("[Class Hotbar]: Found custom layout for class '%s'", playerClassInternalNames[classnum].c_str());
+		printlog("[Class Hotbar]: Found custom layout for class '%s'", Overhaul::classInternalName(classnum).c_str());
 		itemsAndSlots.clear();
 		for ( auto& slot : layoutCustom.hotbar )
 		{

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "bat",
+  "sprites": [188],
+  "appearance": "random",
+  "clear_inventory": true,
+  "hp": 10,
+  "str": 0,
+  "dex": 0,
+  "con": 0,
+  "int": -5,
+  "per": 10,
+  "chr": 0,
+  "exp": 0,
+  "lvl": 1,
+  "gold": 0,
+  "random_gold": 0
+}

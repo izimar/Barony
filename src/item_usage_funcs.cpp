@@ -10,8 +10,9 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/ContentManager.hpp"
 #include "main.hpp"
-#include "content/Abilities.hpp"
+#include "content/GameScripts.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "items.hpp"
@@ -5488,20 +5489,9 @@ void item_Food(Item*& item, int player)
 			{
 				if ( item->beatitude >= 0 || (item->beatitude < 0 && stats[player]->type == MYCONID) )
 				{
-					const bool cook = client_classes[player] == CLASS_COOK;
-					const auto& settings = gameplayCustomManager.cook;
-					Overhaul::Effects buff{ 0, 0, cook ? settings.duration : 1 };
-					std::string error;
-					const auto classId = client_classes[player];
-					if ( classId >= 0 && classId < playerClassInternalNames.size()
-						&& !Overhaul::runAbilities(Overhaul::package(), "ration_buff", playerClassInternalNames[classId].substr(6),
-							stats[player]->HP, stats[player]->MP, buff, error) )
-					{
-						printlog("[Content] %s", error.c_str());
-					}
+					const auto buff = Overhaul::GameScripts::beforeConsume(player, *item, "ration");
 					const int seconds = 60 * buff.minutes;
-					const Uint8 strength = cook && effectID != EFF_RATION_SWEET
-						&& local_rng.rand() % 100 < settings.double_percent ? 2 : 1;
+					const Uint8 strength = buff.strength;
 					players[player]->entity->setEffect(effectID, strength,
 						stats[player]->EFFECTS_TIMERS[effectID] + TICKS_PER_SECOND * seconds, false);
 				}
@@ -5996,6 +5986,62 @@ void item_AmuletSexChange(Item*& item, int player)
 	messagePlayer(player, MESSAGE_INVENTORY, Language::get(969));
 }
 
+// The nearest chest or mimic ahead of the player, within the reach of a touch spell.
+static Entity* chestAhead(Entity& caster)
+{
+	Entity* found = nullptr;
+	real_t nearest = 64.0;
+	for ( node_t* node = map.entities ? map.entities->first : nullptr; node; node = node->next )
+	{
+		Entity* entity = static_cast<Entity*>(node->element);
+		if ( !entity || !(entity->behavior == &actChest
+			|| (entity->behavior == &actMonster && entity->getMonsterTypeFromSprite() == MIMIC)) ) { continue; }
+		const real_t distance = entityDist(&caster, entity);
+		real_t turn = atan2(entity->y - caster.y, entity->x - caster.x) - caster.yaw;
+		turn = atan2(sin(turn), cos(turn));
+		if ( distance < nearest && std::abs(turn) < PI / 4 )
+		{
+			found = entity;
+			nearest = distance;
+		}
+	}
+	return found;
+}
+
+// An added scroll that casts its spell on the chest ahead, at no mana cost. Both the client
+// and the host look for the chest, so a scroll with nothing to aim at is kept.
+void item_ScrollCast(Item*& item, int player)
+{
+	if ( !item || player < 0 || player >= MAXPLAYERS || !players[player] || !players[player]->entity ) { return; }
+	const auto definition = Overhaul::package().items.find(item->type);
+	if ( definition == Overhaul::package().items.end() || definition->second.casts.empty() ) { return; }
+	Entity* caster = players[player]->entity;
+	if ( caster->isBlind() )
+	{
+		messagePlayer(player, MESSAGE_HINT, Language::get(970));
+		playSoundPlayer(player, 90, 64);
+		return;
+	}
+	Entity* target = chestAhead(*caster);
+	if ( !target )
+	{
+		messagePlayer(player, MESSAGE_HINT, Language::get(6498)); // nothing to aim at
+		return;
+	}
+	item->identified = true;
+	if ( multiplayer != CLIENT )
+	{
+		CastSpellProps_t props;
+		props.caster_x = caster->x;
+		props.caster_y = caster->y;
+		props.target_x = target->x;
+		props.target_y = target->y;
+		props.targetUID = target->getUID();
+		castSpell(caster->getUID(), getSpellFromID(SPELL_VOID_CHEST), true, false, false, &props);
+	}
+	consumeItem(item, player);
+}
+
 void item_Spellbook(Item*& item, int player)
 {
 	node_t* node, *nextnode;
@@ -6169,7 +6215,11 @@ void item_Spellbook(Item*& item, int player)
 	else
 	{
 		bool learned = false;
-		switch ( item->type )
+		if ( item->type >= ITEM_ADDED_FIRST && item->type <= ITEM_ADDED_LAST )
+		{
+			learned = addSpell(getSpellIDFromSpellbook(item->type), player);
+		}
+		else switch ( item->type )
 		{
 			case SPELLBOOK_FORCEBOLT:
 				learned = addSpell(SPELL_FORCEBOLT, player);

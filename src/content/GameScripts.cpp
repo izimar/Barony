@@ -1,0 +1,776 @@
+#include "../main.hpp"
+#include "../game.hpp"
+#include "../net.hpp"
+#include "../stat.hpp"
+#include "../entity.hpp"
+#include "../items.hpp"
+#include "../player.hpp"
+#include "../prng.hpp"
+#include "../magic/magic.hpp"
+#include "GameScripts.hpp"
+#include "Enemies.hpp"
+#include "Scripts.hpp"
+#include "ClassNames.hpp"
+#include "ContentManager.hpp"
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+
+static_assert(NUMCLASSES == firstAddedClass + addedClassSlots, "class slots");
+
+namespace Overhaul
+{
+namespace GameScripts
+{
+namespace
+{
+// Players are identified by slot, which outlasts floors and exists before their entity does.
+// Monsters are identified by entity UID.
+constexpr uint32_t playerSlot = 0x80000000u;
+constexpr int updateInterval = 5;           // ticks between update events
+constexpr int resendInterval = TICKS_PER_SECOND; // for nonzero totals
+Uint32 elapsed = 0; // game ticks, not advanced while paused
+
+uint32_t unitId(const Entity& entity)
+{
+	return entity.behavior == &actPlayer ? playerSlot | static_cast<uint32_t>(entity.skill[2]) : entity.getUID();
+}
+
+const char* className(int player)
+{
+	const int id = client_classes[player];
+	if ( const auto* definition = classDefinition(id) ) { return definition->id.c_str(); }
+	return id >= 0 && id < static_cast<int>(playerClassInternalNames.size())
+		? playerClassInternalNames[id].c_str() + 6 : "";
+}
+
+constexpr int wornSlots = 10;
+
+// The item each slot holds, or null if it cannot count there: anything can be held
+// in a hand, but only what belongs in a slot gives its bonuses.
+void wornItems(const Stat& stat, const Item* (&out)[wornSlots])
+{
+	const std::pair<const Item*, ItemEquippableSlot> slots[wornSlots] = {
+		{ stat.weapon, EQUIPPABLE_IN_SLOT_WEAPON }, { stat.shield, EQUIPPABLE_IN_SLOT_SHIELD },
+		{ stat.mask, EQUIPPABLE_IN_SLOT_MASK }, { stat.helmet, EQUIPPABLE_IN_SLOT_HELM },
+		{ stat.gloves, EQUIPPABLE_IN_SLOT_GLOVES }, { stat.shoes, EQUIPPABLE_IN_SLOT_BOOTS },
+		{ stat.breastplate, EQUIPPABLE_IN_SLOT_BREASTPLATE }, { stat.cloak, EQUIPPABLE_IN_SLOT_CLOAK },
+		{ stat.amulet, EQUIPPABLE_IN_SLOT_AMULET }, { stat.ring, EQUIPPABLE_IN_SLOT_RING },
+	};
+	for ( int i = 0; i < wornSlots; ++i )
+	{
+		const Item* item = slots[i].first;
+		out[i] = item && item->status != BROKEN && item->type >= 0 && item->type < NUMITEMS
+			&& items[item->type].item_slot == slots[i].second ? item : nullptr;
+	}
+}
+
+int piecesWorn(const Item* const (&worn)[wornSlots], const SetDefinition& set)
+{
+	return static_cast<int>(std::count_if(set.pieces.begin(), set.pieces.end(), [&worn](int piece) {
+		return std::any_of(std::begin(worn), std::end(worn), [piece](const Item* item) {
+			return item && item->type == piece;
+		});
+	}));
+}
+
+class GameWorld : public Scripting::World
+{
+	struct Unit
+	{
+		int player = -1; // -1 for a monster
+		Entity* entity = nullptr;
+		Stat* stats = nullptr;
+	};
+
+	static Unit find(uint32_t id)
+	{
+		Unit unit;
+		if ( id & playerSlot )
+		{
+			const int player = static_cast<int>(id & ~playerSlot);
+			if ( player < 0 || player >= MAXPLAYERS || client_disconnected[player] ) { return {}; }
+			unit.player = player;
+			unit.entity = players[player] ? players[player]->entity : nullptr;
+		}
+		else
+		{
+			Entity* entity = uidToEntity(id);
+			if ( !entity || entity->behavior != &actMonster ) { return {}; }
+			unit.entity = entity;
+			unit.stats = entity->getStats();
+			return unit.stats ? unit : Unit{};
+		}
+		unit.stats = stats[unit.player];
+		return unit.stats ? unit : Unit{};
+	}
+
+	static Unit monster(uint32_t id)
+	{
+		return (id & playerSlot) ? Unit{} : find(id);
+	}
+
+public:
+	bool unit(uint32_t id, Scripting::UnitState& out) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats ) { return false; }
+		out.hp = found.stats->HP;
+		out.maxHp = found.stats->MAXHP;
+		out.mp = found.stats->MP;
+		out.maxMp = found.stats->MAXMP;
+		out.classId = found.player >= 0 ? className(found.player) : "";
+		out.monster = found.player < 0 ? monstertypename[found.stats->type] : "";
+		out.x = found.entity ? found.entity->x / 16.0 : 0.0;
+		out.y = found.entity ? found.entity->y / 16.0 : 0.0;
+		return true;
+	}
+
+	void heal(uint32_t id, int amount) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats ) { return; }
+		const int hp = std::min<int>(found.stats->MAXHP, found.stats->HP + amount);
+		if ( found.entity ) { found.entity->setHP(hp); }
+		else { found.stats->HP = found.stats->OLDHP = hp; }
+	}
+
+	void restoreMp(uint32_t id, int amount) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats ) { return; }
+		const int mp = std::min<int>(found.stats->MAXMP, found.stats->MP + amount);
+		if ( found.entity ) { found.entity->setMP(mp); }
+		else { found.stats->MP = mp; }
+	}
+
+	void spendMp(uint32_t id, int amount) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats ) { return; }
+		const int mp = std::max<int>(0, found.stats->MP - amount);
+		if ( found.entity ) { found.entity->setMP(mp); }
+		else { found.stats->MP = mp; }
+	}
+
+	// Clients receive the new values with the host's regular player stat update.
+	void addMaxHp(uint32_t id, int amount) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats ) { return; }
+		found.stats->MAXHP += amount;
+		found.stats->HP += amount;
+		found.stats->OLDHP = found.stats->HP;
+	}
+
+	void addMaxMp(uint32_t id, int amount) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats ) { return; }
+		found.stats->MAXMP += amount;
+		found.stats->MP += amount;
+	}
+
+	int ac(uint32_t id) override
+	{
+		const Unit found = find(id);
+		return found.stats ? AC(found.stats) : 0;
+	}
+
+	Modifiers* modifiers(uint32_t id) override
+	{
+		const Unit found = find(id);
+		return found.stats ? &found.stats->modifiers : nullptr;
+	}
+
+	int allies(uint32_t id, uint32_t* out, int capacity) override
+	{
+		const Unit self = find(id);
+		if ( !self.entity ) { return 0; }
+		int count = 0;
+		for ( int i = 0; i < MAXPLAYERS && count < capacity; ++i )
+		{
+			Entity* other = !client_disconnected[i] && players[i] ? players[i]->entity : nullptr;
+			if ( other && other != self.entity && self.entity->checkFriend(other) ) { out[count++] = unitId(*other); }
+		}
+		for ( node_t* node = map.creatures ? map.creatures->first : nullptr; node && count < capacity; node = node->next )
+		{
+			Entity* other = static_cast<Entity*>(node->element);
+			if ( !other || other == self.entity || other->behavior != &actMonster ) { continue; }
+			Stat* otherStats = other->getStats();
+			if ( otherStats && (other->monsterAllyIndex >= 0 || otherStats->leader_uid)
+				&& self.entity->checkFriend(other) )
+			{
+				out[count++] = unitId(*other);
+			}
+		}
+		return count;
+	}
+
+	bool banner(uint32_t id, double& x, double& y) override
+	{
+		const Unit found = find(id);
+		if ( !found.entity || !found.entity->rallyGeneration ) { return false; }
+		const Uint32 age = ::ticks - found.entity->rallyStart;
+		if ( !age || age > static_cast<Uint32>(package().rally.seconds * TICKS_PER_SECOND) ) { return false; }
+		x = found.entity->rallyX / 16.0;
+		y = found.entity->rallyY / 16.0;
+		return true;
+	}
+
+	int setCount(uint32_t id, const char* set) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats ) { return 0; }
+		const Item* worn[wornSlots];
+		wornItems(*found.stats, worn);
+		for ( const auto& known : package().sets )
+		{
+			if ( known.id == set ) { return piecesWorn(worn, known); }
+		}
+		return 0;
+	}
+
+	bool worn(uint32_t id, int type, int& blessing) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats ) { return false; }
+		const Item* items[wornSlots];
+		wornItems(*found.stats, items);
+		for ( const Item* item : items )
+		{
+			if ( !item || item->type != type ) { continue; }
+			blessing = shouldInvertEquipmentBeatitude(found.stats) ? std::abs(item->beatitude) : item->beatitude;
+			return true;
+		}
+		return false;
+	}
+
+	int effect(uint32_t id, const char* name) override
+	{
+		// Effects content reads. Add names here as scripts need them.
+		const std::pair<const char*, int> known[] = {
+			{ "ration_herbal", EFF_RATION_HERBAL }, { "trolls_blood", EFF_TROLLS_BLOOD },
+		};
+		for ( const auto& entry : known )
+		{
+			if ( std::strcmp(entry.first, name) ) { continue; }
+			const Unit found = find(id);
+			return found.stats ? found.stats->getEffectActive(entry.second) : 0;
+		}
+		return -1;
+	}
+
+	void damage(uint32_t id, int amount, uint32_t source) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats || !found.entity || found.stats->HP <= 0 ) { return; }
+		amount = static_cast<int>(amount
+			* Entity::getDamageTableMultiplier(found.entity, *found.stats, DAMAGE_TABLE_MAGIC));
+		const Unit from = find(source);
+		if ( from.entity && from.entity != found.entity )
+		{
+			if ( found.entity->behavior == &actPlayer ) { found.entity->setObituary(Language::get(1500)); }
+			found.entity->modHP(-amount);
+			if ( found.stats->HP <= 0 ) { from.entity->awardXP(found.entity, true, true); }
+			return;
+		}
+		found.entity->modHP(-amount);
+	}
+
+	int random(int count) override { return count > 0 ? local_rng.rand() % count : 0; }
+
+	int enemiesWithin(uint32_t id, double tiles) override
+	{
+		const Unit found = monster(id);
+		return found.entity ? numTargetsAroundEntity(found.entity, tiles * 16.0, PI, MONSTER_TARGET_ENEMY) : 0;
+	}
+
+	// A stock special in progress, or anything that stops a monster choosing, ends an action.
+	bool canAct(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		if ( !found.stats || found.stats->HP <= 0 || found.entity->monsterSpecialState != 0 ) { return false; }
+		for ( int effect : { EFF_PARALYZED, EFF_STUNNED, EFF_ASLEEP, EFF_FEAR, EFF_PACIFY } )
+		{
+			if ( found.stats->getEffectActive(effect) ) { return false; }
+		}
+		return true;
+	}
+
+	bool hold(uint32_t id, const char* category) override
+	{
+		const Unit found = monster(id);
+		if ( !found.stats ) { return false; }
+		const Category any = static_cast<Category>(-1);
+		const bool spellbook = !std::strcmp(category, "spellbook");
+		node_t* node = nullptr;
+		if ( spellbook ) { node = itemNodeInInventory(found.stats, -1, SPELLBOOK); }
+		else if ( !std::strcmp(category, "thrown") ) { node = itemNodeInInventory(found.stats, -1, THROWN); }
+		else if ( !std::strcmp(category, "booze") ) { node = itemNodeInInventory(found.stats, POTION_BOOZE, any); }
+		else if ( !std::strcmp(category, "healing_potion") )
+		{
+			node = itemNodeInInventory(found.stats, POTION_EXTRAHEALING, any);
+			if ( !node ) { node = itemNodeInInventory(found.stats, POTION_HEALING, any); }
+		}
+		// A cursed weapon stays in hand, except that casters always reach their spellbook.
+		return node && swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, false, spellbook);
+	}
+
+	void release(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		if ( !found.stats || found.stats->HP <= 0 ) { return; } // the dead drop what they hold
+		Item* const held = found.stats->weapon;
+		const Category borrowed = held ? itemCategory(held) : WEAPON;
+		if ( held && borrowed != SPELLBOOK && borrowed != POTION && borrowed != THROWN ) { return; }
+		if ( node_t* node = itemNodeInInventory(found.stats, -1, WEAPON) )
+		{
+			swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, false, true);
+		}
+		else if ( held )
+		{
+			monsterUnequipSlotFromCategory(found.stats, &found.stats->weapon, borrowed);
+		}
+	}
+
+	int cooldown(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		return found.entity ? found.entity->monsterSpecialTimer : 0;
+	}
+
+	void setCooldown(uint32_t id, int ticks) override
+	{
+		const Unit found = monster(id);
+		if ( found.entity ) { found.entity->monsterSpecialTimer = ticks; }
+	}
+
+	bool held(uint32_t id, int hand, std::string& item, bool& cursed) override
+	{
+		const int player = static_cast<int>(id & ~playerSlot);
+		if ( !(id & playerSlot) || player >= MAXPLAYERS || !stats[player] ) { return false; }
+		Item* const equipped = hand ? stats[player]->shield : stats[player]->weapon;
+		if ( !equipped ) { return false; }
+		item = itemNameStrings[equipped->type + 2];
+		cursed = !equipped->canUnequip(stats[player]);
+		return true;
+	}
+
+	bool unequip(uint32_t id, int hand) override
+	{
+		std::string item;
+		bool cursed = false;
+		if ( !held(id, hand, item, cursed) || cursed ) { return false; }
+		const int player = static_cast<int>(id & ~playerSlot);
+		if ( players[player]->isLocalPlayer() )
+		{
+			unequipHand(player, hand);
+		}
+		else if ( multiplayer == SERVER && !client_disconnected[player] )
+		{
+			strcpy(reinterpret_cast<char*>(net_packet->data), "UNEQ");
+			net_packet->data[4] = static_cast<Uint8>(hand);
+			net_packet->address = net_clients[player - 1];
+			net_packet->len = 5;
+			sendPacketSafe(net_sock, -1, net_packet, player - 1);
+		}
+		return true;
+	}
+
+	void log(const char* message) override { printlog("[Content] %s", message); }
+};
+
+GameWorld world;
+Scripting::Session session;
+int lastWorn[MAXPLAYERS][wornSlots]; // item type per slot, for equipment_changed
+bool seenWorn[MAXPLAYERS];
+
+bool ready()
+{
+	if ( multiplayer == CLIENT ) { return false; } // built-in scripts run with or without a package
+	if ( session.loaded() ) { return true; }
+	std::string error;
+	if ( session.load(package(), &world, error) ) { return true; }
+	printlog("[Content] %s", error.c_str()); // mounting already checked these scripts
+	return false;
+}
+
+void fire(Scripting::Event& event, int player)
+{
+	event.unit = playerSlot | static_cast<uint32_t>(player);
+	event.classId = className(player);
+	session.fire(event);
+}
+
+// Plain item and set bonuses need no script. Rebuilt every tick from what is worn,
+// so they survive loading and never need saving. Returns a bit for each slot that changed.
+unsigned applyGear(int player)
+{
+	Stat& stat = *stats[player];
+	const Item* worn[wornSlots];
+	wornItems(stat, worn);
+	unsigned changed = 0;
+	// Hands are compared by what they hold, whether or not it belongs there.
+	const Item* const held[2] = { stat.weapon, stat.shield };
+	for ( int i = 0; i < wornSlots; ++i )
+	{
+		const int type = worn[i] ? static_cast<int>(worn[i]->type) : -1;
+		const Item* const now = i < 2 ? held[i] : worn[i];
+		const int seen = now ? static_cast<int>(now->type) : -1;
+		if ( !seenWorn[player] || lastWorn[player][i] != seen ) { changed |= 1u << i; }
+		lastWorn[player][i] = seen;
+		const auto item = package().items.find(type);
+		const std::string source = "gear:" + std::to_string(i);
+		if ( item != package().items.end() ) { stat.modifiers.set(source, item->second.bonuses); }
+		else { stat.modifiers.clear(source); }
+	}
+	seenWorn[player] = true;
+	for ( const auto& set : package().sets )
+	{
+		const int count = piecesWorn(worn, set);
+		ModifierValues total;
+		bool any = false;
+		for ( const auto& step : set.bonuses )
+		{
+			if ( step.first > count ) { break; }
+			any = true;
+			for ( int i = 0; i < MOD_COUNT; ++i ) { total.value[i] += step.second.value[i]; }
+		}
+		if ( any ) { stat.modifiers.set("set:" + set.id, total); }
+		else { stat.modifiers.clear("set:" + set.id); }
+	}
+	return changed;
+}
+
+void sync(int player)
+{
+	Modifiers& modifiers = stats[player]->modifiers;
+	if ( !modifiers.changed() && !(modifiers.any() && elapsed % resendInterval == 0) ) { return; }
+	for ( int i = 1; i < MAXPLAYERS; ++i )
+	{
+		if ( client_disconnected[i] || players[i]->isLocalPlayer() ) { continue; }
+		ModifierPacket::write(net_packet->data, player, modifiers.values());
+		net_packet->address = net_clients[i - 1];
+		net_packet->len = ModifierPacket::size;
+		sendPacketSafe(net_sock, -1, net_packet, i - 1);
+	}
+	modifiers.markSent();
+}
+}
+
+void reset()
+{
+	session.close();
+	elapsed = 0;
+	std::fill(std::begin(seenWorn), std::end(seenWorn), false);
+}
+
+void chestLoot(list_t& inventory, BaronyRNG& rng)
+{
+	if ( multiplayer == CLIENT ) { return; }
+	for ( const auto& table : package().loot )
+	{
+		// Both rolls are always made, so one table does not shift the next.
+		const int chance = rng.rand() % 100;
+		const int pick = rng.rand() % static_cast<int>(table.items.size());
+		const int status = WORN + rng.rand() % 3;
+		const Uint32 appearance = rng.rand();
+		if ( currentlevel >= table.minFloor && chance < table.chestPercent )
+		{
+			newItem(static_cast<ItemType>(table.items[pick]), static_cast<Status>(status), 0, 1,
+				appearance, false, &inventory);
+		}
+	}
+}
+
+void monsterLoot(Entity& monster, Stat& stat)
+{
+	if ( multiplayer == CLIENT ) { return; }
+	// Followers, summons and built gadgets would make drops farmable; shopkeepers are not monsters.
+	if ( monster.monsterAllyGetPlayerLeader() || monster.monsterAllySummonRank != 0
+		|| !stat.getAttribute("revenant_skeleton").empty() || stat.type == SHOPKEEPER
+		|| stat.type == HOLOGRAM || stat.type == MONSTER_ADORCISED_WEAPON || stat.type == GYROBOT
+		|| stat.type == SENTRYBOT || stat.type == SPELLBOT || stat.type == DUMMYBOT )
+	{
+		return;
+	}
+	const std::string special = stat.getAttribute("special_npc");
+	for ( const auto& table : package().loot )
+	{
+		const bool boss = table.bosses.count(monstertypename[stat.type]) || table.bosses.count(special);
+		const int chance = boss ? table.bossPermille : table.monsterPermille;
+		if ( currentlevel < table.minFloor || static_cast<int>(local_rng.rand() % 1000) >= chance ) { continue; }
+		const int type = table.items[local_rng.rand() % table.items.size()];
+		newItem(static_cast<ItemType>(type), static_cast<Status>(WORN + local_rng.rand() % 3), 0, 1,
+			local_rng.rand(), false, &stat.inventory);
+	}
+}
+
+void shopStock(list_t& inventory, int storeType, BaronyRNG& rng)
+{
+	constexpr int armsAndArmor = 0, jewelry = 2, general = 9;
+	if ( multiplayer == CLIENT || (storeType != armsAndArmor && storeType != jewelry && storeType != general) )
+	{
+		return;
+	}
+	for ( const auto& table : package().loot )
+	{
+		if ( !table.shopPrice || currentlevel < table.minFloor ) { continue; }
+		std::vector<int> fits;
+		for ( int type : table.items )
+		{
+			const Category category = items[type].category;
+			if ( storeType == general || (storeType == armsAndArmor && category == ARMOR)
+				|| (storeType == jewelry && (category == RING || category == AMULET)) )
+			{
+				fits.push_back(type);
+			}
+		}
+		if ( fits.empty() ) { continue; }
+		const int type = fits[rng.rand() % fits.size()];
+		newItem(static_cast<ItemType>(type), static_cast<Status>(WORN + rng.rand() % 3), 0, 1,
+			rng.rand(), false, &inventory);
+	}
+}
+
+int shopPrice(int itemType)
+{
+	for ( const auto& table : package().loot )
+	{
+		if ( table.shopPrice && std::find(table.items.begin(), table.items.end(), itemType) != table.items.end() )
+		{
+			return table.shopPrice;
+		}
+	}
+	return 0;
+}
+
+bool classicEnding(const char* mapName)
+{
+	if ( !(svFlags & SV_FLAG_CLASSIC) ) { return false; }
+	return package().baronEndsClassicRun || std::strncmp(mapName, "Boss", 4);
+}
+
+void runStart(int player)
+{
+	if ( !ready() ) { return; }
+	Scripting::Event event;
+	event.name = "run_start";
+	fire(event, player);
+}
+
+void update()
+{
+	if ( multiplayer == CLIENT || intro ) { return; }
+	++elapsed;
+	Enemies::update();
+	session.tick();
+	// Expire before the handlers run, so one that keeps setting a modifier never lets it lapse.
+	for ( int i = 0; i < MAXPLAYERS; ++i )
+	{
+		if ( stats[i] ) { stats[i]->modifiers.advance(); }
+	}
+	for ( node_t* node = map.creatures ? map.creatures->first : nullptr; node; node = node->next )
+	{
+		Entity* entity = static_cast<Entity*>(node->element);
+		if ( !entity || entity->behavior != &actMonster ) { continue; }
+		if ( Stat* monster = entity->getStats() ) { monster->modifiers.advance(); }
+	}
+	for ( int i = 0; i < MAXPLAYERS; ++i )
+	{
+		if ( client_disconnected[i] || !players[i] || !players[i]->entity || !stats[i] ) { continue; }
+		const unsigned changed = applyGear(i);
+		if ( changed && ready() )
+		{
+			Scripting::Event event;
+			event.name = "equipment_changed";
+			event.changed = changed;
+			fire(event, i);
+		}
+	}
+	if ( elapsed % updateInterval == 0 && ready() )
+	{
+		for ( int i = 0; i < MAXPLAYERS; ++i )
+		{
+			if ( client_disconnected[i] || !players[i] || !players[i]->entity || !stats[i] || stats[i]->HP <= 0 ) { continue; }
+			Scripting::Event event;
+			event.name = "update";
+			event.ticks = updateInterval;
+			event.floor = currentlevel + (secretlevel ? 1000 : 0);
+			fire(event, i);
+		}
+	}
+	if ( multiplayer == SERVER )
+	{
+		for ( int i = 0; i < MAXPLAYERS; ++i )
+		{
+			if ( stats[i] ) { sync(i); }
+		}
+	}
+}
+
+// What a monster_attack or monster_think handler is told about the monster.
+static Scripting::Event monsterEvent(const char* name, Entity& monster, Stat& stat, double distance)
+{
+	Scripting::Event event;
+	event.name = name;
+	event.unit = monster.getUID();
+	event.monster = monstertypename[stat.type];
+	event.variant = stat.getAttribute("content_enemy");
+	event.distance = distance / 16.0;
+	event.armed = stat.weapon != nullptr;
+	event.spellbook = stat.weapon && itemCategory(stat.weapon) == SPELLBOOK;
+	event.ranged = monster.hasRangedWeapon() && !event.spellbook;
+	return event;
+}
+
+bool monsterAttack(Entity& monster, Stat& stat, double distance, bool& slam, bool& skip)
+{
+	slam = skip = false;
+	if ( !ready() ) { return false; }
+	const uint32_t id = monster.getUID();
+	session.takeSkipAttack(); // nothing left over from another monster
+	if ( session.acting(id) )
+	{
+		session.attackReady(id);
+		skip = session.takeSkipAttack();
+		return true;
+	}
+	Scripting::Event event = monsterEvent("monster_attack", monster, stat, distance);
+	session.fire(event);
+	// The slam is the crystal golem's animation; other species have none.
+	slam = stat.type == CRYSTALGOLEM && event.attack == "slam";
+	skip = session.takeSkipAttack();
+	return session.acting(id);
+}
+
+bool monsterThink(Entity& monster, Stat& stat, double distance)
+{
+	if ( !ready() ) { return false; }
+	const uint32_t id = monster.getUID();
+	if ( session.acting(id) ) { return true; }
+	// Five times a second, between attacks, as stock specials were rolled.
+	if ( ::ticks % 10 || monster.monsterAttack || stat.getEffectActive(EFF_FEAR) ) { return false; }
+	Scripting::Event event = monsterEvent("monster_think", monster, stat, distance);
+	session.fire(event);
+	return session.acting(id);
+}
+
+void cancelActions() { session.cancelActions(); }
+
+void unequipHand(int player, int hand)
+{
+	if ( player < 0 || player >= MAXPLAYERS || !players[player]->isLocalPlayer() || !stats[player] ) { return; }
+	Item** const slot = hand ? &stats[player]->shield : &stats[player]->weapon;
+	Item* const item = *slot;
+	if ( !item || !item->canUnequip(stats[player]) ) { return; }
+	const ItemType type = item->type;
+	const Status status = item->status;
+	const Sint16 beatitude = item->beatitude;
+	const int count = item->count;
+	const Uint32 appearance = item->appearance;
+	const bool identified = item->identified;
+	// Refused while the hand is busy or the backpack is full; scripts ask again.
+	const EquipItemResult result = equipItem(item, slot, player, true);
+	if ( multiplayer == CLIENT && result == EQUIP_ITEM_SUCCESS_UNEQUIP )
+	{
+		clientSendEquipUpdateToServer(hand ? EQUIP_ITEM_SLOT_SHIELD : EQUIP_ITEM_SLOT_WEAPON, result, player,
+			type, status, beatitude, count, appearance, identified);
+	}
+}
+
+Buff beforeConsume(int player, const Item& item, const char* category)
+{
+	Buff buff;
+	if ( !ready() || !players[player] || !players[player]->entity ) { return buff; }
+	Scripting::Event event;
+	event.name = "before_consume";
+	event.item = itemNameStrings[item.type + 2];
+	event.category = category;
+	event.minutes = buff.minutes;
+	fire(event, player);
+	buff.minutes = event.minutes;
+	buff.strength = event.strength;
+	return buff;
+}
+
+bool preventDurabilityLoss(int player, const Item& item)
+{
+	if ( player < 0 || player >= MAXPLAYERS || !ready() ) { return false; }
+	Scripting::Event event;
+	event.name = "before_durability_loss";
+	event.item = itemNameStrings[item.type + 2];
+	for ( const auto& set : package().sets )
+	{
+		if ( std::find(set.pieces.begin(), set.pieces.end(), static_cast<int>(item.type)) != set.pieces.end() )
+		{
+			event.set = set.id;
+			break;
+		}
+	}
+	fire(event, player);
+	return event.cancel;
+}
+
+bool modifiersSettled() { return elapsed >= 2 * updateInterval; }
+
+void damage(Entity& target, Entity* attacker, const char* type, int& amount)
+{
+	if ( amount > 0 && target.behavior == &actPlayer && ready() )
+	{
+		const int player = target.skill[2];
+		Scripting::Event event;
+		event.name = "before_damage";
+		event.type = type;
+		event.blocked = stats[player]->defending && stats[player]->shield;
+		event.amount = amount;
+		fire(event, player);
+		amount = event.amount;
+	}
+	target.modHP(-amount);
+}
+
+void consumed(int player, int itemType, const char* category)
+{
+	if ( !ready() || !players[player] || !players[player]->entity ) { return; }
+	Scripting::Event event;
+	event.name = "consume";
+	event.item = itemNameStrings[itemType + 2];
+	event.category = category;
+	fire(event, player);
+}
+
+void spellHit(Entity& caster, Entity& target, int spellID, int power)
+{
+	if ( caster.behavior != &actPlayer || !ready() ) { return; }
+	for ( const auto& spell : package().spells )
+	{
+		const auto found = allGameSpells.find(spellID);
+		if ( found == allGameSpells.end() || spell.internalName != found->second->spell_internal_name ) { continue; }
+		Scripting::Event event;
+		event.name = "spell_hit";
+		event.spell = spell.internalName;
+		event.target = unitId(target);
+		event.power = power;
+		fire(event, caster.skill[2]);
+		return;
+	}
+}
+
+bool spellDefined(int spellID)
+{
+	const auto found = allGameSpells.find(spellID);
+	return found != allGameSpells.end() && spellDefinition(found->second->spell_internal_name);
+}
+
+void spellCast(Entity& caster, const char* spell)
+{
+	if ( caster.behavior != &actPlayer || !ready() ) { return; }
+	Scripting::Event event;
+	event.name = "spell_cast";
+	event.spell = spell;
+	fire(event, caster.skill[2]);
+}
+}
+}

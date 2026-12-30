@@ -1,11 +1,13 @@
 #include "ContentManager.hpp"
+#include "Species.hpp"
 
-#include "Abilities.hpp"
 #include "ClassNames.hpp"
-#include "MonsterSkins.hpp"
+#include "Registry.hpp"
+#include "Scripts.hpp"
 #include "Scenery.hpp"
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <set>
 #include <utility>
@@ -17,6 +19,8 @@ namespace Overhaul
 namespace
 {
 Package active;
+ItemCheck itemCheck = nullptr;
+const std::map<std::string, std::string>* addedItems = nullptr; // definitions of the package being read
 
 bool readBytes(const std::string& path, std::string& bytes, std::string& error)
 {
@@ -126,53 +130,40 @@ public:
 	}
 };
 
-bool readCaptainSettings(const rapidjson::Document& doc, CaptainSettings& settings, std::string& error)
+bool wholeNumber(const rapidjson::Value& value, int low, int high)
 {
-	Fields fields(doc, error);
-	fields.integer("captain_hp", settings.hp, 1, 999);
-	fields.integer("captain_mp", settings.mp, 0, 999);
-	fields.integer("captain_str", settings.str, -10, 10);
-	fields.integer("captain_dex", settings.dex, -10, 10);
-	fields.integer("captain_con", settings.con, -10, 10);
-	fields.integer("captain_intelligence", settings.intelligence, -10, 10);
-	fields.integer("captain_per", settings.per, -10, 10);
-	fields.integer("captain_cha", settings.cha, -10, 10);
-	fields.integer("captain_leadership", settings.leadership, 0, 100);
-	fields.integer("captain_ranged", settings.ranged, 0, 100);
-	fields.integer("captain_sword", settings.sword, 0, 100);
-	fields.integer("captain_polearm", settings.polearm, 0, 100);
-	fields.integer("captain_shield", settings.shield, 0, 100);
-	fields.integer("captain_unarmed", settings.unarmed, 0, 100);
-	fields.integer("captain_bread", settings.bread, 0, 100);
-	fields.integer("captain_fish", settings.fish, 0, 100);
-	fields.choice("captain_weapon", settings.weapon, "steel_halberd", "iron_spear");
-	fields.choice("captain_offhand", settings.offhand, "bronze_shield", "steel_shield");
-	fields.choice("captain_helm", settings.helm, "leather_helm", "iron_helm");
-	fields.choice("captain_armor", settings.armor, "iron_breastpiece", "leather_breastpiece");
-	fields.choice("captain_boots", settings.boots, "leather_boots", "iron_boots");
-	return fields.complete();
+	return value.IsInt() && value.GetInt() >= low && value.GetInt() <= high;
 }
 
-bool readCookSettings(const rapidjson::Document& doc, CookSettings& settings, std::string& error)
+template<size_t N>
+int indexOf(const char* const (&names)[N], const char* name)
 {
-	Fields fields(doc, error);
-	fields.integer("cook_hp", settings.hp, 1, 999);
-	fields.integer("cook_mp", settings.mp, 0, 999);
-	fields.integer("cook_str", settings.str, -10, 10);
-	fields.integer("cook_dex", settings.dex, -10, 10);
-	fields.integer("cook_con", settings.con, -10, 10);
-	fields.integer("cook_intelligence", settings.intelligence, -10, 10);
-	fields.integer("cook_per", settings.per, -10, 10);
-	fields.integer("cook_cha", settings.cha, -10, 10);
-	fields.integer("cook_alchemy", settings.alchemy, 0, 100);
-	fields.integer("cook_lore", settings.lore, 0, 100);
-	fields.integer("cook_unarmed", settings.unarmed, 0, 100);
-	fields.integer("cook_pans", settings.pans, 0, 100);
-	fields.integer("cook_food_scrolls", settings.food_scrolls, 0, 100);
-	fields.integer("cook_fruit_juice", settings.fruit_juice, 0, 100);
-	fields.integer("cook_rations", settings.rations, 1, 4);
-	fields.integer("cook_torches", settings.torches, 1, 4);
-	return fields.complete();
+	for ( size_t i = 0; i < N; ++i )
+	{
+		if ( !std::strcmp(names[i], name) ) { return static_cast<int>(i); }
+	}
+	return -1;
+}
+
+// An object of named integers: every key must be one of names.
+template<size_t N, class Store>
+bool readNumbers(const rapidjson::Value& object, const char* const (&names)[N], const char* what,
+	int low, int high, Store store, std::string& error)
+{
+	if ( !object.IsObject() ) { error = std::string(what) + " must be an object"; return false; }
+	for ( const auto& member : object.GetObject() )
+	{
+		const int index = indexOf(names, member.name.GetString());
+		if ( index < 0 ) { error = std::string("unknown ") + what + " " + member.name.GetString(); return false; }
+		if ( !wholeNumber(member.value, low, high) )
+		{
+			error = std::string(member.name.GetString()) + " must be an integer from "
+				+ std::to_string(low) + " to " + std::to_string(high);
+			return false;
+		}
+		store(index, member.value.GetInt());
+	}
+	return true;
 }
 
 bool identifier(const std::string& name)
@@ -181,28 +172,846 @@ bool identifier(const std::string& name)
 		&& name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") == std::string::npos;
 }
 
-bool readAbility(const rapidjson::Document& doc, Ability& ability, std::string& error)
+bool readStartingItem(const rapidjson::Value& value, StartingItem& item, std::string& error)
 {
-	auto stringField = [&](const char* name, std::string& value) {
-		if ( !doc.HasMember(name) || !doc[name].IsString() || !doc[name].GetStringLength() ) { return false; }
-		value.assign(doc[name].GetString(), doc[name].GetStringLength());
-		return true;
-	};
-	const bool data = doc.HasMember("data");
-	if ( !stringField("event", ability.event) || !stringField("class", ability.target)
-		|| !stringField("script", ability.script) || ability.script.find("lua/abilities/") != 0
-		|| (data && !stringField("data", ability.data))
-		|| (ability.event != "class_start" && ability.event != "ration_buff" && ability.event != "rally_cast")
-		|| (ability.event == "rally_cast" && ability.target != "captain" && ability.target != "all")
-		|| (ability.target != "all" && std::find(playerClassInternalNames.begin(), playerClassInternalNames.end(),
-			"class_" + ability.target) == playerClassInternalNames.end()) )
+	if ( !value.IsObject() || !value.HasMember("item") || !value["item"].IsString() )
 	{
-		error = "invalid event, class, script or data";
+		error = "each entry of items needs an item name";
 		return false;
 	}
-	Fields fields(doc, error, data ? 6 : 5);
-	fields.integer("power", ability.power, 0, 100);
-	return fields.complete();
+	item.item = value["item"].GetString();
+	if ( itemCheck && !itemCheck(item.item) && !(addedItems && addedItems->count("equipment/" + item.item)) )
+	{
+		error = "unknown item " + item.item;
+		return false;
+	}
+	for ( const auto& member : value.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		const auto& v = member.value;
+		bool ok = true;
+		if ( key == "item" ) {}
+		else if ( key == "status" )
+		{
+			ok = v.IsString() && indexOf(itemStatusNames, v.GetString()) >= 0;
+			if ( ok ) { item.status = v.GetString(); }
+		}
+		else if ( key == "count" ) { ok = wholeNumber(v, 1, 100); if ( ok ) { item.count = v.GetInt(); } }
+		else if ( key == "appearance" ) { ok = wholeNumber(v, 0, 999); if ( ok ) { item.appearance = v.GetInt(); } }
+		else if ( key == "hotbar" ) { ok = wholeNumber(v, 0, 9); if ( ok ) { item.hotbar = v.GetInt(); } }
+		else if ( key == "equip" ) { ok = v.IsBool(); if ( ok ) { item.equip = v.GetBool(); } }
+		else { error = "unexpected item property " + key; return false; }
+		if ( !ok ) { error = "invalid " + key + " for " + item.item; return false; }
+	}
+	return true;
+}
+
+bool readText(const rapidjson::Value& value, std::string& out, size_t limit, bool lines)
+{
+	if ( !value.IsString() || !value.GetStringLength() || value.GetStringLength() > limit ) { return false; }
+	out = value.GetString();
+	return out.size() == value.GetStringLength() && std::all_of(out.begin(), out.end(),
+		[lines](char c) { return (c >= ' ' && c <= '~') || (lines && c == '\n'); });
+}
+
+// An object with exactly these integers, or some of them when every is false.
+template<size_t N>
+bool readGroup(const rapidjson::Value& value, const char* const (&names)[N], const char* what,
+	int low, int high, int* const (&out)[N], bool every, std::string& error)
+{
+	if ( !readNumbers(value, names, what, low, high, [&](int i, int n) { *out[i] = n; }, error) ) { return false; }
+	if ( every && value.MemberCount() != N ) { error = std::string("every ") + what + " is required"; return false; }
+	return true;
+}
+
+bool readRatings(const rapidjson::Value& value, ClassDefinition& next, std::string& error)
+{
+	if ( !value.IsObject() ) { error = "ratings must be an object"; return false; }
+	for ( const auto& member : value.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		const auto& v = member.value;
+		if ( key == "survival" || key == "complexity" )
+		{
+			if ( !wholeNumber(v, 1, 5) ) { error = key + " must be an integer from 1 to 5"; return false; }
+			(key == "survival" ? next.survival : next.complexity) = v.GetInt();
+			continue;
+		}
+		const int attribute = indexOf(attributeNames, key.c_str());
+		if ( attribute < 0 || !v.IsString() || indexOf(ratingNames, v.GetString()) < 0 )
+		{
+			error = "invalid rating " + key;
+			return false;
+		}
+		next.ratings[attribute] = v.GetString();
+	}
+	return true;
+}
+
+bool readSpells(const rapidjson::Value& value, ClassDefinition& next, std::string& error)
+{
+	if ( !value.IsArray() || value.Size() > 16 ) { error = "spells must be a list of at most 16"; return false; }
+	for ( const auto& entry : value.GetArray() )
+	{
+		StartingSpell spell;
+		if ( !entry.IsObject() || !entry.HasMember("spell") || !readText(entry["spell"], spell.spell, 63, false)
+			|| spell.spell.compare(0, 6, "spell_") || !identifier(spell.spell) )
+		{
+			error = "each entry of spells needs a spell name such as spell_rally";
+			return false;
+		}
+		unsigned fields = 1;
+		if ( entry.HasMember("hotbar") )
+		{
+			if ( !wholeNumber(entry["hotbar"], 0, 9) ) { error = "invalid hotbar for " + spell.spell; return false; }
+			spell.hotbar = entry["hotbar"].GetInt();
+			++fields;
+		}
+		if ( entry.MemberCount() != fields ) { error = "unexpected spell property for " + spell.spell; return false; }
+		next.spells.push_back(spell);
+	}
+	return true;
+}
+
+bool readClass(const rapidjson::Document& doc, ClassDefinition& result, std::string& error)
+{
+	ClassDefinition next;
+	std::set<std::string> missing = { "name", "description", "icon", "hp", "mp", "attributes", "skills",
+		"items", "growth", "vitals" };
+	for ( const auto& member : doc.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		const auto& value = member.value;
+		missing.erase(key);
+		if ( key == "version" ) { continue; }
+		if ( key == "id" ) { next.id = value.GetString(); }
+		else if ( key == "name" )
+		{
+			if ( !readText(value, next.name, 24, false) || next.name.find('%') != std::string::npos )
+			{
+				error = "name must be 1 to 24 characters without %";
+				return false;
+			}
+		}
+		else if ( key == "description" )
+		{
+			if ( !readText(value, next.description, 512, true) ) { error = "description must be 1 to 512 characters"; return false; }
+		}
+		else if ( key == "icon" )
+		{
+			std::string path;
+			if ( !readText(value, path, 128, false) || path.front() == '/' || path.find("..") != std::string::npos
+				|| path.size() < 5 || path.compare(path.size() - 4, 4, ".png") )
+			{
+				error = "icon must be a game image path ending in .png";
+				return false;
+			}
+			next.icon = "/" + path;
+		}
+		else if ( key == "hp" || key == "mp" )
+		{
+			const int low = key == "hp" ? 1 : 0;
+			if ( !wholeNumber(value, low, 999) )
+			{
+				error = key + " must be an integer from " + std::to_string(low) + " to 999";
+				return false;
+			}
+			(key == "hp" ? next.hp : next.mp) = value.GetInt();
+		}
+		else if ( key == "attributes" )
+		{
+			if ( !readNumbers(value, attributeNames, "attribute", -10, 10,
+				[&](int i, int n) { next.attributes[i] = n; }, error) ) { return false; }
+		}
+		else if ( key == "skills" )
+		{
+			if ( !readNumbers(value, skillNames, "skill", 0, 100,
+				[&](int i, int n) { next.skills[skillNames[i]] = n; }, error) ) { return false; }
+		}
+		else if ( key == "items" )
+		{
+			if ( !value.IsArray() || value.Size() > 32 ) { error = "items must be a list of at most 32"; return false; }
+			for ( const auto& entry : value.GetArray() )
+			{
+				next.items.emplace_back();
+				if ( !readStartingItem(entry, next.items.back(), error) ) { return false; }
+			}
+		}
+		else if ( key == "growth" )
+		{
+			int* const out[] = { &next.growth[0], &next.growth[1], &next.growth[2],
+				&next.growth[3], &next.growth[4], &next.growth[5] };
+			if ( !readGroup(value, attributeNames, "growth weight", 1, 20, out, true, error) ) { return false; }
+		}
+		else if ( key == "vitals" )
+		{
+			const char* const names[] = { "hp", "mp", "hp_regen", "mp_regen" };
+			int* const out[] = { &next.hpGrowth, &next.mpGrowth, &next.hpRegen, &next.mpRegen };
+			if ( !readGroup(value, names, "vital", 1, 5, out, true, error) ) { return false; }
+		}
+		else if ( key == "cooking" )
+		{
+			const char* const names[] = { "rations", "torches" };
+			int* const out[] = { &next.rationCost, &next.torchCost };
+			if ( !readGroup(value, names, "cooking cost", 1, 4, out, false, error) ) { return false; }
+		}
+		else if ( key == "ratings" )
+		{
+			if ( !readRatings(value, next, error) ) { return false; }
+		}
+		else if ( key == "spells" )
+		{
+			if ( !readSpells(value, next, error) ) { return false; }
+		}
+		else { error = "unexpected property " + key; return false; }
+	}
+	if ( !missing.empty() ) { error = "a class needs " + *missing.begin(); return false; }
+	for ( int i = 0; i < 6; ++i )
+	{
+		if ( next.ratings[i].empty() ) { next.ratings[i] = next.growth[i] > 4 ? "good" : "poor"; }
+	}
+	next.lowerName = next.name;
+	for ( char& c : next.lowerName ) { if ( c >= 'A' && c <= 'Z' ) { c += 'a' - 'A'; } }
+	result = std::move(next);
+	return true;
+}
+
+bool readLock(Package& result, rapidjson::Document& lock, std::string& error)
+{
+	lock.SetObject();
+	if ( PHYSFS_exists("content/ids.lock.json") )
+	{
+		if ( !readObject("content/ids.lock.json", lock, error) ) { return false; }
+		if ( !versionOne(lock) || lock.MemberCount() != 1u + (lock.HasMember("classes") ? 1 : 0)
+			+ (lock.HasMember("equipment") ? 1 : 0) + (lock.HasMember("spells") ? 1 : 0) )
+		{
+			error = "ids.lock.json expects version 1 and known categories";
+			return false;
+		}
+		result.files.insert("ids.lock.json");
+	}
+	return true;
+}
+
+bool readBonuses(const rapidjson::Value& value, ModifierValues& out, std::string& error)
+{
+	if ( !value.IsObject() ) { error = "bonuses must be an object"; return false; }
+	for ( const auto& member : value.GetObject() )
+	{
+		const int stat = modifierStat(member.name.GetString());
+		if ( stat < 0 || !wholeNumber(member.value, -modifierLimit, modifierLimit) )
+		{
+			error = std::string("invalid bonus ") + member.name.GetString();
+			return false;
+		}
+		out.value[stat] = member.value.GetInt();
+	}
+	return true;
+}
+
+// Every member must be known, and the required ones present.
+bool checkMembers(const rapidjson::Document& doc, std::set<std::string> required,
+	const std::set<std::string>& optional, std::string& error)
+{
+	for ( const auto& member : doc.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		if ( key == "version" || key == "id" || optional.count(key) || required.erase(key) ) { continue; }
+		error = "unexpected property " + key;
+		return false;
+	}
+	if ( !required.empty() ) { error = "needs " + *required.begin(); return false; }
+	return true;
+}
+
+// The ids under category/, in order, with their parsed documents.
+template<class Read>
+bool eachDefinition(const Package& package, const std::string& category, Read read, std::string& error)
+{
+	const std::string prefix = category + "/";
+	for ( auto it = package.definitions.lower_bound(prefix);
+		it != package.definitions.end() && it->first.compare(0, prefix.size(), prefix) == 0; ++it )
+	{
+		rapidjson::Document doc;
+		doc.Parse(it->second.c_str());
+		if ( !read(it->first.substr(prefix.size()), doc) )
+		{
+			error = it->first + " " + error;
+			return false;
+		}
+	}
+	return true;
+}
+
+// The numbers of a list of added item ids.
+bool readItemList(const rapidjson::Value& value, const std::map<std::string, int>& slots,
+	std::vector<int>& out, std::string& error)
+{
+	if ( !value.IsArray() || value.Empty() || value.Size() > 32 )
+	{
+		error = "needs a list of 1 to 32 items";
+		return false;
+	}
+	for ( const auto& entry : value.GetArray() )
+	{
+		const auto found = entry.IsString() ? slots.find(entry.GetString()) : slots.end();
+		if ( found == slots.end() || std::find(out.begin(), out.end(), found->second) != out.end() )
+		{
+			error = "names an unknown or repeated item";
+			return false;
+		}
+		out.push_back(found->second);
+	}
+	return true;
+}
+
+bool spellName(const std::string& name)
+{
+	return name.compare(0, 6, "spell_") == 0 && name.size() < 48 && identifier(name);
+}
+
+// Definitions with a base add a spell and take a number; the rest change a stock spell.
+bool loadSpells(Package& result, const rapidjson::Value& lock, std::string& error)
+{
+	std::map<std::string, std::string> added;
+	const auto find = [&](const std::string& id, const rapidjson::Document& doc)
+	{
+		if ( doc.HasMember("base") ) { added.emplace("spells/" + id, ""); }
+		return true;
+	};
+	std::map<std::string, int> slots;
+	if ( !eachDefinition(result, "spells", find, error)
+		|| !Registry::assign({ "spells", firstAddedSpell, addedSpellSlots }, added, lock, slots, error) )
+	{
+		return false;
+	}
+	const auto spell = [&](const std::string& id, const rapidjson::Document& doc)
+	{
+		if ( !checkMembers(doc, { "name", "tooltip", "mana" }, { "base", "seconds", "icon" }, error) ) { return false; }
+		SpellDefinition next;
+		next.id = id;
+		next.internalName = "spell_" + id;
+		if ( !spellName(next.internalName) ) { error = "uses a too long spell id"; return false; }
+		if ( doc.HasMember("base") )
+		{
+			if ( !readText(doc["base"], next.base, 47, false) || !spellName(next.base) )
+			{
+				error = "base must name a stock spell such as spell_trolls_blood";
+				return false;
+			}
+			next.number = slots.at(id);
+		}
+		if ( !readText(doc["name"], next.name, 48, false) || next.name.find('%') != std::string::npos )
+		{
+			error = "name must be 1 to 48 characters without %";
+			return false;
+		}
+		if ( !readText(doc["tooltip"], next.tooltip, 256, true) || next.tooltip.find('%') != std::string::npos )
+		{
+			error = "tooltip must be 1 to 256 characters without %";
+			return false;
+		}
+		if ( !wholeNumber(doc["mana"], 1, 200) ) { error = "mana must be from 1 to 200"; return false; }
+		next.mana = doc["mana"].GetInt();
+		if ( doc.HasMember("seconds") )
+		{
+			if ( !wholeNumber(doc["seconds"], 1, 600) ) { error = "seconds must be from 1 to 600"; return false; }
+			next.seconds = doc["seconds"].GetInt();
+		}
+		if ( doc.HasMember("icon") )
+		{
+			std::string path;
+			if ( !readText(doc["icon"], path, 63, false) || path.front() == '/' || path.find("..") != std::string::npos
+				|| path.size() < 5 || path.compare(path.size() - 4, 4, ".png") )
+			{
+				error = "icon must be a game image path ending in .png";
+				return false;
+			}
+			next.icon = path;
+		}
+		result.spells.push_back(std::move(next));
+		return true;
+	};
+	return eachDefinition(result, "spells", spell, error);
+}
+
+// Items, the sets made of them and where they are found.
+bool loadItems(Package& result, const rapidjson::Value& lock, std::string& error)
+{
+	std::map<std::string, int> slots;
+	if ( !Registry::assign({ "equipment", firstAddedItem, addedItemSlots }, result.definitions, lock, slots, error) )
+	{
+		return false;
+	}
+	const auto item = [&](const std::string& id, const rapidjson::Document& doc)
+	{
+		if ( !checkMembers(doc, { "base", "name", "tooltip", "bonuses" },
+			{ "icon", "value", "weight", "attack", "teaches", "casts" }, error) )
+		{
+			return false;
+		}
+		ItemDefinition next;
+		next.id = id;
+		if ( id.size() > 31 || (itemCheck && itemCheck(id)) ) { error = "uses a reserved or too long item id"; return false; }
+		if ( !readText(doc["base"], next.base, 31, false) || (itemCheck && !itemCheck(next.base)) )
+		{
+			error = "base must name a stock item";
+			return false;
+		}
+		if ( !readText(doc["name"], next.name, 48, false) || next.name.find('%') != std::string::npos )
+		{
+			error = "name must be 1 to 48 characters without %";
+			return false;
+		}
+		if ( !readText(doc["tooltip"], next.tooltip, 256, true) ) { error = "tooltip must be 1 to 256 characters"; return false; }
+		if ( doc.HasMember("icon") )
+		{
+			std::string path;
+			if ( !readText(doc["icon"], path, 63, false) || path.front() == '/' || path.find("..") != std::string::npos
+				|| path.size() < 5 || path.compare(path.size() - 4, 4, ".png") )
+			{
+				error = "icon must be a game image path ending in .png";
+				return false;
+			}
+			next.icon = path;
+		}
+		for ( const char* key : { "value", "weight" } )
+		{
+			if ( !doc.HasMember(key) ) { continue; }
+			if ( !wholeNumber(doc[key], 0, 100000) ) { error = std::string("invalid ") + key; return false; }
+			(key[0] == 'v' ? next.value : next.weight) = doc[key].GetInt();
+		}
+		if ( doc.HasMember("attack") )
+		{
+			if ( !wholeNumber(doc["attack"], 0, 999) ) { error = "invalid attack"; return false; }
+			next.attack = doc["attack"].GetInt();
+		}
+		if ( !readBonuses(doc["bonuses"], next.bonuses, error) ) { return false; }
+		if ( doc.HasMember("teaches") )
+		{
+			const bool known = readText(doc["teaches"], next.teaches, 47, false)
+				&& std::any_of(result.spells.begin(), result.spells.end(), [&next](const SpellDefinition& s) {
+					return !s.base.empty() && s.internalName == next.teaches;
+				});
+			if ( !known || next.base.compare(0, 10, "spellbook_") )
+			{
+				error = "teaches needs a spellbook base and the name of an added spell";
+				return false;
+			}
+		}
+		if ( doc.HasMember("casts") )
+		{
+			// Only spells the engine can aim without the targeting cursor.
+			if ( !readText(doc["casts"], next.casts, 47, false) || next.casts != "spell_void_chest"
+				|| next.base.compare(0, 7, "scroll_") )
+			{
+				error = "casts needs a scroll base and can only name spell_void_chest";
+				return false;
+			}
+		}
+		result.items[slots.at(id)] = std::move(next);
+		return true;
+	};
+	const auto set = [&](const std::string& id, const rapidjson::Document& doc)
+	{
+		SetDefinition next;
+		next.id = id;
+		if ( id.size() > 48 || !checkMembers(doc, { "name", "pieces", "bonuses" }, {}, error)
+			|| !readItemList(doc["pieces"], slots, next.pieces, error) ) { return false; }
+		if ( !doc["bonuses"].IsObject() ) { error = "bonuses must be an object"; return false; }
+		for ( const auto& step : doc["bonuses"].GetObject() )
+		{
+			const int count = std::atoi(step.name.GetString());
+			if ( count < 1 || count > static_cast<int>(next.pieces.size())
+				|| std::to_string(count) != step.name.GetString() )
+			{
+				error = "bonuses are keyed by a number of pieces";
+				return false;
+			}
+			if ( !readBonuses(step.value, next.bonuses[count], error) ) { return false; }
+		}
+		result.sets.push_back(std::move(next));
+		return true;
+	};
+	const auto loot = [&](const std::string& id, const rapidjson::Document& doc)
+	{
+		LootTable next;
+		next.id = id;
+		if ( !checkMembers(doc, { "chest_percent", "min_floor" },
+			{ "items", "set_pieces", "monster_percent", "boss_percent", "bosses", "shop_price" }, error) )
+		{
+			return false;
+		}
+		if ( doc.HasMember("set_pieces") )
+		{
+			if ( !doc["set_pieces"].IsBool() || !doc["set_pieces"].GetBool() || doc.HasMember("items") )
+			{
+				error = "set_pieces must be true and replaces items";
+				return false;
+			}
+			std::set<int> pieces;
+			for ( const auto& owner : result.sets ) { pieces.insert(owner.pieces.begin(), owner.pieces.end()); }
+			if ( pieces.empty() ) { error = "set_pieces needs at least one set"; return false; }
+			next.items.assign(pieces.begin(), pieces.end());
+		}
+		else if ( !doc.HasMember("items") ) { error = "needs items or set_pieces"; return false; }
+		else if ( !readItemList(doc["items"], slots, next.items, error) ) { return false; }
+		for ( const char* key : { "monster_percent", "boss_percent" } )
+		{
+			if ( !doc.HasMember(key) ) { continue; }
+			const double permille = doc[key].IsNumber() ? doc[key].GetDouble() * 10 : -1;
+			if ( permille < 0 || permille > 1000 || permille != static_cast<int>(permille) )
+			{
+				error = std::string(key) + " must be from 0 to 100 in steps of 0.1";
+				return false;
+			}
+			(key[0] == 'm' ? next.monsterPermille : next.bossPermille) = static_cast<int>(permille);
+		}
+		if ( doc.HasMember("bosses") )
+		{
+			const auto& list = doc["bosses"];
+			if ( !list.IsArray() || list.Empty() || list.Size() > 64 ) { error = "bosses needs 1 to 64 names"; return false; }
+			for ( const auto& entry : list.GetArray() )
+			{
+				std::string name;
+				if ( !readText(entry, name, 48, false) || !next.bosses.insert(name).second )
+				{
+					error = "bosses holds an invalid or repeated name";
+					return false;
+				}
+			}
+		}
+		if ( doc.HasMember("shop_price") )
+		{
+			if ( !wholeNumber(doc["shop_price"], 1, 100000) ) { error = "shop_price must be from 1 to 100000"; return false; }
+			next.shopPrice = doc["shop_price"].GetInt();
+		}
+		if ( !wholeNumber(doc["chest_percent"], 0, 100) || !wholeNumber(doc["min_floor"], 0, 100) )
+		{
+			error = "chest_percent and min_floor must be from 0 to 100";
+			return false;
+		}
+		next.chestPercent = doc["chest_percent"].GetInt();
+		next.minFloor = doc["min_floor"].GetInt();
+		result.loot.push_back(std::move(next));
+		return true;
+	};
+	return eachDefinition(result, "equipment", item, error) && eachDefinition(result, "sets", set, error)
+		&& eachDefinition(result, "loot", loot, error);
+}
+
+// Numbers come from ids.lock.json through the registry; everything else is class detail.
+bool loadClasses(Package& result, const rapidjson::Value& lock, std::string& error)
+{
+	std::map<std::string, int> slots;
+	if ( !Registry::assign({ "classes", firstAddedClass, addedClassSlots }, result.definitions, lock, slots, error) )
+	{
+		return false;
+	}
+	for ( const auto& slot : slots )
+	{
+		const std::string& id = slot.first;
+		const std::string internal = "class_" + id;
+		if ( std::find(playerClassInternalNames.begin(), playerClassInternalNames.end(), internal) != playerClassInternalNames.end()
+			|| id == "mechanist" || id == "all" || id == "shared" || id == "random" )
+		{
+			error = "classes/" + id + " uses a reserved class id";
+			return false;
+		}
+		rapidjson::Document doc;
+		doc.Parse(result.definitions.at("classes/" + id).c_str());
+		if ( !readClass(doc, result.classes[slot.second], error) )
+		{
+			error = "classes/" + id + " " + error;
+			return false;
+		}
+	}
+	for ( const auto& owner : result.abilityOwners )
+	{
+		if ( !result.definitions.count("classes/" + owner.second) )
+		{
+			error = "abilities/" + owner.first + " names no defined class " + owner.second;
+			return false;
+		}
+	}
+	return true;
+}
+
+bool readOwner(const rapidjson::Document& doc, const std::string& id, Package& result)
+{
+	if ( !doc.HasMember("class") || !doc["class"].IsString() ) { return false; }
+	result.abilityOwners[id] = doc["class"].GetString();
+	return true;
+}
+
+bool readFloorRules(const rapidjson::Document& doc, Package& result, std::string& error)
+{
+	if ( !checkMembers(doc, { "no_minotaur_floors", "baron_ends_classic_run" }, { "monster_spawn_percent" }, error) ) { return false; }
+	const auto& floors = doc["no_minotaur_floors"];
+	if ( !floors.IsArray() || floors.Size() > 100 || !doc["baron_ends_classic_run"].IsBool() )
+	{
+		error = "floor_rules needs a list of floors and a true or false baron_ends_classic_run";
+		return false;
+	}
+	for ( const auto& floor : floors.GetArray() )
+	{
+		if ( !wholeNumber(floor, 0, 100) ) { error = "floors must be from 0 to 100"; return false; }
+		result.noMinotaurFloors.insert(floor.GetInt());
+	}
+	result.baronEndsClassicRun = doc["baron_ends_classic_run"].GetBool();
+	if ( doc.HasMember("monster_spawn_percent") )
+	{
+		if ( !wholeNumber(doc["monster_spawn_percent"], 100, 200) ) { error = "monster_spawn_percent must be from 100 to 200"; return false; }
+		result.monsterSpawnPercent = doc["monster_spawn_percent"].GetInt();
+	}
+	return true;
+}
+
+const std::set<std::string> speciesNames = {
+	"human", "rat", "goblin", "slime", "troll", "bat", "spider", "ghoul", "skeleton", "scorpion", "imp",
+	"gnome", "demon", "succubus", "mimic", "lich", "minotaur", "devil", "shopkeeper", "kobold", "scarab",
+	"crystalgolem", "incubus", "vampire", "shadow", "cockatrice", "insectoid", "goatman", "automaton",
+	"lichice", "lichfire", "sentrybot", "spellbot", "gyrobot", "dummybot", "bugbear", "dryad", "myconid",
+	"salamander", "gremlin", "revenant_skull", "minimimic", "monster_adorcised_weapon", "flame_elemental",
+	"hologram", "moth", "earth_elemental", "duck_small" };
+
+// The index of a voxel model used by enemies, checking the file the first time.
+bool enemyModel(Package& result, const rapidjson::Value& value, int& index, std::string& error)
+{
+	if ( !value.IsString() ) { error = "model files must be text"; return false; }
+	const std::string file = value.GetString();
+	const auto found = std::find(result.enemyModels.begin(), result.enemyModels.end(), file);
+	if ( found != result.enemyModels.end() )
+	{
+		index = static_cast<int>(found - result.enemyModels.begin());
+		return true;
+	}
+	std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> stream(
+		result.files.count(file) && file.compare(0, 12, "game/models/") == 0
+			? PHYSFS_openRead(("content/" + file).c_str()) : nullptr, PHYSFS_close);
+	PHYSFS_uint32 x, y, z;
+	if ( !stream || !PHYSFS_readULE32(stream.get(), &x) || !PHYSFS_readULE32(stream.get(), &y)
+		|| !PHYSFS_readULE32(stream.get(), &z) || !x || !y || !z || x > 64 || y > 64 || z > 64
+		|| PHYSFS_fileLength(stream.get()) != 780 + x * y * z )
+	{
+		error = "missing or invalid model " + file;
+		return false;
+	}
+	index = static_cast<int>(result.enemyModels.size());
+	result.enemyModels.push_back(file);
+	result.enemyModelFiles.insert(file);
+	return true;
+}
+
+bool knownItemName(const std::string& item)
+{
+	return !itemCheck || itemCheck(item) || (addedItems && addedItems->count("equipment/" + item));
+}
+
+bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& enemy, std::string& error)
+{
+	static const std::set<std::string> statNames = {
+		"hp", "mp", "str", "dex", "con", "int", "per", "chr", "level", "gold" };
+	static const std::set<std::string> slots = {
+		"weapon", "offhand", "helmet", "breastplate", "gloves", "boots", "cloak", "ring", "amulet", "mask" };
+	for ( const auto& member : doc.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		const auto& value = member.value;
+		bool ok = true;
+		if ( key == "version" || key == "id" ) {}
+		else if ( key == "base" ) { ok = value.IsString(); if ( ok ) { enemy.base = value.GetString(); } }
+		else if ( key == "name" )
+		{
+			ok = value.IsString() && value.GetStringLength() > 0 && value.GetStringLength() < 64;
+			if ( ok ) { enemy.name = value.GetString(); }
+		}
+		else if ( key == "special" ) { ok = value.IsString(); if ( ok ) { enemy.special = value.GetString(); } }
+		else if ( key == "radius" ) { ok = wholeNumber(value, 1, 7); if ( ok ) { enemy.radius = value.GetInt(); } }
+		else if ( key == "spawn" )
+		{
+			ok = value.IsObject();
+			if ( ok )
+			{
+				for ( const auto& roll : value.GetObject() )
+				{
+					const std::string name = roll.name.GetString();
+					if ( name == "percent" && wholeNumber(roll.value, 0, 100) ) { enemy.spawnPercent = roll.value.GetInt(); }
+					else if ( name == "min_floor" && wholeNumber(roll.value, 0, 99) ) { enemy.minFloor = roll.value.GetInt(); }
+					else { ok = false; }
+				}
+			}
+		}
+		else if ( key == "stats" )
+		{
+			ok = value.IsObject();
+			if ( ok )
+			{
+				for ( const auto& stat : value.GetObject() )
+				{
+					if ( statNames.count(stat.name.GetString()) && wholeNumber(stat.value, -100, 9999) )
+					{
+						enemy.stats[stat.name.GetString()] = stat.value.GetInt();
+					}
+					else { ok = false; }
+				}
+			}
+		}
+		else if ( key == "equipment" )
+		{
+			ok = value.IsObject();
+			if ( ok )
+			{
+				for ( const auto& slot : value.GetObject() )
+				{
+					if ( slots.count(slot.name.GetString()) && slot.value.IsString()
+						&& knownItemName(slot.value.GetString()) )
+					{
+						enemy.equipment[slot.name.GetString()] = slot.value.GetString();
+					}
+					else { ok = false; }
+				}
+			}
+		}
+		else if ( key == "inventory" )
+		{
+			ok = value.IsArray() && value.Size() <= 20;
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i )
+			{
+				ok = value[i].IsString() && knownItemName(value[i].GetString());
+				if ( ok ) { enemy.inventory.push_back(value[i].GetString()); }
+			}
+		}
+		else if ( key == "models" )
+		{
+			ok = value.IsObject();
+			if ( ok )
+			{
+				for ( const auto& model : value.GetObject() )
+				{
+					const int number = std::atoi(model.name.GetString());
+					int index = 0;
+					if ( number <= 0 || std::to_string(number) != model.name.GetString() ) { ok = false; break; }
+					if ( !enemyModel(result, model.value, index, error) ) { return false; }
+					enemy.models[number] = index;
+				}
+			}
+		}
+		else if ( key == "parts" )
+		{
+			ok = value.IsObject() && value.MemberCount() == enemyParts;
+			for ( int i = 0; ok && i < enemyParts; ++i )
+			{
+				const auto part = value.FindMember(enemyPartNames[i]);
+				int index = 0;
+				if ( part == value.MemberEnd() ) { ok = false; break; }
+				if ( !enemyModel(result, part->value, index, error) ) { return false; }
+				enemy.parts.push_back(index);
+			}
+		}
+		else { ok = false; }
+		if ( !ok ) { error = "invalid " + key; return false; }
+	}
+	if ( !speciesNames.count(enemy.base) ) { error = "base needs a stock species name"; return false; }
+	if ( !enemy.parts.empty() && enemy.base != "skeleton" && enemy.base != "shadow" )
+	{
+		error = "parts are only for skeleton and shadow bases";
+		return false;
+	}
+	return true;
+}
+
+// A replacement for a stock species' record. Its sprites stay the built-in ones.
+bool speciesStat(const std::string& name)
+{
+	return std::find(std::begin(speciesStatNames), std::end(speciesStatNames), name) != std::end(speciesStatNames);
+}
+
+bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& error)
+{
+	for ( const auto& member : record.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		const auto& value = member.value;
+		bool ok = false;
+		if ( speciesStat(key) )
+		{
+			ok = wholeNumber(value, -1000, 100000) || (value.IsString() && speciesStat(value.GetString()));
+		}
+		else if ( key.compare(0, 6, "skill_") == 0 )
+		{
+			ok = wholeNumber(value, 0, 100) && std::find(std::begin(speciesSkillNames), std::end(speciesSkillNames),
+				key.substr(6)) != std::end(speciesSkillNames);
+		}
+		else if ( key.compare(0, 5, "slot_") == 0 )
+		{
+			std::string slot = key.substr(5);
+			if ( slot.size() > 7 && slot.compare(slot.size() - 7, 7, "_chance") == 0 ) { slot.resize(slot.size() - 7); }
+			ok = wholeNumber(value, 0, 100) && std::find(std::begin(speciesSlotNames), std::end(speciesSlotNames),
+				slot) != std::end(speciesSlotNames);
+		}
+		else if ( inRoll ) {} // a roll only changes numbers
+		else if ( key == "version" || key == "id" || key == "sprites" ) { ok = true; }
+		else if ( key == "sex" )
+		{
+			ok = value.IsString() && (std::string(value.GetString()) == "male"
+				|| std::string(value.GetString()) == "female" || std::string(value.GetString()) == "random");
+		}
+		else if ( key == "appearance" )
+		{
+			ok = wholeNumber(value, 0, 100000) || (value.IsString() && std::string(value.GetString()) == "random")
+				|| (value.IsObject() && value.MemberCount() == 1 && value.HasMember("below")
+					&& wholeNumber(value["below"], 1, 100000));
+		}
+		else if ( key == "name" ) { ok = value.IsString() && value.GetStringLength() < 64; }
+		else if ( key == "keep_type" || key == "clear_inventory" || key == "clear_followers" || key == "levitating" )
+		{
+			ok = value.IsTrue();
+		}
+		else if ( key == "tinkering_status" ) { ok = value.IsString() && std::string(value.GetString()) == "decrepit"; }
+		else if ( key == "roll" )
+		{
+			ok = value.IsObject() && value.MemberCount() == 4 && value.HasMember("sides") && value.HasMember("under")
+				&& value.HasMember("then") && value.HasMember("else") && wholeNumber(value["sides"], 1, 1000)
+				&& wholeNumber(value["under"], 0, 1000) && value["then"].IsObject() && value["else"].IsObject();
+			if ( ok && (!validSpecies(value["then"], true, error) || !validSpecies(value["else"], true, error)) )
+			{
+				return false;
+			}
+		}
+		if ( !ok ) { error = "invalid " + key; return false; }
+	}
+	return true;
+}
+
+bool loadSpecies(const Package& result, std::string& error)
+{
+	for ( const auto& entry : result.definitions )
+	{
+		if ( entry.first.compare(0, 8, "species/") ) { continue; }
+		rapidjson::Document doc;
+		doc.Parse(entry.second.c_str());
+		if ( !speciesNames.count(entry.first.substr(8)) ) { error = entry.first + " needs a stock species name"; return false; }
+		if ( !validSpecies(doc, false, error) ) { error = entry.first + " " + error; return false; }
+	}
+	return true;
+}
+
+bool loadEnemies(Package& result, std::string& error)
+{
+	// definitions is sorted by category/id, so every peer numbers them alike.
+	for ( const auto& entry : result.definitions )
+	{
+		if ( entry.first.compare(0, 8, "enemies/") ) { continue; }
+		rapidjson::Document doc;
+		doc.Parse(entry.second.c_str());
+		EnemyDefinition enemy;
+		enemy.id = entry.first.substr(8);
+		if ( speciesNames.count(enemy.id) ) { error = entry.first + " cannot use a stock species name"; return false; }
+		if ( !readEnemy(doc, result, enemy, error) ) { error = entry.first + " " + error; return false; }
+		result.enemies.push_back(std::move(enemy));
+	}
+	return true;
 }
 
 bool readDefinition(const std::string& path, const std::string& category, const std::string& id,
@@ -223,8 +1032,12 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 		return false;
 	}
 	bool ok = true;
-	if ( key == "classes/captain" ) { ok = readCaptainSettings(doc, result.captain, error); }
-	else if ( key == "classes/cook" ) { ok = readCookSettings(doc, result.cook, error); }
+	if ( category == "classes" || category == "equipment" || category == "sets" || category == "loot"
+		|| category == "spells" || category == "enemies"
+		|| category == "species" )
+	{
+		// read once every file is known
+	}
 	else if ( key == "items/scroll_magicmapping" )
 	{
 		Fields fields(doc, error);
@@ -232,36 +1045,48 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 		fields.integer("scroll_magic_mapping_radius_per_beatitude", result.mappingBonus, 0, 46340, true);
 		ok = fields.complete();
 	}
-	else if ( key == "dungeons/floor_rules" )
+	else if ( key == "items/potion_duplication" )
 	{
 		Fields fields(doc, error);
-		fields.integer("monster_spawn_percent", result.monsterSpawnPercent, 100, 200, true);
+		fields.integer("potency_percent", result.duplicatePotency, 1, 100);
+		fields.integer("potency_percent_per_skill", result.duplicatePotencyPerSkill, 0, 100);
+		ok = fields.complete();
+	}
+	else if ( key == "dungeons/floor_rules" )
+	{
+		ok = readFloorRules(doc, result, error);
+	}
+	else if ( key == "progression/tinkering" )
+	{
+		Fields fields(doc, error);
+		fields.integer("learn_rate_percent", result.tinkeringRate, 100, 1000);
+		fields.integer("novice_chance_percent", result.tinkeringNovice, 0, 100);
 		ok = fields.complete();
 	}
 	else if ( key == "abilities/rally" )
 	{
-		if ( !doc.HasMember("class") || doc["class"] != "captain" ) { error = path + " expected class captain"; return false; }
+		if ( !readOwner(doc, id, result) ) { error = path + " expected a class"; return false; }
 		Fields fields(doc, error, 3);
-		fields.integer("captain_rally_cost", result.captain.rally_cost, 1, 100);
-		fields.integer("captain_rally_seconds", result.captain.rally_seconds, 1, 120);
-		fields.integer("captain_rally_ac", result.captain.rally_ac, 0, 100);
-		fields.integer("captain_rally_mp_interval", result.captain.rally_mp_interval, 1, 60);
+		fields.integer("captain_rally_cost", result.rally.cost, 1, 100);
+		fields.integer("captain_rally_seconds", result.rally.seconds, 1, 120);
+		fields.integer("captain_rally_ac", result.rally.ac, 0, 100);
+		fields.integer("captain_rally_mp_interval", result.rally.mp_interval, 1, 60);
 		ok = fields.complete();
 		result.nativeAbilities.insert(id);
 	}
 	else if ( key == "abilities/commanding_presence" )
 	{
-		if ( !doc.HasMember("class") || doc["class"] != "captain" ) { error = path + " expected class captain"; return false; }
+		if ( !readOwner(doc, id, result) ) { error = path + " expected a class"; return false; }
 		Fields fields(doc, error, 3);
-		fields.integer("captain_presence_divisor", result.captain.presence_divisor, 1, 100);
+		fields.integer("captain_presence_divisor", result.presenceDivisor, 1, 100);
 		ok = fields.complete();
 		result.nativeAbilities.insert(id);
 	}
 	else if ( key == "abilities/double_strength" )
 	{
-		if ( !doc.HasMember("class") || doc["class"] != "cook" ) { error = path + " expected class cook"; return false; }
+		if ( !readOwner(doc, id, result) ) { error = path + " expected a class"; return false; }
 		Fields fields(doc, error, 3);
-		fields.integer("cook_double_percent", result.cook.double_percent, 0, 100);
+		fields.integer("cook_double_percent", result.doublePercent, 0, 100);
 		ok = fields.complete();
 		result.nativeAbilities.insert(id);
 	}
@@ -272,8 +1097,8 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 	}
 	else if ( category == "abilities" )
 	{
-		if ( result.abilities.size() >= 128 ) { error = "At most 128 active abilities"; return false; }
-		ok = readAbility(doc, result.abilities[id], error);
+		error = "behavior belongs in lua/ as on(...); only rally, commanding_presence and double_strength are settings";
+		ok = false;
 	}
 	if ( !ok ) { error = path + " " + error; }
 	return ok;
@@ -360,11 +1185,11 @@ bool readPackage(Package& result, std::string& error)
 		|| !manifest.HasMember("id") || manifest["id"] != "barony-overhaul"
 		|| !manifest.HasMember("version") || !manifest["version"].IsString() || !manifest["version"].GetStringLength()
 		|| !manifest.HasMember("base_game") || manifest["base_game"] != "5.0.2"
-		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 6
-		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 4
+		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 14
+		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 12
 		|| !manifest.HasMember("enabled") || !manifest["enabled"].IsBool() || !manifest["enabled"].GetBool() )
 	{
-		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 6, API 4)";
+		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 14, API 12)";
 		return false;
 	}
 	rapidjson::Document globals;
@@ -377,31 +1202,11 @@ bool readPackage(Package& result, std::string& error)
 	{
 		if ( !discover(dir, "", 0, result, error) ) { return false; }
 	}
-	for ( const std::string id : { "captain", "cook" } )
-	{
-		if ( !result.definitions.count("classes/" + id) ) { error = "Missing class " + id; return false; }
-	}
-	const std::string prefix = "game/models/monster_skins/";
-	auto skin = result.files.lower_bound(prefix);
-	if ( skin != result.files.end() && skin->compare(0, prefix.size(), prefix) == 0 )
-	{
-		for ( int i = 0; i < MonsterSkins::count; ++i )
-		{
-			const auto file = MonsterSkins::path(i);
-			std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> stream(
-				PHYSFS_openRead(("content/" + file).c_str()), PHYSFS_close);
-			PHYSFS_uint32 x, y, z;
-			if ( !result.files.count(file) || !stream
-				|| !PHYSFS_readULE32(stream.get(), &x) || !PHYSFS_readULE32(stream.get(), &y)
-				|| !PHYSFS_readULE32(stream.get(), &z)
-				|| !x || !y || !z || x > 64 || y > 64 || z > 64
-				|| PHYSFS_fileLength(stream.get()) != 780 + x * y * z )
-			{
-				error = "Missing or invalid monster skin " + file;
-				return false;
-			}
-		}
-	}
+	addedItems = &result.definitions;
+	rapidjson::Document lock;
+	if ( !readLock(result, lock, error) || !loadSpells(result, lock, error) || !loadItems(result, lock, error)
+		|| !loadClasses(result, lock, error) ) { return false; }
+	if ( !loadEnemies(result, error) || !loadSpecies(result, error) ) { return false; }
 	const std::string scenery = "game/models/scenery/";
 	int count = 0;
 	for ( auto file = result.files.lower_bound(scenery); file != result.files.end()
@@ -442,7 +1247,8 @@ bool readPackage(Package& result, std::string& error)
 			if ( !result.files.count(map) ) { error = "Missing floor kit map " + map; return false; }
 		}
 	}
-	return validateAbilities(result, error);
+	Scripting::Session check;
+	return check.load(result, nullptr, error);
 }
 }
 
@@ -457,21 +1263,69 @@ const std::string* Package::findData(const std::string& reference) const
 
 const Package& package() { return active; }
 
+const ClassDefinition* classDefinition(int classId)
+{
+	const auto found = active.classes.find(classId);
+	return found == active.classes.end() ? nullptr : &found->second;
+}
+
+const SpellDefinition* spellDefinition(const std::string& internalName)
+{
+	for ( const auto& spell : active.spells )
+	{
+		if ( spell.internalName == internalName ) { return &spell; }
+	}
+	return nullptr;
+}
+
+bool classExists(int classId)
+{
+	return (classId >= 0 && classId < static_cast<int>(playerClassInternalNames.size()))
+		|| classDefinition(classId);
+}
+
+std::string classInternalName(int classId)
+{
+	if ( classId >= 0 && classId < static_cast<int>(playerClassInternalNames.size()) )
+	{
+		return playerClassInternalNames[classId];
+	}
+	const auto* definition = classDefinition(classId);
+	return definition ? "class_" + definition->id : "";
+}
+
+int classNumber(const std::string& internalName)
+{
+	for ( size_t i = 0; i < playerClassInternalNames.size(); ++i )
+	{
+		if ( playerClassInternalNames[i] == internalName ) { return static_cast<int>(i); }
+	}
+	for ( const auto& added : active.classes )
+	{
+		if ( "class_" + added.second.id == internalName ) { return added.first; }
+	}
+	return -1;
+}
+
+bool ClassDefinition::hasSpell(const std::string& spell) const
+{
+	return std::any_of(spells.begin(), spells.end(),
+		[&spell](const StartingSpell& entry) { return entry.spell == spell; });
+}
+
 bool isPackagePath(const std::string& path)
 {
 	return !active.root.empty() && (path == active.root || path == active.root + "/game");
 }
 
-bool mount(const std::string& root, std::string& error)
+bool mount(const std::string& root, std::string& error, ItemCheck knownItem)
 {
 	error.clear();
+	itemCheck = knownItem;
 	Package next;
 	if ( !root.empty() )
 	{
 		next.root = root;
-		// The package supplies the Cook bonus through ration_buff. Removing that binding
-		// should restore the standard minute. The package-free profile keeps its compiled bonus.
-		next.cook.duration = 1;
 		const char* digest = std::getenv("BARONY_CONTENT_SHA256");
 		next.digest = digest ? digest : "";
 		if ( !PHYSFS_mount(root.c_str(), "content", 0) )

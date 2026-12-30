@@ -1,14 +1,26 @@
 # Engine integration changelog
 
-## 0.5.0 · Unreleased
+## 0.8.0 · Unreleased
 
 - Added `monster_spawn_percent` to `dungeons/floor_rules`, which raises the number of randomly placed monsters without displacing loot.
-- Added [floor kits](FLOOR_KITS.md), which assemble a floor from separate piece maps at run time and attach native shops, secret exits and treasure rooms. Pair schema 6 with engine API 4.
+- Added [floor kits](FLOOR_KITS.md), which assemble a floor from separate piece maps at run time and attach native shops, secret exits and treasure rooms. Pair schema 14 with engine API 12.
 - Added `rare_sides` to floor kits, which swaps a side piece for a rarer one on a share of floors, such as a room behind a wall to dig out.
 - Added `lit_roles` and `chances` to floor kits, which choose the pieces that always hold a light and how often an object in a piece appears.
 - Kept kit chests, props and breakables clear of scenery walls with `wall_gap`, turned kit chests toward the room and closed hairline cracks in scenery models.
+
+## 0.7.0 · Unreleased
+
+- Added the content registry, starting with classes: definitions alone add a class, numbered by `ids.lock.json`. The compiled Captain and Cook entries and their fallback loadouts are removed. Pair schema 8 with engine API 6 and lobby protocol 6.
+- Added source-keyed modifiers, synced to clients with the `MODS` packet, the `update` event and `before_consume`'s `strength`. Commanding Presence, Rally's bonuses and Double Strength are now scripts, and Captain and Cook starting stats and kits come from definitions with any item name. Without a package these classes keep their stats and kits but have no abilities. Pair schema 7 with engine API 5 and lobby protocol 5.
+
+## 0.6.0 · Unreleased
+
+- Replaced the per-script JSON bindings with `on(event, filter, handler)` in one Lua state per run. `class_start`, `ration_buff` and `rally_cast` became `run_start`, `before_consume` and `spell_cast`. A failing handler is disabled instead of discarding the whole event. Starting bonuses are now applied by the host only. Pair schema 6 with engine API 4 and lobby protocol 4.
+
+## 0.5.0 · Unreleased
+
 - Separated class loadouts from class-owned ability settings. Moved Lua bindings into matching owner folders and grouped schemas by subject.
-- Added full path lookup, JSON patch inputs by reference, a VS Code path listing and native checks covering all runtime directories. Lobby protocol 2 is unchanged.
+- Added full path lookup, JSON patch inputs by reference, a VS Code path listing and native checks covering all runtime directories. Pair schema 5 with engine API 3. Lobby protocol 2 is unchanged.
 
 ## 0.4.0 · Unreleased
 

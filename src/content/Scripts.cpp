@@ -1,0 +1,1206 @@
+#include "Scripts.hpp"
+#include "ClassNames.hpp"
+#include "BuiltinScripts.inc"
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <vector>
+#include <rapidjson/document.h>
+extern "C" {
+#include <lua.h>
+#include <lauxlib.h>
+#include <lualib.h>
+}
+
+namespace Overhaul
+{
+namespace Scripting
+{
+namespace
+{
+constexpr size_t memoryLimit = 16 * 1024 * 1024;
+constexpr int instructionLimit = 100000; // per script load and per handler call
+constexpr size_t handlerLimit = 256;
+constexpr size_t timerLimit = 1024;
+constexpr int attackWaitLimit = 100; // ticks an action may wait for an attack
+const char* const actType = "barony.act";
+constexpr int amountLimit = 999;
+constexpr int damageLimit = 1000000;
+constexpr int minutesLimit = 100;
+constexpr int strengthLimit = 2;
+constexpr int alliesLimit = 128;
+constexpr int durationLimit = 1000000;
+constexpr size_t sourceLength = 64;
+const char* const unitType = "barony.unit";
+
+struct EventType
+{
+	const char* name;
+	const char* filters[3];
+};
+const EventType eventTypes[] = {
+	{ "run_start", { "class" } },
+	{ "update", { "class" } },
+	{ "equipment_changed", { "class" } },
+	{ "before_consume", { "class", "item", "category" } },
+	{ "spell_cast", { "class", "spell" } },
+	{ "before_durability_loss", { "class", "item", "set" } },
+	{ "before_damage", { "class", "type" } },
+	{ "consume", { "class", "item", "category" } },
+	{ "spell_hit", { "class", "spell" } },
+	{ "monster_attack", { "monster", "variant" } },
+	{ "monster_think", { "monster", "variant" } },
+};
+
+struct Handler
+{
+	std::string event, id;
+	std::vector<std::pair<std::string, std::string>> filters;
+	int priority = 0;
+	int function = LUA_NOREF;
+	bool disabled = false;
+};
+
+struct Timer
+{
+	uint64_t due = 0;
+	int interval = 0; // ticks between calls, 0 to call once
+	int function = LUA_NOREF;
+};
+
+// A coroutine driving one monster.
+struct Action
+{
+	uint64_t serial = 0;
+	lua_State* thread = nullptr;
+	int reference = LUA_NOREF;
+	bool forAttack = false; // waiting for an attack, not for time
+	bool running = false;
+	bool holding = false;
+	uint64_t due = 0;
+};
+
+struct ActHandle
+{
+	uint32_t unit;
+	uint64_t serial;
+};
+}
+
+// Lua errors unwind with longjmp. Functions that can raise keep no C++ objects with
+// destructors alive at that point, and every entry into Lua goes through lua_pcall.
+struct Session::State
+{
+	const Package* source = nullptr;
+	World* world = nullptr;
+	lua_State* lua = nullptr;
+	size_t used = 0;
+	std::vector<Handler> handlers;
+	std::map<lua_Integer, Timer> timers; // by handle, so ties run in creation order
+	lua_Integer nextTimer = 1;
+	uint64_t now = 0; // ticks since the scripts loaded
+	std::map<uint32_t, Action> actions; // by unit
+	uint64_t nextAction = 1;
+	bool skipAttack = false;
+	const std::string* code = nullptr; // the script being loaded
+	const std::string* loading = nullptr; // script being loaded, null once frozen
+	rapidjson::Document scratch;
+
+	~State() { if ( lua ) { lua_close(lua); } }
+};
+
+namespace
+{
+using State = Session::State;
+
+void* allocate(void* ud, void* ptr, size_t oldSize, size_t newSize)
+{
+	auto& used = *static_cast<size_t*>(ud);
+	if ( !ptr ) { oldSize = 0; } // Lua can pass a type tag for new allocations.
+	if ( !newSize )
+	{
+		used -= oldSize;
+		std::free(ptr);
+		return nullptr;
+	}
+	if ( newSize > memoryLimit - used + oldSize ) { return nullptr; }
+	void* result = std::realloc(ptr, newSize);
+	if ( result ) { used = used - oldSize + newSize; }
+	return result;
+}
+
+void interrupt(lua_State* L, lua_Debug*)
+{
+	luaL_error(L, "instruction limit exceeded");
+}
+
+State& self(lua_State* L)
+{
+	return *static_cast<State*>(lua_touserdata(L, lua_upvalueindex(1)));
+}
+
+void pushFunction(lua_State* L, State& state, lua_CFunction function)
+{
+	lua_pushlightuserdata(L, &state);
+	lua_pushcclosure(L, function, 1);
+}
+
+void pushValue(lua_State* L, const rapidjson::Value& value)
+{
+	luaL_checkstack(L, 4, "definition depth");
+	if ( value.IsObject() )
+	{
+		lua_createtable(L, 0, value.MemberCount());
+		for ( auto it = value.MemberBegin(); it != value.MemberEnd(); ++it )
+		{
+			pushValue(L, it->value);
+			lua_setfield(L, -2, it->name.GetString());
+		}
+	}
+	else if ( value.IsArray() )
+	{
+		lua_createtable(L, value.Size(), 0);
+		for ( rapidjson::SizeType i = 0; i < value.Size(); ++i )
+		{
+			pushValue(L, value[i]);
+			lua_rawseti(L, -2, i + 1);
+		}
+	}
+	else if ( value.IsBool() ) { lua_pushboolean(L, value.GetBool()); }
+	else if ( value.IsInt64() ) { lua_pushinteger(L, value.GetInt64()); }
+	else if ( value.IsNumber() ) { lua_pushnumber(L, value.GetDouble()); }
+	else if ( value.IsString() ) { lua_pushlstring(L, value.GetString(), value.GetStringLength()); }
+	else { lua_pushnil(L); }
+}
+
+// content.get(reference): a private copy of a definition or patch object.
+int contentGet(lua_State* L)
+{
+	State& state = self(L);
+	const char* reference = luaL_checkstring(L, 1);
+	const std::string* json = state.source->findData(reference);
+	if ( !json ) { return luaL_error(L, "missing data reference %s", reference); }
+	state.scratch.Parse(json->c_str());
+	pushValue(L, state.scratch);
+	return 1;
+}
+
+bool knownClass(const Package& package, const char* name)
+{
+	for ( const auto& internal : playerClassInternalNames )
+	{
+		if ( internal.compare(6, std::string::npos, name) == 0 ) { return true; }
+	}
+	for ( const auto& added : package.classes )
+	{
+		if ( added.second.id == name ) { return true; }
+	}
+	return false;
+}
+
+// on(event, handler) or on(event, filter, handler [, priority])
+int subscribe(lua_State* L)
+{
+	State& state = self(L);
+	if ( !state.loading ) { return luaL_error(L, "on() is only allowed while scripts load"); }
+	const char* name = luaL_checkstring(L, 1);
+	const EventType* type = nullptr;
+	for ( const auto& candidate : eventTypes )
+	{
+		if ( !std::strcmp(candidate.name, name) ) { type = &candidate; }
+	}
+	if ( !type ) { return luaL_error(L, "unknown event %s", name); }
+
+	const int function = lua_isfunction(L, 2) ? 2 : 3;
+	luaL_checktype(L, function, LUA_TFUNCTION);
+	if ( function == 3 )
+	{
+		luaL_checktype(L, 2, LUA_TTABLE);
+		lua_pushnil(L);
+		while ( lua_next(L, 2) )
+		{
+			if ( lua_type(L, -2) != LUA_TSTRING || lua_type(L, -1) != LUA_TSTRING )
+			{
+				return luaL_error(L, "%s filters must be name = \"text\"", name);
+			}
+			const char* key = lua_tostring(L, -2);
+			bool known = false;
+			for ( const char* filter : type->filters )
+			{
+				known = known || (filter && !std::strcmp(filter, key));
+			}
+			if ( !known ) { return luaL_error(L, "%s has no filter %s", name, key); }
+			if ( !std::strcmp(key, "class") && !knownClass(*state.source, lua_tostring(L, -1)) )
+			{
+				return luaL_error(L, "unknown class %s", lua_tostring(L, -1));
+			}
+			lua_pop(L, 1);
+		}
+	}
+	const int priority = static_cast<int>(luaL_optinteger(L, function + 1, 0));
+	if ( state.handlers.size() >= handlerLimit ) { return luaL_error(L, "too many handlers"); }
+	lua_pushvalue(L, function);
+	const int reference = luaL_ref(L, LUA_REGISTRYINDEX);
+
+	// Nothing below raises a Lua error.
+	state.handlers.emplace_back();
+	Handler& handler = state.handlers.back();
+	handler.event = name;
+	handler.id = *state.loading + " #" + std::to_string(state.handlers.size()) + " " + name;
+	handler.priority = priority;
+	handler.function = reference;
+	if ( function == 3 )
+	{
+		lua_pushnil(L);
+		while ( lua_next(L, 2) )
+		{
+			handler.filters.emplace_back(lua_tostring(L, -2), lua_tostring(L, -1));
+			lua_pop(L, 1);
+		}
+	}
+	return 0;
+}
+
+// set_timeout(ticks, function) and set_interval(ticks, function). Returns a handle.
+template<bool Repeats>
+int setTimer(lua_State* L)
+{
+	State& state = self(L);
+	if ( state.loading ) { return luaL_error(L, "timers can only be started from a handler"); }
+	const lua_Integer ticks = luaL_checkinteger(L, 1);
+	luaL_argcheck(L, ticks >= 1 && ticks <= durationLimit, 1, "invalid duration");
+	luaL_checktype(L, 2, LUA_TFUNCTION);
+	if ( state.timers.size() >= timerLimit ) { return luaL_error(L, "too many timers"); }
+	lua_pushvalue(L, 2);
+	const int function = luaL_ref(L, LUA_REGISTRYINDEX);
+	const lua_Integer handle = state.nextTimer++;
+	state.timers[handle] = { state.now + ticks, Repeats ? static_cast<int>(ticks) : 0, function };
+	lua_pushinteger(L, handle);
+	return 1;
+}
+
+// clear_timeout(handle) and clear_interval(handle). A spent or nil handle does nothing.
+int clearTimer(lua_State* L)
+{
+	State& state = self(L);
+	if ( lua_isnoneornil(L, 1) ) { return 0; }
+	const auto found = state.timers.find(luaL_checkinteger(L, 1));
+	if ( found != state.timers.end() )
+	{
+		luaL_unref(L, LUA_REGISTRYINDEX, found->second.function);
+		state.timers.erase(found);
+	}
+	return 0;
+}
+
+uint32_t checkUnit(lua_State* L, State& state, int index, UnitState& out)
+{
+	const uint32_t id = *static_cast<uint32_t*>(luaL_checkudata(L, index, unitType));
+	if ( !state.world || !state.world->unit(id, out) ) { luaL_error(L, "unit no longer exists"); }
+	return id;
+}
+
+// unit:method(amount). Amounts are rounded down and cannot be negative.
+template<void (World::*Apply)(uint32_t, int)>
+int unitMethod(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const double amount = std::floor(luaL_checknumber(L, 2));
+	if ( !(amount >= 0 && amount <= amountLimit) )
+	{
+		return luaL_error(L, "amount must be from 0 to %d", amountLimit);
+	}
+	(state.world->*Apply)(id, static_cast<int>(amount));
+	return 0;
+}
+
+void pushUnit(lua_State* L, uint32_t id)
+{
+	*static_cast<uint32_t*>(lua_newuserdatauv(L, sizeof(uint32_t), 0)) = id;
+	luaL_setmetatable(L, unitType);
+}
+
+Modifiers& checkModifiers(lua_State* L, State& state)
+{
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	Modifiers* modifiers = state.world->modifiers(id);
+	if ( !modifiers ) { luaL_error(L, "unit no longer exists"); }
+	return *modifiers;
+}
+
+const char* checkSource(lua_State* L, int index)
+{
+	size_t length = 0;
+	const char* source = luaL_checklstring(L, index, &length);
+	luaL_argcheck(L, length > 0 && length <= sourceLength && std::strlen(source) == length, index,
+		"source must be 1 to 64 characters");
+	return source;
+}
+
+int checkStat(lua_State* L, const char* name)
+{
+	const int stat = modifierStat(name);
+	if ( stat < 0 ) { luaL_error(L, "unknown modifier %s", name); }
+	return stat;
+}
+
+// unit:set_modifier(source, values [, ticks])
+int setModifier(lua_State* L)
+{
+	State& state = self(L);
+	Modifiers& modifiers = checkModifiers(L, state);
+	const char* source = checkSource(L, 2);
+	luaL_checktype(L, 3, LUA_TTABLE);
+	ModifierValues values;
+	lua_pushnil(L);
+	while ( lua_next(L, 3) )
+	{
+		if ( lua_type(L, -2) != LUA_TSTRING ) { return luaL_error(L, "modifier names must be text"); }
+		const int stat = checkStat(L, lua_tostring(L, -2));
+		const double amount = luaL_checknumber(L, -1);
+		if ( !(amount >= -modifierLimit && amount <= modifierLimit) || amount != std::floor(amount) )
+		{
+			return luaL_error(L, "modifiers must be whole numbers from %d to %d", -modifierLimit, modifierLimit);
+		}
+		values.value[stat] = static_cast<int>(amount);
+		lua_pop(L, 1);
+	}
+	const lua_Integer ticks = luaL_optinteger(L, 4, 0);
+	luaL_argcheck(L, ticks >= 0 && ticks <= durationLimit, 4, "invalid duration");
+	// Nothing below raises a Lua error while the source string is alive.
+	const bool added = modifiers.set(source, values, static_cast<int>(ticks));
+	if ( !added ) { return luaL_error(L, "too many modifiers on one unit"); }
+	return 0;
+}
+
+int clearModifier(lua_State* L)
+{
+	State& state = self(L);
+	Modifiers& modifiers = checkModifiers(L, state);
+	const char* source = checkSource(L, 2);
+	modifiers.clear(source);
+	return 0;
+}
+
+// unit:modifier_total(name [, source prefix])
+int modifierTotal(lua_State* L)
+{
+	State& state = self(L);
+	Modifiers& modifiers = checkModifiers(L, state);
+	const int stat = checkStat(L, luaL_checkstring(L, 2));
+	const char* prefix = luaL_optstring(L, 3, "");
+	lua_pushinteger(L, modifiers.total(static_cast<ModifierStat>(stat), prefix));
+	return 1;
+}
+
+int allies(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	uint32_t ids[alliesLimit];
+	const int count = state.world->allies(id, ids, alliesLimit);
+	lua_createtable(L, count, 0);
+	for ( int i = 0; i < count; ++i )
+	{
+		pushUnit(L, ids[i]);
+		lua_rawseti(L, -2, i + 1);
+	}
+	return 1;
+}
+
+// unit:set_count(set id)
+int setCount(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* set = luaL_checkstring(L, 2);
+	for ( const auto& known : state.source->sets )
+	{
+		if ( known.id == set )
+		{
+			lua_pushinteger(L, state.world->setCount(id, set));
+			return 1;
+		}
+	}
+	return luaL_error(L, "unknown set %s", set);
+}
+
+// unit:worn(item id): the blessing of the added item if the unit wears it, otherwise nil.
+int worn(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* name = luaL_checkstring(L, 2);
+	for ( const auto& item : state.source->items )
+	{
+		if ( item.second.id != name ) { continue; }
+		int blessing = 0;
+		if ( state.world->worn(id, item.first, blessing) ) { lua_pushinteger(L, blessing); }
+		else { lua_pushnil(L); }
+		return 1;
+	}
+	return luaL_error(L, "unknown added item %s", name);
+}
+
+// A position in tiles, from a unit or a table with x and y.
+void checkPosition(lua_State* L, State& state, int index, double& x, double& y)
+{
+	if ( lua_type(L, index) == LUA_TTABLE )
+	{
+		lua_getfield(L, index, "x");
+		lua_getfield(L, index, "y");
+		x = luaL_checknumber(L, -2);
+		y = luaL_checknumber(L, -1);
+		lua_pop(L, 2);
+		return;
+	}
+	UnitState unit;
+	checkUnit(L, state, index, unit);
+	x = unit.x;
+	y = unit.y;
+}
+
+int distanceTo(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unit;
+	checkUnit(L, state, 1, unit);
+	double x = 0, y = 0;
+	checkPosition(L, state, 2, x, y);
+	lua_pushnumber(L, std::hypot(unit.x - x, unit.y - y));
+	return 1;
+}
+
+int banner(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	double x = 0, y = 0;
+	if ( !state.world->banner(id, x, y) ) { lua_pushnil(L); return 1; }
+	lua_createtable(L, 0, 2);
+	lua_pushnumber(L, x);
+	lua_setfield(L, -2, "x");
+	lua_pushnumber(L, y);
+	lua_setfield(L, -2, "y");
+	return 1;
+}
+
+// unit:has_effect(name): the strength of an active effect, otherwise nil.
+int hasEffect(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* name = luaL_checkstring(L, 2);
+	const int strength = state.world->effect(id, name);
+	if ( strength < 0 ) { return luaL_error(L, "unknown effect %s", name); }
+	if ( strength ) { lua_pushinteger(L, strength); }
+	else { lua_pushnil(L); }
+	return 1;
+}
+
+// unit:damage(amount [, source])
+int damage(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const double amount = std::floor(luaL_checknumber(L, 2));
+	if ( !(amount >= 0 && amount <= amountLimit) )
+	{
+		return luaL_error(L, "amount must be from 0 to %d", amountLimit);
+	}
+	const uint32_t source = lua_isnoneornil(L, 3) ? id : *static_cast<uint32_t*>(luaL_checkudata(L, 3, unitType));
+	state.world->damage(id, static_cast<int>(amount), source);
+	return 0;
+}
+
+int checkHand(lua_State* L, int index)
+{
+	const char* const hands[] = { "weapon", "offhand", nullptr };
+	return luaL_checkoption(L, index, nullptr, hands);
+}
+
+// unit:held("weapon" | "offhand"): { name, cursed }, or nil.
+int held(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const int hand = checkHand(L, 2);
+	lua_createtable(L, 0, 2);
+	bool cursed = false;
+	{
+		std::string item;
+		if ( !state.world->held(id, hand, item, cursed) ) { lua_pushnil(L); return 1; }
+		lua_pushlstring(L, item.data(), item.size());
+	}
+	lua_setfield(L, -2, "name");
+	lua_pushboolean(L, cursed);
+	lua_setfield(L, -2, "cursed");
+	return 1;
+}
+
+// unit:unequip("weapon" | "offhand")
+int unequip(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	lua_pushboolean(L, state.world->unequip(id, checkHand(L, 2)));
+	return 1;
+}
+
+void endAction(State& state, uint32_t unit)
+{
+	const auto found = state.actions.find(unit);
+	if ( found == state.actions.end() ) { return; }
+	const Action action = found->second;
+	state.actions.erase(found);
+	if ( action.holding ) { state.world->release(unit); }
+	luaL_unref(state.lua, LUA_REGISTRYINDEX, action.reference);
+}
+
+// Runs an action up to its next wait, or to its end.
+void resumeAction(State& state, uint32_t unit, int arguments)
+{
+	Action& action = state.actions.at(unit);
+	lua_State* thread = action.thread;
+	action.running = true;
+	lua_sethook(thread, interrupt, LUA_MASKCOUNT, instructionLimit);
+	int results = 0;
+	const int status = lua_resume(thread, state.lua, arguments, &results);
+	if ( status == LUA_YIELD )
+	{
+		lua_pop(thread, results);
+		state.actions.at(unit).running = false;
+		return;
+	}
+	if ( status != LUA_OK )
+	{
+		const char* error = lua_type(thread, -1) == LUA_TSTRING ? lua_tostring(thread, -1) : "Lua error";
+		std::string message = std::string("action stopped: ") + error;
+		state.world->log(message.c_str());
+	}
+	endAction(state, unit);
+}
+
+// unit:act(function(act) ... end). False if the unit cannot start one now.
+int act(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	luaL_checktype(L, 2, LUA_TFUNCTION);
+	if ( state.actions.count(id) || !state.world->canAct(id) )
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
+	lua_State* thread = lua_newthread(L);
+	const int reference = luaL_ref(L, LUA_REGISTRYINDEX);
+	lua_pushvalue(L, 2);
+	lua_xmove(L, thread, 1);
+	const uint64_t serial = state.nextAction++;
+	*static_cast<ActHandle*>(lua_newuserdatauv(thread, sizeof(ActHandle), 0)) = { id, serial };
+	luaL_setmetatable(thread, actType);
+	Action& action = state.actions[id];
+	action.serial = serial;
+	action.thread = thread;
+	action.reference = reference;
+	resumeAction(state, id, 1);
+	lua_pushboolean(L, true);
+	return 1;
+}
+
+// The handle only works inside its own running action.
+Action& checkAct(lua_State* L, State& state, uint32_t& unit)
+{
+	const ActHandle handle = *static_cast<ActHandle*>(luaL_checkudata(L, 1, actType));
+	const auto found = state.actions.find(handle.unit);
+	if ( found == state.actions.end() || found->second.serial != handle.serial || found->second.thread != L )
+	{
+		luaL_error(L, "act can only be used inside its own action");
+	}
+	unit = handle.unit;
+	return found->second;
+}
+
+// act:hold(category)
+int actHold(lua_State* L)
+{
+	State& state = self(L);
+	uint32_t unit = 0;
+	Action& action = checkAct(L, state, unit);
+	const char* const categories[] = { "spellbook", "healing_potion", "booze", "thrown", nullptr };
+	const char* category = categories[luaL_checkoption(L, 2, nullptr, categories)];
+	if ( action.holding ) { return luaL_error(L, "already holding an item"); }
+	action.holding = state.world->hold(unit, category);
+	lua_pushboolean(L, action.holding);
+	return 1;
+}
+
+int actWaitForAttack(lua_State* L)
+{
+	State& state = self(L);
+	uint32_t unit = 0;
+	Action& action = checkAct(L, state, unit);
+	const lua_Integer limit = luaL_optinteger(L, 2, attackWaitLimit);
+	luaL_argcheck(L, limit >= 1 && limit <= durationLimit, 2, "invalid duration");
+	action.forAttack = true;
+	action.due = state.now + limit;
+	return lua_yield(L, 0);
+}
+
+// act:skip_attack(): the attack that is ready now does not happen.
+int actSkipAttack(lua_State* L)
+{
+	State& state = self(L);
+	uint32_t unit = 0;
+	checkAct(L, state, unit);
+	state.skipAttack = true;
+	return 0;
+}
+
+// act:wait(ticks)
+int actWait(lua_State* L)
+{
+	State& state = self(L);
+	uint32_t unit = 0;
+	Action& action = checkAct(L, state, unit);
+	const lua_Integer ticks = luaL_checkinteger(L, 2);
+	luaL_argcheck(L, ticks >= 1 && ticks <= durationLimit, 2, "invalid duration");
+	action.forAttack = false;
+	action.due = state.now + ticks;
+	return lua_yield(L, 0);
+}
+
+int setCooldown(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const lua_Integer ticks = luaL_checkinteger(L, 2);
+	luaL_argcheck(L, ticks >= 0 && ticks <= durationLimit, 2, "invalid duration");
+	state.world->setCooldown(id, static_cast<int>(ticks));
+	return 0;
+}
+
+int enemiesWithin(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const double tiles = luaL_checknumber(L, 2);
+	luaL_argcheck(L, tiles >= 0 && tiles <= 64, 2, "distance must be from 0 to 64 tiles");
+	lua_pushinteger(L, state.world->enemiesWithin(id, tiles));
+	return 1;
+}
+
+int unitIndex(lua_State* L)
+{
+	State& state = self(L);
+	const uint32_t handle = *static_cast<uint32_t*>(luaL_checkudata(L, 1, unitType));
+	const char* key = luaL_checkstring(L, 2);
+	UnitState unit;
+	// These two work on a unit that is gone, so a script can tell before touching it.
+	if ( !std::strcmp(key, "exists") )
+	{
+		lua_pushboolean(L, state.world && state.world->unit(handle, unit));
+		return 1;
+	}
+	if ( !std::strcmp(key, "id") ) { lua_pushinteger(L, handle); return 1; }
+	const uint32_t id = checkUnit(L, state, 1, unit);
+	if ( !std::strcmp(key, "hp") ) { lua_pushinteger(L, unit.hp); }
+	else if ( !std::strcmp(key, "max_hp") ) { lua_pushinteger(L, unit.maxHp); }
+	else if ( !std::strcmp(key, "mp") ) { lua_pushinteger(L, unit.mp); }
+	else if ( !std::strcmp(key, "max_mp") ) { lua_pushinteger(L, unit.maxMp); }
+	else if ( !std::strcmp(key, "class") ) { lua_pushstring(L, unit.classId); }
+	else if ( !std::strcmp(key, "x") ) { lua_pushnumber(L, unit.x); }
+	else if ( !std::strcmp(key, "y") ) { lua_pushnumber(L, unit.y); }
+	else if ( !std::strcmp(key, "ac") ) { lua_pushinteger(L, state.world->ac(id)); }
+	else if ( !std::strcmp(key, "monster") ) { lua_pushstring(L, unit.monster); }
+	else if ( !std::strcmp(key, "cooldown") ) { lua_pushinteger(L, state.world->cooldown(id)); }
+	else if ( !std::strcmp(key, "set_cooldown") ) { pushFunction(L, state, setCooldown); }
+	else if ( !std::strcmp(key, "act") ) { pushFunction(L, state, act); }
+	else if ( !std::strcmp(key, "enemies_within") ) { pushFunction(L, state, enemiesWithin); }
+	else if ( !std::strcmp(key, "set_modifier") ) { pushFunction(L, state, setModifier); }
+	else if ( !std::strcmp(key, "clear_modifier") ) { pushFunction(L, state, clearModifier); }
+	else if ( !std::strcmp(key, "modifier_total") ) { pushFunction(L, state, modifierTotal); }
+	else if ( !std::strcmp(key, "set_count") ) { pushFunction(L, state, setCount); }
+	else if ( !std::strcmp(key, "worn") ) { pushFunction(L, state, worn); }
+	else if ( !std::strcmp(key, "allies") ) { pushFunction(L, state, allies); }
+	else if ( !std::strcmp(key, "distance_to") ) { pushFunction(L, state, distanceTo); }
+	else if ( !std::strcmp(key, "banner") ) { pushFunction(L, state, banner); }
+	else if ( !std::strcmp(key, "held") ) { pushFunction(L, state, held); }
+	else if ( !std::strcmp(key, "unequip") ) { pushFunction(L, state, unequip); }
+	else if ( !std::strcmp(key, "has_effect") ) { pushFunction(L, state, hasEffect); }
+	else if ( !std::strcmp(key, "damage") ) { pushFunction(L, state, damage); }
+	else if ( !std::strcmp(key, "heal") ) { pushFunction(L, state, unitMethod<&World::heal>); }
+	else if ( !std::strcmp(key, "restore_mp") ) { pushFunction(L, state, unitMethod<&World::restoreMp>); }
+	else if ( !std::strcmp(key, "spend_mp") ) { pushFunction(L, state, unitMethod<&World::spendMp>); }
+	else if ( !std::strcmp(key, "add_max_hp") ) { pushFunction(L, state, unitMethod<&World::addMaxHp>); }
+	else if ( !std::strcmp(key, "add_max_mp") ) { pushFunction(L, state, unitMethod<&World::addMaxMp>); }
+	else { return luaL_error(L, "unit has no field %s", key); }
+	return 1;
+}
+
+// math.random([m [, n]]) on the engine's generator.
+int mathRandom(lua_State* L)
+{
+	State& state = self(L);
+	const int args = lua_gettop(L);
+	if ( !args )
+	{
+		constexpr int steps = 1 << 30;
+		lua_pushnumber(L, state.world ? state.world->random(steps) / static_cast<double>(steps) : 0.0);
+		return 1;
+	}
+	const lua_Integer low = args == 1 ? 1 : luaL_checkinteger(L, 1);
+	const lua_Integer high = luaL_checkinteger(L, args == 1 ? 1 : 2);
+	if ( low > high || low < -1000000 || high > 1000000 ) { return luaL_error(L, "invalid random range"); }
+	const int count = static_cast<int>(high - low + 1);
+	lua_pushinteger(L, low + (state.world ? state.world->random(count) : 0));
+	return 1;
+}
+
+void removeGlobal(lua_State* L, const char* table, const char* name)
+{
+	if ( table ) { lua_getglobal(L, table); }
+	else { lua_pushglobaltable(L); }
+	lua_pushnil(L);
+	lua_setfield(L, -2, name);
+	lua_pop(L, 1);
+}
+
+// Only libraries without files, processes, modules or clocks. pcall would let a script swallow
+// the instruction limit, and metatables would allow finalizers that run outside it.
+int setup(lua_State* L)
+{
+	State& state = *static_cast<State*>(lua_touserdata(L, 1));
+	const luaL_Reg libraries[] = {
+		{ "_G", luaopen_base }, { LUA_MATHLIBNAME, luaopen_math },
+		{ LUA_STRLIBNAME, luaopen_string }, { LUA_TABLIBNAME, luaopen_table },
+	};
+	for ( const auto& library : libraries )
+	{
+		luaL_requiref(L, library.name, library.func, 1);
+		lua_pop(L, 1);
+	}
+	for ( const char* name : { "dofile", "loadfile", "load", "print", "warn", "collectgarbage", "pcall",
+		"xpcall", "getmetatable", "setmetatable", "rawequal", "rawlen", "rawget", "rawset", "_G" } )
+	{
+		removeGlobal(L, nullptr, name);
+	}
+	removeGlobal(L, LUA_STRLIBNAME, "dump");
+	removeGlobal(L, LUA_MATHLIBNAME, "randomseed");
+	lua_getglobal(L, LUA_MATHLIBNAME);
+	pushFunction(L, state, mathRandom);
+	lua_setfield(L, -2, "random");
+	lua_pop(L, 1);
+
+	pushFunction(L, state, subscribe);
+	lua_setglobal(L, "on");
+	const luaL_Reg timers[] = {
+		{ "set_timeout", setTimer<false> }, { "set_interval", setTimer<true> },
+		{ "clear_timeout", clearTimer }, { "clear_interval", clearTimer },
+	};
+	for ( const auto& timer : timers )
+	{
+		pushFunction(L, state, timer.func);
+		lua_setglobal(L, timer.name);
+	}
+	lua_createtable(L, 0, 1);
+	pushFunction(L, state, contentGet);
+	lua_setfield(L, -2, "get");
+	lua_setglobal(L, "content");
+
+	luaL_newmetatable(L, actType);
+	lua_createtable(L, 0, 4);
+	const luaL_Reg actions[] = { { "hold", actHold }, { "wait", actWait }, { "wait_for_attack", actWaitForAttack },
+		{ "skip_attack", actSkipAttack } };
+	for ( const auto& method : actions )
+	{
+		pushFunction(L, state, method.func);
+		lua_setfield(L, -2, method.name);
+	}
+	lua_setfield(L, -2, "__index");
+	lua_pushboolean(L, 0);
+	lua_setfield(L, -2, "__metatable");
+	lua_pop(L, 1);
+
+	luaL_newmetatable(L, unitType);
+	pushFunction(L, state, unitIndex);
+	lua_setfield(L, -2, "__index");
+	lua_pushboolean(L, 0);
+	lua_setfield(L, -2, "__metatable");
+	lua_pop(L, 1);
+	return 0;
+}
+
+// Each script gets its own globals, falling back to the shared libraries.
+int runScript(lua_State* L)
+{
+	State& state = *static_cast<State*>(lua_touserdata(L, 1));
+	const std::string& code = *state.code;
+	if ( luaL_loadbufferx(L, code.data(), code.size(), state.loading->c_str(), "t") != LUA_OK )
+	{
+		return lua_error(L);
+	}
+	lua_createtable(L, 0, 0);
+	lua_createtable(L, 0, 1);
+	lua_pushglobaltable(L);
+	lua_setfield(L, -2, "__index");
+	lua_setmetatable(L, -2);
+	if ( !lua_setupvalue(L, -2, 1) ) { lua_pop(L, 1); } // a chunk that uses no globals
+	lua_call(L, 0, 0);
+	return 0;
+}
+
+struct Call
+{
+	const Handler& handler;
+	const Event& event;
+	int minutes;
+	int strength;
+	bool cancel;
+	int amount;
+	const char* attack; // static text, so dispatch holds nothing that needs destroying
+};
+
+// A field a handler may change: a whole number from 1 to limit.
+int readBack(lua_State* L, const char* field, int limit)
+{
+	lua_getfield(L, -1, field);
+	int whole = 0;
+	const lua_Integer value = lua_type(L, -1) == LUA_TNUMBER ? lua_tointegerx(L, -1, &whole) : 0;
+	if ( !whole || value < 1 || value > limit )
+	{
+		return luaL_error(L, "e.%s must be a whole number from 1 to %d", field, limit);
+	}
+	lua_pop(L, 1);
+	return static_cast<int>(value);
+}
+
+void setText(lua_State* L, const char* key, const std::string& value)
+{
+	if ( value.empty() ) { return; }
+	lua_pushlstring(L, value.data(), value.size());
+	lua_setfield(L, -2, key);
+}
+
+int dispatch(lua_State* L)
+{
+	Call& call = *static_cast<Call*>(lua_touserdata(L, 1));
+	const bool consume = call.event.name == "before_consume";
+	const bool durability = call.event.name == "before_durability_loss";
+	lua_rawgeti(L, LUA_REGISTRYINDEX, call.handler.function);
+	lua_createtable(L, 0, 12);
+	setText(L, "class", call.event.classId);
+	setText(L, "item", call.event.item);
+	setText(L, "category", call.event.category);
+	setText(L, "spell", call.event.spell);
+	setText(L, "set", call.event.set);
+	setText(L, "type", call.event.type);
+	if ( call.event.name == "monster_attack" || call.event.name == "monster_think" )
+	{
+		lua_pushboolean(L, call.event.spellbook);
+		lua_setfield(L, -2, "spellbook");
+		setText(L, "monster", call.event.monster);
+		setText(L, "variant", call.event.variant);
+		lua_pushnumber(L, call.event.distance);
+		lua_setfield(L, -2, "distance");
+		lua_pushboolean(L, call.event.ranged);
+		lua_setfield(L, -2, "ranged");
+		lua_pushboolean(L, call.event.armed);
+		lua_setfield(L, -2, "armed");
+		if ( *call.attack )
+		{
+			lua_pushstring(L, call.attack);
+			lua_setfield(L, -2, "attack");
+		}
+	}
+	if ( call.event.name == "equipment_changed" )
+	{
+		lua_createtable(L, 0, 2);
+		unsigned bit = 1;
+		for ( const char* slot : slotNames )
+		{
+			if ( call.event.changed & bit )
+			{
+				lua_pushboolean(L, true);
+				lua_setfield(L, -2, slot);
+			}
+			bit <<= 1;
+		}
+		lua_setfield(L, -2, "changed");
+	}
+	const bool hurt = call.event.name == "before_damage";
+	if ( hurt )
+	{
+		lua_pushboolean(L, call.event.blocked);
+		lua_setfield(L, -2, "blocked");
+		lua_pushinteger(L, call.amount);
+		lua_setfield(L, -2, "amount");
+	}
+	if ( call.event.name == "spell_hit" )
+	{
+		pushUnit(L, call.event.target);
+		lua_setfield(L, -2, "target");
+		lua_pushinteger(L, call.event.power);
+		lua_setfield(L, -2, "power");
+	}
+	if ( durability )
+	{
+		lua_pushboolean(L, call.cancel);
+		lua_setfield(L, -2, "cancel");
+	}
+	pushUnit(L, call.event.unit);
+	lua_setfield(L, -2, "unit");
+	if ( consume )
+	{
+		lua_pushinteger(L, call.minutes);
+		lua_setfield(L, -2, "minutes");
+		lua_pushinteger(L, call.strength);
+		lua_setfield(L, -2, "strength");
+	}
+	if ( call.event.name == "update" )
+	{
+		lua_pushinteger(L, call.event.ticks);
+		lua_setfield(L, -2, "ticks");
+		lua_pushinteger(L, call.event.floor);
+		lua_setfield(L, -2, "floor");
+	}
+	// Keep the event table below the call so changed fields can be read back.
+	lua_insert(L, -2);
+	lua_pushvalue(L, -2);
+	lua_call(L, 1, 0);
+	if ( consume )
+	{
+		const int minutes = readBack(L, "minutes", minutesLimit);
+		call.strength = readBack(L, "strength", strengthLimit);
+		call.minutes = minutes;
+	}
+	if ( hurt )
+	{
+		lua_getfield(L, -1, "amount");
+		const double amount = lua_type(L, -1) == LUA_TNUMBER ? std::floor(lua_tonumber(L, -1)) : -1.0;
+		if ( !(amount >= 0 && amount <= damageLimit) )
+		{
+			return luaL_error(L, "e.amount must be from 0 to %d", damageLimit);
+		}
+		call.amount = static_cast<int>(amount);
+		lua_pop(L, 1);
+	}
+	if ( durability )
+	{
+		lua_getfield(L, -1, "cancel");
+		if ( !lua_isboolean(L, -1) ) { return luaL_error(L, "e.cancel must be true or false"); }
+		call.cancel = lua_toboolean(L, -1) != 0;
+		lua_pop(L, 1);
+	}
+	if ( call.event.name == "monster_attack" )
+	{
+		lua_getfield(L, -1, "attack");
+		if ( !lua_isnil(L, -1) )
+		{
+			const char* const attacks[] = { "slam", "swing", nullptr };
+			call.attack = attacks[luaL_checkoption(L, -1, nullptr, attacks)];
+		}
+		lua_pop(L, 1);
+	}
+	return 0;
+}
+
+int runTimer(lua_State* L)
+{
+	lua_rawgeti(L, LUA_REGISTRYINDEX, *static_cast<int*>(lua_touserdata(L, 1)));
+	lua_call(L, 0, 0);
+	return 0;
+}
+
+bool protectedCall(State& state, lua_CFunction function, void* argument, std::string& error)
+{
+	lua_State* L = state.lua;
+	lua_sethook(L, interrupt, LUA_MASKCOUNT, instructionLimit);
+	lua_pushcfunction(L, function);
+	lua_pushlightuserdata(L, argument);
+	const bool ok = lua_pcall(L, 1, 0, 0) == LUA_OK;
+	if ( !ok )
+	{
+		error = lua_type(L, -1) == LUA_TSTRING ? lua_tostring(L, -1) : "Lua error";
+	}
+	lua_settop(L, 0);
+	return ok;
+}
+
+bool matches(const Handler& handler, const Event& event)
+{
+	if ( handler.disabled || handler.event != event.name ) { return false; }
+	for ( const auto& filter : handler.filters )
+	{
+		const std::string& value = filter.first == "class" ? event.classId
+			: filter.first == "item" ? event.item
+			: filter.first == "category" ? event.category
+			: filter.first == "set" ? event.set
+			: filter.first == "monster" ? event.monster
+			: filter.first == "variant" ? event.variant
+			: filter.first == "type" ? event.type : event.spell;
+		if ( value != filter.second ) { return false; }
+	}
+	return true;
+}
+}
+
+Session::Session() = default;
+Session::~Session() = default;
+
+void Session::close() { state.reset(); }
+
+bool Session::loaded() const { return state != nullptr; }
+
+bool Session::load(const Package& source, World* world, std::string& error)
+{
+	close();
+	std::unique_ptr<State> next(new State);
+	next->source = &source;
+	next->world = world;
+	next->lua = lua_newstate(allocate, &next->used);
+	if ( !next->lua ) { error = "could not allocate Lua state"; return false; }
+	if ( !protectedCall(*next, setup, next.get(), error) ) { return false; }
+	const auto run = [&](const std::string& name, const std::string& code) {
+		next->loading = &name;
+		next->code = &code;
+		if ( protectedCall(*next, runScript, next.get(), error) ) { return true; }
+		if ( error.find(name) == std::string::npos ) { error = name + " " + error; }
+		return false;
+	};
+	// The engine's own behavior first, then the package in path order.
+	for ( const auto& script : builtinScripts )
+	{
+		if ( !run(script.first, script.second) ) { return false; }
+	}
+	for ( const auto& script : source.scripts )
+	{
+		if ( !run(script.first, script.second) ) { return false; }
+	}
+	next->loading = nullptr;
+	next->code = nullptr;
+	// Lower priority first, then script path and registration order.
+	std::stable_sort(next->handlers.begin(), next->handlers.end(),
+		[](const Handler& a, const Handler& b) { return a.priority < b.priority; });
+	state = std::move(next);
+	return true;
+}
+
+void Session::tick()
+{
+	if ( !state || !state->world ) { return; }
+	++state->now;
+	std::vector<uint32_t> acting;
+	for ( const auto& action : state->actions ) { acting.push_back(action.first); }
+	for ( const uint32_t unit : acting )
+	{
+		const auto found = state->actions.find(unit);
+		if ( found == state->actions.end() ) { continue; }
+		const Action& action = found->second;
+		if ( !state->world->canAct(unit) || (action.forAttack && action.due <= state->now) )
+		{
+			endAction(*state, unit);
+		}
+		else if ( action.due <= state->now ) { resumeAction(*state, unit, 0); }
+	}
+	// Collect first: a callback may start or clear timers.
+	std::vector<lua_Integer> due;
+	for ( const auto& timer : state->timers )
+	{
+		if ( timer.second.due <= state->now ) { due.push_back(timer.first); }
+	}
+	for ( const lua_Integer handle : due )
+	{
+		auto found = state->timers.find(handle);
+		if ( found == state->timers.end() ) { continue; } // cleared by an earlier callback
+		int function = found->second.function;
+		std::string error;
+		const bool ok = protectedCall(*state, runTimer, &function, error);
+		// The callback may have cleared its own timer.
+		found = state->timers.find(handle);
+		if ( found != state->timers.end() )
+		{
+			if ( ok && found->second.interval )
+			{
+				found->second.due = state->now + found->second.interval;
+			}
+			else
+			{
+				luaL_unref(state->lua, LUA_REGISTRYINDEX, found->second.function);
+				state->timers.erase(found);
+			}
+		}
+		if ( !ok )
+		{
+			lua_gc(state->lua, LUA_GCCOLLECT);
+			const std::string message = "timer stopped: " + error;
+			state->world->log(message.c_str());
+		}
+	}
+}
+
+bool Session::acting(uint32_t unit) const { return state && state->actions.count(unit) != 0; }
+
+void Session::attackReady(uint32_t unit)
+{
+	if ( !state || !state->world ) { return; }
+	const auto found = state->actions.find(unit);
+	if ( found == state->actions.end() || !found->second.forAttack || found->second.running ) { return; }
+	if ( !state->world->canAct(unit) ) { endAction(*state, unit); return; }
+	resumeAction(*state, unit, 0);
+}
+
+bool Session::takeSkipAttack()
+{
+	if ( !state || !state->skipAttack ) { return false; }
+	state->skipAttack = false;
+	return true;
+}
+
+void Session::cancelActions()
+{
+	while ( state && !state->actions.empty() ) { endAction(*state, state->actions.begin()->first); }
+}
+
+void Session::fire(Event& event)
+{
+	if ( !state || !state->world ) { return; }
+	for ( auto& handler : state->handlers )
+	{
+		if ( !matches(handler, event) ) { continue; }
+		const char* attack = event.attack == "slam" ? "slam" : event.attack == "swing" ? "swing" : "";
+		Call call{ handler, event, event.minutes, event.strength, event.cancel, event.amount, attack };
+		std::string error;
+		if ( protectedCall(*state, dispatch, &call, error) )
+		{
+			event.minutes = call.minutes;
+			event.strength = call.strength;
+			event.cancel = call.cancel;
+			event.amount = call.amount;
+			event.attack = call.attack;
+			continue;
+		}
+		handler.disabled = true;
+		lua_gc(state->lua, LUA_GCCOLLECT);
+		const std::string message = handler.id + " disabled: " + error;
+		state->world->log(message.c_str());
+	}
+}
+}
+}

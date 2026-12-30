@@ -1,0 +1,118 @@
+#pragma once
+#include "ContentManager.hpp"
+#include "Modifiers.hpp"
+#include <cstdint>
+#include <memory>
+#include <string>
+
+namespace Overhaul
+{
+namespace Scripting
+{
+struct UnitState
+{
+	int hp = 0, maxHp = 0, mp = 0, maxMp = 0;
+	const char* classId = ""; // class name without the class_ prefix, static storage; empty for monsters
+	double x = 0, y = 0;      // in tiles
+	const char* monster = ""; // species name, static storage; empty for players
+};
+
+// What scripts can reach in the game. Scripts hold unit ids, never pointers.
+class World
+{
+public:
+	virtual ~World() = default;
+	virtual bool unit(uint32_t id, UnitState& out) = 0; // false once the unit is gone
+	virtual void heal(uint32_t id, int amount) = 0;
+	virtual void restoreMp(uint32_t id, int amount) = 0;
+	virtual void spendMp(uint32_t id, int amount) = 0; // down to none
+	virtual void addMaxHp(uint32_t id, int amount) = 0;
+	virtual void addMaxMp(uint32_t id, int amount) = 0;
+	virtual int ac(uint32_t id) = 0;
+	virtual int setCount(uint32_t id, const char* set) = 0; // pieces of a set worn
+	// Whether an item is worn in its own slot, and its blessing as the engine counts it for this unit.
+	virtual bool worn(uint32_t id, int item, int& blessing) = 0;
+	virtual Modifiers* modifiers(uint32_t id) = 0; // null once the unit is gone
+	virtual int allies(uint32_t id, uint32_t* out, int capacity) = 0; // friendly players and followers
+	virtual bool banner(uint32_t id, double& x, double& y) = 0; // the unit's standing Rally banner
+	// What a player holds, by hand: 0 weapon, 1 offhand. False if empty.
+	virtual bool held(uint32_t id, int hand, std::string& item, bool& cursed) = 0;
+	// Puts a held item away. The owner's machine does it, so it happens shortly after. False if it cannot.
+	virtual bool unequip(uint32_t id, int hand) = 0;
+	virtual int effect(uint32_t id, const char* name) = 0; // strength, 0 if inactive, -1 if unknown
+	// Magic damage from a script, after the target's resistance. A lethal hit credits the source.
+	virtual void damage(uint32_t id, int amount, uint32_t source) = 0;
+	virtual int random(int count) = 0; // 0 to count - 1
+	// Monster actions. canAct is false once a monster is gone or in no state to carry one on.
+	virtual bool canAct(uint32_t id) = 0;
+	virtual bool hold(uint32_t id, const char* category) = 0; // false if it has none
+	virtual void release(uint32_t id) = 0; // puts back what hold() replaced
+	virtual int cooldown(uint32_t id) = 0; // ticks left before the next special
+	virtual void setCooldown(uint32_t id, int ticks) = 0;
+	virtual int enemiesWithin(uint32_t id, double tiles) = 0; // around a monster
+	virtual void log(const char* message) = 0;
+};
+
+struct Event
+{
+	std::string name;     // one of the events in Scripts.cpp
+	uint32_t unit = 0;
+	std::string classId;  // the unit's class
+	std::string item;     // consume, before_consume and before_durability_loss: item name
+	std::string category; // before_consume: "ration"; consume: "food" or "potion"
+	std::string spell;    // spell_cast: "rally"; spell_hit: the spell's internal name
+	std::string type;     // before_damage: "melee", "ranged" or "magic"
+	std::string set;      // before_durability_loss: the item's set, if any
+	bool cancel = false;  // before_durability_loss: handlers may change this
+	int minutes = 0;      // before_consume: handlers may change this
+	int strength = 1;     // before_consume: handlers may change this
+	int ticks = 0;        // update: game ticks since the last one
+	int floor = 0;        // update: changes whenever the party changes floors
+	unsigned changed = 0; // equipment_changed: a bit per slot, in the order of slotNames
+	bool blocked = false; // before_damage: the unit was blocking
+	int amount = 0;       // before_damage: handlers may change this
+	uint32_t target = 0;  // spell_hit
+	int power = 100;      // spell_hit: the caster's spell power as a percentage
+	std::string monster;  // monster_attack and monster_think: species name
+	std::string variant;  // and the content enemy it is, empty for a stock one
+	double distance = 0;  // monster_attack: tiles to the target
+	bool ranged = false;  // monster_attack: holding a ranged weapon other than a spellbook
+	bool armed = false;   // monster_attack: holding anything
+	bool spellbook = false; // monster_attack and monster_think: holding a spellbook
+	std::string attack;   // monster_attack: handlers may set "slam" or "swing"; empty leaves it to the game
+};
+
+constexpr const char* slotNames[] = { "weapon", "offhand", "mask", "helmet", "gloves", "boots",
+	"breastplate", "cloak", "amulet", "ring" };
+
+// One Lua state holding every handler the package registered.
+class Session
+{
+public:
+	Session();
+	~Session();
+	Session(const Session&) = delete;
+	Session& operator=(const Session&) = delete;
+
+	// Runs every script once to collect on(...) calls. The package and world must outlive the
+	// session. Without a world the scripts can be checked but no events fired.
+	bool load(const Package& source, World* world, std::string& error);
+	void close();
+	bool loaded() const;
+	// Runs matching handlers. A failing handler is logged and disabled until the next load.
+	void fire(Event& event);
+	// Moves script time forward one game tick and runs the timers that are due.
+	void tick();
+	// Monster actions. One per unit; it ends when its function returns, fails, is cancelled or
+	// waits too long, and whatever it held is put back.
+	bool acting(uint32_t unit) const;
+	void attackReady(uint32_t unit); // resumes an action waiting for an attack
+	void cancelActions();
+	bool takeSkipAttack(); // true once if an action asked to skip the ready attack
+
+	struct State;
+private:
+	std::unique_ptr<State> state;
+};
+}
+}

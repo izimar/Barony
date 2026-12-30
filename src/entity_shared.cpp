@@ -760,6 +760,15 @@ int checkSpriteType(Sint32 sprite)
 	return 0;
 }
 
+int itemTypeByName(const std::string& name)
+{
+	for ( int type = 0; type < NUMITEMS; ++type )
+	{
+		if ( type != SPELL_ITEM && name == itemNameStrings[type + 2] ) { return type; }
+	}
+	return -1;
+}
+
 char itemNameStrings[NUM_ITEM_STRINGS][32] =
 {
 	"NULL",

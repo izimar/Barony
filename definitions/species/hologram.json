@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "hologram",
+  "sprites": [],
+  "appearance": "random",
+  "clear_inventory": true,
+  "hp": 1,
+  "random_maxhp": 0,
+  "random_hp": 0,
+  "str": 0,
+  "dex": 0,
+  "con": 0,
+  "per": 0,
+  "chr": 0,
+  "exp": 0,
+  "lvl": 1,
+  "gold": 0,
+  "random_gold": 0
+}

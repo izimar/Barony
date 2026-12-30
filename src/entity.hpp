@@ -869,9 +869,7 @@ public:
 	// Stationary Rally zone. Its lifetime belongs to the current player entity.
 	real_t rallyX = 0, rallyY = 0;
 	Uint32 rallyStart = 0, rallyGeneration = 0;
-	int rallyManaTicks = 0;
 	void plantRally(real_t px, real_t py);
-	void updateCaptainAuras();
 	void setMP(int amount, bool updateClients = true);
 	int modMP(int amount, bool updateClients = true); //Adds amount to MP.
 	int getMP();
@@ -1504,6 +1502,7 @@ extern char tileEditorNameStrings[NUM_EDITOR_TILES][44];
 extern char monsterEditorNameStrings[NUMMONSTERS][32];
 extern char itemStringsByType[10][NUM_ITEM_STRINGS_BY_TYPE][32];
 extern char itemNameStrings[NUM_ITEM_STRINGS][32];
+int itemTypeByName(const std::string& name); // -1 if unknown
 int canWearEquip(Entity* entity, int category);
 void createMonsterEquipment(Stat* stats, BaronyRNG& rng);
 int countCustomItems(Stat* stats);

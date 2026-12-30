@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -1153,7 +1154,11 @@ char* Item::getName() const
 	{
 		if ( identified )
 		{
-			if ( itemCategory(this) == BOOK )
+			if ( itemPotency(*this) < 100 )
+			{
+				snprintf(tempstr, sizeof(tempstr), "%s (%d%%)", items[type].getIdentifiedName(), itemPotency(*this));
+			}
+			else if ( itemCategory(this) == BOOK )
 			{
 				snprintf(tempstr, sizeof(tempstr), Language::get(1007), getBookLocalizedNameFromIndex(appearance % numbooks).c_str());
 			}
@@ -1259,6 +1264,14 @@ int getItemVariationFromSpellbookOrTome(const Item& item)
 	return -1;
 }
 
+ItemType addedItemLooks[ITEM_ADDED_LAST - ITEM_ADDED_FIRST + 1] = {};
+
+ItemType itemLookType(ItemType type)
+{
+	if ( type < ITEM_ADDED_FIRST || type > ITEM_ADDED_LAST ) { return type; }
+	return addedItemLooks[type - ITEM_ADDED_FIRST];
+}
+
 /*-------------------------------------------------------------------------------
 
 	itemModel
@@ -1267,16 +1280,74 @@ int getItemVariationFromSpellbookOrTome(const Item& item)
 
 -------------------------------------------------------------------------------*/
 
+namespace
+{
+constexpr Uint32 weakPotion = 0xD1000000; // marks the top byte; the next byte is the strength
+}
+
+int itemPotency(const Item& item)
+{
+	if ( item.type < 0 || item.type >= NUMITEMS || items[item.type].category != POTION
+		|| (item.appearance & 0xFF000000) != weakPotion || (item.appearance & 0xFFFF) >= 256 )
+	{
+		return 100;
+	}
+	const int potency = (item.appearance >> 16) & 0xFF;
+	return potency > 0 && potency < 100 ? potency : 100;
+}
+
+Uint32 dilutedAppearance(ItemType type, Uint32 appearance, int potency)
+{
+	const Uint32 variations = std::max(1, items[type].variations);
+	const Uint32 look = appearance % variations;
+	if ( potency >= 100 )
+	{
+		return (appearance & 0xFF000000) == weakPotion ? look : appearance;
+	}
+	const Uint32 base = weakPotion | static_cast<Uint32>(std::max(1, potency)) << 16;
+	return base + (look + variations - base % variations) % variations;
+}
+
+PotionDose::PotionDose(const Item* item, Entity* drinker)
+{
+	if ( multiplayer == CLIENT || !item || !drinker || itemPotency(*item) >= 100 ) { return; }
+	Stat* stat = drinker->getStats();
+	if ( !stat ) { return; }
+	target = drinker;
+	potency = itemPotency(*item);
+	hp = stat->HP;
+	mp = stat->MP;
+	timers.assign(stat->EFFECTS_TIMERS, stat->EFFECTS_TIMERS + NUMEFFECTS);
+}
+
+void PotionDose::apply()
+{
+	Stat* stat = target ? target->getStats() : nullptr;
+	if ( !stat ) { return; }
+	if ( stat->HP != hp ) { target->setHP(hp + (stat->HP - hp) * potency / 100); }
+	if ( stat->MP != mp ) { target->setMP(mp + (stat->MP - mp) * potency / 100); }
+	for ( int i = 0; i < NUMEFFECTS; ++i )
+	{
+		// Only what the potion added or lengthened: curing and permanent effects stay as they are.
+		const Sint32 before = std::max<Sint32>(0, timers[i]);
+		if ( stat->EFFECTS_TIMERS[i] > before )
+		{
+			stat->EFFECTS_TIMERS[i] = std::max<Sint32>(1, before + (stat->EFFECTS_TIMERS[i] - before) * potency / 100);
+		}
+	}
+}
+
 Sint32 itemModel(const Item* const item, bool shortModel, Entity* creature)
 {
 	if ( !item || item->type < 0 || item->type >= NUMITEMS )
 	{
 		return 0;
 	}
+	const ItemType type = itemLookType(item->type);
 
 	if ( creature && creature->behavior == &actMonster )
 	{
-		if ( item->type == IRON_PAULDRONS )
+		if ( type == IRON_PAULDRONS )
 		{
 			if ( creature->sprite == 1569 )
 			{
@@ -1288,52 +1359,52 @@ Sint32 itemModel(const Item* const item, bool shortModel, Entity* creature)
 			}
 			return 0;
 		}
-		else if ( item->type == SHAWL )
+		else if ( type == SHAWL )
 		{
 			if ( creature->sprite == 1569 )
 			{
-				if ( item->appearance % items[item->type].variations < 2 )
+				if ( item->appearance % items[type].variations < 2 )
 				{
-					return 2144 + item->appearance % items[item->type].variations;
+					return 2144 + item->appearance % items[type].variations;
 				}
 			}
 			else if ( creature->sprite == 1570 )
 			{
-				if ( item->appearance % items[item->type].variations < 2 )
+				if ( item->appearance % items[type].variations < 2 )
 				{
-					return 2146 + item->appearance % items[item->type].variations;
+					return 2146 + item->appearance % items[type].variations;
 				}
 			}
 			return 0;
 		}
 		else if ( !shortModel &&
-			(item->type == ROBE_WIZARD
-				|| item->type == ROBE_MONK
-				|| item->type == ROBE_CULTIST
-				|| item->type == ROBE_HEALER) )
+			(type == ROBE_WIZARD
+				|| type == ROBE_MONK
+				|| type == ROBE_CULTIST
+				|| type == ROBE_HEALER) )
 		{
-			if ( item->type == ROBE_WIZARD )
+			if ( type == ROBE_WIZARD )
 			{
 				return 2148;
 			}
-			else if ( item->type == ROBE_MONK )
+			else if ( type == ROBE_MONK )
 			{
 				return 2151;
 			}
-			else if ( item->type == ROBE_CULTIST )
+			else if ( type == ROBE_CULTIST )
 			{
 				return 2149;
 			}
-			else if ( item->type == ROBE_HEALER )
+			else if ( type == ROBE_HEALER )
 			{
 				return 2150;
 			}
 		}
 	}
 
-	int index = shortModel ? items[item->type].indexShort : items[item->type].index;
+	int index = shortModel ? items[type].indexShort : items[type].index;
 
-	if ( item->type == TOOL_PLAYER_LOOT_BAG )
+	if ( type == TOOL_PLAYER_LOOT_BAG )
 	{
 		if ( colorblind_lobby )
 		{
@@ -1363,7 +1434,7 @@ Sint32 itemModel(const Item* const item, bool shortModel, Entity* creature)
 			return index + item->getLootBagPlayer();
 		}
 	}
-	else if ( item->type == MAGICSTAFF_SCEPTER )
+	else if ( type == MAGICSTAFF_SCEPTER )
 	{
 		if ( item->appearance % MAGICSTAFF_SCEPTER_CHARGE_MAX == 0 )
 		{
@@ -1374,19 +1445,19 @@ Sint32 itemModel(const Item* const item, bool shortModel, Entity* creature)
 			return index;
 		}
 	}
-	else if ( item->type == TOOL_DUCK )
+	else if ( type == TOOL_DUCK )
 	{
-		return items[TOOL_DUCK].index + (item->appearance % items[item->type].variations) / MAXPLAYERS;
+		return items[TOOL_DUCK].index + (item->appearance % items[type].variations) / MAXPLAYERS;
 	}
 	else if ( itemCategory(item) == SPELLBOOK || itemCategory(item) == TOME_SPELL )
 	{
 		int variation = getItemVariationFromSpellbookOrTome(*item);
-		if ( variation >= 0 && variation < items[item->type].variations )
+		if ( variation >= 0 && variation < items[type].variations )
 		{
 			return index + variation;
 		}
 	}
-	return index + item->appearance % items[item->type].variations;
+	return index + item->appearance % items[type].variations;
 }
 
 /*-------------------------------------------------------------------------------
@@ -1477,6 +1548,10 @@ int itemCompare(const Item* const item1, const Item* const item2, bool checkAppe
 		}
 	}
 	if (item1->beatitude != item2->beatitude)
+	{
+		return 1;
+	}
+	if ( itemPotency(*item1) != itemPotency(*item2) )
 	{
 		return 1;
 	}
@@ -2729,6 +2804,9 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		}
 	}
 
+	const int countBefore = item->count;
+	PotionDose dose(item, players[player] ? players[player]->entity : nullptr);
+
 	switch ( item->type )
 	{
 		case WOODEN_SHIELD:
@@ -3609,8 +3687,39 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			}
 			break;
 		default:
+			// Added items have no case of their own: their base item gave them a slot.
+			if ( item->type >= ITEM_ADDED_FIRST && item->type <= ITEM_ADDED_LAST )
+			{
+				if ( itemCategory(item) == SPELLBOOK )
+				{
+					item_Spellbook(item, player);
+					break;
+				}
+				if ( itemCategory(item) == SCROLL )
+				{
+					item_ScrollCast(item, player);
+					break;
+				}
+				Stat& stat = *stats[player];
+				Item** const slots[] = { &stat.weapon, &stat.shield, &stat.mask, &stat.helmet, &stat.gloves,
+					&stat.shoes, &stat.breastplate, &stat.cloak, &stat.amulet, &stat.ring };
+				static_assert(sizeof(slots) / sizeof(slots[0]) == NO_EQUIP, "a slot per equippable slot number");
+				const int slot = items[item->type].item_slot;
+				if ( slot >= 0 && slot < NO_EQUIP )
+				{
+					equipItemResult = equipItem(item, slots[slot], player, checkInventorySpaceForPaperDoll);
+					break;
+				}
+			}
 			printlog("error: item %d used, but it has no use case!\n", static_cast<int>(item->type));
 			break;
+	}
+
+	dose.apply();
+	const Category used = items[potionType].category;
+	if ( multiplayer != CLIENT && (used == POTION || used == FOOD) && (!item || item->count < countBefore) )
+	{
+		Overhaul::GameScripts::consumed(player, potionType, used == POTION ? "potion" : "food");
 	}
 
 	if ( players[player]->isLocalPlayer() )
@@ -4622,7 +4731,14 @@ Sint32 Item::weaponGetAttack(const Stat* const wielder) const
 			attack = abs(beatitude);
 		}
 	}
-	if ( itemCategory(this) == MAGICSTAFF )
+	const auto added = Overhaul::package().items.find(this->type);
+	const int ownAttack = added == Overhaul::package().items.end() ? -1 : added->second.attack;
+	const ItemType type = itemLookType(this->type); // added items hit like their base
+	if ( ownAttack >= 0 )
+	{
+		attack += ownAttack;
+	}
+	else if ( itemCategory(this) == MAGICSTAFF )
 	{
 		attack += 1;
 	}
@@ -5365,6 +5481,10 @@ Sint32 Item::potionGetCursedEffectDurationRandom(Entity* my, Stat* myStats) cons
 
 Sint32 Item::getGoldValue() const
 {
+	if ( itemPotency(*this) < 100 )
+	{
+		return items[type].gold_value * itemPotency(*this) / 100;
+	}
 	if ( type >= 0 && type < NUMITEMS )
 	{
 		if ( items[type].category == TOME_SPELL )
@@ -5956,6 +6076,10 @@ bool Item::canUnequip(const Stat* const wielder)
 
 int Item::buyValue(const int player) const
 {
+	if ( const int price = Overhaul::GameScripts::shopPrice(type) )
+	{
+		return price; // fixed: trading, blessing and condition do not change it
+	}
 	int value = this->getGoldValue(); // base value
 
 	// identified bonus

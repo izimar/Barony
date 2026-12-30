@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "../content/GameScripts.hpp"
 #include "../main.hpp"
 #include "../game.hpp"
 #include "../stat.hpp"
@@ -26,6 +27,7 @@
 #include "../prng.hpp"
 #include "../mod_tools.hpp"
 #include "../paths.hpp"
+#include "../charclass.hpp"
 
 void castSpellInit(Uint32 caster_uid, spell_t* spell, bool usingSpellbook, bool usingTome)
 {
@@ -982,7 +984,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 	//spellElement_t *element = (spellElement_t *)spell->elements->first->element;
 	spellElement_t* const element = (spellElement_t*)node->element;
 	spellElement_t* const innerElement = element->elements.first ? (spellElement_t*)(element->elements.first->element) : nullptr;
-	if ( spell->ID == SPELL_RALLY && player >= 0 && client_classes[player] == CLASS_CAPTAIN )
+	if ( spell->ID == SPELL_RALLY && player >= 0 && classStartsWith(client_classes[player], spell->ID) )
 	{
 		caster->plantRally(caster->x, caster->y);
 	}
@@ -6059,15 +6061,29 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 				if ( players[i] && caster && (caster == players[i]->entity) )
 				{
 					int amount = element->duration;
-					amount += ((spellBookBonusPercent * 2 / 100.f) * amount); // 100-200%
+					// A spell definition keeps the duration fixed and scales what a script heals.
+					const bool defined = Overhaul::GameScripts::spellDefined(spell->ID);
+					int power = 100;
+					if ( defined )
+					{
+						power += spellBookBonusPercent + static_cast<int>(100 * getBonusFromCasterOfSpellElement(
+							caster, nullptr, element, spell->ID, spell->skillID));
+						power = std::max(0, power);
+						if ( overdrewIntoHP ) { power /= 4; }
+					}
+					else
+					{
+						amount += ((spellBookBonusPercent * 2 / 100.f) * amount); // 100-200%
+					}
 
 					if ( overdrewIntoHP )
 					{
-						amount /= 4;
+						if ( !defined ) { amount /= 4; }
 						messagePlayerColor(player, MESSAGE_COMBAT, makeColorRGB(255, 255, 255), Language::get(3400));
 					}
 
 					caster->setEffect(EFF_TROLLS_BLOOD, true, amount, true);
+					Overhaul::GameScripts::spellHit(*caster, *caster, spell->ID, power);
 					Uint32 color = makeColorRGB(0, 255, 0);
 					messagePlayerColor(i, MESSAGE_HINT, color, Language::get(3490));
 					for ( node = map.creatures->first; node; node = node->next )
@@ -6085,6 +6101,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 						if ( entityDist(entity, caster) <= HEAL_RADIUS && entity->checkFriend(caster) )
 						{
 							entity->setEffect(EFF_TROLLS_BLOOD, true, amount, true);
+							Overhaul::GameScripts::spellHit(*caster, *entity, spell->ID, power);
 							playSoundEntity(entity, 168, 128);
 							spawnMagicEffectParticles(entity->x, entity->y, entity->z, 169);
 							if ( entity->behavior == &actPlayer )
@@ -9483,7 +9500,8 @@ bool spellIsNaturallyLearnedByRaceOrClass(Entity* caster, Stat& stat, int spellI
 	// class specific:
 	int playernum = caster ? caster->skill[2] : player;
 	if ( playernum < 0 ) { return false; }
-	if ( spellID == SPELL_RALLY ) { return client_classes[playernum] == CLASS_CAPTAIN; }
+	if ( classStartsWith(client_classes[playernum], spellID) ) { return true; }
+	if ( spellID == SPELL_RALLY ) { return false; }
 	if ( client_classes[playernum] == CLASS_PUNISHER && (spellID == SPELL_TELEPULL || spellID == SPELL_DEMON_ILLUSION) )
 	{
 		return true;

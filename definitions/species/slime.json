@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "slime",
+  "sprites": [79, 193, 194, 195, 196, 197],
+  "sex": "random",
+  "appearance": "random",
+  "clear_inventory": true,
+  "str": 3,
+  "hp": 60,
+  "mp": 60,
+  "dex": -4,
+  "con": 3,
+  "int": -4,
+  "per": -2,
+  "chr": -4,
+  "exp": 0,
+  "gold": 0,
+  "hunger": 900
+}

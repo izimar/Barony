@@ -9,7 +9,10 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "../content/Enemies.hpp"
+#include "../content/ContentManager.hpp"
 #include "../main.hpp"
+#include "../content/ContentManager.hpp"
 #include "consolecommand.hpp"
 
 #include <sstream>
@@ -1791,6 +1794,22 @@ namespace ConsoleCommands {
 			int i, creature;
 			bool found = false;
 
+			for (const auto& enemy : Overhaul::package().enemies)
+			{
+				if (enemy.id != name) { continue; }
+				for (i = 1; i < NUMMONSTERS; ++i)
+				{
+					if (enemy.base != monstertypename[i]) { continue; }
+					Entity* monster = summonMonster(static_cast<Monster>(i), players[clientnum]->entity->x + 32 * cos(players[clientnum]->entity->yaw), players[clientnum]->entity->y + 32 * sin(players[clientnum]->entity->yaw));
+					if (monster && monster->getStats())
+					{
+						Overhaul::Enemies::assign(*monster->getStats(), enemy.id.c_str());
+					}
+					messagePlayer(clientnum, MESSAGE_MISC, Language::get(monster ? 302 : 303), name.c_str());
+				}
+				return;
+			}
+
 			for (i = 1; i < NUMMONSTERS; ++i)   //Start at 1 because 0 is a nothing.
 			{
 				if (strstr(monstertypename[i], name.c_str()))
@@ -2155,8 +2174,8 @@ namespace ConsoleCommands {
 					if (stats[i]->playerRace == RACE_HUMAN)
 					{
 						client_classes[i] = local_rng.rand() % (NUMCLASSES);
-						while ( 
-							(!enabledDLCPack1 && (client_classes[i] == CLASS_CONJURER || client_classes[i] == CLASS_ACCURSED
+						while ( !Overhaul::classExists(client_classes[i])
+							|| (!enabledDLCPack1 && (client_classes[i] == CLASS_CONJURER || client_classes[i] == CLASS_ACCURSED
 								|| client_classes[i] == CLASS_MESMER || client_classes[i] == CLASS_BREWER))
 							|| (!enabledDLCPack2 && (client_classes[i] == CLASS_HUNTER || client_classes[i] == CLASS_SHAMAN
 								|| client_classes[i] == CLASS_PUNISHER || client_classes[i] == CLASS_MACHINIST))
@@ -4599,6 +4618,7 @@ namespace ConsoleCommands {
 		{
 #ifndef NDEBUG
 			client_classes[clientnum] = std::min(NUMCLASSES - 1, std::max((int)CLASS_BARBARIAN, atoi(argv[1])));
+			if ( !Overhaul::classExists(client_classes[clientnum]) ) { client_classes[clientnum] = CLASS_BARBARIAN; }
 #else
 			client_classes[clientnum] = std::min((int)CLASS_MONK, std::max((int)CLASS_BARBARIAN, atoi(argv[1])));
 #endif
@@ -6156,6 +6176,7 @@ namespace ConsoleCommands {
 
 		for ( int i = 0; i < NUMCLASSES; ++i )
 		{
+			if ( !Overhaul::classExists(i) ) { continue; }
 			stats[clientnum]->STR = 0;
 			stats[clientnum]->DEX = 0;
 			stats[clientnum]->CON = 0;

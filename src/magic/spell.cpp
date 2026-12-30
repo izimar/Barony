@@ -827,7 +827,7 @@ int getSustainCostOfSpell(spell_t* spell, Entity* caster)
 
 int getCostOfSpell(spell_t* spell, Entity* caster)
 {
-	if ( spell && spell->ID == SPELL_RALLY ) { return gameplayCustomManager.captain.rally_cost; }
+	if ( spell && spell->ID == SPELL_RALLY ) { return Overhaul::package().rally.cost; }
 	int cost = 0;
 	if ( !spell )
 	{

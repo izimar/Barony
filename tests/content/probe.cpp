@@ -1,9 +1,11 @@
 #include "content/ContentManager.hpp"
-#include "content/Abilities.hpp"
+#include "content/Scripts.hpp"
 #include <physfs.h>
 #include "content/LobbyCompatibility.hpp"
-#include "content/MonsterSkins.hpp"
 #include "content/Scenery.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <random>
 #include <set>
@@ -105,15 +107,124 @@ std::string checkFloorKits()
 	return "";
 }
 
+#include "ItemNames.inc" // generated from the engine's item table
+
+static bool knownItem(const std::string& name)
+{
+	for ( const char* known : knownItemNames )
+	{
+		if ( name == known ) { return name != "spell_item" && name != "NULL"; }
+	}
+	return false;
+}
+
+// Stands in for the game: the acting player, whose rewards are only counted, an ally 3 tiles
+// away (unit 100) and one 20 tiles away (unit 101).
+struct FakeWorld : Overhaul::Scripting::World
+{
+	uint32_t present = 1;
+	const char* classId = "";
+	int hp = 0, mp = 0, maxHp = 0, maxMp = 0;
+	std::map<uint32_t, Overhaul::Modifiers> bonuses;
+	bool planted = false;
+	bool unit(uint32_t id, Overhaul::Scripting::UnitState& out) override
+	{
+		if ( id != present && id != 100 && id != 101 && id != 200 ) { return false; } // 200: an enemy
+		out = { 17, 30, 9, 20, id == present ? classId : "", id == 100 ? 3.0 : id == 101 ? 20.0 : 0.0, 0.0 };
+		return true;
+	}
+	int ac(uint32_t id) override { return 17 + bonuses[id].total(Overhaul::MOD_AC); }
+	int setCount(uint32_t, const char*) override { return pieces; }
+	Overhaul::Modifiers* modifiers(uint32_t id) override { return &bonuses[id]; }
+	// What the acting player and the near ally (unit 100) wear, and the set pieces counted.
+	int wornItem = 0, blessing = 0, allyBlessing = -99, pieces = 2, roll = -1;
+	bool worn(uint32_t id, int item, int& out) override
+	{
+		out = id == present ? blessing : allyBlessing;
+		return item == wornItem && (id == present || (id == 100 && allyBlessing != -99));
+	}
+	int allies(uint32_t, uint32_t* out, int) override { out[0] = 100; out[1] = 101; return 2; }
+	bool banner(uint32_t, double& x, double& y) override { x = 3; y = 4; return planted; }
+	void heal(uint32_t, int amount) override { hp += amount; }
+	void restoreMp(uint32_t, int amount) override { mp += amount; }
+	void spendMp(uint32_t, int amount) override { mp -= amount; }
+	int effect(uint32_t, const char* name) override { return std::string(name) == "trolls_blood" ? 1 : 0; }
+	int harmed = 0;
+	void damage(uint32_t, int amount, uint32_t) override { harmed += amount; }
+	void addMaxHp(uint32_t, int amount) override { maxHp += amount; }
+	void addMaxMp(uint32_t, int amount) override { maxMp += amount; }
+	int random(int count) override { return roll < 0 ? count - 1 : roll; }
+	std::string hands[2]; // weapon, offhand
+	int cursedHand = -1;
+	bool held(uint32_t, int hand, std::string& item, bool& cursed) override
+	{
+		item = hands[hand];
+		cursed = hand == cursedHand;
+		return !item.empty();
+	}
+	bool unequip(uint32_t, int hand) override
+	{
+		if ( hands[hand].empty() || hand == cursedHand ) { return false; }
+		hands[hand].clear();
+		return true;
+	}
+	// A monster acting: what it holds, how often it put it back, and its cooldown.
+	bool able = true, hasBook = true;
+	int holding = 0, released = 0, wait = 0;
+	bool canAct(uint32_t) override { return able; }
+	bool hold(uint32_t, const char*) override { holding += hasBook; return hasBook; }
+	void release(uint32_t) override { ++released; }
+	int cooldown(uint32_t) override { return wait; }
+	void setCooldown(uint32_t, int ticks) override { wait = ticks; }
+	int crowd = 0;
+	int enemiesWithin(uint32_t, double) override { return crowd; }
+	void log(const char* message) override { std::cout << "log " << message << '\n'; }
+};
+
+// Sources, expiry, prefixes, limits and the client packet.
+static bool modifiersWork()
+{
+	using namespace Overhaul;
+	Modifiers host, client;
+	ModifierValues values;
+	values.value[MOD_AC] = 4;
+	values.value[MOD_STR] = -2;
+	host.set("presence/1", values, 2);
+	values.value[MOD_AC] = 3;
+	values.value[MOD_STR] = 0;
+	host.set("rally/1", values);
+	host.set("rally/1", values);
+	if ( host.total(MOD_AC) != 7 || host.total(MOD_STR) != -2 || host.total(MOD_AC, "presence/") != 4
+		|| !host.changed() || !host.any() ) { return false; }
+	unsigned char data[ModifierPacket::size] = {};
+	ModifierPacket::write(data, 2, host.values());
+	ModifierValues received;
+	int player = -1;
+	if ( !ModifierPacket::read(data, ModifierPacket::size, 4, player, received) || player != 2 ) { return false; }
+	client.assign(received);
+	if ( client.total(MOD_AC) != 7 || client.total(MOD_STR) != -2 ) { return false; }
+	if ( ModifierPacket::read(data, ModifierPacket::size - 1, 4, player, received)
+		|| ModifierPacket::read(data, ModifierPacket::size, 2, player, received) ) { return false; }
+	++data[4]; // another version
+	if ( ModifierPacket::read(data, ModifierPacket::size, 4, player, received) ) { return false; }
+	host.markSent();
+	host.advance();
+	if ( host.changed() || host.total(MOD_AC) != 7 ) { return false; }
+	host.advance();
+	if ( !host.changed() || host.total(MOD_AC) != 3 || host.total(MOD_STR) != 0 ) { return false; }
+	host.clear("rally/1");
+	if ( host.any() ) { return false; }
+	for ( size_t i = 0; i < modifierSources; ++i )
+	{
+		if ( !host.set(std::to_string(i), values) ) { return false; }
+	}
+	return !host.set("one more", values) && host.set("0", values);
+}
+
 int main(int argc, char** argv)
 {
+	if ( !modifiersWork() ) { return 11; }
 	using namespace Overhaul::Lobby;
-	namespace skins = Overhaul::MonsterSkins;
-	if ( skins::frame(1066) != skins::rat + 5 || skins::frame(1073) != skins::rat + 12
-		|| skins::frame(1117) != skins::slime + 11 || skins::frame(1397) != skins::skeleton - 1
-		|| skins::frame(1103) != skins::skeleton || skins::frame(1095) != skins::shadow
-		|| skins::radius(skins::frame(131)) != 5 || skins::radius(skins::frame(210)) != 6
-		|| skins::radius(skins::frame(180)) != 0 ) { return 8; }
 	namespace scenery = Overhaul::Scenery;
 	if ( scenery::resolve(scenery::lit) != 0 ) { return 10; } // nothing loaded
 	scenery::models().first = 100;
@@ -133,7 +244,7 @@ int main(int argc, char** argv)
 		|| matches(packet, joinSize, "v5.0.2", "") ) { return 6; }
 	packet[protocolOffset]++;
 	if ( matches(packet, joinSize, "v5.0.2", digest) ) { return 7; }
-	if ( (argc != 2 && argc != 3) || !PHYSFS_init(argv[0]) ) { return 2; }
+	if ( (argc != 2 && argc != 3 && argc != 4 && argc != 5 && argc != 8 && argc != 7) || !PHYSFS_init(argv[0]) ) { return 2; }
 	if ( argc == 3 && std::string(argv[2]) == "--floor-kits" )
 	{
 		const std::string problem = checkFloorKits();
@@ -142,7 +253,7 @@ int main(int argc, char** argv)
 	}
 	std::string error;
 	const std::string root(argv[1]);
-	const bool mounted = Overhaul::mount(root, error);
+	const bool mounted = Overhaul::mount(root, error, knownItem);
 	const auto& pkg = Overhaul::package();
 	int result = 0;
 	if ( !mounted )
@@ -169,10 +280,201 @@ int main(int argc, char** argv)
 	{
 		std::cout << pkg.monsterSpawnPercent << '\n';
 	}
+	else if ( argc == 3 && std::string(argv[2]) == "--classes" )
+	{
+		const char* separator = "";
+		for ( const auto& added : pkg.classes )
+		{
+			if ( Overhaul::classNumber("class_" + added.second.id) != added.first ) { result = 12; }
+			std::cout << separator << added.first << ' ' << added.second.id;
+			separator = " ";
+		}
+		std::cout << '\n';
+		if ( Overhaul::classExists(39) || !Overhaul::classExists(25) ) { result = 12; }
+	}
+	else if ( argc == 3 && std::string(argv[2]) == "--items" )
+	{
+		for ( const auto& item : pkg.items )
+		{
+			std::cout << item.first << ' ' << item.second.id << ' ' << item.second.base << ' '
+				<< item.second.bonuses.value[Overhaul::MOD_AC] << ' '
+				<< item.second.bonuses.value[Overhaul::MOD_MAGIC_RESIST] << '\n';
+		}
+		for ( const auto& set : pkg.sets )
+		{
+			for ( const auto& step : set.bonuses )
+			{
+				std::cout << set.id << ' ' << step.first << ' ' << step.second.value[Overhaul::MOD_MP_REGEN] << '\n';
+			}
+		}
+		for ( const auto& table : pkg.loot )
+		{
+			std::cout << table.id << ' ' << table.chestPercent << ' ' << table.minFloor << ' ' << table.items.size() << ' '
+				<< table.monsterPermille << ' ' << table.bossPermille << ' ' << table.bosses.size() << ' '
+				<< table.shopPrice << '\n';
+		}
+		std::cout << "floors";
+		for ( int floor : pkg.noMinotaurFloors ) { std::cout << ' ' << floor; }
+		std::cout << " baron " << pkg.baronEndsClassicRun << '\n';
+	}
+	// --gear <item id> <blessing> <ally blessing, -99 for none> <set pieces> <random roll>
+	else if ( argc == 8 && std::string(argv[2]) == "--gear" )
+	{
+		namespace scripting = Overhaul::Scripting;
+		FakeWorld world;
+		for ( const auto& item : pkg.items )
+		{
+			if ( item.second.id == argv[3] ) { world.wornItem = item.first; }
+		}
+		world.blessing = std::atoi(argv[4]);
+		world.allyBlessing = std::atoi(argv[5]);
+		world.pieces = std::atoi(argv[6]);
+		world.roll = std::atoi(argv[7]);
+		scripting::Session session;
+		if ( !session.load(pkg, &world, error) )
+		{
+			std::cout << error << '\n';
+			result = 8;
+		}
+		scripting::Event update;
+		update.name = "update";
+		update.unit = 1;
+		update.ticks = 5;
+		session.fire(update);
+		scripting::Event loss;
+		loss.name = "before_durability_loss";
+		loss.unit = 1;
+		loss.item = argv[3];
+		for ( const auto& set : pkg.sets )
+		{
+			if ( std::find(set.pieces.begin(), set.pieces.end(), world.wornItem) != set.pieces.end() ) { loss.set = set.id; }
+		}
+		session.fire(loss);
+		for ( uint32_t unit : { 1u, 100u, 101u } )
+		{
+			const auto& bonus = world.bonuses[unit];
+			std::cout << bonus.total(Overhaul::MOD_AC) << ',' << bonus.total(Overhaul::MOD_CHR) << ','
+				<< bonus.total(Overhaul::MOD_MAX_HP) << ',' << bonus.total(Overhaul::MOD_MAX_MP) << ' ';
+		}
+		std::cout << "cancel " << loss.cancel << '\n';
+	}
+	// --timers <ticks>: fires one update event, then advances script time.
+	else if ( argc == 4 && std::string(argv[2]) == "--timers" )
+	{
+		namespace scripting = Overhaul::Scripting;
+		FakeWorld world;
+		scripting::Session session;
+		if ( !session.load(pkg, &world, error) )
+		{
+			std::cout << error << '\n';
+			result = 8;
+		}
+		scripting::Event update;
+		update.name = "update";
+		update.unit = 1;
+		update.ticks = 5;
+		session.fire(update);
+		for ( int i = 0, count = std::atoi(argv[3]); i < count; ++i ) { session.tick(); }
+		std::cout << "hp " << world.hp << " mp " << world.mp << '\n';
+	}
+	// --monster <species> <steps>: a ready attack by a hurt, unarmed monster 1 tile from its
+	// target, then steps: a = another attack is ready, t = 100 ticks pass, x = it cannot act,
+	// s = the engine cancels, as before a save.
+	else if ( argc == 5 && std::string(argv[2]) == "--monster" )
+	{
+		namespace scripting = Overhaul::Scripting;
+		FakeWorld world;
+		world.roll = 0;
+		scripting::Session session;
+		if ( !session.load(pkg, &world, error) )
+		{
+			std::cout << error << '\n';
+			result = 8;
+		}
+		scripting::Event attack;
+		const std::string species(argv[3]); // "species" or "species:variant"
+		const auto colon = species.find(':');
+		attack.name = species == "goatman" ? "monster_think" : "monster_attack";
+		attack.unit = 1;
+		attack.monster = species.substr(0, colon);
+		if ( colon != std::string::npos ) { attack.variant = species.substr(colon + 1); }
+		attack.distance = 1;
+		session.fire(attack);
+		int skipped = 0;
+		for ( const char step : std::string(argv[4]) )
+		{
+			if ( step == 'a' ) { session.attackReady(1); skipped += session.takeSkipAttack(); }
+			if ( step == 't' ) { for ( int i = 0; i < 100; ++i ) { session.tick(); } }
+			if ( step == 'x' ) { world.able = false; session.tick(); }
+			if ( step == 's' ) { session.cancelActions(); }
+		}
+		std::cout << "held " << world.holding << " released " << world.released << " acting "
+			<< session.acting(1) << " cooldown " << world.wait
+			<< (attack.attack.empty() ? "" : " attack ") << attack.attack
+			<< (skipped ? " skipped" : "") << '\n';
+	}
+	// --events <worn item id or -> <spell> <target unit> <updates of 5 ticks>
+	// A blocked hit of 100 on unit 1, then the spell landing from unit 1 and the time passing.
+	else if ( argc == 7 && std::string(argv[2]) == "--events" )
+	{
+		namespace scripting = Overhaul::Scripting;
+		FakeWorld world;
+		for ( const auto& item : pkg.items )
+		{
+			if ( item.second.id == argv[3] ) { world.wornItem = item.first; }
+		}
+		scripting::Session session;
+		if ( !session.load(pkg, &world, error) )
+		{
+			std::cout << error << '\n';
+			result = 8;
+		}
+		scripting::Event hit;
+		hit.name = "before_damage";
+		hit.unit = 1;
+		hit.type = "melee";
+		hit.blocked = true;
+		hit.amount = 100;
+		session.fire(hit);
+		scripting::Event landed;
+		landed.name = "spell_hit";
+		landed.unit = 1;
+		landed.spell = argv[4];
+		landed.target = std::strtoul(argv[5], nullptr, 10);
+		session.fire(landed);
+		scripting::Event update;
+		update.name = "update";
+		update.unit = 1;
+		update.ticks = 5;
+		for ( int i = 0, count = std::atoi(argv[6]); i < count; ++i ) { session.fire(update); }
+		std::cout << "amount " << hit.amount << " hp " << world.hp << " mp " << world.mp
+			<< " harm " << world.harmed << " resist " << world.bonuses[1].total(Overhaul::MOD_PHYS_RESIST) << '\n';
+	}
+	// --hands <weapon or -> <offhand or -> <cursed hand, -1 for none> <changed slot bits>
+	else if ( argc == 7 && std::string(argv[2]) == "--hands" )
+	{
+		namespace scripting = Overhaul::Scripting;
+		FakeWorld world;
+		for ( int i = 0; i < 2; ++i ) { world.hands[i] = std::string(argv[3 + i]) == "-" ? "" : argv[3 + i]; }
+		world.cursedHand = std::atoi(argv[5]);
+		scripting::Session session;
+		if ( !session.load(pkg, &world, error) )
+		{
+			std::cout << error << '\n';
+			result = 8;
+		}
+		scripting::Event changed;
+		changed.name = "equipment_changed";
+		changed.unit = 1;
+		changed.changed = std::atoi(argv[6]);
+		session.fire(changed);
+		std::cout << "weapon " << (world.hands[0].empty() ? "-" : world.hands[0])
+			<< " offhand " << (world.hands[1].empty() ? "-" : world.hands[1]) << '\n';
+	}
 	else if ( argc == 3 && std::string(argv[2]) == "--native-abilities" )
 	{
-		std::cout << pkg.captain.rally_cost << ' ' << pkg.captain.rally_seconds << ' ' << pkg.captain.rally_ac
-			<< ' ' << pkg.captain.rally_mp_interval << ' ' << pkg.captain.presence_divisor << ' ' << pkg.cook.double_percent << '\n';
+		std::cout << pkg.rally.cost << ' ' << pkg.rally.seconds << ' ' << pkg.rally.ac
+			<< ' ' << pkg.rally.mp_interval << ' ' << pkg.presenceDivisor << ' ' << pkg.doublePercent << '\n';
 	}
 	else
 	{
@@ -182,22 +484,48 @@ int main(int argc, char** argv)
 			|| Overhaul::isPackagePath(root + "/unrelated") ) { result = 4; }
 		if ( argc == 3 )
 		{
-			Overhaul::Effects start, rally, ration{ 0, 0, pkg.cook.duration };
-			if ( !Overhaul::runAbilities(pkg, "class_start", argv[2], 17, 9, start, error)
-				|| !Overhaul::runAbilities(pkg, "rally_cast", "captain", 17, 9, rally, error)
-				|| !Overhaul::runAbilities(pkg, "ration_buff", "cook", 17, 9, ration, error) )
+			namespace scripting = Overhaul::Scripting;
+			FakeWorld world;
+			scripting::Session session;
+			if ( !session.load(pkg, &world, error) )
 			{
 				std::cout << error << '\n';
 				result = 8;
 			}
-			else
+			int strength = 1;
+			auto fire = [&](const char* name, const char* classId, uint32_t unit, int minutes) {
+				world.present = unit;
+				world.classId = classId;
+				scripting::Event event;
+				event.name = name;
+				event.unit = unit;
+				event.classId = classId;
+				event.minutes = minutes;
+				if ( event.name == "before_consume" ) { event.item = "food_ration_spicy"; event.category = "ration"; }
+				if ( event.name == "spell_cast" ) { event.spell = "rally"; world.planted = true; }
+				if ( event.name == "update" ) { event.ticks = 5; }
+				session.fire(event);
+				if ( event.name == "before_consume" ) { strength = event.strength; }
+				return event.minutes;
+			};
+			// Twice, so a disabled handler and state kept between calls both show up.
+			for ( int round = 0; round < 2 && result == 0; ++round )
 			{
-				std::cout << "start " << start.hp << ' ' << start.mp << " rally " << rally.hp << ' '
-					<< rally.mp << " ration " << ration.minutes << '\n';
+				world.hp = world.mp = world.maxHp = world.maxMp = 0;
+				fire("run_start", argv[2], 1, 0);
+				fire("spell_cast", "captain", 2, 0);
+				const int ration = fire("before_consume", "cook", 3, 1);
+				fire("update", "captain", 2, 0);
+				std::cout << "start " << world.maxHp << ' ' << world.maxMp << " rally " << world.hp << ' '
+					<< world.mp << " ration " << ration << " strength " << strength << " ac "
+					<< world.bonuses[2].total(Overhaul::MOD_AC) << ' ' << world.bonuses[100].total(Overhaul::MOD_AC)
+					<< ' ' << world.bonuses[101].total(Overhaul::MOD_AC) << '\n';
 			}
 		}
-		std::cout << pkg.cook.hp << ' ' << pkg.captain.rally_cost
-			<< ' ' << pkg.captain.weapon << ' ' << pkg.mappingBase << ' ' << pkg.mappingBonus << '\n';
+		const auto& captain = *Overhaul::classDefinition(27);
+		const auto& cook = *Overhaul::classDefinition(26);
+		std::cout << cook.hp << ' ' << pkg.rally.cost << ' ' << captain.items.at(0).item << ' '
+			<< pkg.mappingBase << ' ' << pkg.mappingBonus << '\n';
 	}
 	if ( !PHYSFS_deinit() ) { return 5; }
 	return result;

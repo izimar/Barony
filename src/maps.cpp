@@ -1341,6 +1341,12 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 		minotaurlevel = false;
 	}
 
+	// Applied after the roll above, so the rest of generation draws the same numbers on every peer.
+	if ( !secretlevel && Overhaul::package().noMinotaurFloors.count(currentlevel) )
+	{
+		minotaurlevel = false;
+	}
+
 	// dark level
 	if ( gameplayCustomManager.processedDarkFloor(currentlevel, secretlevel, map.name) )
 	{

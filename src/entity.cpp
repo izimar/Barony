@@ -10,7 +10,9 @@ See LICENSE for details.
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
-#include "content/Abilities.hpp"
+#include "content/GameScripts.hpp"
+#include "content/ContentManager.hpp"
+#include "content/ClassNames.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -82,8 +84,12 @@ struct ClassBaseGrowths
 	static const real_t hpRegenFactor;
 	static const real_t mpRegenFactor;
 	static const std::vector<ClassHPMPValues> classBaseGrowths;
-	static const ClassHPMPValues& getClassBaseGrowths(int classnum)
+	static ClassHPMPValues getClassBaseGrowths(int classnum)
 	{
+		if ( const auto* added = Overhaul::classDefinition(classnum) )
+		{
+			return { added->hpGrowth, added->mpGrowth, added->hpRegen, added->mpRegen };
+		}
 		if ( classnum >= 0 && (classnum + 1) < classBaseGrowths.size() )
 		{
 			return classBaseGrowths.at(classnum + 1);
@@ -127,9 +133,7 @@ const std::vector<ClassBaseGrowths::ClassHPMPValues> ClassBaseGrowths::classBase
 	{3,		2,		3,		2}, //CLASS_SAPPER,
 	{2,		4,		3,		4}, //CLASS_SCION,
 	{3,		4,		3,		3}, //CLASS_HERMIT,
-	{3,		3,		3,		3}, //CLASS_PALADIN
-	{3, 3, 3, 3}, // CLASS_COOK
-	{4, 2, 1, 1} // CLASS_CAPTAIN
+	{3,		3,		3,		3} //CLASS_PALADIN
 };
 
 Entity::~Entity()
@@ -3946,10 +3950,10 @@ void Entity::handleEffects(Stat* myStats)
 		}
 	}
 
-	if ( myStats->HP > 0 )
+	if ( myStats->HP > 0 && Overhaul::GameScripts::modifiersSettled() )
 	{
-		int maxHPMod = 0;
-		int maxMPMod = 0;
+		int maxHPMod = myStats->modifiers.total(Overhaul::MOD_MAX_HP);
+		int maxMPMod = myStats->modifiers.total(Overhaul::MOD_MAX_MP);
 		bool updateHPMPForClients = false;
 		if ( myStats->ring && myStats->ring->type == RING_RESOLVE )
 		{
@@ -4500,7 +4504,7 @@ void Entity::handleEffects(Stat* myStats)
 				levelUpAnimation[player].addLevelUp(stats[player]->LVL, 1, StatUps);
 			}
 
-			auto& baseGrowths = ClassBaseGrowths::getClassBaseGrowths(client_classes[player]);
+			const auto baseGrowths = ClassBaseGrowths::getClassBaseGrowths(client_classes[player]);
 			hpMod = baseGrowths.baseHP;
 			mpMod = baseGrowths.baseMP;
 			for ( int i = 0; i < 3; ++i )
@@ -8560,7 +8564,7 @@ Sint32 statGetSTR(Stat* entitystats, Entity* my)
 		return 0;
 	}
 
-	STR = entitystats->STR;
+	STR = entitystats->STR + entitystats->modifiers.total(Overhaul::MOD_STR);
 
 	bool cursedItemIsBuff = false;
 	bool shapeshifted = false;
@@ -8795,7 +8799,7 @@ Sint32 statGetDEX(Stat* entitystats, Entity* my)
 		return -10;
 	}
 
-	DEX = entitystats->DEX;
+	DEX = entitystats->DEX + entitystats->modifiers.total(Overhaul::MOD_DEX);
 
 	bool cursedItemIsBuff = false;
 	bool shapeshifted = false;
@@ -9105,7 +9109,7 @@ Sint32 statGetCON(Stat* entitystats, Entity* my)
 		return 0;
 	}
 
-	CON = entitystats->CON;
+	CON = entitystats->CON + entitystats->modifiers.total(Overhaul::MOD_CON);
 
 	bool cursedItemIsBuff = false;
 	bool shapeshifted = false;
@@ -9290,7 +9294,7 @@ Sint32 statGetINT(Stat* entitystats, Entity* my)
 		return 0;
 	}
 
-	INT = entitystats->INT;
+	INT = entitystats->INT + entitystats->modifiers.total(Overhaul::MOD_INT);
 
 	bool cursedItemIsBuff = false;
 	bool shapeshifted = false;
@@ -9409,7 +9413,7 @@ Sint32 statGetPER(Stat* entitystats, Entity* my)
 		return 0;
 	}
 
-	PER = entitystats->PER;
+	PER = entitystats->PER + entitystats->modifiers.total(Overhaul::MOD_PER);
 
 	bool cursedItemIsBuff = false;
 	bool shapeshifted = false;
@@ -9586,7 +9590,7 @@ Sint32 statGetCHR(Stat* entitystats, Entity* my)
 		return 0;
 	}
 
-	CHR = entitystats->CHR;
+	CHR = entitystats->CHR + entitystats->modifiers.total(Overhaul::MOD_CHR);
 
 	bool cursedItemIsBuff = false;
 	bool shapeshifted = false;
@@ -13137,7 +13141,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 					}
 
 					Sint32 oldHP = hitstats->HP;
-					hit.entity->modHP(-damage); // do the damage
+					Overhaul::GameScripts::damage(*hit.entity, this, "melee", damage);
 
 					if ( hitstats )
 					{
@@ -16920,7 +16924,7 @@ static void actRallyMarker(Entity* marker)
 {
 	auto* owner = uidToEntity(marker->parent);
 	if ( !owner || owner->rallyGeneration != static_cast<Uint32>(marker->skill[0])
-		|| ::ticks - owner->rallyStart > gameplayCustomManager.captain.rally_seconds * TICKS_PER_SECOND )
+		|| ::ticks - owner->rallyStart > Overhaul::package().rally.seconds * TICKS_PER_SECOND )
 	{
 		list_RemoveNode(marker->mynode);
 	}
@@ -16933,20 +16937,7 @@ void Entity::plantRally(real_t px, real_t py)
 	rallyY = py;
 	rallyStart = ::ticks;
 	++rallyGeneration;
-	if ( multiplayer != CLIENT && !Overhaul::package().abilities.empty() )
-	{
-		if ( auto* caster = getStats() )
-		{
-			Overhaul::Effects bonus;
-			std::string error;
-			if ( Overhaul::runAbilities(Overhaul::package(), "rally_cast", "captain", caster->HP, caster->MP, bonus, error) )
-			{
-				if ( bonus.hp ) { setHP(std::min<int>(caster->MAXHP, caster->HP + bonus.hp)); }
-				if ( bonus.mp ) { setMP(std::min<int>(caster->MAXMP, caster->MP + bonus.mp)); }
-			}
-			else { printlog("[Content] %s", error.c_str()); }
-		}
-	}
+	Overhaul::GameScripts::spellCast(*this, "rally");
 	if ( multiplayer == SERVER )
 	{
 		for ( int i = 1; i < MAXPLAYERS; ++i )
@@ -16982,48 +16973,6 @@ void Entity::plantRally(real_t px, real_t py)
 	}
 }
 
-void Entity::updateCaptainAuras()
-{
-	if ( intro ) { return; }
-	const bool follower = behavior == &actMonster;
-	auto* target = getStats();
-	if ( !target ) { return; }
-	target->rallyArmor = target->presenceArmor = 0;
-	if ( follower && monsterAllyIndex < 0 && !target->leader_uid ) { return; }
-	const auto& c = gameplayCustomManager.captain;
-	int banners = 0;
-	for ( int i = 0; i < MAXPLAYERS; ++i )
-	{
-		if ( client_classes[i] != CLASS_CAPTAIN || !players[i] || !stats[i] || stats[i]->HP <= 0 ) { continue; }
-		auto* captain = players[i]->entity;
-		if ( !captain || (captain != this && !captain->checkFriend(this)) ) { continue; }
-		if ( captain != this && entityDist(this, captain) <= HEAL_RADIUS )
-		{
-			// Never feed another Captain's passive back into the calculation.
-			const int armor = AC(stats[i]) - stats[i]->presenceArmor;
-			target->presenceArmor += std::max(0, armor) / c.presence_divisor;
-		}
-		const real_t dx = x - captain->rallyX, dy = y - captain->rallyY;
-		const Uint32 age = ::ticks - captain->rallyStart;
-		if ( captain->rallyGeneration && age > 0 && age <= c.rally_seconds * TICKS_PER_SECOND
-			&& dx * dx + dy * dy <= HEAL_RADIUS * HEAL_RADIUS )
-		{
-			++banners;
-		}
-	}
-	target->rallyArmor = banners * c.rally_ac;
-	if ( multiplayer != CLIENT && banners && target->HP > 0 )
-	{
-		rallyManaTicks += banners;
-		const int interval = c.rally_mp_interval * TICKS_PER_SECOND;
-		if ( rallyManaTicks >= interval )
-		{
-			rallyManaTicks -= interval;
-			if ( target->MP < target->MAXMP ) { setMP(target->MP + 1); }
-		}
-	}
-}
-
 int AC(Stat* stat)
 {
 	if ( !stat )
@@ -17046,7 +16995,7 @@ int AC(Stat* stat)
 		}
 	}
 	int armor = statGetCON(stat, playerEntity);
-	const int auraArmor = stat->rallyArmor + stat->presenceArmor;
+	const int auraArmor = stat->modifiers.total(Overhaul::MOD_AC);
 	if ( stat->getEffectActive(EFF_FOCI_LIGHT_SANCTUARY) )
 	{
 		armor += getSpellDamageFromID(SPELL_FOCI_LIGHT_SANCTUARY, nullptr, nullptr, nullptr);
@@ -20352,7 +20301,7 @@ int checkEquipType(const Item *item)
 	{
 		return TYPE_OFFHAND;
 	}
-	switch ( item->type ) {
+	switch ( itemLookType(item->type) ) {
 
 		case LEATHER_BOOTS:
 		case LEATHER_BOOTS_SPEED:
@@ -20519,57 +20468,58 @@ int setGloveSprite(Stat* myStats, Entity* ent, int spriteOffset)
 	{
 		return 0;
 	}
+	const ItemType gloves = itemLookType(myStats->gloves->type);
 
-	if ( myStats->gloves->type == GLOVES || myStats->gloves->type == GLOVES_DEXTERITY ) {
+	if ( gloves == GLOVES || gloves == GLOVES_DEXTERITY ) {
 		ent->sprite = 132 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == BRACERS || myStats->gloves->type == BRACERS_CONSTITUTION ) {
+	else if ( gloves == BRACERS || gloves == BRACERS_CONSTITUTION ) {
 		ent->sprite = 323 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == GAUNTLETS || myStats->gloves->type == GAUNTLETS_STRENGTH ) {
+	else if ( gloves == GAUNTLETS || gloves == GAUNTLETS_STRENGTH ) {
 		ent->sprite = 140 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == CRYSTAL_GLOVES )
+	else if ( gloves == CRYSTAL_GLOVES )
 	{
 		ent->sprite = 491 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == ARTIFACT_GLOVES )
+	else if ( gloves == ARTIFACT_GLOVES )
 	{
 		ent->sprite = 513 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == BRASS_KNUCKLES )
+	else if ( gloves == BRASS_KNUCKLES )
 	{
 		ent->sprite = 531 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == IRON_KNUCKLES )
+	else if ( gloves == IRON_KNUCKLES )
 	{
 		ent->sprite = 539 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == SPIKED_GAUNTLETS )
+	else if ( gloves == SPIKED_GAUNTLETS )
 	{
 		ent->sprite = 547 + myStats->sex + spriteOffset;
 	}
-	else if ( myStats->gloves->type == SUEDE_GLOVES )
+	else if ( gloves == SUEDE_GLOVES )
 	{
 		ent->sprite = 804 + (spriteOffset > 0 ? 1 : 0);
 	}
-	else if ( myStats->gloves->type == BONE_BRACERS )
+	else if ( gloves == BONE_BRACERS )
 	{
 		ent->sprite = 2087 + (spriteOffset > 0 ? 1 : 0);
 	}
-	else if ( myStats->gloves->type == BLACKIRON_GAUNTLETS )
+	else if ( gloves == BLACKIRON_GAUNTLETS )
 	{
 		ent->sprite = 2091 + (spriteOffset > 0 ? 1 : 0);
 	}
-	else if ( myStats->gloves->type == SILVER_GAUNTLETS )
+	else if ( gloves == SILVER_GAUNTLETS )
 	{
 		ent->sprite = 2095 + (spriteOffset > 0 ? 1 : 0);
 	}
-	else if ( myStats->gloves->type == QUILTED_GLOVES )
+	else if ( gloves == QUILTED_GLOVES )
 	{
 		ent->sprite = 2099 + (spriteOffset > 0 ? 1 : 0);
 	}
-	else if ( myStats->gloves->type == CHAIN_GLOVES )
+	else if ( gloves == CHAIN_GLOVES )
 	{
 		ent->sprite = 2103 + (spriteOffset > 0 ? 1 : 0);
 	}
@@ -20645,6 +20595,7 @@ bool Entity::setBootSprite(Entity* leg, int spriteOffset, bool forceShort)
 	{
 		return false;
 	}
+	const ItemType shoes = itemLookType(myStats->shoes->type);
 
 	Monster monsterType = myStats->type;
 	if ( behavior == &actPlayer )
@@ -20676,55 +20627,55 @@ bool Entity::setBootSprite(Entity* leg, int spriteOffset, bool forceShort)
 		case HUMAN:
 			if ( !shortSprite )
 			{
-				if ( myStats->shoes->type == LEATHER_BOOTS || myStats->shoes->type == LEATHER_BOOTS_SPEED )
+				if ( shoes == LEATHER_BOOTS || shoes == LEATHER_BOOTS_SPEED )
 				{
 					leg->sprite = 148 + myStats->sex + spriteOffset;
 				}
-				else if ( myStats->shoes->type == IRON_BOOTS || myStats->shoes->type == IRON_BOOTS_WATERWALKING )
+				else if ( shoes == IRON_BOOTS || shoes == IRON_BOOTS_WATERWALKING )
 				{
 					leg->sprite = 152 + myStats->sex + spriteOffset;
 				}
-				else if ( myStats->shoes->type >= STEEL_BOOTS && myStats->shoes->type <= STEEL_BOOTS_FEATHER )
+				else if ( shoes >= STEEL_BOOTS && shoes <= STEEL_BOOTS_FEATHER )
 				{
 					leg->sprite = 156 + myStats->sex + spriteOffset;
 				}
-				else if ( myStats->shoes->type == CRYSTAL_BOOTS )
+				else if ( shoes == CRYSTAL_BOOTS )
 				{
 					leg->sprite = 499 + myStats->sex + spriteOffset;
 				}
-				else if ( myStats->shoes->type == ARTIFACT_BOOTS )
+				else if ( shoes == ARTIFACT_BOOTS )
 				{
 					leg->sprite = 521 + myStats->sex + spriteOffset;
 				}
-				else if ( myStats->shoes->type == SUEDE_BOOTS )
+				else if ( shoes == SUEDE_BOOTS )
 				{
 					leg->sprite = 808 + (spriteOffset > 0 ? 1 : 0);
 				}
-				else if ( myStats->shoes->type == BONE_BOOTS )
+				else if ( shoes == BONE_BOOTS )
 				{
 					leg->sprite = 2067 + (spriteOffset > 0 ? 1 : 0);
 				}
-				else if ( myStats->shoes->type == BLACKIRON_BOOTS )
+				else if ( shoes == BLACKIRON_BOOTS )
 				{
 					leg->sprite = 2065 + (spriteOffset > 0 ? 1 : 0);
 				}
-				else if ( myStats->shoes->type == SILVER_BOOTS )
+				else if ( shoes == SILVER_BOOTS )
 				{
 					leg->sprite = 2069 + (spriteOffset > 0 ? 1 : 0);
 				}
-				else if ( myStats->shoes->type == QUILTED_BOOTS )
+				else if ( shoes == QUILTED_BOOTS )
 				{
 					leg->sprite = 2073 + (spriteOffset > 0 ? 1 : 0);
 				}
-				else if ( myStats->shoes->type == LOAFERS )
+				else if ( shoes == LOAFERS )
 				{
 					leg->sprite = 1439 + (spriteOffset > 0 ? -1 : 0);
 				}
-				else if ( myStats->shoes->type == CHAIN_BOOTS )
+				else if ( shoes == CHAIN_BOOTS )
 				{
 					leg->sprite = 2071 + (spriteOffset > 0 ? 1 : 0);
 				}
-				else if ( myStats->shoes->type == CLEAT_BOOTS )
+				else if ( shoes == CLEAT_BOOTS )
 				{
 					leg->sprite = 2063 + (spriteOffset > 0 ? 1 : 0);
 				}
@@ -20769,55 +20720,55 @@ bool Entity::setBootSprite(Entity* leg, int spriteOffset, bool forceShort)
 
 	if ( !shortSprite )
 	{
-		if ( myStats->shoes->type == LEATHER_BOOTS || myStats->shoes->type == LEATHER_BOOTS_SPEED )
+		if ( shoes == LEATHER_BOOTS || shoes == LEATHER_BOOTS_SPEED )
 		{
 			leg->sprite = 148 + spriteOffset;
 		}
-		else if ( myStats->shoes->type == IRON_BOOTS || myStats->shoes->type == IRON_BOOTS_WATERWALKING )
+		else if ( shoes == IRON_BOOTS || shoes == IRON_BOOTS_WATERWALKING )
 		{
 			leg->sprite = 152 + spriteOffset;
 		}
-		else if ( myStats->shoes->type >= STEEL_BOOTS && myStats->shoes->type <= STEEL_BOOTS_FEATHER )
+		else if ( shoes >= STEEL_BOOTS && shoes <= STEEL_BOOTS_FEATHER )
 		{
 			leg->sprite = 156 + spriteOffset;
 		}
-		else if ( myStats->shoes->type == CRYSTAL_BOOTS )
+		else if ( shoes == CRYSTAL_BOOTS )
 		{
 			leg->sprite = 499 + spriteOffset;
 		}
-		else if ( myStats->shoes->type == ARTIFACT_BOOTS )
+		else if ( shoes == ARTIFACT_BOOTS )
 		{
 			leg->sprite = 521 + spriteOffset;
 		}
-		else if ( myStats->shoes->type == SUEDE_BOOTS )
+		else if ( shoes == SUEDE_BOOTS )
 		{
 			leg->sprite = 808 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == BONE_BOOTS )
+		else if ( shoes == BONE_BOOTS )
 		{
 			leg->sprite = 2067 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == BLACKIRON_BOOTS )
+		else if ( shoes == BLACKIRON_BOOTS )
 		{
 			leg->sprite = 2065 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == SILVER_BOOTS )
+		else if ( shoes == SILVER_BOOTS )
 		{
 			leg->sprite = 2069 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == QUILTED_BOOTS )
+		else if ( shoes == QUILTED_BOOTS )
 		{
 			leg->sprite = 2073 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == LOAFERS )
+		else if ( shoes == LOAFERS )
 		{
 			leg->sprite = 1439 + (spriteOffset > 0 ? -1 : 0);
 		}
-		else if ( myStats->shoes->type == CHAIN_BOOTS )
+		else if ( shoes == CHAIN_BOOTS )
 		{
 			leg->sprite = 2071 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == CLEAT_BOOTS )
+		else if ( shoes == CLEAT_BOOTS )
 		{
 			leg->sprite = 2063 + (spriteOffset > 0 ? 1 : 0);
 		}
@@ -20828,55 +20779,55 @@ bool Entity::setBootSprite(Entity* leg, int spriteOffset, bool forceShort)
 	}
 	else
 	{
-		if ( myStats->shoes->type == LEATHER_BOOTS || myStats->shoes->type == LEATHER_BOOTS_SPEED )
+		if ( shoes == LEATHER_BOOTS || shoes == LEATHER_BOOTS_SPEED )
 		{
 			leg->sprite = 1463 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == IRON_BOOTS || myStats->shoes->type == IRON_BOOTS_WATERWALKING )
+		else if ( shoes == IRON_BOOTS || shoes == IRON_BOOTS_WATERWALKING )
 		{
 			leg->sprite = 1467 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type >= STEEL_BOOTS && myStats->shoes->type <= STEEL_BOOTS_FEATHER )
+		else if ( shoes >= STEEL_BOOTS && shoes <= STEEL_BOOTS_FEATHER )
 		{
 			leg->sprite = 1471 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == CRYSTAL_BOOTS )
+		else if ( shoes == CRYSTAL_BOOTS )
 		{
 			leg->sprite = 1465 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == ARTIFACT_BOOTS )
+		else if ( shoes == ARTIFACT_BOOTS )
 		{
 			leg->sprite = 1461 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == SUEDE_BOOTS )
+		else if ( shoes == SUEDE_BOOTS )
 		{
 			leg->sprite = 1473 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == BONE_BOOTS )
+		else if ( shoes == BONE_BOOTS )
 		{
 			leg->sprite = 2079 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == BLACKIRON_BOOTS )
+		else if ( shoes == BLACKIRON_BOOTS )
 		{
 			leg->sprite = 2077 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == SILVER_BOOTS )
+		else if ( shoes == SILVER_BOOTS )
 		{
 			leg->sprite = 2081 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == QUILTED_BOOTS )
+		else if ( shoes == QUILTED_BOOTS )
 		{
 			leg->sprite = 2085 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == LOAFERS )
+		else if ( shoes == LOAFERS )
 		{
 			leg->sprite = 1469 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == CHAIN_BOOTS )
+		else if ( shoes == CHAIN_BOOTS )
 		{
 			leg->sprite = 2083 + (spriteOffset > 0 ? 1 : 0);
 		}
-		else if ( myStats->shoes->type == CLEAT_BOOTS )
+		else if ( shoes == CLEAT_BOOTS )
 		{
 			leg->sprite = 2075 + (spriteOffset > 0 ? 1 : 0);
 		}
@@ -20996,44 +20947,45 @@ int getWeaponSkill(const Item* weapon)
 		return PRO_UNARMED;
 	}
 
-	if ( weapon->type == QUARTERSTAFF || weapon->type == IRON_SPEAR 
-		|| weapon->type == STEEL_HALBERD || weapon->type == ARTIFACT_SPEAR 
-		|| weapon->type == CRYSTAL_SPEAR
-		|| weapon->type == LANCE_SPEAR
-		|| weapon->type == BONE_SPEAR 
-		|| weapon->type == BLACKIRON_TRIDENT 
-		|| weapon->type == SILVER_GLAIVE )
+	const ItemType type = itemLookType(weapon->type); // added items train as their base
+	if ( type == QUARTERSTAFF || type == IRON_SPEAR 
+		|| type == STEEL_HALBERD || type == ARTIFACT_SPEAR 
+		|| type == CRYSTAL_SPEAR
+		|| type == LANCE_SPEAR
+		|| type == BONE_SPEAR 
+		|| type == BLACKIRON_TRIDENT 
+		|| type == SILVER_GLAIVE )
 	{
 		return PRO_POLEARM;
 	}
-	if ( weapon->type == BRONZE_SWORD || weapon->type == IRON_SWORD || weapon->type == STEEL_SWORD 
-		|| weapon->type == ARTIFACT_SWORD || weapon->type == CRYSTAL_SWORD
-		|| weapon->type == RAPIER
-		|| weapon->type == STEEL_FALSHION
-		|| weapon->type == BLACKIRON_SWORD
-		|| weapon->type == SILVER_SWORD
-		|| weapon->type == BONE_SWORD
-		|| weapon->type == CLAYMORE_SWORD
-		|| weapon->type == ANELACE_SWORD )
+	if ( type == BRONZE_SWORD || type == IRON_SWORD || type == STEEL_SWORD 
+		|| type == ARTIFACT_SWORD || type == CRYSTAL_SWORD
+		|| type == RAPIER
+		|| type == STEEL_FALSHION
+		|| type == BLACKIRON_SWORD
+		|| type == SILVER_SWORD
+		|| type == BONE_SWORD
+		|| type == CLAYMORE_SWORD
+		|| type == ANELACE_SWORD )
 	{
 		return PRO_SWORD;
 	}
-	if ( weapon->type == BRONZE_MACE || weapon->type == IRON_MACE || weapon->type == STEEL_MACE 
-		|| weapon->type == STEEL_FLAIL
-		|| weapon->type == ARTIFACT_MACE || weapon->type == CRYSTAL_MACE
-		|| weapon->type == SHILLELAGH_MACE
-		|| weapon->type == BLACKIRON_MACE
-		|| weapon->type == BONE_MACE
-		|| weapon->type == SILVER_MACE )
+	if ( type == BRONZE_MACE || type == IRON_MACE || type == STEEL_MACE 
+		|| type == STEEL_FLAIL
+		|| type == ARTIFACT_MACE || type == CRYSTAL_MACE
+		|| type == SHILLELAGH_MACE
+		|| type == BLACKIRON_MACE
+		|| type == BONE_MACE
+		|| type == SILVER_MACE )
 	{
 		return PRO_MACE;
 	}
-	if ( weapon->type == BRONZE_AXE || weapon->type == IRON_AXE || weapon->type == STEEL_AXE 
-		|| weapon->type == ARTIFACT_AXE || weapon->type == CRYSTAL_BATTLEAXE
-		|| weapon->type == STEEL_GREATAXE
-		|| weapon->type == BLACKIRON_AXE 
-		|| weapon->type == SILVER_AXE
-		|| weapon->type == BONE_AXE )
+	if ( type == BRONZE_AXE || type == IRON_AXE || type == STEEL_AXE 
+		|| type == ARTIFACT_AXE || type == CRYSTAL_BATTLEAXE
+		|| type == STEEL_GREATAXE
+		|| type == BLACKIRON_AXE 
+		|| type == SILVER_AXE
+		|| type == BONE_AXE )
 	{
 		return PRO_AXE;
 	}
@@ -21045,7 +20997,7 @@ int getWeaponSkill(const Item* weapon)
 	{
 		return PRO_RANGED;
 	}
-	if ( weapon->type == TOOL_WHIP )
+	if ( type == TOOL_WHIP )
 	{
 		return PRO_RANGED;
 	}
@@ -21411,19 +21363,7 @@ int Entity::getAttackPose() const
 		{
 			if ( myStats->type == GOATMAN )
 			{
-				/*if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_GOATMAN_DRINK )
-				{
-					pose = MONSTER_POSE_RANGED_WINDUP3;
-				}
-				else if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_GOATMAN_THROW )
-				{
-					pose = MONSTER_POSE_MELEE_WINDUP1;
-				}*/
-				if ( monsterSpecialState == GOATMAN_POTION )
-				{
-					pose = MONSTER_POSE_RANGED_WINDUP3;
-				}
-
+				pose = MONSTER_POSE_RANGED_WINDUP3; // drunk or thrown
 			}
 			else if ( myStats->type == GREMLIN )
 			{
@@ -21616,14 +21556,7 @@ int Entity::getAttackPose() const
 		}
 		else if ( myStats->type == CRYSTALGOLEM )
 		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_GOLEM )
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP3;
-			}
-			else
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2;
-			}
+			pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2; // the slam comes from a script
 		}
 		else if ( myStats->type == COCKATRICE )
 		{
@@ -26317,7 +26250,10 @@ bool Entity::monsterHasSpellbook(int spellbookType)
 
 void Entity::playerStatIncrease(int playerClass, int chosenStats[3])
 {
-	std::vector<unsigned int> statWeights = classStatGrowth[playerClass];
+	const auto* added = Overhaul::classDefinition(playerClass);
+	std::vector<unsigned int> statWeights = added
+		? std::vector<unsigned int>(added->growth, added->growth + NUMSTATS)
+		: classStatGrowth[playerClass >= 0 && playerClass < static_cast<int>(classStatGrowth.size()) ? playerClass : 0];
 
 	// debug to print which vector values are being used.
 	//for ( std::vector<int>::const_iterator i = statWeights.begin(); i != statWeights.end(); ++i )
@@ -26890,6 +26826,7 @@ int Entity::getManaRegenInterval(Entity* my, Stat& myStats, bool isPlayer, bool 
 
 			if ( !excludeItemsEffectsBonus )
 			{
+				regenPerMinute *= 1.0 + std::max(-75, myStats.modifiers.total(Overhaul::MOD_MP_REGEN)) / 100.0;
 				if ( stats[player]->type == DRYAD )
 				{
 					int bonus = 0;
@@ -26933,7 +26870,8 @@ int Entity::getHealringFromEffects(Entity* my, Stat& myStats)
 			healring += 2;
 		}
 	}
-	if ( myStats.getEffectActive(EFF_TROLLS_BLOOD) )
+	// A spell definition replaces the stock faster healing with its own, from a script.
+	if ( myStats.getEffectActive(EFF_TROLLS_BLOOD) && !Overhaul::GameScripts::spellDefined(SPELL_TROLLS_BLOOD) )
 	{
 		healring += 1;
 	}
@@ -27137,7 +27075,7 @@ int Entity::getHealthRegenInterval(Entity* my, Stat& myStats, bool isPlayer, boo
 		if ( player >= 0 )
 		{
 			real_t regenPerMinute = 60 * TICKS_PER_SECOND / (real_t)(HEAL_TIME);
-			auto& baseGrowths = ClassBaseGrowths::getClassBaseGrowths(client_classes[player]);
+			const auto baseGrowths = ClassBaseGrowths::getClassBaseGrowths(client_classes[player]);
 			real_t factor = ClassBaseGrowths::hpRegenFactor;
 			static ConsoleVariable<float> cvar_class_hp_regen_factor("/class_hp_regen_factor", 1.0);
 			if ( svFlags & SV_FLAG_CHEATS )
@@ -27248,7 +27186,7 @@ int getBaseManaRegen(Entity* my, Stat& myStats, bool excludeItemsEffectsBonus)
 	if ( player >= 0 )
 	{
 		real_t regenPerMinute = 60 * TICKS_PER_SECOND / (real_t)(MAGIC_REGEN_TIME);
-		auto& baseGrowths = ClassBaseGrowths::getClassBaseGrowths(client_classes[player]);
+		const auto baseGrowths = ClassBaseGrowths::getClassBaseGrowths(client_classes[player]);
 		real_t factor = ClassBaseGrowths::mpRegenFactor;
 		static ConsoleVariable<float> cvar_class_mp_regen_factor("/class_mp_regen_factor", 1.0);
 		if ( svFlags & SV_FLAG_CHEATS )
@@ -27875,8 +27813,7 @@ get text string for the different player chosen classes.
 
 char const * playerClassLangEntry(int classnum, int playernum)
 {
-	if ( classnum == CLASS_CAPTAIN ) { return "captain"; }
-	if ( classnum == CLASS_COOK ) { return "cook"; }
+	if ( const auto* added = Overhaul::classDefinition(classnum) ) { return added->lowerName.c_str(); }
 	if ( classnum >= CLASS_BARBARIAN && classnum <= CLASS_JOKER )
 	{
 		return Language::get(1900 + classnum);
@@ -27885,7 +27822,7 @@ char const * playerClassLangEntry(int classnum, int playernum)
 	{
 		return Language::get(6784 + classnum - CLASS_BARD);
 	}
-	else if ( classnum >= CLASS_CONJURER )
+	else if ( classnum >= CLASS_CONJURER && classnum < firstAddedClass )
 	{
 		return Language::get(3223 + classnum - CLASS_CONJURER);
 	}
@@ -28575,6 +28512,10 @@ int playerEntityMatchesUid(Uint32 uid)
 
 bool monsterNameIsGeneric(Stat& monsterStats)
 {
+	if ( !monsterStats.getAttribute("content_enemy").empty() )
+	{
+		return true; // a kind of creature, not an individual
+	}
 	if ( monsterStats.MISC_FLAGS[STAT_FLAG_MONSTER_NAME_GENERIC] == 1 )
 	{
 		return true;
@@ -31235,10 +31176,22 @@ real_t Entity::getDamageTableMultiplier(Entity* my, Stat& myStats, DamageTableTy
 		allBonuses.push_back(-res);
 	}
 
+	if ( damageType != DAMAGE_TABLE_MAGIC )
+	{
+		if ( const int percent = myStats.modifiers.total(Overhaul::MOD_PHYS_RESIST) )
+		{
+			allBonuses.push_back(-std::min(percent, 100) / 100.0);
+		}
+	}
+
 	if ( damageType == DAMAGE_TABLE_MAGIC )
 	{
 		int resistance = magicResistance ? *magicResistance : Entity::getMagicResistance(&myStats);
 		for ( int i = 0; i < resistance; ++i, allBonuses.push_back(-Entity::magicResistancePerPoint) ) {}
+		if ( const int percent = myStats.modifiers.total(Overhaul::MOD_MAGIC_RESIST) )
+		{
+			allBonuses.push_back(-std::min(percent, 100) / 100.0);
+		}
 	}
 
 	bool isPlayer = false;

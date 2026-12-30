@@ -43,6 +43,8 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
     Set-Content "$Layout/content.json" $manifest -Encoding ascii
     Set-Content "$Layout/game/data/gameplaymodifiers.json" $globals -Encoding ascii
     Copy-Item "$fixtures/definitions/classes/captain.json","$fixtures/definitions/classes/cook.json" -Destination "$Layout/definitions/classes"
+    Copy-Item "$fixtures/ids.lock.json" -Destination $Layout
+    $expected += 'ids.lock.json'
     $index = 0
     foreach ($tree in 'definitions','lua','patches','game') {
         if (!(Test-Path -LiteralPath "$Source/$tree")) { continue }
@@ -60,15 +62,10 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
                 foreach ($slot in 0..1) { $expected += "$relative/$slot.vox" }
                 continue
             }
+            # Settings, classes and items have fixed fields, so they take no sample data.
+            if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|loot|species|spells)(/|$)') { continue }
             $ext = 'json'
             $record = [ordered]@{id=$id;version=1}
-            if ($relative -cmatch '^definitions/abilities(/|$)') {
-                $script = "lua/abilities/shared/$id.lua"
-                [void][IO.Directory]::CreateDirectory("$Layout/lua/abilities/shared")
-                Set-Content "$Layout/$script" 'return {}' -Encoding ascii
-                $expected += $script
-                $record += @{event='class_start';class='wizard';power=1;script=$script}
-            }
             $text = switch ($tree) {
                 'game' { $ext='txt'; 'asset path test' }
                 'lua' { $ext='lua'; 'return {}' }
@@ -90,11 +87,12 @@ $classes = "$root/definitions/classes"
 $globalPath = "$root/game/data/gameplaymodifiers.json"
 New-Item -ItemType Directory -Path $classes,"$root/game/data" -Force | Out-Null
 try {
-    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":6,"requires_engine_api":4}'
+    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":14,"requires_engine_api":12}'
     $globals = '{"version":1}'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Set-Content $globalPath $globals -Encoding ascii
     Copy-Item "$fixtures/definitions/classes/captain.json","$fixtures/definitions/classes/cook.json" -Destination $classes
+    Copy-Item "$fixtures/ids.lock.json" -Destination $root
     Assert-Probe $root 0 'floor kits ok' '--floor-kits'
     Assert-Probe $root 0 '20 10 3 2 8 5' '--native-abilities'
     Copy-Item "$fixtures/definitions/abilities" -Destination "$root/definitions/abilities" -Recurse
@@ -105,11 +103,18 @@ try {
     Assert-Probe $root 1 'captain_rally_cost'
     Set-Content $rally $baseRally -Encoding ascii
     Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
-    Assert-Probe $root 0 'start 0 0 rally 0 0 ration 1' cook
+    Assert-Probe $root 0 'start 0 0 rally 0 0 ration 1 strength 1 ac 0 0 0' cook
     $cook = Get-Content "$classes/cook.json" -Raw
-    foreach ($bad in '"cook_hp": 0','"cook_hp": false','"cook_hp": 32, "cook_hp": 22') {
-        Set-Content "$classes/cook.json" ($cook -replace '"cook_hp": 51',$bad) -Encoding ascii
-        Assert-Probe $root 1 'cook_hp|duplicate key'
+    foreach ($bad in @(
+        @('"hp": 51', '"hp": 0', 'hp must be'), @('"hp": 51', '"hp": false', 'hp must be'),
+        @('"hp": 51', '"hp": 32, "hp": 22', 'duplicate key'), @('"hp": 51', '"gold": 5', 'unexpected property gold'),
+        @('"hp": 51,', '', 'a class needs'), @('"con": 2', '"wis": 2', 'unknown attribute wis'),
+        @('"alchemy": 45', '"alchemy": 101', 'alchemy must be'), @('tool_frying_pan', 'frying_pan', 'unknown item frying_pan'),
+        @('tool_frying_pan', 'spell_item', 'unknown item spell_item'), @('"status": "excellent", "equip"', '"status": "fine", "equip"', 'invalid status'),
+        @('"count": 2', '"count": 0', 'invalid count'), @('"hotbar": 1', '"hotbar": 10', 'invalid hotbar'),
+        @('"equip": true', '"wear": true', 'unexpected item property wear'), @('"rations": 3', '"rations": 5', 'rations must be'))) {
+        Set-Content "$classes/cook.json" ($cook.Replace($bad[0], $bad[1])) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
     }
     Set-Content "$classes/cook.json" $cook -Encoding ascii
     Set-Content $globalPath '{"version":1,"global_xp_award_percent":175}' -Encoding ascii
@@ -133,15 +138,36 @@ try {
     Set-Content "$kits/cave.json" ($kit.Replace('"rows":3','"rows":3,"row":3')) -Encoding ascii
     Assert-Probe $root 1 'cave.json kit has an unexpected property'
     Remove-Item "$kits/cave.json","$root/game/maps" -Recurse
-    $skins = "$root/game/models/monster_skins"
-    [void][IO.Directory]::CreateDirectory($skins)
-    [IO.File]::WriteAllBytes("$skins/1.vox",[byte[]](0))
-    Assert-Probe $root 1 'monster_skins/0.vox'
-    New-SyntheticSkins $skins
-    [IO.File]::WriteAllBytes("$skins/67.vox",[byte[]](0))
-    Assert-Probe $root 1 'monster_skins/67.vox'
-    New-SyntheticSkins $skins
-    Assert-Probe $root 0 'monster_skins/67.vox' '--files'
+    # Enemy variants: a base species with its own numbers, gear and models.
+    $enemies = "$root/definitions/enemies"
+    $art = "$root/game/models/enemies"
+    New-Item -ItemType Directory -Path $enemies,$art -Force | Out-Null
+    New-SyntheticSkins $art 1
+    $enemy = '{"version":1,"id":"test_brute","base":"goblin","name":"test brute","radius":5,"spawn":{"percent":10,"min_floor":2},"stats":{"hp":90,"str":8},"equipment":{"weapon":"iron_axe"},"inventory":["potion_booze"],"models":{"180":"game/models/enemies/0.vox","181":"game/models/enemies/1.vox"}}'
+    Set-Content "$enemies/test_brute.json" $enemy -Encoding ascii
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    foreach ($bad in @(@('"base":"goblin"','"base":"gobbo"','base needs'), @('iron_axe','iron_axxe','invalid equipment'),
+        @('potion_booze','potion_bozo','invalid inventory'), @('"hp":90','"hp":"90"','invalid stats'),
+        @('enemies/1.vox','enemies/9.vox','missing or invalid model'), @('"radius":5','"radius":50','invalid radius'),
+        @('"percent":10','"percent":101','invalid spawn'), @('"radius":5','"size":5','invalid size'),
+        @('"radius":5','"parts":{}','invalid parts'))) {
+        Set-Content "$enemies/test_brute.json" $enemy.Replace($bad[0],$bad[1]) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Remove-Item "$enemies/test_brute.json","$art/0.vox","$art/1.vox"
+    # A replacement for a stock species' numbers.
+    $speciesDir = "$root/definitions/species"
+    [void][IO.Directory]::CreateDirectory($speciesDir)
+    $rat = '{"version":1,"id":"rat","sex":"random","hp":40,"random_hp":"random_maxhp","skill_sword":20,"slot_weapon_chance":50,"roll":{"sides":3,"under":1,"then":{"gold":10},"else":{"gold":0}}}'
+    Set-Content "$speciesDir/rat.json" $rat -Encoding ascii
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    foreach ($bad in @(@('"hp":40','"hp":"forty"','invalid hp'), @('skill_sword','skill_swords','invalid skill_swords'),
+        @('slot_weapon_chance','slot_tail_chance','invalid slot_tail_chance'), @('"sides":3','"sides":0','invalid roll'),
+        @('{"gold":10}','{"sex":"male"}','invalid sex'), @('"sex":"random"','"size":1','invalid size'))) {
+        Set-Content "$speciesDir/rat.json" $rat.Replace($bad[0],$bad[1]) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Remove-Item "$speciesDir/rat.json"
     $scenery = "$root/game/models/scenery"
     [void][IO.Directory]::CreateDirectory($scenery)
     New-SyntheticSkins $scenery 2
@@ -160,72 +186,306 @@ try {
     New-Item -ItemType Directory -Path "$root/definitions/dungeons" -Force | Out-Null
     $rules = "$root/definitions/dungeons/floor_rules.json"
     Assert-Probe $root 0 '^100$' '--floor-rules'
-    Set-Content $rules '{"version":1,"id":"floor_rules","monster_spawn_percent":120}' -Encoding ascii
+    Set-Content $rules '{"version":1,"id":"floor_rules","no_minotaur_floors":[],"baron_ends_classic_run":true,"monster_spawn_percent":120}' -Encoding ascii
     Assert-Probe $root 0 '^120$' '--floor-rules'
     foreach ($bad in '99','201','"120"') {
-        Set-Content $rules ('{"version":1,"id":"floor_rules","monster_spawn_percent":' + $bad + '}') -Encoding ascii
+        Set-Content $rules ('{"version":1,"id":"floor_rules","no_minotaur_floors":[],"baron_ends_classic_run":true,"monster_spawn_percent":' + $bad + '}') -Encoding ascii
         Assert-Probe $root 1 'monster_spawn_percent'
     }
     Remove-Item $rules
-    Set-Content "$root/content.json" ($manifest.Replace('api":4','api":5')) -Encoding ascii
+    Set-Content "$root/content.json" ($manifest.Replace('api":12','api":13')) -Encoding ascii
     Assert-Probe $root 1 'Incompatible'
     Set-Content "$root/content.json" $manifest -Encoding ascii
+    # An ability setting must name a defined class; its number stays reserved without one.
     Move-Item "$classes/captain.json" "$root/absent.json"
-    Assert-Probe $root 1 'Missing.*captain'
+    Assert-Probe $root 1 'names no defined class captain'
     Move-Item "$root/absent.json" "$classes/captain.json"
+    Assert-Probe $root 0 '^26 cook 27 captain$' '--classes'
+    # A third class needs only its definition and a locked number.
+    $third = (Get-Content "$classes/cook.json" -Raw).Replace('"id": "cook"', '"id": "tinker"')
+    Set-Content "$classes/tinker.json" $third -Encoding ascii
+    Assert-Probe $root 1 'classes/tinker has no number'
+    $lock = "$root/ids.lock.json"
+    $baseLock = Get-Content $lock -Raw
+    foreach ($number in 25,27,40) {
+        Set-Content $lock ($baseLock.Replace('"captain": 27', "`"captain`": 27, `"tinker`": $number")) -Encoding ascii
+        Assert-Probe $root 1 'classes/tinker needs its own number'
+    }
+    Set-Content $lock ($baseLock.Replace('"captain": 27', '"captain": 27, "gone": 28, "tinker": 29')) -Encoding ascii
+    Assert-Probe $root 0 '^26 cook 27 captain 29 tinker$' '--classes'
+    Assert-Probe $root 0 'start 0 0' tinker
+    Remove-Item "$classes/tinker.json"
+    Set-Content $lock $baseLock -Encoding ascii
+    foreach ($bad in @(
+        @('"spell_rally"', '"rally"', 'spell name'), @('"hotbar": 2', '"hotbar": 10', 'invalid hotbar'),
+        @('"str": 7', '"str": 0', 'str must be'), @('"mp_regen": 1', '"mp_regen": 9', 'mp_regen must be'),
+        @('"name": "Captain",', '', 'a class needs name'), @('items/images/', '../', 'icon must be'))) {
+        $captain = Get-Content "$classes/captain.json" -Raw
+        Set-Content "$classes/captain.json" ($captain.Replace($bad[0], $bad[1])) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+        Set-Content "$classes/captain.json" $captain -Encoding ascii
+    }
     Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
-    $abilities = "$root/definitions/abilities/passives"
+    # Added items, sets and loot tables are definitions with locked numbers.
+    $gear = "$root/definitions/equipment/accessories"
+    $sets = "$root/definitions/sets"
+    $loot = "$root/definitions/loot/tables"
+    New-Item -ItemType Directory -Path $gear,$sets,$loot -Force | Out-Null
+    $ring = '{"version":1,"id":"test_ring","base":"ring_adornment","name":"test ring","tooltip":"one\ntwo","bonuses":{"ac":2,"magic_resist":15}}'
+    $charm = $ring.Replace('test_ring','test_charm').Replace('test ring','test charm')
+    $set = '{"version":1,"id":"pair","name":"Pair","pieces":["test_ring","test_charm"],"bonuses":{"2":{"mp_regen":50}}}'
+    $table = '{"version":1,"id":"finds","chest_percent":4,"min_floor":5,"items":["test_ring"]}'
+    Set-Content "$gear/test_ring.json" $ring -Encoding ascii
+    Set-Content "$gear/test_charm.json" $charm -Encoding ascii
+    Set-Content "$sets/pair.json" $set -Encoding ascii
+    Set-Content "$loot/finds.json" $table -Encoding ascii
+    Assert-Probe $root 1 'equipment/test_charm has no number'
+    Set-Content $lock ($baseLock.TrimEnd().TrimEnd('}') + ',"equipment":{"test_ring":600,"test_charm":601}}') -Encoding ascii
+    Assert-Probe $root 0 '600 test_ring ring_adornment 2 15' '--items'
+    Assert-Probe $root 0 'pair 2 50' '--items'
+    Assert-Probe $root 0 'finds 4 5 1 0 0 0 0' '--items'
+    Assert-Probe $root 0 'floors baron 1' '--items'
+    $pieces = '{"version":1,"id":"finds","chest_percent":10,"min_floor":0,"set_pieces":true,"monster_percent":0.5,"boss_percent":50,"bosses":["lich","potato king"],"shop_price":10000}'
+    Set-Content "$loot/finds.json" $pieces -Encoding ascii
+    Assert-Probe $root 0 'finds 10 0 2 5 500 2 10000' '--items'
+    foreach ($bad in @(
+        @('"monster_percent":0.5', '"monster_percent":0.55', 'steps of 0.1'),
+        @('"boss_percent":50', '"boss_percent":101', 'boss_percent'),
+        @('"potato king"', '"lich"', 'repeated name'),
+        @('"shop_price":10000', '"shop_price":0', 'shop_price'),
+        @('"set_pieces":true', '"set_pieces":true,"items":["test_ring"]', 'replaces items'),
+        @('"set_pieces":true,', '', 'needs items or set_pieces'))) {
+        Set-Content "$loot/finds.json" ($pieces.Replace($bad[0], $bad[1])) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Set-Content "$loot/finds.json" $table -Encoding ascii
+    New-Item -ItemType Directory -Path "$root/definitions/dungeons" -Force | Out-Null
+    $rules = '{"version":1,"id":"floor_rules","no_minotaur_floors":[2,7],"baron_ends_classic_run":false}'
+    Set-Content "$root/definitions/dungeons/floor_rules.json" $rules -Encoding ascii
+    Assert-Probe $root 0 'floors 2 7 baron 0' '--items'
+    foreach ($bad in @(@('[2,7]', '[101]', 'from 0 to 100'), @('false', '0', 'true or false'))) {
+        Set-Content "$root/definitions/dungeons/floor_rules.json" ($rules.Replace($bad[0], $bad[1])) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Remove-Item "$root/definitions/dungeons/floor_rules.json"
+    foreach ($bad in @(
+        @("$gear/test_ring.json", $ring, '"ring_adornment"', '"ring_nothing"', 'base must name a stock item'),
+        @("$gear/test_ring.json", $ring, '"ac":2', '"wis":2', 'invalid bonus wis'),
+        @("$gear/test_ring.json", $ring, '"bonuses"', '"effects"', 'unexpected property effects'),
+        @("$sets/pair.json", $set, '"test_charm"]', '"test_crown"]', 'unknown or repeated item'),
+        @("$sets/pair.json", $set, '"2":', '"3":', 'keyed by a number of pieces'),
+        @("$loot/finds.json", $table, '"chest_percent":4', '"chest_percent":101', 'from 0 to 100'))) {
+        Set-Content $bad[0] ($bad[1].Replace($bad[2], $bad[3])) -Encoding ascii
+        Assert-Probe $root 1 $bad[4]
+        Set-Content $bad[0] $bad[1] -Encoding ascii
+    }
+    # Spells, teaching books, casting scrolls and the pace settings.
+    New-Item -ItemType Directory -Path "$root/definitions/spells","$root/definitions/progression" -Force | Out-Null
+    $spell = '{"version":1,"id":"test_curse","base":"spell_shadow_tag","name":"Curse","tooltip":"a\nb","mana":9}'
+    $book = '{"version":1,"id":"test_book","base":"spellbook_shadow_tag","name":"book","tooltip":"t","teaches":"spell_test_curse","bonuses":{"phys_resist":10}}'
+    $pace = '{"version":1,"id":"tinkering","learn_rate_percent":200,"novice_chance_percent":10}'
+    Set-Content "$root/definitions/spells/test_curse.json" $spell -Encoding ascii
+    Set-Content "$gear/test_book.json" $book -Encoding ascii
+    Set-Content "$root/definitions/progression/tinkering.json" $pace -Encoding ascii
+    $current = Get-Content $lock -Raw
+    Assert-Probe $root 1 'spells/test_curse has no number'
+    Set-Content $lock ($current.Replace('"test_charm":601}', '"test_charm":601,"test_book":602},"spells":{"test_curse":226}')) -Encoding ascii
+    Assert-Probe $root 0 '602 test_book spellbook_shadow_tag 0 0' '--items'
+    foreach ($bad in @(
+        @("$root/definitions/spells/test_curse.json", $spell, '"mana":9', '"mana":0', 'mana'),
+        @("$gear/test_book.json", $book, 'spell_test_curse', 'spell_nothing', 'teaches'),
+        @("$gear/test_book.json", $book, '"teaches":"spell_test_curse"', '"casts":"spell_fireball"', 'casts'),
+        @("$root/definitions/progression/tinkering.json", $pace, '200', '50', 'learn_rate_percent'))) {
+        Set-Content $bad[0] ($bad[1].Replace($bad[2], $bad[3])) -Encoding ascii
+        Assert-Probe $root 1 $bad[4]
+        Set-Content $bad[0] $bad[1] -Encoding ascii
+    }
+    Remove-Item "$root/definitions/spells/test_curse.json","$gear/test_book.json","$root/definitions/progression/tinkering.json"
+    Set-Content $lock $current -Encoding ascii
+    New-Item -ItemType Directory -Path "$root/lua/abilities/shared" -Force | Out-Null
+    $worn = "$root/lua/abilities/shared/worn.lua"
+    Set-Content $worn 'on("equipment_changed", function(e) assert(e.unit:set_count("pair") == 2) end)' -Encoding ascii
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    Set-Content $worn 'on("before_durability_loss", { set = "pair" }, function(e) e.cancel = e.unit:worn("test_ring") == 1 end)' -Encoding ascii
+    $result = & $Probe $root '--gear' test_ring 1 -99 2 0
+    if ("$result" -notmatch 'cancel 1$') { throw "Durability event did not cancel: $result" }
+    foreach ($bad in 'e.cancel = 1', 'e.unit:worn("test_nothing")') {
+        Set-Content $worn "on(`"before_durability_loss`", function(e) $bad end)" -Encoding ascii
+        $result = @(& $Probe $root '--gear' test_ring 1 -99 2 0)
+        if ("$result" -notmatch 'worn\.lua.*disabled.*cancel 0') { throw "Bad durability handler was not isolated: $result" }
+    }
+    Set-Content $worn @'
+on("before_damage", function(e) if e.blocked and e.type == "melee" then e.amount = e.amount // 10 end end)
+on("spell_hit", { spell = "spell_test" }, function(e) assert(e.target.exists); e.target:damage(e.power // 20, e.unit) end)
+on("update", function(e) e.unit:set_modifier("guard", { phys_resist = 20 }, 100); e.unit:spend_mp(1) end)
+'@ -Encoding ascii
+    $result = & $Probe $root '--events' - spell_test 200 3
+    if ("$result" -cne 'amount 10 hp 0 mp -3 harm 5 resist 20') { throw "New events: $result" }
+    # Timers: a timeout runs once, an interval repeats until it clears itself, a cleared
+    # timeout never runs and a failing callback is stopped without affecting the others.
+    Set-Content $worn @'
+on("update", function(e)
+  local unit, count, repeating = e.unit, 0, nil
+  set_timeout(3, function() unit:heal(100) end)
+  repeating = set_interval(2, function()
+    count = count + 1
+    unit:restore_mp(1)
+    if count == 3 then clear_interval(repeating) end
+  end)
+  clear_timeout(set_timeout(1, function() unit:heal(7) end))
+  set_interval(1, function() error("boom") end)
+  clear_timeout(nil)
+end)
+'@ -Encoding ascii
+    foreach ($case in @(@(2,'hp 0 mp 1'), @(3,'hp 100 mp 1'), @(20,'hp 100 mp 3'))) {
+        $result = @(& $Probe $root '--timers' $case[0])
+        if ($result[-1] -cne $case[1] -or @($result -match 'timer stopped.*boom').Count -ne 1) { throw "Timers after $($case[0]) ticks: $result" }
+    }
+    Set-Content $worn 'set_timeout(1, function() end)' -Encoding ascii
+    Assert-Probe $root 1 'timers can only be started from a handler'
+    # The built-in kobold special: it borrows a spellbook and puts it back after the next
+    # attack, or when it cannot act, waits too long or the engine cancels.
+    Set-Content $worn '' -Encoding ascii
+    foreach ($case in @(@('-','held 1 released 0 acting 1 cooldown 250'), @('a','held 1 released 1 acting 0 cooldown 250'),
+        @('x','held 1 released 1 acting 0 cooldown 250'), @('t','held 1 released 1 acting 0 cooldown 250'),
+        @('saa','held 1 released 1 acting 0 cooldown 250'))) {
+        $result = & $Probe $root '--monster' kobold $case[0]
+        if ("$result" -cne $case[1]) { throw "Kobold special, step $($case[0]): $result" }
+    }
+    Set-Content $worn 'on("monster_attack", { variant = "test_brute" }, function(e) e.unit:set_cooldown(7) end)' -Encoding ascii
+    $result = & $Probe $root '--monster' 'goblin:test_brute' '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 7') { throw "Variant filter: $result" }
+    $result = & $Probe $root '--monster' goblin '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 0') { throw "Variant filter matched a stock goblin: $result" }
+    $result = & $Probe $root '--monster' 'kobold:test_shaman' '-'
+    if ("$result" -cne 'held 1 released 0 acting 1 cooldown 250') { throw "A variant lost its base special: $result" }
+    Set-Content $worn '' -Encoding ascii
+    $result = & $Probe $root '--monster' goblin '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 0') { throw "Kobold special ran for a goblin: $result" }
+    # Content runs before the built-in script. A failed action releases its item and the built-in takes over.
+    Set-Content $worn 'on("monster_attack", { monster = "kobold" }, function(e) e.unit:act(function(act) act:hold("spellbook"); error("boom") end) end)' -Encoding ascii
+    $result = @(& $Probe $root '--monster' kobold '-')
+    if ($result[0] -notmatch 'action stopped.*boom' -or $result[1] -cne 'held 2 released 1 acting 1 cooldown 250') { throw "Failing action: $result" }
+    # The built-in golem slam, and content deciding the attack before it.
+    Set-Content $worn '' -Encoding ascii
+    $result = & $Probe $root '--monster' crystalgolem '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 150 attack slam') { throw "Golem slam: $result" }
+    Set-Content $worn 'on("monster_attack", { monster = "crystalgolem" }, function(e) e.attack = "swing" end)' -Encoding ascii
+    $result = & $Probe $root '--monster' crystalgolem '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 0 attack swing') { throw "Golem override: $result" }
+    Set-Content $worn 'on("monster_attack", function(e) e.attack = "bite" end)' -Encoding ascii
+    $result = @(& $Probe $root '--monster' crystalgolem '-')
+    if ($result[0] -notmatch 'worn\.lua.*disabled' -or $result[-1] -notmatch 'attack slam$') { throw "Bad attack value: $result" }
+    # The built-in goatman special: hold, throw on the next attack, then skip one to re-arm.
+    Set-Content $worn '' -Encoding ascii
+    foreach ($case in @(@('-','held 1 released 0 acting 1 cooldown 0'), @('t','held 1 released 0 acting 1 cooldown 0'),
+        @('a','held 1 released 0 acting 1 cooldown 350'), @('aa','held 1 released 1 acting 0 cooldown 350 skipped'),
+        @('x','held 1 released 1 acting 0 cooldown 0'), @('at','held 1 released 1 acting 0 cooldown 350'))) {
+        $result = & $Probe $root '--monster' goatman $case[0]
+        if ("$result" -cne $case[1]) { throw "Goatman special, step $($case[0]): $result" }
+    }
+    Remove-Item $worn,"$gear/test_ring.json","$gear/test_charm.json","$sets/pair.json","$loot/finds.json"
+    Set-Content $lock $baseLock -Encoding ascii
+    # Scripts: events, filters, data, the sandbox, limits and failure isolation.
     $scripts = "$root/lua/abilities/shared/examples"
     $data = "$root/definitions/training/bonus"
-    New-Item -ItemType Directory -Path $abilities,$scripts,$data -Force | Out-Null
-    $sample = '{"version":1,"id":"focus","class":"wizard","event":"class_start","power":3,"script":"lua/abilities/shared/examples/focus.lua","data":"training/extra"}'
-    Set-Content "$abilities/focus.json" $sample -Encoding ascii
-    Assert-Probe $root 1 'missing script'
+    New-Item -ItemType Directory -Path $scripts,$data -Force | Out-Null
     $lua = "$scripts/focus.lua"
-    $good = 'local ctx = ...; return {hp = ctx.power, mp = ctx.data.tiers[1].bonus}'
+    $good = @'
+local extra = content.get("training/extra")
+on("run_start", { class = "wizard" }, function(e)
+  e.unit:add_max_hp(3)
+  e.unit:add_max_mp(extra.tiers[1].bonus)
+end)
+'@
     Set-Content $lua $good -Encoding ascii
-    Assert-Probe $root 1 'data reference'
+    Assert-Probe $root 1 'focus.lua.*missing data reference training/extra'
     Set-Content "$data/extra.json" '{"version":1,"id":"extra","tiers":[{"bonus":7}]}' -Encoding ascii
-    Assert-Probe $root 0 'start 3 7' wizard
+    Assert-Probe $root 0 'start 3 7 rally 0 0 ration 1' wizard
     Assert-Probe $root 0 'start 0 0' warrior
-    Set-Content "$abilities/focus.json" ($sample.Replace('training/extra','definitions/training/bonus/extra.json')) -Encoding ascii
+    Set-Content $lua ($good.Replace('training/extra','definitions/training/bonus/extra.json')) -Encoding ascii
     Assert-Probe $root 0 'start 3 7' wizard
     foreach ($invalidPath in 'definitions/training/bonus/Extra.json','../extra.json','definitions/training/../training/bonus/extra.json') {
-        Set-Content "$abilities/focus.json" ($sample.Replace('training/extra',$invalidPath)) -Encoding ascii
-        Assert-Probe $root 1 'data reference'
+        Set-Content $lua ($good.Replace('training/extra',$invalidPath)) -Encoding ascii
+        Assert-Probe $root 1 'missing data reference'
     }
     New-Item -ItemType Directory -Path "$root/patches/balance/traits","$root/game/images/Spell Icons" -Force | Out-Null
     Set-Content "$root/patches/balance/traits/extra.json" '{"tiers":[{"bonus":11}]}' -Encoding ascii
-    Set-Content "$abilities/focus.json" ($sample.Replace('training/extra','patches/balance/traits/extra.json')) -Encoding ascii
+    Set-Content $lua ($good.Replace('training/extra','patches/balance/traits/extra.json')) -Encoding ascii
     Assert-Probe $root 0 'start 3 11' wizard
-    Set-Content "$abilities/focus.json" $sample -Encoding ascii
+    Set-Content $lua $good -Encoding ascii
     [IO.File]::WriteAllBytes("$root/game/images/Spell Icons/demo-icon.png",[byte[]](0,255,13,10))
     Assert-Probe $root 0 'game/images/Spell Icons/demo-icon.png' '--files'
     Assert-Probe $root 0 'definitions/items/scrolls/scroll_magicmapping.json' '--files'
-    Set-Content "$abilities/restore.json" '{"version":1,"id":"restore","class":"captain","event":"rally_cast","power":8,"script":"lua/abilities/shared/examples/restore.lua"}' -Encoding ascii
-    Set-Content "$scripts/restore.lua" 'local ctx = ...; return {mp = ctx.power}' -Encoding ascii
-    Set-Content "$abilities/lunch.json" '{"version":1,"id":"lunch","class":"cook","event":"ration_buff","power":6,"script":"lua/abilities/shared/examples/lunch.lua"}' -Encoding ascii
-    Set-Content "$scripts/lunch.lua" 'local ctx = ...; return {minutes = ctx.power + ctx.minutes}' -Encoding ascii
-    Assert-Probe $root 0 'start 3 7 rally 0 8 ration 7' wizard
-    foreach ($bad in 'return {','return os.time()', 'return io.open("x")','return require("x")','return {hp = 1.5}',
-            'return {mp = 101}', 'return {gold = 99}', 'return 1', 'while true do end',
-            'local x = "abc"; for i=1,25 do x=x..x end; return {}') {
+    Set-Content "$scripts/restore.lua" 'on("spell_cast", { spell = "rally" }, function(e) e.unit:restore_mp(8.9); e.unit:heal(e.unit.max_hp * 0.1) end)' -Encoding ascii
+    Set-Content "$scripts/lunch.lua" 'on("before_consume", { class = "cook", category = "ration" }, function(e) e.minutes = 6 end)' -Encoding ascii
+    # A later priority sees the earlier change, whatever the file names say.
+    Set-Content "$scripts/after.lua" 'on("before_consume", { item = "food_ration_spicy" }, function(e) e.minutes = e.minutes + 1 end, 1)' -Encoding ascii
+    Assert-Probe $root 0 'start 3 7 rally 3 8 ration 7' wizard
+
+    # Modifiers, auras and the strength of a buff.
+    Set-Content "$scripts/aura.lua" @'
+on("update", { class = "captain" }, function(e)
+  local captain = e.unit
+  captain:set_modifier("rally/" .. captain.id, { ac = 3 }, e.ticks * 2)
+  for _, ally in ipairs(captain:allies()) do
+    if captain:distance_to(ally) <= 8 then
+      ally:set_modifier("presence/" .. captain.id, { ac = (captain.ac - captain:modifier_total("ac", "rally/")) // 4 })
+    else
+      ally:set_modifier("presence/" .. captain.id, { ac = 1 })
+      ally:clear_modifier("presence/" .. captain.id)
+    end
+  end
+  local banner = captain:banner()
+  assert(banner and captain:distance_to(banner) == 5)
+end)
+on("before_consume", function(e) e.strength = 2 end)
+'@ -Encoding ascii
+    Assert-Probe $root 0 'ration 7 strength 2 ac 3 4 0' wizard
+    foreach ($bad in 'e.unit:set_modifier("", { ac = 1 })', 'e.unit:set_modifier("a", { wis = 1 })',
+            'e.unit:set_modifier("a", { ac = 1.5 })', 'e.unit:set_modifier("a", { ac = 1000 })',
+            'e.unit:set_modifier("a", { ac = 1 }, -1)', 'e.unit:modifier_total("wis")', 'e.unit:distance_to({})') {
+        Set-Content "$scripts/aura.lua" "on(`"update`", function(e) $bad end)" -Encoding ascii
+        Assert-Probe $root 0 'aura\.lua.*update disabled' wizard
+    }
+    Remove-Item "$scripts/aura.lua"
+
+    # Broken files and unknown subscriptions reject the package.
+    foreach ($bad in 'on(', 'os.time()', 'io.open("x")', 'require("x")', 'pcall(function() end)',
+            'setmetatable({}, {})', 'load("return 1")', 'while true do end', 'local x = "abc"; for i=1,30 do x=x..x end',
+            'on("unknown", function() end)', 'on("run_start", { class = "wizrad" }, function() end)',
+            'on("run_start", { spell = "rally" }, function() end)', 'on("run_start", 5)') {
         Set-Content $lua $bad -Encoding ascii
         Assert-Probe $root 1 'focus.lua'
     }
-    Set-Content $lua 'local ctx = ...; if ctx.hp == 17 then return {hp = -1} end; return {}' -Encoding ascii
-    Assert-Probe $root 8 'expected hp' wizard
-    Set-Content $lua $good -Encoding ascii
-    foreach ($bad in $sample.Replace('class_start','unknown'),$sample.Replace('wizard','wizrad'),$sample.Replace('"power":3','"power":103')) {
-        Set-Content "$abilities/focus.json" $bad -Encoding ascii
-        Assert-Probe $root 1 'focus.json'
+    # A broken handler logs once, is disabled and leaves the others and its event fields alone.
+    foreach ($bad in 'e.minutes = 0', 'e.minutes = 101', 'e.strength = 3', 'e.minutes = 50; e.strength = 0', 'e.minutes = 1.5', 'e.minutes = "8"', 'e.minutes = 50; error("boom")',
+            'e.minutes = 50; while true do end', 'local x = "abc"; for i=1,30 do x=x..x end', 'e.unit:heal(-1)',
+            'e.unit:heal(1000)', 'e.unit.missing()', 'on("run_start", function() end)', 'leaked()') {
+        Set-Content $lua "on(`"before_consume`", function(e) $bad end)" -Encoding ascii
+        $output = @(& $Probe $root wizard)
+        if ($LASTEXITCODE -or @($output -match '^log .*focus\.lua.*disabled').Count -ne 1 -or
+            @($output -match '^start 0 0 rally 3 8 ration 7 strength 1 ac 0 0 0$').Count -ne 2) {
+            throw "Broken handler was not isolated: $bad gave $output"
+        }
     }
-    Set-Content "$abilities/focus.json" $sample -Encoding ascii
-    Set-Content "$root/definitions/abilities/focus.json" $sample -Encoding ascii
+    # Globals stay within one script, and a unit handle stops working once its unit is gone.
+    Set-Content $lua 'kept = 1; on("run_start", function(e) who = e.unit end); on("spell_cast", function() who:heal(1) end)' -Encoding ascii
+    Set-Content "$scripts/other.lua" 'on("run_start", function() assert(kept == nil) end)' -Encoding ascii
+    Assert-Probe $root 0 'focus\.lua.*spell_cast disabled.*unit no longer exists' wizard
+    Remove-Item "$scripts/other.lua"
+    Set-Content $lua $good -Encoding ascii
+
+    New-Item -ItemType Directory -Path "$root/definitions/abilities/passives" -Force | Out-Null
+    $stale = "$root/definitions/abilities/passives/focus.json"
+    Set-Content $stale '{"version":1,"id":"focus"}' -Encoding ascii
+    Assert-Probe $root 1 'behavior belongs in lua'
+    Remove-Item $stale
+    Copy-Item $rally "$root/definitions/abilities/rally.json"
     Assert-Probe $root 1 'Duplicate definition'
     # Exercise recovery and leave the last native process status successful for GitHub's pwsh runner.
-    Move-Item "$root/definitions/abilities/focus.json" "$root/duplicate.json"
-    Assert-Probe $root 0 'start 3 7 rally 0 8 ration 7' wizard
+    Remove-Item "$root/definitions/abilities/rally.json"
+    Assert-Probe $root 0 'start 3 7 rally 3 8 ration 7' wizard
     if (!$FixturesOnly) {
         $package = & "$PSScriptRoot/Validate-Content.ps1" -ContentRoot $ContentRoot
         $candidate = $package.Root
@@ -241,12 +501,36 @@ try {
             $meta.enabled = $true
             $meta | ConvertTo-Json -Compress | Set-Content "$candidate/content.json" -Encoding ascii
         }
-        Assert-Probe $candidate 0 '^\d+ \d+ (steel_halberd|iron_spear) \d+ \d+$'
+        Assert-Probe $candidate 0 '^\d+ \d+ [a-z0-9_]+ \d+ \d+$'
         Assert-Paths $candidate $package.Files
         Write-Host "PASS: PhysFS opened all $($package.Files.Count) runtime files in the launch inventory."
+        # The package may list its own gear script cases: item, blessing, ally's blessing (-99 wears
+        # none), set pieces, random roll and the expected probe output.
+        $casePath = Join-Path $package.Root 'tests/gear_cases.json'
+        if (Test-Path -LiteralPath $casePath) {
+            foreach ($case in (Get-Content -LiteralPath $casePath -Raw | ConvertFrom-Json).cases) {
+                $result = & $Probe $candidate '--gear' $case.item $case.blessing $case.ally $case.pieces $case.roll
+                if ($LASTEXITCODE -or "$result" -cne $case.expect) { throw "Gear scripts: $($case.item) $($case.blessing) gave $result" }
+            }
+        }
+        # Its event cases run the scripts against the stand-in world in probe.cpp.
+        $casePath = Join-Path $package.Root 'tests/hand_cases.json'
+        if (Test-Path -LiteralPath $casePath) {
+            foreach ($case in (Get-Content -LiteralPath $casePath -Raw | ConvertFrom-Json).cases) {
+                $result = & $Probe $candidate '--hands' $case.weapon $case.offhand $case.cursed $case.changed
+                if ($LASTEXITCODE -or "$result" -cne $case.expect) { throw "Hand scripts: $($case.weapon) $($case.offhand) gave $result" }
+            }
+        }
+        $casePath = Join-Path $package.Root 'tests/event_cases.json'
+        if (Test-Path -LiteralPath $casePath) {
+            foreach ($case in (Get-Content -LiteralPath $casePath -Raw | ConvertFrom-Json).cases) {
+                $result = & $Probe $candidate '--events' $case.item $case.spell $case.target $case.updates
+                if ($LASTEXITCODE -or "$result" -cne $case.expect) { throw "Event scripts: $($case.item) $($case.spell) gave $result" }
+            }
+        }
         Test-ContentFolders $package.Root "$root/layout"
     }
-    Write-Host 'PASS: native mounts, nested data, all three Lua events, limits, lobby compatibility and invalid packages.'
+    Write-Host 'PASS: native mounts, nested data, all script events, limits, lobby compatibility and invalid packages.'
 } finally {
     $path = Get-Item -LiteralPath $root
     if ($path.Parent.FullName -eq (Get-Item $tempRoot).FullName -and $path.Name -match '^Barony-Native-[a-f0-9]{32}$') {

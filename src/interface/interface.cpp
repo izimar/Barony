@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "../content/ContentManager.hpp"
 #include "../main.hpp"
 #include "../files.hpp"
 #include "../game.hpp"
@@ -8532,6 +8533,19 @@ bool GenericGUIMenu::isItemRation(int type)
 	return false;
 }
 
+// What one cooking recipe takes. Class definitions can lower it.
+static int rationCost(const int player)
+{
+	const auto* definition = Overhaul::classDefinition(client_classes[player]);
+	return definition ? definition->rationCost : 4;
+}
+
+static int torchCost(const int player)
+{
+	const auto* definition = Overhaul::classDefinition(client_classes[player]);
+	return definition ? definition->torchCost : 4;
+}
+
 bool GenericGUIMenu::AlchemyGUI_t::alchemyMissingIngredientQty(Item* item)
 {
 	if ( currentView == ALCHEMY_VIEW_COOK || currentView == ALCHEMY_VIEW_RECIPES_COOK )
@@ -8540,7 +8554,7 @@ bool GenericGUIMenu::AlchemyGUI_t::alchemyMissingIngredientQty(Item* item)
 		{
 			if ( !item )
 			{
-				if ( torchCount.count >= 0 && torchCount.count < (client_classes[parentGUI.getPlayer()] == CLASS_COOK ? gameplayCustomManager.cook.torches : 4) )
+				if ( torchCount.count >= 0 && torchCount.count < torchCost(parentGUI.getPlayer()) )
 				{
 					return true;
 				}
@@ -8572,7 +8586,7 @@ bool GenericGUIMenu::AlchemyGUI_t::alchemyMissingIngredientQty(Item* item)
 ItemType alchemyCookResult(int player, Item* potion1Item, Item* potion2Item, int& outCreateCount, Status& statusOut, 
 	int& outMissingPotion1Count, int& outMissingPotion2Count)
 {
-	const int rationCost = client_classes[player] == CLASS_COOK ? gameplayCustomManager.cook.rations : 4;
+	const int rationsNeeded = rationCost(player);
 	ItemType result = POTION_EMPTY;
 	outCreateCount = 1;
 	outMissingPotion1Count = 0;
@@ -8601,16 +8615,16 @@ ItemType alchemyCookResult(int player, Item* potion1Item, Item* potion2Item, int
 		}
 		if ( potion1 == FOOD_RATION )
 		{
-			if ( potion1Item->count < rationCost )
+			if ( potion1Item->count < rationsNeeded )
 			{
-				outMissingPotion1Count = rationCost - potion1Item->count;
+				outMissingPotion1Count = rationsNeeded - potion1Item->count;
 			}
 		}
 		else if ( potion2 == FOOD_RATION )
 		{
-			if ( potion2Item->count < rationCost )
+			if ( potion2Item->count < rationsNeeded )
 			{
-				outMissingPotion2Count = rationCost - potion2Item->count;
+				outMissingPotion2Count = rationsNeeded - potion2Item->count;
 			}
 		}
 		statusOut = WORN;
@@ -8621,16 +8635,16 @@ ItemType alchemyCookResult(int player, Item* potion1Item, Item* potion2Item, int
 		result = SLOP_BALL;
 		if ( potion1 == FOOD_RATION )
 		{
-			if ( potion1Item->count < rationCost )
+			if ( potion1Item->count < rationsNeeded )
 			{
-				outMissingPotion1Count = rationCost - potion1Item->count;
+				outMissingPotion1Count = rationsNeeded - potion1Item->count;
 			}
 		}
 		else if ( potion2 == FOOD_RATION )
 		{
-			if ( potion2Item->count < rationCost )
+			if ( potion2Item->count < rationsNeeded )
 			{
-				outMissingPotion2Count = rationCost - potion2Item->count;
+				outMissingPotion2Count = rationsNeeded - potion2Item->count;
 			}
 		}
 		outCreateCount = 4;
@@ -8652,17 +8666,17 @@ ItemType alchemyCookResult(int player, Item* potion1Item, Item* potion2Item, int
 		{
 			if ( potion1 == FOOD_RATION )
 			{
-				if ( potion1Item->count < rationCost )
+				if ( potion1Item->count < rationsNeeded )
 				{
-					outMissingPotion1Count = rationCost - potion1Item->count;
+					outMissingPotion1Count = rationsNeeded - potion1Item->count;
 				}
 				statusOut = potion1Item->status;
 			}
 			else if ( potion2 == FOOD_RATION )
 			{
-				if ( potion2Item->count < rationCost )
+				if ( potion2Item->count < rationsNeeded )
 				{
-					outMissingPotion2Count = rationCost - potion2Item->count;
+					outMissingPotion2Count = rationsNeeded - potion2Item->count;
 				}
 				statusOut = potion2Item->status;
 			}
@@ -9201,11 +9215,11 @@ void GenericGUIMenu::alchemyCookCombination()
 		int consume2 = 1;
 		if ( basePotionType == FOOD_RATION )
 		{
-			consume1 = client_classes[gui_player] == CLASS_COOK ? gameplayCustomManager.cook.rations : 4;
+			consume1 = rationCost(gui_player);
 		}
 		if ( secondaryPotionType == FOOD_RATION )
 		{
-			consume2 = client_classes[gui_player] == CLASS_COOK ? gameplayCustomManager.cook.rations : 4;
+			consume2 = rationCost(gui_player);
 		}
 		while ( consume1 > 0 )
 		{
@@ -9247,7 +9261,7 @@ void GenericGUIMenu::alchemyCookCombination()
 					}
 				}
 			}
-			int consumeTorch = client_classes[gui_player] == CLASS_COOK ? gameplayCustomManager.cook.torches : 4;
+			int consumeTorch = torchCost(gui_player);
 			bool updateEquipSlot = false;
 			while ( consumeTorch > 0 )
 			{
@@ -9516,6 +9530,8 @@ void GenericGUIMenu::alchemyCombinePotions()
 	bool samePotion = false;
 	const ItemType basePotionType = basePotion->type;
 	const ItemType secondaryPotionType = secondaryPotion->type;
+	const int basePotionPotency = itemPotency(*basePotion);
+	const int secondaryPotionPotency = itemPotency(*secondaryPotion);
 	ItemType result = alchemyMixResult(basePotion->type, secondaryPotion->type, randomResult, tryDuplicatePotion, samePotion, explodeSelf);
 
 	//switch ( basePotion->type )
@@ -9801,7 +9817,8 @@ void GenericGUIMenu::alchemyCombinePotions()
 	if ( tryDuplicatePotion && !explodeSelf && !randomResult )
 	{
 		// do duplicate.
-		if ( local_rng.rand() % 100 < (50 + skillLVL * 10) ) // 50 - 100% chance
+		// With potion duplication defined a copy always succeeds, and is weaker instead.
+		if ( Overhaul::package().duplicatePotency || local_rng.rand() % 100 < (50 + skillLVL * 10) ) // 50 - 100% chance
 		{
 			duplicateSucceed = true;
 			if ( basePotion->type == POTION_WATER )
@@ -10175,6 +10192,21 @@ void GenericGUIMenu::alchemyCombinePotions()
 				count = 2;
 			}
 			appearance = std::max(0, appearance);
+			{
+				// Weak ingredients give a weak result, and a copy is weaker than its source.
+				int potency = std::min(basePotionPotency, secondaryPotionPotency);
+				if ( duplicateSucceed )
+				{
+					potency = basePotionType == POTION_WATER ? secondaryPotionPotency : basePotionPotency;
+					if ( const int copy = Overhaul::package().duplicatePotency )
+					{
+						potency = potency * std::min(100, copy + skillLVL * Overhaul::package().duplicatePotencyPerSkill) / 100;
+					}
+				}
+				// A copy looks like its source, at its own strength.
+				const Uint32 look = duplicateSucceed && duplicatedPotion ? duplicatedPotion->appearance : appearance;
+				appearance = dilutedAppearance(result, look, std::max(1, potency));
+			}
 			Item* newPotion = newItem(result, status, blessing, count, appearance, knewBothBaseIngredients, nullptr);
 			if ( tryDuplicatePotion )
 			{
@@ -10194,7 +10226,10 @@ void GenericGUIMenu::alchemyCombinePotions()
 				{
 					if ( duplicatedPotion )
 					{
-						newPotion->appearance = duplicatedPotion->appearance;
+						if ( !Overhaul::package().duplicatePotency )
+						{
+							newPotion->appearance = duplicatedPotion->appearance; // a weaker copy keeps its strength
+						}
 						newPotion->beatitude = duplicatedPotion->beatitude;
 						newPotion->identified = duplicatedPotion->identified;
 						newPotion->status = duplicatedPotion->status;
@@ -10733,6 +10768,19 @@ bool GenericGUIMenu::tinkeringCraftItem(Item* item)
 	return false;
 }
 
+// A one in n chance to learn from a tinkering action, raised by progression/tinkering.
+static bool tinkeringRoll(int n)
+{
+	return local_rng.rand() % (n * 100) < Overhaul::package().tinkeringRate;
+}
+
+// Below basic skill, any tinkering action has at least this chance to teach.
+static bool tinkeringNoviceRoll(int player)
+{
+	return stats[player] && stats[player]->getProficiency(PRO_LOCKPICKING) < SKILL_LEVEL_BASIC
+		&& local_rng.rand() % 100 < Overhaul::package().tinkeringNovice;
+}
+
 bool GenericGUIMenu::tinkeringSalvageItem(Item* item, bool outsideInventory, int player)
 {
 	if ( !item )
@@ -10918,7 +10966,7 @@ bool GenericGUIMenu::tinkeringSalvageItem(Item* item, bool outsideInventory, int
 	{
 		if ( metal >= 4 || magic >= 4 )
 		{
-			if ( local_rng.rand() % 2 == 0 ) // 50%
+			if ( tinkeringRoll(2) ) // 50%
 			{
 				if ( stats[player]->getProficiency(PRO_LOCKPICKING) < SKILL_LEVEL_EXPERT )
 				{
@@ -10932,7 +10980,7 @@ bool GenericGUIMenu::tinkeringSalvageItem(Item* item, bool outsideInventory, int
 		}
 		else if ( metal >= 2 || magic >= 2 )
 		{
-			if ( local_rng.rand() % 5 == 0 ) // 20%
+			if ( tinkeringRoll(5) ) // 20%
 			{
 				if ( stats[player]->getProficiency(PRO_LOCKPICKING) < SKILL_LEVEL_EXPERT )
 				{
@@ -10982,6 +11030,7 @@ bool GenericGUIMenu::tinkeringSalvageItem(Item* item, bool outsideInventory, int
 		}
 	}
 
+	increaseSkill = increaseSkill || (didCraft && tinkeringNoviceRoll(player));
 	if ( increaseSkill )
 	{
 		if ( player != gui_player ) // server initiated craft for client.
@@ -11177,7 +11226,7 @@ Item* GenericGUIMenu::tinkeringCraftItemAndConsumeMaterials(const Item* item)
 		{
 			if ( metal > 4 || magic > 4 )
 			{
-				if ( local_rng.rand() % 10 == 0 )
+				if ( tinkeringRoll(10) )
 				{
 					increaseSkill = true;
 				}
@@ -11186,7 +11235,7 @@ Item* GenericGUIMenu::tinkeringCraftItemAndConsumeMaterials(const Item* item)
 			{
 				if ( metal > 2 || magic > 2 )
 				{
-					if ( local_rng.rand() % 20 == 0 )
+					if ( tinkeringRoll(20) )
 					{
 						increaseSkill = true;
 					}
@@ -11195,7 +11244,7 @@ Item* GenericGUIMenu::tinkeringCraftItemAndConsumeMaterials(const Item* item)
 				{
 					if ( stats[gui_player]->getProficiency(PRO_LOCKPICKING) < SKILL_LEVEL_BASIC )
 					{
-						if ( local_rng.rand() % 10 == 0 )
+						if ( tinkeringRoll(10) )
 						{
 							increaseSkill = true;
 						}
@@ -12870,20 +12919,21 @@ bool GenericGUIMenu::tinkeringConsumeMaterialsForRepair(Item* item, bool upgradi
 		{
 			if ( !upgradingItem )
 			{
-				if ( local_rng.rand() % 40 == 0 )
+				if ( tinkeringRoll(40) )
 				{
 					increaseSkill = true;
 				}
 			}
 			else
 			{
-				if ( local_rng.rand() % 10 == 0 )
+				if ( tinkeringRoll(10) )
 				{
 					increaseSkill = true;
 				}
 			}
 		}
 
+		increaseSkill = increaseSkill || tinkeringNoviceRoll(gui_player);
 		if ( increaseSkill )
 		{
 			if ( multiplayer == CLIENT )
@@ -32273,14 +32323,14 @@ void GenericGUIMenu::AssistShrineGUI_t::updateClassSlots()
 	for ( auto& pair : classSlots )
 	{
 		int classIndex = pair.second;
-		auto key = MainMenu::classes_in_order[classIndex];
-		auto find = MainMenu::classes.find(key);
+		MainMenu::Class full_class;
+		const bool found = MainMenu::classIcons(classIndex, full_class);
 		static const std::string prefix = "*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/";
 
 		int x = pair.first % 100;
 		int y = pair.first / 100;
 
-		if ( find != MainMenu::classes.end() )
+		if ( found )
 		{
 			if ( auto slotFrame = getAssistShrineSlotFrame(x, y) )
 			{
@@ -32290,8 +32340,6 @@ void GenericGUIMenu::AssistShrineGUI_t::updateClassSlots()
 				slotGlyph->disabled = true;*/
 				if ( slotBg && slotFg )
 				{
-					auto& full_class = find->second;
-
 					bool selected = (selectedClass == -1 && savedClass == -1 && client_classes[parentGUI.gui_player] == classIndex)
 						|| (savedClass >= 0 && savedClass == classIndex && selectedClass == -1)
 						|| (selectedClass >= 0 && selectedClass == classIndex);

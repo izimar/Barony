@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "minotaur",
+  "sprites": [77],
+  "sex": "random",
+  "appearance": "random",
+  "clear_inventory": true,
+  "hp": 400,
+  "mp": 100,
+  "str": 35,
+  "dex": 15,
+  "con": 15,
+  "int": 5,
+  "per": 5,
+  "chr": -5,
+  "exp": 0,
+  "lvl": 20,
+  "gold": 0,
+  "hunger": 900,
+  "slot_inv_1": 1,
+  "slot_inv_1_chance": 100
+}

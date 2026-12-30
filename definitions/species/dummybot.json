@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "dummybot",
+  "sprites": [165],
+  "hp": 50,
+  "mp": 10,
+  "str": 0,
+  "dex": 0,
+  "con": 5,
+  "per": 0,
+  "chr": 0,
+  "exp": 0,
+  "lvl": 3,
+  "tinkering_status": "decrepit"
+}

@@ -1,0 +1,223 @@
+#include "../main.hpp"
+#include "../game.hpp"
+#include "../net.hpp"
+#include "../stat.hpp"
+#include "../entity.hpp"
+#include "../monster.hpp"
+#include "../items.hpp"
+#include "../player.hpp"
+#include "../prng.hpp"
+#include "Enemies.hpp"
+#include "ContentManager.hpp"
+#include <algorithm>
+#include <cstring>
+#include <unordered_map>
+
+namespace Overhaul
+{
+namespace Enemies
+{
+namespace
+{
+const char* const attribute = "content_enemy";
+const char* const appliedAttribute = "content_enemy_applied";
+constexpr int resendInterval = 2 * TICKS_PER_SECOND;
+
+std::unordered_map<uint32_t, int> variants; // by entity UID, to the number in package().enemies
+uint64_t floorSeen = 0;
+
+// UIDs are only meaningful on the floor they were given out on.
+void checkFloor()
+{
+	// The seed tells a new game's floor from the last game's.
+	const uint64_t now = (static_cast<uint64_t>(mapseed) << 32) | (currentlevel * 2 + (secretlevel ? 1 : 0) + 1);
+	if ( now != floorSeen )
+	{
+		variants.clear();
+		floorSeen = now;
+	}
+}
+
+int numberOf(const std::string& id)
+{
+	const auto& enemies = package().enemies;
+	for ( size_t i = 0; i < enemies.size(); ++i )
+	{
+		if ( enemies[i].id == id ) { return static_cast<int>(i); }
+	}
+	return -1;
+}
+
+int itemNumber(const std::string& name)
+{
+	for ( int i = 0; i < NUMITEMS; ++i )
+	{
+		if ( name == itemNameStrings[i + 2] ) { return i; }
+	}
+	for ( const auto& item : package().items )
+	{
+		if ( item.second.id == name ) { return item.first; }
+	}
+	return -1;
+}
+
+Item** slotOf(Stat& stat, const std::string& slot)
+{
+	return slot == "weapon" ? &stat.weapon : slot == "offhand" ? &stat.shield
+		: slot == "helmet" ? &stat.helmet : slot == "breastplate" ? &stat.breastplate
+		: slot == "gloves" ? &stat.gloves : slot == "boots" ? &stat.shoes
+		: slot == "cloak" ? &stat.cloak : slot == "ring" ? &stat.ring
+		: slot == "amulet" ? &stat.amulet : &stat.mask;
+}
+
+Item* makeItem(const std::string& name, list_t* inventory)
+{
+	const int type = itemNumber(name);
+	return type < 0 ? nullptr
+		: newItem(static_cast<ItemType>(type), SERVICABLE, 0, 1, local_rng.rand(), false, inventory);
+}
+
+void apply(const EnemyDefinition& enemy, Entity& monster, Stat& stat)
+{
+	for ( const auto& entry : enemy.stats )
+	{
+		const std::string& key = entry.first;
+		const int value = entry.second;
+		if ( key == "hp" ) { stat.HP = stat.MAXHP = stat.OLDHP = std::max(1, value); }
+		else if ( key == "mp" ) { stat.MP = stat.MAXMP = std::max(0, value); }
+		else if ( key == "str" ) { stat.STR = value; }
+		else if ( key == "dex" ) { stat.DEX = value; }
+		else if ( key == "con" ) { stat.CON = value; }
+		else if ( key == "int" ) { stat.INT = value; }
+		else if ( key == "per" ) { stat.PER = value; }
+		else if ( key == "chr" ) { stat.CHR = value; }
+		else if ( key == "level" ) { stat.LVL = std::max(1, value); }
+		else if ( key == "gold" ) { stat.GOLD = std::max(0, value); }
+	}
+	if ( !enemy.name.empty() )
+	{
+		strncpy(stat.name, enemy.name.c_str(), sizeof(stat.name) - 1);
+		stat.name[sizeof(stat.name) - 1] = '\0';
+	}
+	for ( const auto& entry : enemy.equipment )
+	{
+		Item* const item = makeItem(entry.second, nullptr);
+		if ( !item ) { continue; }
+		Item** const slot = slotOf(stat, entry.first);
+		if ( *slot )
+		{
+			if ( (*slot)->node ) { list_RemoveNode((*slot)->node); }
+			else { free(*slot); }
+		}
+		*slot = item;
+	}
+	for ( const auto& item : enemy.inventory ) { makeItem(item, &stat.inventory); }
+}
+
+void widen(Entity& monster, const EnemyDefinition& enemy)
+{
+	if ( enemy.radius )
+	{
+		monster.sizex = std::max<int>(monster.sizex, enemy.radius);
+		monster.sizey = std::max<int>(monster.sizey, enemy.radius);
+	}
+}
+
+void send(uint32_t uid, int number)
+{
+	for ( int i = 1; i < MAXPLAYERS; ++i )
+	{
+		if ( client_disconnected[i] || players[i]->isLocalPlayer() ) { continue; }
+		strcpy(reinterpret_cast<char*>(net_packet->data), "ENMY");
+		SDLNet_Write32(uid, &net_packet->data[4]);
+		SDLNet_Write16(static_cast<Uint16>(number), &net_packet->data[8]);
+		net_packet->address = net_clients[i - 1];
+		net_packet->len = 10;
+		sendPacketSafe(net_sock, -1, net_packet, i - 1);
+	}
+}
+
+// A naturally spawned monster of the right species, rolled against each variant in turn.
+int roll(Entity& monster, const Stat& stat)
+{
+	// Players' summons and followers keep their species.
+	const Entity* const leader = stat.leader_uid ? uidToEntity(stat.leader_uid) : nullptr;
+	if ( (leader && leader->behavior == &actPlayer) || monster.monsterAllySummonRank
+		|| monster.monsterAllyGetPlayerLeader() )
+	{
+		return -1;
+	}
+	const std::string special = const_cast<Stat&>(stat).getAttribute("special_npc");
+	const auto& enemies = package().enemies;
+	for ( size_t i = 0; i < enemies.size(); ++i )
+	{
+		const EnemyDefinition& enemy = enemies[i];
+		if ( !enemy.spawnPercent || enemy.base != monstertypename[stat.type] || enemy.special != special
+			|| currentlevel < enemy.minFloor )
+		{
+			continue;
+		}
+		// A monster named in a map keeps its identity. Shopkeepers are always named.
+		if ( special.empty() && stat.name[0] && stat.type != SHOPKEEPER ) { continue; }
+		if ( static_cast<int>(local_rng.rand() % 100) < enemy.spawnPercent ) { return static_cast<int>(i); }
+	}
+	return -1;
+}
+}
+
+void assign(Stat& stat, const char* id)
+{
+	stat.setAttribute(attribute, id);
+	stat.MISC_FLAGS[STAT_FLAG_DISABLE_MINIBOSS] = 1;
+}
+
+void spawned(Entity& monster, Stat& stat)
+{
+	if ( multiplayer == CLIENT || package().enemies.empty() ) { return; }
+	checkFloor();
+	const std::string id = stat.getAttribute(attribute);
+	const int number = id.empty() ? roll(monster, stat) : numberOf(id);
+	if ( number < 0 ) { return; }
+	const EnemyDefinition& enemy = package().enemies[number];
+	if ( enemy.base != monstertypename[stat.type] ) { return; }
+	if ( stat.getAttribute(appliedAttribute).empty() )
+	{
+		apply(enemy, monster, stat);
+		stat.setAttribute(attribute, enemy.id);
+		stat.setAttribute(appliedAttribute, "1"); // followers arrive on a new floor already changed
+	}
+	widen(monster, enemy);
+	variants[monster.getUID()] = number;
+	printlog("[Content] enemy %s spawned as a %s (uid %u)", enemy.id.c_str(), enemy.base.c_str(), monster.getUID());
+	if ( multiplayer == SERVER ) { send(monster.getUID(), number); }
+}
+
+void update()
+{
+	if ( multiplayer != SERVER || package().enemies.empty() || ticks % resendInterval ) { return; }
+	checkFloor();
+	for ( node_t* node = map.creatures ? map.creatures->first : nullptr; node; node = node->next )
+	{
+		Entity* entity = static_cast<Entity*>(node->element);
+		if ( !entity || entity->behavior != &actMonster ) { continue; }
+		const auto found = variants.find(entity->getUID());
+		if ( found != variants.end() ) { send(found->first, found->second); }
+	}
+}
+
+void received(uint32_t uid, int number)
+{
+	if ( number < 0 || number >= static_cast<int>(package().enemies.size()) ) { return; }
+	checkFloor();
+	variants[uid] = number;
+	if ( Entity* monster = uidToEntity(uid) ) { widen(*monster, package().enemies[number]); }
+}
+
+const EnemyDefinition* of(uint32_t uid)
+{
+	checkFloor();
+	const auto found = variants.find(uid);
+	return found == variants.end() ? nullptr : &package().enemies[found->second];
+}
+}
+}

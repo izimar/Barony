@@ -9,6 +9,8 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "../content/ContentManager.hpp"
+#include "../content/ClassNames.hpp"
 #include "../main.hpp"
 #include "../game.hpp"
 #include "../stat.hpp"
@@ -3430,6 +3432,25 @@ void setupSpells()   ///TODO: Verify this function.
 	//static const int SPELL_KINETIC_FIELD = 188;
 	//static const int SPELL_ICE_BLOCK = 189;
 
+	// Added spells start as a copy of their base spell; the loop below gives them their numbers.
+	static_assert(firstAddedSpell + addedSpellSlots == NUM_SPELLS, "spell slots");
+	static_assert(NUM_SPELLS <= 255, "spell numbers travel as one byte");
+	for ( const auto& added : Overhaul::package().spells )
+	{
+		if ( added.base.empty() ) { continue; }
+		const auto base = ItemTooltips.spellNameStringToSpellID.find(added.base);
+		if ( base == ItemTooltips.spellNameStringToSpellID.end() || !allGameSpells.count(base->second) )
+		{
+			printlog("[Content] spells/%s has no stock spell %s", added.id.c_str(), added.base.c_str());
+			continue;
+		}
+		spell_t* copy = copySpell(allGameSpells[base->second]);
+		copy->needsDataFreed = 1;
+		copy->ID = added.number;
+		snprintf(copy->spell_internal_name, sizeof(copy->spell_internal_name), "%s", added.internalName.c_str());
+		allGameSpells[added.number] = copy;
+	}
+
 	std::vector<node_t*> subElementsToCopy;
 	std::map<int, int> spellSchoolCounters;
 	for ( int i = 0; i < NUM_SPELLS; ++i )
@@ -3463,9 +3484,12 @@ void setupSpells()   ///TODO: Verify this function.
 				{
 					spell->hide_from_ui = true;
 				}
-				spellTomeAppearanceToID[spell->skillID][spellSchoolCounters[spell->skillID]] = i;
-				spellTomeIDToAppearance[i] = spellSchoolCounters[spell->skillID];
-				++spellSchoolCounters[spell->skillID];
+				if ( i < firstAddedSpell ) // random tomes never hold an added spell
+				{
+					spellTomeAppearanceToID[spell->skillID][spellSchoolCounters[spell->skillID]] = i;
+					spellTomeIDToAppearance[i] = spellSchoolCounters[spell->skillID];
+					++spellSchoolCounters[spell->skillID];
+				}
 				spellElement_t* element = nullptr;
 				std::vector<spellElement_t*> elementList;
 				if ( spell->elements.first )

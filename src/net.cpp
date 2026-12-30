@@ -10,10 +10,13 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/Enemies.hpp"
+#include "content/ContentManager.hpp"
 #include "draw.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "net.hpp"
+#include "content/GameScripts.hpp"
 #include "messages.hpp"
 #include "entity.hpp"
 #include "files.hpp"
@@ -1533,7 +1536,7 @@ NetworkingLobbyJoinRequestResult lobbyPlayerJoinRequest(int& outResult, bool loc
 		printlog("[Content] Join rejected: incompatible team build, protocol, or package.");
 		result = MAXPLAYERS + 7;
 	}
-	else if ( SDLNet_Read32(&net_packet->data[36]) >= NUMCLASSES )
+	else if ( !Overhaul::classExists(static_cast<int>(SDLNet_Read32(&net_packet->data[36]))) )
 	{
 		result = MAXPLAYERS + 1;
 	}
@@ -2656,6 +2659,24 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 				SDLNet_Read32(&net_packet->data[12]) / 256.0);
 		}
 	}},
+	// script stat bonuses
+	{'ENMY', [](){
+		if ( net_packet->len == 10 )
+		{
+			Overhaul::Enemies::received(SDLNet_Read32(&net_packet->data[4]), SDLNet_Read16(&net_packet->data[8]));
+		}
+	}},
+
+	{'MODS', [](){
+		int player = 0;
+		Overhaul::ModifierValues values;
+		if ( Overhaul::ModifierPacket::read(net_packet->data, net_packet->len, MAXPLAYERS, player, values)
+			&& stats[player] )
+		{
+			stats[player]->modifiers.assign(values);
+		}
+	}},
+
 	// keep alive
 	{'KPAL', [](){
 		client_keepalive[0] = ticks;
@@ -4372,6 +4393,11 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 	}},
 
 	// steal armor (destroy it)
+	// the host's scripts put away something this player holds
+	{'UNEQ', [](){
+		Overhaul::GameScripts::unequipHand(clientnum, net_packet->data[4] ? 1 : 0);
+	}},
+
 	{'STLA', [](){
 	    Item* item = nullptr;
 		int armornum = net_packet->data[4];
@@ -6276,7 +6302,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 	{ 'SCRC', []() {
 		int player = net_packet->data[4];
 		int classnum = net_packet->data[5];
-		if ( player >= 0 && player < MAXPLAYERS )
+		if ( player >= 0 && player < MAXPLAYERS && Overhaul::classExists(classnum) )
 		{
 			client_classes[player] = classnum;
 			bool oldIntro = intro;

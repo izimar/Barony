@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -1347,7 +1348,7 @@ void actThrown(Entity* my)
 				if ( !friendlyHit )
 				{
 					Sint32 oldHP = hitstats->HP;
-					hit.entity->modHP(-damage);
+					Overhaul::GameScripts::damage(*hit.entity, parent, "ranged", damage);
 
 					if ( hitstats )
 					{
@@ -1486,6 +1487,7 @@ void actThrown(Entity* my)
 						{
 							parent->increaseSkill(PRO_ALCHEMY);
 						}
+						PotionDose dose(itemType == POTION_POLYMORPH ? nullptr : item, hit.entity);
 						switch ( itemType )
 						{
 							case POTION_WATER:
@@ -1867,6 +1869,7 @@ void actThrown(Entity* my)
 							default:
 								break;
 						}
+						dose.apply();
 					}
 					if ( THROWN_BOUNCES >= 3 && hitstats->HP <= 0 )
 					{

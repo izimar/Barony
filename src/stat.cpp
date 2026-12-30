@@ -410,7 +410,7 @@ void Stat::clearStats()
 	this->killer_name = "";
 	this->poisonKiller = 0;
 	this->HP = DEFAULT_HP;
-	rallyArmor = presenceArmor = 0;
+	modifiers.reset();
 	this->MAXHP = DEFAULT_HP;
 	this->OLDHP = this->HP;
 	this->MP = DEFAULT_MP;

@@ -29,6 +29,8 @@
 #include "mod_tools.hpp"
 #include "ui/MainMenu.hpp"
 #include "menu.hpp"
+#include "content/GameScripts.hpp"
+#include "content/Enemies.hpp"
 
 float limbs[NUMMONSTERS][30][3];
 
@@ -2655,7 +2657,6 @@ void actMonster(Entity* my)
 	{
 		return;
 	}
-	my->updateCaptainAuras();
 
 	if (movie || MainMenu::isCutsceneActive())
 	{
@@ -2867,6 +2868,11 @@ void actMonster(Entity* my)
 				case MINIMIMIC: initMiniMimic(my, myStats); break;
 				default: break; //This should never be reached.
 			}
+		}
+
+		if ( multiplayer != CLIENT && myStats )
+		{
+			Overhaul::Enemies::spawned(*my, *myStats);
 		}
 
 		MONSTER_INIT = 2;
@@ -3689,6 +3695,8 @@ void actMonster(Entity* my)
 				cursedFlesh &= ~(1 << 7); // revert to revenant skull
 			}
 		}
+
+		Overhaul::GameScripts::monsterLoot(*my, *myStats);
 
 		//TODO: Refactor die function.
 		// drop all equipment
@@ -10328,7 +10336,10 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 	}
 
 	//TODO: I don't like this function getting called every frame. Find a better place to put it.
-	chooseWeapon(target, dist);
+	if ( !Overhaul::GameScripts::monsterThink(*this, *myStats, dist) )
+	{
+		chooseWeapon(target, dist);
+	}
 	bool hasrangedweapon = this->hasRangedWeapon(true);
 
 	bool lichRangeCheckOverride = false;
@@ -10564,7 +10575,10 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 			|| (this->monsterHitTime >= HITRATE * 2 && myStats->type == LICH_ICE)
 			)
 		{
-			bool shouldAttack = this->handleMonsterSpecialAttack(myStats, nullptr, dist, false);
+			bool slam = false;
+			bool skip = false;
+			const bool scripted = Overhaul::GameScripts::monsterAttack(*this, *myStats, dist, slam, skip);
+			bool shouldAttack = !skip && (scripted || this->handleMonsterSpecialAttack(myStats, nullptr, dist, false));
 			if ( !shouldAttack )
 			{
 				// handleMonsterSpecialAttack processed an action where the monster should not try to attack this frame.
@@ -10630,7 +10644,7 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 				if ( hitstats != nullptr )
 				{
 					// prepare attack, set the animation of the attack based on the current weapon.
-					int pose = this->getAttackPose();
+					int pose = slam ? MONSTER_POSE_MELEE_WINDUP3 : this->getAttackPose();
 
 					int oldDefend = monsterDefend;
 					monsterDefend = shouldMonsterDefend(*myStats, *hit.entity, *hitstats, dist, hasrangedweapon);
@@ -11351,93 +11365,12 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 			{
 				case BUGBEAR:
 					break;
-				case KOBOLD:
-					if ( (hasrangedweapon && !(myStats->weapon && itemCategory(myStats->weapon) == SPELLBOOK)) || myStats->weapon == nullptr )
-					{
-						specialRoll = local_rng.rand() % 20;
-						//messagePlayer(0, "Rolled: %d", specialRoll);
-						if ( myStats->HP < myStats->MAXHP / 2 )
-						{
-							if ( (dist < 40 && specialRoll < 10) || (dist < 100 && specialRoll < 5) ) // 50%/25% chance
-							{
-								node = itemNodeInInventory(myStats, -1, SPELLBOOK);
-								if ( node != nullptr )
-								{
-									swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-									this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_KOBOLD;
-								}
-							}
-						}
-						else if ( myStats->HP < (0.8 * myStats->MAXHP) )
-						{
-							if ( (dist < 40 && specialRoll < 5) || (dist < 100 && specialRoll < 2) ) // 25%/10% chance
-							{
-								node = itemNodeInInventory(myStats, -1, SPELLBOOK);
-								if ( node != nullptr )
-								{
-									swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-									this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_KOBOLD;
-								}
-							}
-						}
-					}
-					break;
 				case SUCCUBUS:
 					if ( monsterSpecialState == SUCCUBUS_CHARM )
 					{
 						// special handled in succubusChooseWeapon()
 						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SUCCUBUS_CHARM;
 						break;
-					}
-					break;
-				case CRYSTALGOLEM:
-					specialRoll = local_rng.rand() % 20;
-					enemiesNearby = numTargetsAroundEntity(this, TOUCHRANGE, PI, MONSTER_TARGET_ENEMY);
-					if ( enemiesNearby > 1 )
-					{
-						enemiesNearby = std::min(enemiesNearby, 4);
-						if ( specialRoll < enemiesNearby * 2 ) // 10% for each enemy > 1, capped at 40%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOLEM;
-							break;
-						}
-					}		
-					
-					specialRoll = local_rng.rand() % 20;
-					if ( myStats->HP > myStats->MAXHP * 0.8 )
-					{
-						if ( specialRoll < 2 ) // 10%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOLEM;
-						}
-					}
-					else if ( myStats->HP > myStats->MAXHP * 0.6 )
-					{
-						if ( specialRoll < 3 ) // 15%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOLEM;
-						}
-					}
-					else if ( myStats->HP > myStats->MAXHP * 0.4 )
-					{
-						if ( specialRoll < 4 ) // 20%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOLEM;
-						}
-					}
-					else if ( myStats->HP > myStats->MAXHP * 0.2 )
-					{
-						if ( specialRoll < 5 ) // 25%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOLEM;
-						}
-					}
-					else if ( myStats->HP > myStats->MAXHP * 0.2 )
-					{
-						if ( specialRoll < 5 ) // 25%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOLEM;
-						}
 					}
 					break;
 				case COCKATRICE:
@@ -11720,16 +11653,6 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 						break;
 					}
 					break;
-				case GOATMAN:
-					if ( monsterSpecialState == GOATMAN_POTION )
-					{
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOATMAN_DRINK;
-					}
-					else if ( monsterSpecialState == GOATMAN_THROW )
-					{
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOATMAN_THROW;
-					}
-					break;
 				default:
 					break;
 			}
@@ -11779,18 +11702,6 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 
 			switch ( myStats->type )
 			{
-				case KOBOLD:
-					node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-					if ( node != nullptr )
-					{
-						swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-					}
-					else
-					{
-						monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);	
-					}
-					deinitSuccess = true;
-					break;
 				case GNOME:
 					break;
 				case SUCCUBUS:
@@ -12007,40 +11918,6 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 						shouldAttack = false;
 						monsterSpecialState = 0;
 						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SHADOW_SPELLCAST;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					break;
-				case GOATMAN:
-					if ( monsterSpecialState == GOATMAN_POTION || forceDeinit )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, POTION);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					else if ( monsterSpecialState == GOATMAN_THROW )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, THROWN);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
 						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
 						deinitSuccess = true;
 					}

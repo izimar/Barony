@@ -58,22 +58,36 @@ static ConsoleVariable<bool> cvar_sdl_disablejoystickrawinput("/sdl_joystick_raw
 #include <chrono>
 
 #include "content/ContentManager.hpp"
-#include "content/MonsterSkins.hpp"
+#include "content/ClassNames.hpp"
+#include "content/Enemies.hpp"
 #include "content/Scenery.hpp"
 #include <cstdlib>
 
 bool mountBaseDataFolders() {
     const char* root = std::getenv("BARONY_CONTENT_ROOT");
     std::string error;
-    if (!Overhaul::mount(root ? root : "", error)) {
+    // Stock items only, so a remount does not trip over the names registered below.
+    const auto knownItem = [](const std::string& name) {
+        const int type = itemTypeByName(name);
+        return type >= 0 && type < firstAddedItem;
+    };
+    if (!Overhaul::mount(root ? root : "", error, knownItem)) {
         printlog("[Content] %s", error.c_str());
         return false;
     }
     const auto& package = Overhaul::package();
+    for ( int i = 0; i < addedItemSlots; ++i )
+    {
+        const auto added = package.items.find(firstAddedItem + i);
+        snprintf(itemNameStrings[firstAddedItem + i + 2], sizeof(itemNameStrings[0]), "%s",
+            added == package.items.end() ? "" : added->second.id.c_str());
+        const int base = added == package.items.end() ? -1 : itemTypeByName(added->second.base);
+        addedItemLooks[i] = static_cast<ItemType>(base < 0 ? firstAddedItem + i : base);
+    }
     if (!package.root.empty()) {
-        printlog("[Content] Mounted %s (schema 6, API 4, files=%zu, definitions=%zu, Lua scripts=%zu, abilities=%zu)",
+        printlog("[Content] Mounted %s (schema 14, API 12, files=%zu, definitions=%zu, Lua scripts=%zu, native abilities=%zu)",
             package.root.c_str(), package.files.size(), package.definitions.size(), package.scripts.size(),
-            package.abilities.size() + package.nativeAbilities.size());
+            package.nativeAbilities.size());
     }
 
 	if ( !PHYSFS_mount(datadir, NULL, 1) )
@@ -734,14 +748,13 @@ int initApp(char const * const title, int fullscreen)
 		modelFileNames.clear();
 #endif
 
-		namespace skins = Overhaul::MonsterSkins;
-		skins::firstModel() = -1;
+		auto& enemyModels = Overhaul::package().enemyModels;
+		Overhaul::Enemies::firstModel() = -1;
 #ifndef EDITOR
-		if ( Overhaul::package().files.count(skins::path(0)) )
+		if ( !enemyModels.empty() )
 		{
-			skins::firstModel() = nummodels;
-			nummodels += skins::count;
-
+			Overhaul::Enemies::firstModel() = nummodels;
+			nummodels += enemyModels.size();
 		}
 		auto& scenery = Overhaul::Scenery::models();
 		scenery = {};
@@ -760,6 +773,7 @@ int initApp(char const * const title, int fullscreen)
 			fp->gets2(name, 128);
 #ifndef EDITOR
 			// Keep package replacements out of the cache. applyPackageModels loads them below.
+			// A file that enemy definitions use is theirs alone and replaces no stock model.
 			models[c] = loadVoxel(name, Overhaul::package().files.count(std::string("game/") + name) != 0);
 #else
 			models[c] = loadVoxel(name);
@@ -797,22 +811,22 @@ int initApp(char const * const title, int fullscreen)
 			modelFileNames[c] = filename;
 #endif
 		}
-		if ( skins::firstModel() >= 0 )
+		if ( Overhaul::Enemies::firstModel() >= 0 )
 		{
-			for ( int i = 0; i < skins::count; ++i )
+			for ( size_t i = 0; i < enemyModels.size(); ++i )
 			{
-				auto name = skins::path(i).substr(5); // mounted at the game root
-				auto& model = models[skins::firstModel() + i];
+				auto name = enemyModels[i].substr(5); // mounted at the game root
+				auto& model = models[Overhaul::Enemies::firstModel() + i];
 				model = loadVoxel(&name[0]);
 				if ( !model )
 				{
-					printlog("Failed to load monster skin %s", name.c_str());
+					printlog("Failed to load enemy model %s", name.c_str());
 					FileIO::close(fp);
 					loading_done = true;
 					return 12;
 				}
 			}
-			printlog("Loaded %d monster skin models", skins::count);
+			printlog("Loaded %d enemy models", static_cast<int>(enemyModels.size()));
 		}
 #ifndef EDITOR
 		for ( int i = 0; i < scenery.count; ++i )
