@@ -22,5 +22,8 @@
   "slot_inv_2": 1,
   "slot_inv_2_chance": 10,
   "slot_inv_3": 1,
-  "slot_inv_3_chance": 25
+  "slot_inv_3_chance": 25,
+  "sight": 128,
+  "blood": "green",
+  "damage_taken": {"sword": 1, "mace": 1.2, "axe": 0.8, "polearm": 1.1, "ranged": 0.6, "magic": 0.8, "unarmed": 1.1}
 }

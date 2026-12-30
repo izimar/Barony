@@ -18,5 +18,8 @@
   "exp": 0,
   "lvl": 16,
   "gold": 0,
-  "hunger": 900
+  "hunger": 900,
+  "sight": 256,
+  "blood": "red",
+  "damage_taken": {"sword": 0.8, "mace": 1, "axe": 1, "polearm": 1.2, "ranged": 1.1, "magic": 1, "unarmed": 0.9}
 }

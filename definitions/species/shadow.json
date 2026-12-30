@@ -35,5 +35,8 @@
   "skill_sorcery": 80,
   "skill_mysticism": 80,
   "slot_inv_1": 1,
-  "slot_inv_1_chance": 5
+  "slot_inv_1_chance": 5,
+  "sight": 768,
+  "blood": "shadow",
+  "damage_taken": {"sword": 0.5, "mace": 0.5, "axe": 0.5, "polearm": 0.5, "ranged": 0.5, "magic": 2, "unarmed": 0.5}
 }

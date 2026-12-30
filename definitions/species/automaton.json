@@ -23,5 +23,8 @@
   "skill_axe": 60,
   "skill_ranged": 60,
   "skill_polearm": 60,
-  "skill_shield": 60
+  "skill_shield": 60,
+  "sight": 192,
+  "blood": "none",
+  "damage_taken": {"sword": 1, "mace": 1.4, "axe": 1.3, "polearm": 1, "ranged": 0.8, "magic": 1.2, "unarmed": 0.8}
 }

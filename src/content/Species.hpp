@@ -18,6 +18,13 @@ constexpr const char* speciesSkillNames[] = { "lockpicking", "stealth", "trading
 constexpr const char* speciesSlotNames[] = { "helm", "weapon", "shield", "armor", "boots", "ring",
 	"amulet", "cloak", "mask", "gloves", "inv_1", "inv_2", "inv_3", "inv_4", "inv_5", "inv_6" };
 
+constexpr const char* speciesBloodNames[] = { "none", "red", "green", "slime", "shadow", "bone" };
+constexpr const char* speciesDamageNames[] = { "sword", "mace", "axe", "polearm", "ranged", "magic",
+	"unarmed" };
+
 // sprite is an editor sprite number, or 1000 plus a species number.
 void applySpecies(Stat& stats, int sprite);
+
+// Fills gibtype, damagetables and sightranges. Call again when the content package changes.
+void loadSpeciesTables();
 }

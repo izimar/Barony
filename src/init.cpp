@@ -61,6 +61,7 @@ static ConsoleVariable<bool> cvar_sdl_disablejoystickrawinput("/sdl_joystick_raw
 #include "content/ClassNames.hpp"
 #include "content/Enemies.hpp"
 #include "content/Scenery.hpp"
+#include "content/Species.hpp"
 #include <cstdlib>
 
 bool mountBaseDataFolders() {
@@ -71,7 +72,9 @@ bool mountBaseDataFolders() {
         const int type = itemTypeByName(name);
         return type >= 0 && type < firstAddedItem;
     };
-    if (!Overhaul::mount(root ? root : "", error, knownItem)) {
+    const bool mounted = Overhaul::mount(root ? root : "", error, knownItem);
+    Overhaul::loadSpeciesTables(); // the built-in tables apply even without a package
+    if (!mounted) {
         printlog("[Content] %s", error.c_str());
         return false;
     }

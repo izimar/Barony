@@ -20,5 +20,8 @@
   "skill_axe": 60,
   "skill_polearm": 60,
   "skill_mace": 60,
-  "slot_weapon": 1
+  "slot_weapon": 1,
+  "sight": 64,
+  "blood": "none",
+  "damage_taken": {"sword": 0.5, "mace": 1, "axe": 0.7, "polearm": 0.5, "ranged": 0.5, "magic": 1.5, "unarmed": 0.5}
 }

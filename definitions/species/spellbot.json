@@ -12,5 +12,8 @@
   "chr": 0,
   "exp": 0,
   "lvl": 3,
-  "tinkering_status": "decrepit"
+  "tinkering_status": "decrepit",
+  "sight": 192,
+  "blood": "none",
+  "damage_taken": {"sword": 1, "mace": 1, "axe": 1, "polearm": 1, "ranged": 0.5, "magic": 0.5, "unarmed": 1}
 }

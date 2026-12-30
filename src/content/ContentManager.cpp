@@ -1058,6 +1058,25 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		}
 		else if ( inRoll ) {} // a roll only changes numbers
 		else if ( key == "version" || key == "id" || key == "sprites" ) { ok = true; }
+		else if ( key == "sight" ) { ok = wholeNumber(value, 0, 4096); }
+		else if ( key == "blood" )
+		{
+			ok = value.IsString() && std::find(std::begin(speciesBloodNames), std::end(speciesBloodNames),
+				std::string(value.GetString())) != std::end(speciesBloodNames);
+		}
+		else if ( key == "damage_taken" )
+		{
+			ok = value.IsObject();
+			if ( ok )
+			{
+				for ( auto taken = value.MemberBegin(); taken != value.MemberEnd(); ++taken )
+				{
+					ok = ok && taken->value.IsNumber() && taken->value.GetDouble() >= 0.0 && taken->value.GetDouble() <= 10.0
+						&& std::find(std::begin(speciesDamageNames), std::end(speciesDamageNames),
+							std::string(taken->name.GetString())) != std::end(speciesDamageNames);
+				}
+			}
+		}
 		else if ( key == "sex" )
 		{
 			ok = value.IsString() && (std::string(value.GetString()) == "male"

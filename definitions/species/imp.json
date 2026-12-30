@@ -19,5 +19,8 @@
   "hunger": 900,
   "slot_weapon": 1,
   "slot_inv_1": 1,
-  "slot_inv_1_chance": 100
+  "slot_inv_1_chance": 100,
+  "sight": 256,
+  "blood": "red",
+  "damage_taken": {"sword": 1.1, "mace": 1, "axe": 0.8, "polearm": 1, "ranged": 1, "magic": 1.2, "unarmed": 1}
 }

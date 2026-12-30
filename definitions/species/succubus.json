@@ -19,5 +19,8 @@
   "skill_sorcery": 60,
   "skill_leadership": 40,
   "slot_inv_1": 1,
-  "slot_inv_1_chance": 10
+  "slot_inv_1_chance": 10,
+  "sight": 256,
+  "blood": "red",
+  "damage_taken": {"sword": 1.2, "mace": 1, "axe": 1, "polearm": 0.9, "ranged": 1, "magic": 0.8, "unarmed": 1}
 }

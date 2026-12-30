@@ -7,10 +7,15 @@
 #include "ContentManager.hpp"
 #include "BuiltinSpecies.inc"
 #include <rapidjson/document.h>
+#include <algorithm>
 #include <cstring>
 #include <map>
 #include <memory>
 #include <string>
+
+char gibtype[NUMMONSTERS];
+double damagetables[NUMMONSTERS][7];
+double sightranges[NUMMONSTERS];
 
 namespace Overhaul
 {
@@ -79,6 +84,25 @@ int indexOf(const char* const (&names)[N], const std::string& name)
 		if ( name == names[i] ) { return static_cast<int>(i); }
 	}
 	return -1;
+}
+
+void applyTables(int type, const rapidjson::Value& record)
+{
+	if ( record.HasMember("sight") ) { sightranges[type] = record["sight"].GetDouble(); }
+	if ( record.HasMember("blood") )
+	{
+		const int kind = indexOf(speciesBloodNames, record["blood"].GetString());
+		if ( kind >= 0 ) { gibtype[type] = static_cast<char>(kind); }
+	}
+	if ( record.HasMember("damage_taken") )
+	{
+		const rapidjson::Value& taken = record["damage_taken"];
+		for ( auto member = taken.MemberBegin(); member != taken.MemberEnd(); ++member )
+		{
+			const int weapon = indexOf(speciesDamageNames, member->name.GetString());
+			if ( weapon >= 0 ) { damagetables[type][weapon] = member->value.GetDouble(); }
+		}
+	}
 }
 
 // Members apply in file order, so random rolls happen in the order they are written.
@@ -151,6 +175,33 @@ void applyMembers(Stat& stats, const rapidjson::Value& record)
 		}
 	}
 }
+}
+
+void loadSpeciesTables()
+{
+	for ( int type = 0; type < NUMMONSTERS; ++type )
+	{
+		sightranges[type] = 256.0;
+		gibtype[type] = 1;
+		std::fill(std::begin(damagetables[type]), std::end(damagetables[type]), 1.0);
+	}
+	// Two types have no record: nothing, and crab, which is only a look of the spider.
+	gibtype[NOTHING] = 0;
+	sightranges[CRAB] = 96.0;
+	gibtype[CRAB] = 2;
+	const double crab[7] = { 1.0, 1.1, 1.0, 1.2, 1.1, 1.0, 1.1 };
+	std::copy(std::begin(crab), std::end(crab), damagetables[CRAB]);
+
+	for ( int type = 0; type < NUMMONSTERS; ++type )
+	{
+		const std::string id = monstertypename[type];
+		const auto builtin = builtins().records.find(id);
+		if ( builtin == builtins().records.end() ) { continue; }
+		applyTables(type, *builtin->second);
+		// A replacement need not repeat these.
+		const auto content = package().definitions.find("species/" + id);
+		if ( content != package().definitions.end() ) { applyTables(type, *parse(content->second)); }
+	}
 }
 
 void applySpecies(Stat& stats, int sprite)

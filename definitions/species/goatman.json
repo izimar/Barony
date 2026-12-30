@@ -32,5 +32,8 @@
   "skill_axe": 60,
   "skill_ranged": 60,
   "skill_sorcery": 60,
-  "skill_mysticism": 60
+  "skill_mysticism": 60,
+  "sight": 256,
+  "blood": "red",
+  "damage_taken": {"sword": 0.9, "mace": 1, "axe": 1.1, "polearm": 1.1, "ranged": 1.1, "magic": 1.4, "unarmed": 1}
 }

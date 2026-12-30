@@ -162,64 +162,6 @@ bool monsterally[NUMMONSTERS][NUMMONSTERS] =
 //    T  M  T  B  I  O  T  I  O  E  O  P  A  O  M  C  M  C  N  V  P  B  A  L  C  M  A  C  S  A  T  F  I  T  L  R  M  G 	D  M  S  G  V  N  O  M  L  H  F  C  6  7  8
 };
 
-// monster sight ranges
-double sightranges[NUMMONSTERS] =
-{
-	256,  // NOTHING
-	256,  // HUMAN
-	128,  // RAT
-	256,  // GOBLIN
-	80,   // SLIME
-	32,   // TROLL
-	128,    // BAT_SMALL
-	96,   // SPIDER
-	128,  // GHOUL
-	192,  // SKELETON
-	96,   // SCORPION
-	256,  // IMP
-	96,   // CRAB
-	128,  // GNOME
-	256,  // DEMON
-	256,  // SUCCUBUS
-	256,  // MIMIC
-	512,  // LICH
-	512,  // MINOTAUR
-	1024, // DEVIL
-	256,  // SHOPKEEPER
-	192,  // KOBOLD
-	512,  // SCARAB
-	192,  // CRYSTALGOLEM
-	256,  // INCUBUS
-	192,  // VAMPIRE
-	768,  // SHADOW
-	256,  // COCKATRICE
-	256,  // INSECTOID
-	256,  // GOATMAN
-	192,  // AUTOMATON
-	512,  // LICH_ICE
-	512,  // LICH_FIRE
-	256,  // SENTRYBOT
-	192,  // SPELLBOT
-	256,  // GYROBOT
-	32,   // DUMMYBOT
-	128,  // BUGBEAR
-	256,  // DRYAD
-	256,  // MYCONID
-	256,  // SALAMANDER
-	256,  // GREMLIN
-	192,  // REVENANT_SKULL
-	256,  // MINIMIMIC
-	64,  // ADORCISED_WEAPON
-	128, // FLAME_ELEMENTAL
-	256, // HOLOGRAM
-	128, // MOTH_SMALL
-	128, // EARTH_ELEMENTAL
-	256, // DUCK_SMALL
-	256, // MONSTER_UNUSED_6
-	256, // MONSTER_UNUSED_7
-	256  // MONSTER_UNUSED_8
-};
-
 int monsterGlobalAnimationMultiplier = 10;
 int monsterGlobalAttackTimeMultiplier = 1;
 

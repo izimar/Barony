@@ -18,5 +18,8 @@
   "exp": 0,
   "lvl": 15,
   "gold": 0,
-  "random_gold": 0
+  "random_gold": 0,
+  "sight": 128,
+  "blood": "none",
+  "damage_taken": {"sword": 0.7, "mace": 1.5, "axe": 1, "polearm": 1, "ranged": 0.7, "magic": 1.5, "unarmed": 0.7}
 }
