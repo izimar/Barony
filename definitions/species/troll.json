@@ -26,5 +26,6 @@
   "damage_taken": {"sword": 1.1, "mace": 0.8, "axe": 1.1, "polearm": 0.8, "ranged": 0.9, "magic": 1, "unarmed": 0.8},
   "sounds": {"spot": 79, "spot_count": 1, "idle": -1, "idle_count": 1},
   "enemies": ["human", "rat", "goblin", "slime", "troll", "spider", "ghoul", "skeleton", "scorpion", "imp", "succubus", "minotaur", "devil", "scarab", "insectoid", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
-  "allies": ["gnome", "kobold", "crystalgolem"]
+  "allies": ["gnome", "kobold", "crystalgolem"],
+  "death": {"gibs": [{"models": [204, 205, 206, 207, 208, 209], "poof": true}, {"count": 6}], "blood": true, "sound": [80, 1, 128], "variants": {"1132": [{"models": [1130, 1131, 1132, 1133, 1134, 1135], "poof": true}, {"count": 6}]}}
 }

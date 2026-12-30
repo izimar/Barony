@@ -126,24 +126,8 @@ void actInsectoidLimb(Entity* my)
 
 void insectoidDie(Entity* my)
 {
-	Entity* gib = spawnGib(my);
-	gib->sprite = my->sprite;
-	gib->skill[5] = 1; // poof
-	serverSpawnGibForClient(gib);
-	for ( int c = 0; c < 10; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood(212);
-
-	playSoundEntity(my, 287 + local_rng.rand() % 4, 128);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/insectoid.json.
+	Overhaul::die(*my, INSECTOID);
 }
 
 #define INSECTOIDWALKSPEED .13

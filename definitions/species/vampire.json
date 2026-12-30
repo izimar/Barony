@@ -42,5 +42,6 @@
   "damage_taken": {"sword": 0.8, "mace": 1.2, "axe": 0.8, "polearm": 1.1, "ranged": 0.5, "magic": 0.8, "unarmed": 1},
   "sounds": {"spot": 329, "spot_count": 3, "idle": 322, "idle_count": 3},
   "enemies": ["human", "gnome", "minotaur", "sentrybot", "spellbot", "gyrobot", "dummybot"],
-  "allies": ["ghoul", "skeleton", "imp", "demon", "succubus", "lich", "devil", "incubus", "vampire", "shadow", "lichice", "lichfire", "revenant_skull"]
+  "allies": ["ghoul", "skeleton", "imp", "demon", "succubus", "lich", "devil", "incubus", "vampire", "shadow", "lichice", "lichfire", "revenant_skull"],
+  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 12}], "blood": true, "sound": [325, 4, 128]}
 }

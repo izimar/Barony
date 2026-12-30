@@ -5,6 +5,12 @@
 #include "../monster.hpp"
 #include "../prng.hpp"
 #include "Species.hpp"
+#ifndef EDITOR
+#include "../engine/audio/sound.hpp"
+#include "../net.hpp"
+#include "../mod_tools.hpp"
+#include "../magic/magic.hpp"
+#endif
 #include "ContentManager.hpp"
 #include "BuiltinSpecies.inc"
 #include <rapidjson/document.h>
@@ -219,6 +225,67 @@ void loadSpeciesTables()
 		if ( content != package().definitions.end() ) { applyTables(type, *parse(content->second)); }
 	}
 }
+
+#ifndef EDITOR
+void die(Entity& my, int type)
+{
+	const std::string id = monstertypename[type];
+	const auto builtin = builtins().records.find(id);
+	if ( builtin == builtins().records.end() ) { return; }
+	Record replaced;
+	const auto content = package().definitions.find("species/" + id);
+	if ( content != package().definitions.end() ) { replaced = parse(content->second); }
+	// A replacement need not repeat these.
+	const rapidjson::Value& record = replaced && replaced->HasMember("death") ? *replaced : *builtin->second;
+	if ( record.HasMember("death") )
+	{
+		const rapidjson::Value& death = record["death"];
+		const rapidjson::Value* gibs = &death["gibs"];
+		const std::string head = std::to_string(my.sprite);
+		if ( death.HasMember("variants") && death["variants"].HasMember(head.c_str()) )
+		{
+			gibs = &death["variants"][head.c_str()];
+		}
+		const auto model = [&](const rapidjson::Value& value) { return value.IsInt() ? value.GetInt() : my.sprite; };
+		for ( const auto& group : gibs->GetArray() )
+		{
+			const rapidjson::Value* const models = group.HasMember("models") ? &group["models"] : nullptr;
+			const int count = models ? static_cast<int>(models->Size()) : group["count"].GetInt();
+			for ( int i = 0; i < count; ++i )
+			{
+				Entity* const gib = spawnGib(&my);
+				if ( !gib ) { continue; }
+				if ( models ) { gib->sprite = model((*models)[i]); }
+				else if ( group.HasMember("model") ) { gib->sprite = model(group["model"]); }
+				if ( group.HasMember("poof") && group["poof"].GetBool() ) { gib->skill[5] = 1; }
+				if ( group.HasMember("level_pitch") && group["level_pitch"].GetBool() ) { gib->pitch = 0.0; }
+				serverSpawnGibForClient(gib);
+			}
+		}
+		if ( death.HasMember("blood") )
+		{
+			if ( death["blood"].IsInt() ) { my.spawnBlood(death["blood"].GetInt()); }
+			else if ( death["blood"].GetBool() ) { my.spawnBlood(); }
+		}
+		if ( death.HasMember("blood_by_skin") )
+		{
+			const std::string skin = MonsterData_t::getKeyFromSprite(my.sprite, type);
+			const rapidjson::Value& blood = death["blood_by_skin"];
+			if ( blood.HasMember(skin.c_str()) ) { my.spawnBlood(blood[skin.c_str()].GetInt()); }
+		}
+		if ( death.HasMember("leaf_pile") && death["leaf_pile"].GetBool() ) { spawnLeafPile(my.x, my.y, local_rng.rand() % 4); }
+		const char* const which = arachnophobia_filter && death.HasMember("arachnophobia_sound") ? "arachnophobia_sound" : "sound";
+		if ( death.HasMember(which) )
+		{
+			const rapidjson::Value& sound = death[which];
+			const int choices = sound[1].GetInt();
+			playSoundEntity(&my, sound[0].GetInt() + (choices > 1 ? local_rng.rand() % choices : 0), sound[2].GetInt());
+		}
+	}
+	my.removeMonsterDeathNodes();
+	list_RemoveNode(my.mynode);
+}
+#endif
 
 void applySounds(Entity& my, Stat* stats, int type, const char* variant)
 {

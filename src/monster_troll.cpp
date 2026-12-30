@@ -129,28 +129,8 @@ void actTrollLimb(Entity* my)
 
 void trollDie(Entity* my)
 {
-	for ( int c = 0; c < 12; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		if (c < 6) {
-		    if (my->sprite == 1132) {
-		        gib->sprite = 1130 + c;
-		    } else {
-		        gib->sprite = 204 + c;
-		    }
-		    gib->skill[5] = 1; // poof
-		}
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood();
-
-	playSoundEntity(my, 80, 128);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/troll.json.
+	Overhaul::die(*my, TROLL);
 }
 
 

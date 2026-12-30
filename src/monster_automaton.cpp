@@ -189,42 +189,8 @@ void actAutomatonLimb(Entity* my)
 
 void automatonDie(Entity* my)
 {
-	my->removeMonsterDeathNodes();
-
-	int c;
-	for ( c = 0; c < 6; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		if ( entity )
-		{
-		    entity->skill[5] = 1; // poof
-			switch ( c )
-			{
-				case 0:
-					entity->sprite = my->sprite;
-					break;
-				case 1:
-					entity->sprite = 468;
-					break;
-				case 2:
-					entity->sprite = 469;
-					break;
-				case 3:
-					entity->sprite = 470;
-					break;
-				case 4:
-					entity->sprite = 471;
-					break;
-				case 5:
-					entity->sprite = 472;
-					break;
-			}
-			serverSpawnGibForClient(entity);
-		}
-	}
-	playSoundEntity(my, 260 + local_rng.rand() % 2, 128);
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/automaton.json.
+	Overhaul::die(*my, AUTOMATON);
 }
 
 #define AUTOMATONWALKSPEED .13

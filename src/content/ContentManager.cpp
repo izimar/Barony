@@ -1048,6 +1048,63 @@ bool validSounds(const rapidjson::Value& value, bool variants)
 	return true;
 }
 
+// A list of gib groups: "count" or "models" (one model number or "self" each).
+bool validGibs(const rapidjson::Value& groups)
+{
+	if ( !groups.IsArray() || groups.Size() > 16 ) { return false; }
+	const auto model = [](const rapidjson::Value& value)
+	{
+		return wholeNumber(value, 0, 100000) || (value.IsString() && std::string(value.GetString()) == "self");
+	};
+	for ( const auto& group : groups.GetArray() )
+	{
+		if ( !group.IsObject() || group.HasMember("count") == group.HasMember("models") ) { return false; }
+		for ( auto member = group.MemberBegin(); member != group.MemberEnd(); ++member )
+		{
+			const std::string key = member->name.GetString();
+			const rapidjson::Value& value = member->value;
+			bool ok = key == "count" ? wholeNumber(value, 1, 40) : key == "model" ? model(value)
+				: key == "poof" || key == "level_pitch" ? value.IsBool()
+				: key == "models" && value.IsArray() && value.Size() >= 1 && value.Size() <= 40;
+			if ( ok && key == "models" )
+			{
+				for ( const auto& each : value.GetArray() ) { ok = ok && model(each); }
+			}
+			if ( !ok ) { return false; }
+		}
+	}
+	return true;
+}
+
+bool validDeath(const rapidjson::Value& death)
+{
+	if ( !death.IsObject() || !death.HasMember("gibs") ) { return false; }
+	for ( auto member = death.MemberBegin(); member != death.MemberEnd(); ++member )
+	{
+		const std::string key = member->name.GetString();
+		const rapidjson::Value& value = member->value;
+		bool ok = false;
+		if ( key == "gibs" ) { ok = validGibs(value); }
+		else if ( key == "variants" || key == "blood_by_skin" )
+		{
+			ok = value.IsObject();
+			for ( auto entry = ok ? value.MemberBegin() : value.MemberEnd(); ok && entry != value.MemberEnd(); ++entry )
+			{
+				ok = key == "variants" ? validGibs(entry->value) : wholeNumber(entry->value, 0, 100000);
+			}
+		}
+		else if ( key == "blood" ) { ok = value.IsBool() || wholeNumber(value, 0, 100000); }
+		else if ( key == "leaf_pile" ) { ok = value.IsBool(); }
+		else if ( key == "sound" || key == "arachnophobia_sound" )
+		{
+			ok = value.IsArray() && value.Size() == 3 && wholeNumber(value[0], 0, 100000) && wholeNumber(value[1], 1, 100)
+				&& wholeNumber(value[2], 0, 255);
+		}
+		if ( !ok ) { return false; }
+	}
+	return true;
+}
+
 bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& error)
 {
 	for ( const auto& member : record.GetObject() )
@@ -1074,6 +1131,7 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		else if ( inRoll ) {} // a roll only changes numbers
 		else if ( key == "version" || key == "id" || key == "sprites" ) { ok = true; }
 		else if ( key == "sounds" ) { ok = validSounds(value, true); }
+		else if ( key == "death" ) { ok = validDeath(value); }
 		else if ( key == "enemies" || key == "allies" )
 		{
 			ok = value.IsArray();

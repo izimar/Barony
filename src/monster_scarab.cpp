@@ -220,22 +220,6 @@ void actScarabLimb(Entity* my)
 
 void scarabDie(Entity* my)
 {
-	Entity* gib = spawnGib(my);
-	gib->sprite = my->sprite;
-	gib->skill[5] = 1; // poof
-	serverSpawnGibForClient(gib);
-	for ( int c = 0; c < 2; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood(212);
-
-	playSoundEntity(my, 308 + local_rng.rand() % 2, 64); //TODO: Scarab death sound effect.
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/scarab.json.
+	Overhaul::die(*my, SCARAB);
 }

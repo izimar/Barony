@@ -166,25 +166,8 @@ void actMonsterDLimb(Entity* my)
 
 void monsterDDie(Entity* my)
 {
-	Entity* gib = spawnGib(my);
-	gib->skill[5] = 1; // poof
-	gib->sprite = my->sprite;
-	serverSpawnGibForClient(gib);
-	for ( int c = 0; c < 8; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood();
-	spawnLeafPile(my->x, my->y, local_rng.rand() % 4);
-
-	playSoundEntity(my, 723 + local_rng.rand() % 2, 128);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/dryad.json.
+	Overhaul::die(*my, DRYAD);
 }
 
 #define MONSTER_DWALKSPEED .13

@@ -20,5 +20,6 @@
   "damage_taken": {"sword": 1, "mace": 1, "axe": 1, "polearm": 1, "ranged": 1, "magic": 1, "unarmed": 0.5},
   "sounds": {"spot": 666, "spot_count": 1, "idle": 667, "idle_count": 3},
   "enemies": ["human", "rat", "goblin", "troll", "imp", "gnome", "succubus", "scarab", "incubus", "cockatrice", "goatman", "sentrybot", "spellbot", "gyrobot", "dummybot", "bugbear"],
-  "allies": ["bat", "vampire"]
+  "allies": ["bat", "vampire"],
+  "death": {"gibs": [{"models": [1408, 1409, 1410, 1411], "poof": true}], "blood": true, "sound": [670, 2, 128]}
 }

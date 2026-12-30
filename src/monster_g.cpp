@@ -119,28 +119,8 @@ void actMonsterGLimb(Entity* my)
 
 void monsterGDie(Entity* my)
 {
-	if ( !my ) { return; }
-	for ( int c = 0; c < 10; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		if ( entity )
-		{
-		    if (c < 6) {
-		        entity->sprite = 295 + c;
-		        entity->skill[5] = 1; // poof
-		    }
-			serverSpawnGibForClient(entity);
-		}
-	}
-
-	playSoundEntity(my, 733 + local_rng.rand() % 3, 128);
-
-	my->spawnBlood();
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/gremlin.json.
+	Overhaul::die(*my, GREMLIN);
 }
 
 #define MONSTER_GWALKSPEED .13

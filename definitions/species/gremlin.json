@@ -39,5 +39,6 @@
   "damage_taken": {"sword": 1.3, "mace": 0.9, "axe": 1.1, "polearm": 0.8, "ranged": 0.9, "magic": 0.8, "unarmed": 0.9},
   "sounds": {"spot": 736, "spot_count": 3, "idle": 730, "idle_count": 3},
   "enemies": ["human", "automaton"],
-  "allies": ["gremlin"]
+  "allies": ["gremlin"],
+  "death": {"gibs": [{"models": [295, 296, 297, 298, 299, 300], "poof": true}, {"count": 4}], "blood": true, "sound": [733, 3, 128]}
 }

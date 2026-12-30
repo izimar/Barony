@@ -133,44 +133,8 @@ void initSpider(Entity* my, Stat* myStats)
 
 void spiderDie(Entity* my)
 {
-	Entity* gib = spawnGib(my);
-	gib->sprite = my->sprite;
-	gib->skill[5] = 1; // poof
-	serverSpawnGibForClient(gib);
-	for ( int c = 0; c < 4; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		serverSpawnGibForClient(gib);
-	}
-	for ( int c = 0; c < 8; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		if ( my->sprite == 997 || my->sprite == 1189 ) // crabs
-		{
-			gib->sprite = 999;
-		}
-		else
-		{
-			gib->sprite = my->sprite == 1118 ? 1121 : 269;
-		}
-		gib->skill[5] = 1; // poof
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood(212);
-
-	my->removeMonsterDeathNodes();
-
-    if (arachnophobia_filter)
-    {
-	    playSoundEntity(my, 509 + local_rng.rand() % 2, 128);
-    }
-    else
-    {
-	    playSoundEntity(my, 236 + local_rng.rand() % 2, 128);
-    }
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/spider.json.
+	Overhaul::die(*my, SPIDER);
 }
 
 void actSpiderLimb(Entity* my)

@@ -32,4 +32,7 @@ void loadSpeciesTables();
 // Sets a monster's spotting and idle sounds. variant names an object in the record's "sounds"
 // whose members override the others.
 void applySounds(Entity& monster, Stat* stats, int type, const char* variant = nullptr);
+
+// Gibs, blood and sound from the record's "death", then removes the monster.
+void die(Entity& monster, int type);
 }

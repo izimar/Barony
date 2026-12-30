@@ -95,22 +95,8 @@ void actCrystalgolemLimb(Entity* my)
 
 void crystalgolemDie(Entity* my)
 {
-	my->removeMonsterDeathNodes();
-
-	for ( int c = 0; c < 6; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		if (c < 6) {
-		    gib->sprite = 475 + c;
-		    gib->skill[5] = 1; // poof
-		}
-		serverSpawnGibForClient(gib);
-	}
-
-	playSoundEntity(my, 269 + local_rng.rand() % 4, 128);
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/crystalgolem.json.
+	Overhaul::die(*my, CRYSTALGOLEM);
 }
 
 

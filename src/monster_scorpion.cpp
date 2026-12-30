@@ -120,23 +120,8 @@ void initScorpion(Entity* my, Stat* myStats)
 
 void scorpionDie(Entity* my)
 {
-	Entity* gib = spawnGib(my);
-	gib->sprite = my->sprite;
-	gib->skill[5] = 1; // poof
-	serverSpawnGibForClient(gib);
-	for ( int c = 0; c < 8; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood(212);
-
-	my->removeMonsterDeathNodes();
-
-	playSoundEntity(my, 104 + local_rng.rand() % 3, 128);
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/scorpion.json.
+	Overhaul::die(*my, SCORPION);
 }
 void actScorpionTail(Entity* my)
 {

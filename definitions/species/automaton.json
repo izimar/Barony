@@ -29,5 +29,6 @@
   "damage_taken": {"sword": 1, "mace": 1.4, "axe": 1.3, "polearm": 1, "ranged": 0.8, "magic": 1.2, "unarmed": 0.8},
   "sounds": {"spot": 263, "spot_count": 3, "idle": 257, "idle_count": 2},
   "enemies": ["rat", "spider", "scorpion", "demon", "lich", "minotaur", "scarab", "insectoid", "goatman", "lichice", "lichfire", "dryad", "myconid", "gremlin"],
-  "allies": ["human", "goblin", "slime", "ghoul", "automaton"]
+  "allies": ["human", "goblin", "slime", "ghoul", "automaton"],
+  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"models": [468, 469, 470, 471, 472], "poof": true}], "sound": [260, 2, 128]}
 }

@@ -173,27 +173,8 @@ void actGhoulLimb(Entity* my)
 
 void ghoulDie(Entity* my)
 {
-	for ( int c = 0; c < 10; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		if ( entity )
-		{
-			if ( c < 6 )
-			{
-                entity->skill[5] = 1; // poof
-				entity->sprite = my->sprite == 1017 ? (1015 + c) : (246 + c);
-			}
-			serverSpawnGibForClient(entity);
-		}
-	}
-
-	my->spawnBlood(212);
-
-	my->removeMonsterDeathNodes();
-
-	playSoundEntity(my, 145, 128);
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/ghoul.json.
+	Overhaul::die(*my, GHOUL);
 }
 
 

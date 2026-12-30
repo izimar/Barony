@@ -149,21 +149,8 @@ void actShadowLimb(Entity* my)
 
 void shadowDie(Entity* my)
 {
-	int c;
-	for ( c = 0; c < 5; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood(681);
-
-	playSoundEntity(my, 316 + local_rng.rand() % 2, 128);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/shadow.json.
+	Overhaul::die(*my, SHADOW);
 }
 
 #define SHADOWWALKSPEED .05

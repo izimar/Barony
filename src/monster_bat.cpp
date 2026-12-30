@@ -101,44 +101,8 @@ void actBatLimb(Entity* my)
 
 void batDie(Entity* my)
 {
-	int c;
-	for ( c = 0; c < 4; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		if ( entity )
-		{
-			entity->skill[5] = 1; // poof
-
-			switch ( c )
-			{
-			case 0:
-				entity->sprite = 1408;
-				break;
-			case 1:
-				entity->sprite = 1409;
-				break;
-			case 2:
-				entity->sprite = 1410;
-				break;
-			case 3:
-				entity->sprite = 1411;
-				break;
-			default:
-				break;
-			}
-
-			serverSpawnGibForClient(entity);
-		}
-	}
-
-	my->spawnBlood();
-
-	playSoundEntity(my, 670 + local_rng.rand() % 2, 128);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/bat.json.
+	Overhaul::die(*my, BAT_SMALL);
 }
 
 #define BAT_BODY 2

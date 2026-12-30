@@ -117,29 +117,8 @@ void actDemonLimb(Entity* my)
 
 void demonDie(Entity* my)
 {
-	for ( int c = 0; c < 10; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		if ( entity )
-		{
-		    //entity->z = local_rng.uniform(8, entity->z);
-			if ( c < 7 )
-			{
-                entity->skill[5] = 1; // poof
-				entity->sprite = my->sprite == 1008 ? (1008 + c) : (258 + c);
-			}
-			serverSpawnGibForClient(entity);
-		}
-	}
-
-	my->spawnBlood();
-
-	playSoundEntity(my, 213, 128);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/demon.json.
+	Overhaul::die(*my, DEMON);
 }
 
 

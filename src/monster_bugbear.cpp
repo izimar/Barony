@@ -86,24 +86,8 @@ void actBugbearLimb(Entity* my)
 
 void bugbearDie(Entity* my)
 {
-	for ( int c = 0; c < 12; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		if (c < 6) {
-		    gib->sprite = 1412 + c;
-		    gib->skill[5] = 1; // poof
-		}
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood();
-
-	playSoundEntity(my, 676 + local_rng.rand() % 3, 128);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/bugbear.json.
+	Overhaul::die(*my, BUGBEAR);
 }
 
 #define BUGBEARWALKSPEED .12

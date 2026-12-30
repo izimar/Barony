@@ -38,5 +38,6 @@
   "damage_taken": {"sword": 1.6, "mace": 1.1, "axe": 1.3, "polearm": 1.8, "ranged": 0.5, "magic": 0.5, "unarmed": 0.8},
   "sounds": {"spot": 385, "spot_count": 3, "idle": 382, "idle_count": 2},
   "enemies": ["human", "bat", "kobold", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot"],
-  "allies": ["cockatrice"]
+  "allies": ["cockatrice"],
+  "death": {"gibs": [{"models": [413, 414, 415, 416, 417, 418, 419, 420], "poof": true}, {"count": 4}], "blood": true, "sound": [388, 2, 128]}
 }

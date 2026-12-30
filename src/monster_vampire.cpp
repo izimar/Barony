@@ -157,24 +157,8 @@ void actVampireLimb(Entity* my)
 
 void vampireDie(Entity* my)
 {
-	Entity* gib = spawnGib(my);
-	gib->sprite = my->sprite;
-    gib->skill[5] = 1;
-	serverSpawnGibForClient(gib);
-	for ( int c = 0; c < 12; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood();
-
-	playSoundEntity(my, 325 + local_rng.rand() % 4, 128);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/vampire.json.
+	Overhaul::die(*my, VAMPIRE);
 }
 
 #define VAMPIREWALKSPEED .12

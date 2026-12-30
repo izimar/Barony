@@ -655,45 +655,8 @@ void slimeAnimate(Entity* my, Stat* myStats, double dist)
 
 void slimeDie(Entity* my)
 {
-	for ( int c = 0; c < 10; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		serverSpawnGibForClient(gib);
-	}
-
-	auto color = MonsterData_t::getKeyFromSprite(my->sprite, SLIME);
-    if ( color == "slime green" )
-    {
-        // green blood
-	    my->spawnBlood(212);
-    }
-    else if ( color == "slime blue" )
-    {
-        // blue blood
-	    my->spawnBlood(214);
-    }
-	else if ( color == "slime red" )
-	{
-		// todo blood
-		my->spawnBlood(1398);
-	}
-	else if ( color == "slime tar" )
-	{
-		// todo blood
-		my->spawnBlood(1399);
-	}
-	else if ( color == "slime metal" )
-	{
-		// todo blood
-		my->spawnBlood(1400);
-	}
-
-	playSoundEntity(my, 69, 64);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/slime.json.
+	Overhaul::die(*my, SLIME);
 }
 
 void Entity::slimeChooseWeapon(const Entity* target, double dist)

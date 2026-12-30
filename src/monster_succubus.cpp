@@ -131,28 +131,8 @@ void actSuccubusLimb(Entity* my)
 
 void succubusDie(Entity* my)
 {
-	for ( int c = 0; c < 10; c++ )
-	{
-		Entity* gib = spawnGib(my);
-	    if (c < 6) {
-	        if (my->sprite == 1126) {
-	            gib->sprite = 1124 + c;
-	        } else {
-	            gib->sprite = 190 + c;
-	        }
-	        gib->skill[5] = 1; // poof
-	    }
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood();
-
-	playSoundEntity(my, 71, 255);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/succubus.json.
+	Overhaul::die(*my, SUCCUBUS);
 }
 
 #define SUCCUBUSWALKSPEED .25

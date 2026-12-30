@@ -28,5 +28,6 @@
   "damage_taken": {"sword": 1.3, "mace": 1, "axe": 1.3, "polearm": 0.9, "ranged": 0.7, "magic": 1.1, "unarmed": 0.8},
   "sounds": {"spot": 725, "spot_count": 2, "idle": 720, "idle_count": 3},
   "enemies": ["human", "automaton"],
-  "allies": ["dryad"]
+  "allies": ["dryad"],
+  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 8}], "blood": true, "sound": [723, 2, 128], "leaf_pile": true}
 }
