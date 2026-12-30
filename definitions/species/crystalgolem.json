@@ -39,5 +39,6 @@
   "allies": ["troll", "devil", "kobold", "crystalgolem"],
   "death": {"gibs": [{"models": [475, 476, 477, 478, 479, 480], "poof": true}], "sound": [269, 4, 128]},
   "names": {"name": 2002, "plural": 2052, "injury": 2102},
-  "models": [475]
+  "models": [475],
+  "sleep": {"one_in": 8, "turns": 1800, "extra": 3600}
 }

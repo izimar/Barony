@@ -1,6 +1,7 @@
 #pragma once
 class Entity;
 class Stat;
+class BaronyRNG;
 
 // The stock species' starting numbers: definitions/species/*.json, compiled in. A content
 // package replaces a species' whole record with a definitions/species file of the same ID.
@@ -36,6 +37,11 @@ void applySounds(Entity& monster, Stat* stats, int type, const char* variant = n
 // A species' name (which 0), plural (1) or injury word (2) from the record's "names": the literal
 // text if it gives any, else the language line. False when the record has none.
 bool speciesWord(int type, int which, bool arachnophobia, const char*& text, int& line);
+
+// The record's "sleep": whether a new monster rolls to start asleep (one in "one_in"; no roll
+// without one), and for how many ticks.
+bool rollsAsleep(BaronyRNG& rng, int type);
+int sleepTurns(BaronyRNG& rng, int type);
 
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);

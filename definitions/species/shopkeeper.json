@@ -32,5 +32,6 @@
   "enemies": ["rat", "slime", "bat", "spider", "ghoul", "skeleton", "scorpion", "imp", "demon", "succubus", "lich", "devil", "scarab", "revenant_skull"],
   "allies": ["human", "shopkeeper"],
   "names": {"name": 110, "plural": 131, "injury": 152},
-  "models": [217]
+  "models": [217],
+  "sleep": {"one_in": 20, "turns": 1800, "extra": 3600}
 }

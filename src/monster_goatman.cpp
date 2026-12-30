@@ -148,9 +148,9 @@ void initGoatman(Entity* my, Stat* myStats)
 			}
 
 			// random effects
-			if ( rng.rand() % 8 == 0 )
+			if ( Overhaul::rollsAsleep(rng, GOATMAN) )
 			{
-				my->setEffect(EFF_ASLEEP, true, 1800 + rng.rand() % 1800, false);
+				my->setEffect(EFF_ASLEEP, true, Overhaul::sleepTurns(rng, GOATMAN), false);
 			}
 
 			// generates equipment and weapons if available from editor

@@ -198,10 +198,10 @@ void initShopkeeper(Entity* my, Stat* myStats)
 			// boss variants
 
 			// random effects
-			if ( rng.rand() % 20 == 0 )
+			if ( Overhaul::rollsAsleep(rng, SHOPKEEPER) )
 			{
 				myStats->setEffectActive(EFF_ASLEEP, 1);
-				myStats->EFFECTS_TIMERS[EFF_ASLEEP] = 1800 + rng.rand() % 3600;
+				myStats->EFFECTS_TIMERS[EFF_ASLEEP] = Overhaul::sleepTurns(rng, SHOPKEEPER);
 			}
 
 			// generates equipment and weapons if available from editor

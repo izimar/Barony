@@ -138,8 +138,19 @@ void applyNames(int type, const rapidjson::Value& record)
 	if ( names.HasMember("arachnophobia") ) { apply(names["arachnophobia"], 1); }
 }
 
+struct Sleep
+{
+	int oneIn = 0, turns = 0, extra = 1;
+};
+Sleep sleeps[NUMMONSTERS];
+
 void applyTables(int type, const rapidjson::Value& record)
 {
+	if ( record.HasMember("sleep") )
+	{
+		const rapidjson::Value& sleep = record["sleep"];
+		sleeps[type] = { sleep["one_in"].GetInt(), sleep["turns"].GetInt(), sleep["extra"].GetInt() };
+	}
 	applyNames(type, record);
 	if ( record.HasMember("models") )
 	{
@@ -247,6 +258,7 @@ void loadSpeciesTables()
 	}
 	gibtype[NOTHING] = 0; // not a creature, so it has no record
 	for ( auto& models : monsterSprites ) { models.clear(); }
+	std::fill(std::begin(sleeps), std::end(sleeps), Sleep());
 	monsterSprites[NOTHING] = { 0 };
 	++monsterSpritesGeneration;
 	for ( auto& type : words )
@@ -278,6 +290,16 @@ bool speciesWord(int type, int which, bool arachnophobia, const char*& text, int
 	text = word.text.empty() ? nullptr : word.text.c_str();
 	line = word.line;
 	return text || line >= 0;
+}
+
+bool rollsAsleep(BaronyRNG& rng, int type)
+{
+	return sleeps[type].oneIn > 0 && rng.rand() % sleeps[type].oneIn == 0;
+}
+
+int sleepTurns(BaronyRNG& rng, int type)
+{
+	return sleeps[type].turns + rng.rand() % sleeps[type].extra;
 }
 
 #ifndef EDITOR

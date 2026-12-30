@@ -92,10 +92,10 @@ void initTroll(Entity* my, Stat* myStats)
 			}
 
 			// random effects
-			if ( rng.rand() % 4 == 0 && myStats->getAttribute("spawn_no_sleep") == "" )
+			if ( Overhaul::rollsAsleep(rng, TROLL) && myStats->getAttribute("spawn_no_sleep") == "" )
 			{
 				myStats->setEffectActive(EFF_ASLEEP, 1);
-				myStats->EFFECTS_TIMERS[EFF_ASLEEP] = 1800 + rng.rand() % 3600;
+				myStats->EFFECTS_TIMERS[EFF_ASLEEP] = Overhaul::sleepTurns(rng, TROLL);
 			}
 
 			// generates equipment and weapons if available from editor
