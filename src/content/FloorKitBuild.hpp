@@ -37,6 +37,8 @@ public:
 	bool hasTrap(bool arrow) const { return art(arrow).model != 0; }
 	int firstPlate(bool arrow) const { return art(arrow).firstPlate; }
 	int lastPlate(bool arrow) const { return art(arrow).lastPlate; }
+	// Call after trapFits, once the kind is known.
+	bool platesWork(int x, int y, int side, bool arrow) const;
 	void dressTrap(int x, int y, int side, bool arrow);
 
 private:

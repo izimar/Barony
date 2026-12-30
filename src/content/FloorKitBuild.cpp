@@ -408,6 +408,17 @@ bool Floor::trapFits(int x, int y, int side)
 	});
 }
 
+bool Floor::platesWork(int x, int y, int side, bool arrow) const
+{
+	// The generator stops wiring at a tile without traps and, for boulders, at a pit.
+	for ( int n = 1; n <= lastPlate(arrow); ++n )
+	{
+		const int a = x + dx[side] * n, b = y + dy[side] * n;
+		if ( map.trapexcludelocations[a + b * map.width] || (!arrow && !tile(map, a, b, 0)) ) { return false; }
+	}
+	return true;
+}
+
 void Floor::dressTrap(int x, int y, int side, bool arrow)
 {
 	const auto& rules = kit.traps;
