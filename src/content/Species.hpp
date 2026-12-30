@@ -53,6 +53,14 @@ struct XpRules
 };
 const XpRules& xpRules(int type);
 
+// A tinkering bot's stats at one rank (0 decrepit to 3 excellent), from the record's "ranks".
+// -1 leaves the stat alone.
+struct RankStats
+{
+	int level = -1, hp = -1, con = -1, per = -1;
+};
+const RankStats& rankStats(int type, int rank);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }

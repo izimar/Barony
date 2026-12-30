@@ -1849,121 +1849,14 @@ void Entity::tinkerBotSetStats(Stat* myStats, int rank)
 		return;
 	}
 
-	if ( myStats->type == SENTRYBOT )
+	// the four ranks are the item conditions, decrepit to excellent
+	if ( rank >= DECREPIT && rank <= EXCELLENT )
 	{
-		switch ( rank )
-		{
-			case DECREPIT:
-				myStats->LVL = 3;
-				myStats->HP = 50;
-				myStats->CON = 0;
-				myStats->PER = 4;
-				break;
-			case WORN:
-				myStats->LVL = 5;
-				myStats->HP = 75;
-				myStats->CON = 3;
-				myStats->PER = 8;
-				break;
-			case SERVICABLE:
-				myStats->LVL = 10;
-				myStats->HP = 125;
-				myStats->CON = 6;
-				myStats->PER = 12;
-				break;
-			case EXCELLENT:
-				myStats->LVL = 15;
-				myStats->HP = 150;
-				myStats->CON = 9;
-				myStats->PER = 16;
-				break;
-			default:
-				break;
-		}
-	}
-	else if ( myStats->type == SPELLBOT )
-	{
-		switch ( rank )
-		{
-			case DECREPIT:
-				myStats->LVL = 3;
-				myStats->HP = 50;
-				myStats->CON = 0;
-				myStats->PER = 4;
-				break;
-			case WORN:
-				myStats->LVL = 5;
-				myStats->HP = 75;
-				myStats->CON = 3;
-				myStats->PER = 8;
-				break;
-			case SERVICABLE:
-				myStats->LVL = 10;
-				myStats->HP = 125;
-				myStats->CON = 6;
-				myStats->PER = 12;
-				break;
-			case EXCELLENT:
-				myStats->LVL = 15;
-				myStats->HP = 150;
-				myStats->CON = 9;
-				myStats->PER = 16;
-				break;
-			default:
-				break;
-		}
-	}
-	else if ( myStats->type == GYROBOT )
-	{
-		switch ( rank )
-		{
-			case DECREPIT:
-				myStats->LVL = 1;
-				myStats->HP = 10;
-				break;
-			case WORN:
-				myStats->LVL = 5;
-				myStats->HP = 35;
-				break;
-			case SERVICABLE:
-				myStats->LVL = 10;
-				myStats->HP = 60;
-				break;
-			case EXCELLENT:
-				myStats->LVL = 15;
-				myStats->HP = 85;
-				break;
-			default:
-				break;
-		}
-	}
-	else if ( myStats->type == DUMMYBOT )
-	{
-		switch ( rank )
-		{
-			case DECREPIT:
-				myStats->LVL = 3;
-				myStats->HP = 50;
-				myStats->CON = 5;
-				break;
-			case WORN:
-				myStats->LVL = 5;
-				myStats->HP = 100;
-				myStats->CON = 8;
-				break;
-			case SERVICABLE:
-				myStats->LVL = 10;
-				myStats->HP = 150;
-				myStats->CON = 10;
-				break;
-			case EXCELLENT:
-				myStats->LVL = 15;
-				myStats->HP = 200;
-				myStats->CON = 15;
-				break;
-			default:
-				break;
-		}
+		const Overhaul::RankStats& stats = Overhaul::rankStats(myStats->type, rank - DECREPIT);
+		if ( stats.level >= 0 ) { myStats->LVL = stats.level; }
+		if ( stats.hp >= 0 ) { myStats->HP = stats.hp; }
+		if ( stats.con >= 0 ) { myStats->CON = stats.con; }
+		if ( stats.per >= 0 ) { myStats->PER = stats.per; }
 	}
 
 	myStats->MAXHP = myStats->HP;

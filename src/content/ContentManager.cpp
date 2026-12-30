@@ -1149,6 +1149,19 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		else if ( key == "sounds" ) { ok = validSounds(value, true); }
 		else if ( key == "death" ) { ok = validDeath(value); }
 		else if ( key == "names" ) { ok = validNames(value, true); }
+		else if ( key == "ranks" )
+		{
+			ok = value.IsArray() && value.Size() == 4;
+			for ( rapidjson::SizeType rank = 0; ok && rank < value.Size(); ++rank )
+			{
+				ok = value[rank].IsObject();
+				for ( auto stat = ok ? value[rank].MemberBegin() : value[rank].MemberEnd(); ok && stat != value[rank].MemberEnd(); ++stat )
+				{
+					const std::string name = stat->name.GetString();
+					ok = (name == "level" || name == "hp" || name == "con" || name == "per") && wholeNumber(stat->value, 0, 100000);
+				}
+			}
+		}
 		else if ( key == "xp" )
 		{
 			ok = value.IsObject();

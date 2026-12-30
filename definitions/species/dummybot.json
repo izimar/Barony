@@ -18,5 +18,11 @@
   "sounds": {"spot": -1, "spot_count": 1, "idle": 456, "idle_count": 3},
   "allies": ["human", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot"],
   "names": {"name": 2015, "plural": 2065, "injury": 2115},
-  "models": [889]
+  "models": [889],
+  "ranks": [
+    {"level": 3, "hp": 50, "con": 5},
+    {"level": 5, "hp": 100, "con": 8},
+    {"level": 10, "hp": 150, "con": 10},
+    {"level": 15, "hp": 200, "con": 15}
+  ]
 }

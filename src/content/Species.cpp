@@ -146,8 +146,23 @@ Sleep sleeps[NUMMONSTERS];
 
 XpRules experience[NUMMONSTERS];
 
+RankStats ranks[NUMMONSTERS][4];
+
 void applyTables(int type, const rapidjson::Value& record)
 {
+	if ( record.HasMember("ranks") )
+	{
+		for ( int rank = 0; rank < 4; ++rank )
+		{
+			const rapidjson::Value& entry = record["ranks"][rank];
+			RankStats& stats = ranks[type][rank];
+			stats = RankStats();
+			if ( entry.HasMember("level") ) { stats.level = entry["level"].GetInt(); }
+			if ( entry.HasMember("hp") ) { stats.hp = entry["hp"].GetInt(); }
+			if ( entry.HasMember("con") ) { stats.con = entry["con"].GetInt(); }
+			if ( entry.HasMember("per") ) { stats.per = entry["per"].GetInt(); }
+		}
+	}
 	if ( record.HasMember("xp") )
 	{
 		const rapidjson::Value& xp = record["xp"];
@@ -272,6 +287,7 @@ void loadSpeciesTables()
 	gibtype[NOTHING] = 0; // not a creature, so it has no record
 	for ( auto& models : monsterSprites ) { models.clear(); }
 	std::fill(std::begin(sleeps), std::end(sleeps), Sleep());
+	std::fill(&ranks[0][0], &ranks[0][0] + NUMMONSTERS * 4, RankStats());
 	std::fill(std::begin(experience), std::end(experience), XpRules());
 	monsterSprites[NOTHING] = { 0 };
 	++monsterSpritesGeneration;
@@ -320,6 +336,12 @@ const XpRules& xpRules(int type)
 {
 	static const XpRules stock;
 	return type >= 0 && type < NUMMONSTERS ? experience[type] : stock;
+}
+
+const RankStats& rankStats(int type, int rank)
+{
+	static const RankStats none;
+	return type >= 0 && type < NUMMONSTERS && rank >= 0 && rank < 4 ? ranks[type][rank] : none;
 }
 
 #ifndef EDITOR
