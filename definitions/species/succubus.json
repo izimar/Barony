@@ -28,5 +28,6 @@
   "allies": ["imp", "demon", "succubus", "lich", "incubus", "vampire", "goatman", "lichice", "lichfire"],
   "death": {"gibs": [{"models": [190, 191, 192, 193, 194, 195], "poof": true}, {"count": 4}], "blood": true, "sound": [71, 1, 255], "variants": {"1126": [{"models": [1124, 1125, 1126, 1127, 1128, 1129], "poof": true}, {"count": 4}]}},
   "names": {"name": 105, "plural": 126, "injury": 147},
-  "models": [190, 710, 1126]
+  "models": [190, 710, 1126],
+  "smite_weak": true
 }

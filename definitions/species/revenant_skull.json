@@ -27,5 +27,7 @@
   "allies": ["ghoul", "skeleton", "lich", "incubus", "vampire", "goatman", "lichice", "lichfire", "revenant_skull"],
   "names": {"name": 6568, "plural": 6570, "injury": 6572},
   "models": [1796],
-  "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true}
+  "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true},
+  "immune": ["curse_flesh"],
+  "smite_weak": true
 }

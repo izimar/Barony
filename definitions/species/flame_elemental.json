@@ -23,5 +23,6 @@
   "allies": ["flame_elemental"],
   "names": {"name": 6581, "plural": 6590, "injury": 6599},
   "models": [1804],
-  "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true}
+  "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true},
+  "immune": ["curse_flesh"]
 }

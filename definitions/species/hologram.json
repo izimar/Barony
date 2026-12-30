@@ -23,5 +23,6 @@
   "names": {"name": 6582, "plural": 6591, "injury": 6600},
   "models": [1803],
   "xp": {"no_kill_xp": true, "no_victor_xp": true},
-  "death": {"gibs": [], "smoke": 1.0}
+  "death": {"gibs": [], "smoke": 1.0},
+  "immune": ["curse_flesh"]
 }

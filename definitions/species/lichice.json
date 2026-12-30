@@ -29,5 +29,8 @@
   "enemies": ["human", "shopkeeper", "sentrybot", "spellbot", "gyrobot", "dummybot"],
   "allies": ["lichice", "lichfire"],
   "names": {"name": 2010, "plural": 2060, "injury": 2110},
-  "models": [650]
+  "models": [650],
+  "immune": ["greasy", "confused", "stasis", "asleep", "paralyzed", "pacify", "knockback", "blind", "webbed", "lift", "disoriented", "rooted", "penance", "command", "fear", "cowardice", "curse_flesh"],
+  "smite_weak": true,
+  "boss": true
 }

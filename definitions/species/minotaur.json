@@ -27,5 +27,7 @@
   "allies": ["minotaur"],
   "names": {"name": 108, "plural": 129, "injury": 150},
   "models": [239],
-  "death": {"gibs": [{"models": [237, 238, 239, 240, 241, 242, 243], "poof": true}, {"count": 13}], "blood": true, "sound_everyone": 114}
+  "death": {"gibs": [{"models": [237, 238, 239, 240, 241, 242, 243], "poof": true}, {"count": 13}], "blood": true, "sound_everyone": 114},
+  "immune": ["greasy", "confused", "asleep", "paralyzed", "pacify", "knockback", "blind", "webbed", "fear", "cowardice"],
+  "boss": true
 }

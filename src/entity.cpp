@@ -23533,6 +23533,11 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
 	}
 
 	Uint8 effectStrength = std::holds_alternative<bool>(value) ? (std::get<bool>(value) ? 1 : 0) : std::get<Uint8>(value);
+	// "immune" in the species record
+	if ( effectStrength > 0 && Overhaul::immuneTo(myStats->type, effect) )
+	{
+		return false;
+	}
 	if ( effectStrength > 0 )
 	{
 		switch ( effect )
@@ -23561,76 +23566,10 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
 					return false;
 				}
 				break;
-			case EFF_GREASY:
-				if ( myStats->type == GOATMAN )
-				{
-					return false;
-				}
-				if ( myStats->type == LICH || myStats->type == DEVIL
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE
-					|| myStats->type == MINOTAUR || myStats->type == MIMIC || myStats->type == MINIMIMIC )
-				{
-					return false;
-				}
-				break;
-			case EFF_MAGIC_GREASE:
-				if ( myStats->type == GOATMAN )
-				{
-					return false;
-				}
-				break;
-			case EFF_CONFUSED:
-				if ( myStats->type == LICH || myStats->type == DEVIL
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE
-					|| myStats->type == MINOTAUR || myStats->type == MIMIC || myStats->type == MINIMIMIC )
-				{
-					return false;
-				}
-				break;
-			case EFF_STASIS:
-				if ( myStats->type == LICH || myStats->type == DEVIL
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE
-					|| myStats->type == SHADOW )
-				{
-					return false;
-				}
-				break;
-			case EFF_ASLEEP:
-			case EFF_PARALYZED:
-			case EFF_PACIFY:
-			case EFF_KNOCKBACK:
-			case EFF_BLIND:
-			case EFF_WEBBED:
-				if ( (myStats->type >= LICH && myStats->type < KOBOLD)
-					|| myStats->type == COCKATRICE || myStats->type == LICH_FIRE || myStats->type == LICH_ICE )
-				{
-					if ( !(effect == EFF_PACIFY && myStats->type == SHOPKEEPER) &&
-						!(effect == EFF_KNOCKBACK && myStats->type == COCKATRICE) &&
-						!(effect == EFF_WEBBED && myStats->type == COCKATRICE) &&
-						!(effect == EFF_BLIND && myStats->type == COCKATRICE) &&
-						!(effect == EFF_BLIND && myStats->type == SHOPKEEPER) )
-					{
-						return false;
-					}
-				}
-				break;
-			case EFF_LIFT:
-				if ( myStats->type == LICH || myStats->type == DEVIL
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE )
-				{
-					return false;
-				}
-				break;
 			case EFF_DISORIENTED:
 			case EFF_ROOTED:
 			case EFF_PENANCE:
 			case EFF_COMMAND:
-				if ( myStats->type == LICH || myStats->type == DEVIL
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE
-					|| myStats->type == SHADOW || myStats->type == SHOPKEEPER )
-				{
-					return false;
-				}
 				if ( myStats->type == MONSTER_ADORCISED_WEAPON )
 				{
 					if ( myStats->getEffectActive(EFF_ROOTED) && myStats->EFFECTS_TIMERS[EFF_ROOTED] < 0 )
@@ -23639,30 +23578,8 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
 					}
 				}
 				break;
-			case EFF_FEAR:
-			case EFF_COWARDICE:
-				if ( myStats->type == LICH || myStats->type == DEVIL 
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE
-					|| myStats->type == SHADOW || myStats->type == MINOTAUR )
-				{
-					return false;
-				}
-				break;
 			case EFF_CURSE_FLESH:
-				if ( myStats->type == LICH || myStats->type == DEVIL
-					|| myStats->type == SKELETON
-					|| myStats->type == REVENANT_SKULL
-					|| myStats->type == MONSTER_ADORCISED_WEAPON
-					|| myStats->type == HOLOGRAM
-					|| myStats->type == MOTH_SMALL
-					|| myStats->type == FLAME_ELEMENTAL
-					|| myStats->type == EARTH_ELEMENTAL
-					|| monsterIsTinkeringCreation()
-					|| myStats->type == MIMIC
-					|| myStats->type == MINIMIMIC
-					|| myStats->type == CRYSTALGOLEM
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE
-					|| myStats->type == SHADOW )
+				if ( monsterIsTinkeringCreation() )
 				{
 					return false;
 				}
@@ -28963,24 +28880,12 @@ bool Entity::isSmiteWeakMonster()
 	Stat* myStats = getStats();
 	if ( myStats )
 	{
+		if ( Overhaul::smiteWeak(myStats->type) )
+		{
+			return true;
+		}
 		switch ( myStats->type )
 		{
-			case SKELETON:
-			case CREATURE_IMP:
-			case GHOUL:
-			case DEMON:
-			case SUCCUBUS:
-			case INCUBUS:
-			case VAMPIRE:
-			case LICH:
-			case LICH_ICE:
-			case LICH_FIRE:
-			case DEVIL:
-			case SHADOW:
-			case REVENANT_SKULL:
-			case MONSTER_ADORCISED_WEAPON:
-				return true;
-				break;
 			case MIMIC:
 			case MINIMIMIC:
 				if ( myStats->getEffectActive(EFF_MIMIC_VOID) )
@@ -29000,14 +28905,8 @@ bool Entity::isBossMonster()
 	Stat* myStats = getStats();
 	if ( myStats )
 	{
-		if ( myStats->type == MINOTAUR
-			|| myStats->type == SHOPKEEPER
+		if ( Overhaul::isBoss(myStats->type)
 			|| monsterCanTradeWith(-1)
-			|| myStats->type == SHADOW
-			|| myStats->type == LICH
-			|| myStats->type == LICH_FIRE
-			|| myStats->type == LICH_ICE
-			|| myStats->type == DEVIL
 			|| (myStats->type == VAMPIRE && (myStats->getAttribute("special_npc") == "bram kindly"))
 			|| (myStats->type == INCUBUS && (myStats->getAttribute("special_npc") == "johann"))
 			|| (myStats->type == COCKATRICE && !strncmp(map.name, "Cockatrice Lair", 15))

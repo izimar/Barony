@@ -27,5 +27,8 @@
   "enemies": ["human", "rat", "goblin", "slime", "troll", "bat", "spider", "ghoul", "skeleton", "scorpion", "crab", "gnome", "devil", "shopkeeper", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
   "allies": ["imp", "demon", "succubus", "minotaur", "incubus", "vampire", "shadow", "insectoid", "lichice", "lichfire"],
   "names": {"name": 109, "plural": 130, "injury": 151},
-  "models": [304]
+  "models": [304],
+  "immune": ["greasy", "confused", "stasis", "asleep", "paralyzed", "pacify", "knockback", "blind", "webbed", "lift", "disoriented", "rooted", "penance", "command", "fear", "cowardice", "curse_flesh"],
+  "smite_weak": true,
+  "boss": true
 }

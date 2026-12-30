@@ -13,6 +13,7 @@
 #endif
 #include "ContentManager.hpp"
 #include "BuiltinSpecies.inc"
+#include <bitset>
 #include <rapidjson/document.h>
 #include <algorithm>
 #include <cstring>
@@ -148,8 +149,23 @@ XpRules experience[NUMMONSTERS];
 
 RankStats ranks[NUMMONSTERS][4];
 
+constexpr int numEffectNames = static_cast<int>(sizeof(speciesEffectNames) / sizeof(speciesEffectNames[0]));
+std::bitset<numEffectNames> immunities[NUMMONSTERS];
+bool weakToSmite[NUMMONSTERS], bosses[NUMMONSTERS];
+
 void applyTables(int type, const rapidjson::Value& record)
 {
+	if ( record.HasMember("immune") )
+	{
+		immunities[type].reset();
+		for ( const auto& name : record["immune"].GetArray() )
+		{
+			const int effect = indexOf(speciesEffectNames, name.GetString());
+			if ( effect >= 0 ) { immunities[type].set(effect); }
+		}
+	}
+	if ( record.HasMember("smite_weak") ) { weakToSmite[type] = record["smite_weak"].GetBool(); }
+	if ( record.HasMember("boss") ) { bosses[type] = record["boss"].GetBool(); }
 	if ( record.HasMember("ranks") )
 	{
 		for ( int rank = 0; rank < 4; ++rank )
@@ -287,6 +303,9 @@ void loadSpeciesTables()
 	gibtype[NOTHING] = 0; // not a creature, so it has no record
 	for ( auto& models : monsterSprites ) { models.clear(); }
 	std::fill(std::begin(sleeps), std::end(sleeps), Sleep());
+	for ( auto& immunity : immunities ) { immunity.reset(); }
+	std::fill(std::begin(weakToSmite), std::end(weakToSmite), false);
+	std::fill(std::begin(bosses), std::end(bosses), false);
 	std::fill(&ranks[0][0], &ranks[0][0] + NUMMONSTERS * 4, RankStats());
 	std::fill(std::begin(experience), std::end(experience), XpRules());
 	monsterSprites[NOTHING] = { 0 };
@@ -343,6 +362,14 @@ const RankStats& rankStats(int type, int rank)
 	static const RankStats none;
 	return type >= 0 && type < NUMMONSTERS && rank >= 0 && rank < 4 ? ranks[type][rank] : none;
 }
+
+bool immuneTo(int type, int effect)
+{
+	return type >= 0 && type < NUMMONSTERS && effect >= 0 && effect < numEffectNames && immunities[type][effect];
+}
+
+bool smiteWeak(int type) { return type >= 0 && type < NUMMONSTERS && weakToSmite[type]; }
+bool isBoss(int type) { return type >= 0 && type < NUMMONSTERS && bosses[type]; }
 
 #ifndef EDITOR
 void die(Entity& my, int type)

@@ -61,6 +61,33 @@ struct RankStats
 };
 const RankStats& rankStats(int type, int rank);
 
+// The EFF_ constants in stat.hpp, in order, as records name them.
+constexpr const char* speciesEffectNames[] = {
+	"asleep", "poisoned", "stunned", "confused", "drunk", "invisible", "blind", "greasy", "messy", "fast",
+	"paralyzed", "levitating", "telepath", "vomiting", "bleeding", "slow", "magicresist", "magicreflect",
+	"vampiricaura", "shrine_red_buff", "shrine_green_buff", "shrine_blue_buff", "hp_regen", "mp_regen",
+	"pacify", "polymorph", "knockback", "withdrawal", "potion_str", "shapeshift", "webbed", "fear",
+	"magicamplify", "disoriented", "shadow_tagged", "trolls_blood", "flutter", "dash", "distracted_cooldown",
+	"mimic_locked", "rooted", "nausea_protection", "con_bonus", "pwr", "agility", "rally", "marigold",
+	"ensemble_flute", "ensemble_lyre", "ensemble_drum", "ensemble_lute", "ensemble_horn", "lift",
+	"guard_spirit", "guard_body", "divine_guard", "nimbleness", "greater_might", "counsel", "sturdiness",
+	"bless_food", "pinpoint", "penance", "sacred_path", "detect_enemy", "blood_ward", "true_blood",
+	"divine_zeal", "maximise", "minimise", "weakness", "incoherence", "overcharge", "envenom_weapon",
+	"magic_grease", "command", "mimic_void", "curse_flesh", "numbing_bolt", "delay_pain", "seek_creature",
+	"taboo", "courage", "cowardice", "spores", "abundance", "greater_abundance", "preserve", "mist_form",
+	"force_shield", "lighten_load", "attract_items", "return_item", "demesne_door", "reflector_shield", "dizzy",
+	"spin", "critical_spell", "magic_well", "static", "absorb_magic", "flame_cloak", "dusted",
+	"noise_visibility", "ration_spicy", "ration_sour", "ration_bitter", "ration_hearty", "ration_herbal",
+	"ration_sweet", "growth", "thorns", "bladevines", "bastion_mushroom", "bastion_roots", "foci_light_peace",
+	"foci_light_justice", "foci_light_providence", "foci_light_purity", "foci_light_sanctuary", "stasis",
+	"hp_mp_regen", "disrupted", "frost", "magicians_armor", "project_spirit", "defy_flesh", "pinpoint_damage",
+	"salamander_heart", "divine_fire", "healing_word", "holy_fire", "sigil", "sanctuary", "ducked"
+};
+// The record's "immune", "smite_weak" and "boss".
+bool immuneTo(int type, int effect);
+bool smiteWeak(int type);
+bool isBoss(int type);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }

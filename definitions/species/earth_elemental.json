@@ -25,5 +25,6 @@
   "sounds": {"spot": 797, "spot_count": 1, "idle": 800, "idle_count": 3},
   "allies": ["earth_elemental"],
   "names": {"name": 6584, "plural": 6593, "injury": 6602},
-  "models": [1871, 1876]
+  "models": [1871, 1876],
+  "immune": ["curse_flesh"]
 }
