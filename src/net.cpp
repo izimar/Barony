@@ -2656,6 +2656,17 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 				SDLNet_Read32(&net_packet->data[12]) / 256.0);
 		}
 	}},
+	// script stat bonuses
+	{'MODS', [](){
+		int player = 0;
+		Overhaul::ModifierValues values;
+		if ( Overhaul::ModifierPacket::read(net_packet->data, net_packet->len, MAXPLAYERS, player, values)
+			&& stats[player] )
+		{
+			stats[player]->modifiers.assign(values);
+		}
+	}},
+
 	// keep alive
 	{'KPAL', [](){
 		client_keepalive[0] = ticks;

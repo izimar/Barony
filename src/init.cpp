@@ -65,13 +65,14 @@ static ConsoleVariable<bool> cvar_sdl_disablejoystickrawinput("/sdl_joystick_raw
 bool mountBaseDataFolders() {
     const char* root = std::getenv("BARONY_CONTENT_ROOT");
     std::string error;
-    if (!Overhaul::mount(root ? root : "", error)) {
+    const auto knownItem = [](const std::string& name) { return itemTypeByName(name) >= 0; };
+    if (!Overhaul::mount(root ? root : "", error, knownItem)) {
         printlog("[Content] %s", error.c_str());
         return false;
     }
     const auto& package = Overhaul::package();
     if (!package.root.empty()) {
-        printlog("[Content] Mounted %s (schema 6, API 4, files=%zu, definitions=%zu, Lua scripts=%zu, native abilities=%zu)",
+        printlog("[Content] Mounted %s (schema 7, API 5, files=%zu, definitions=%zu, Lua scripts=%zu, native abilities=%zu)",
             package.root.c_str(), package.files.size(), package.definitions.size(), package.scripts.size(),
             package.nativeAbilities.size());
     }

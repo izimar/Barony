@@ -13342,23 +13342,17 @@ failed:
 			}
 		}
 		auto& cook = data[CLASS_COOK];
-		// Class selection runs before the session loads its modifiers.
-		GameplayCustomManager preview;
-		preview.readFromFile();
-		const auto& settings = preview.cook;
-		gameplayCustomManager.cook = settings;
-		gameplayCustomManager.captain = preview.captain;
 		auto& captain = data[CLASS_CAPTAIN];
 		captain = data.at(CLASS_WARRIOR);
 		captain.internal_name = "captain";
-		captain.hp = preview.captain.hp;
-		captain.mp = preview.captain.mp;
+		captain.hp = Overhaul::classDefinition(CLASS_CAPTAIN)->hp;
+		captain.mp = Overhaul::classDefinition(CLASS_CAPTAIN)->mp;
 		captain.linePaddings.clear();
 		captain.text = "Captain\nLead your allies.\nNearby allies gain 1 AC per\n"
-			+ std::to_string(preview.captain.presence_divisor) + " of your own AC.\n\nRally plants a banner.\nInside its ring, you and\nyour allies gain armor\nand recover mana.";
+			+ std::to_string(Overhaul::package().presenceDivisor) + " of your own AC.\n\nRally plants a banner.\nInside its ring, you and\nyour allies gain armor\nand recover mana.";
 		cook.internal_name = "cook";
-		cook.hp = settings.hp;
-		cook.mp = settings.mp;
+		cook.hp = Overhaul::classDefinition(CLASS_COOK)->hp;
+		cook.mp = Overhaul::classDefinition(CLASS_COOK)->mp;
 		cook.text = "Cook\nTurn scraps into meals with\nfewer rations and torches.\nYour meal buffs last longer\nand can grant double stats.\n\nUse your scrolls for food\nand find fuel for your pan.";
 		cook.survivalComplexity = { {3, "***", average}, {3, "***", average} };
 		for ( int weight : classStatGrowth[CLASS_COOK] )

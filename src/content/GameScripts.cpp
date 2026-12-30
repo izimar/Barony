@@ -6,6 +6,7 @@
 #include "../items.hpp"
 #include "../player.hpp"
 #include "../prng.hpp"
+#include "../magic/magic.hpp"
 #include "GameScripts.hpp"
 #include "Scripts.hpp"
 #include "ClassNames.hpp"
@@ -17,8 +18,17 @@ namespace GameScripts
 {
 namespace
 {
-// Unit ids are entity UIDs. At run start there is no entity yet, so players use their slot.
+// Players are identified by slot, which outlasts floors and exists before their entity does.
+// Monsters are identified by entity UID.
 constexpr uint32_t playerSlot = 0x80000000u;
+constexpr int updateInterval = 5;           // ticks between update events
+constexpr int resendInterval = TICKS_PER_SECOND; // for nonzero totals
+Uint32 elapsed = 0; // game ticks, not advanced while paused
+
+uint32_t unitId(const Entity& entity)
+{
+	return entity.behavior == &actPlayer ? playerSlot | static_cast<uint32_t>(entity.skill[2]) : entity.getUID();
+}
 
 const char* className(int player)
 {
@@ -27,12 +37,11 @@ const char* className(int player)
 		? playerClassInternalNames[id].c_str() + 6 : "";
 }
 
-// All units are players for now.
 class GameWorld : public Scripting::World
 {
 	struct Unit
 	{
-		int player = -1;
+		int player = -1; // -1 for a monster
 		Entity* entity = nullptr;
 		Stat* stats = nullptr;
 	};
@@ -50,9 +59,10 @@ class GameWorld : public Scripting::World
 		else
 		{
 			Entity* entity = uidToEntity(id);
-			if ( !entity || entity->behavior != &actPlayer ) { return {}; }
-			unit.player = entity->skill[2];
+			if ( !entity || entity->behavior != &actMonster ) { return {}; }
 			unit.entity = entity;
+			unit.stats = entity->getStats();
+			return unit.stats ? unit : Unit{};
 		}
 		unit.stats = stats[unit.player];
 		return unit.stats ? unit : Unit{};
@@ -67,7 +77,9 @@ public:
 		out.maxHp = found.stats->MAXHP;
 		out.mp = found.stats->MP;
 		out.maxMp = found.stats->MAXMP;
-		out.classId = className(found.player);
+		out.classId = found.player >= 0 ? className(found.player) : "";
+		out.x = found.entity ? found.entity->x / 16.0 : 0.0;
+		out.y = found.entity ? found.entity->y / 16.0 : 0.0;
 		return true;
 	}
 
@@ -107,6 +119,53 @@ public:
 		found.stats->MP += amount;
 	}
 
+	int ac(uint32_t id) override
+	{
+		const Unit found = find(id);
+		return found.stats ? AC(found.stats) : 0;
+	}
+
+	Modifiers* modifiers(uint32_t id) override
+	{
+		const Unit found = find(id);
+		return found.stats ? &found.stats->modifiers : nullptr;
+	}
+
+	int allies(uint32_t id, uint32_t* out, int capacity) override
+	{
+		const Unit self = find(id);
+		if ( !self.entity ) { return 0; }
+		int count = 0;
+		for ( int i = 0; i < MAXPLAYERS && count < capacity; ++i )
+		{
+			Entity* other = !client_disconnected[i] && players[i] ? players[i]->entity : nullptr;
+			if ( other && other != self.entity && self.entity->checkFriend(other) ) { out[count++] = unitId(*other); }
+		}
+		for ( node_t* node = map.creatures ? map.creatures->first : nullptr; node && count < capacity; node = node->next )
+		{
+			Entity* other = static_cast<Entity*>(node->element);
+			if ( !other || other == self.entity || other->behavior != &actMonster ) { continue; }
+			Stat* otherStats = other->getStats();
+			if ( otherStats && (other->monsterAllyIndex >= 0 || otherStats->leader_uid)
+				&& self.entity->checkFriend(other) )
+			{
+				out[count++] = unitId(*other);
+			}
+		}
+		return count;
+	}
+
+	bool banner(uint32_t id, double& x, double& y) override
+	{
+		const Unit found = find(id);
+		if ( !found.entity || !found.entity->rallyGeneration ) { return false; }
+		const Uint32 age = ::ticks - found.entity->rallyStart;
+		if ( !age || age > static_cast<Uint32>(package().rally.seconds * TICKS_PER_SECOND) ) { return false; }
+		x = found.entity->rallyX / 16.0;
+		y = found.entity->rallyY / 16.0;
+		return true;
+	}
+
 	int random(int count) override { return count > 0 ? local_rng.rand() % count : 0; }
 
 	void log(const char* message) override { printlog("[Content] %s", message); }
@@ -127,8 +186,24 @@ bool ready()
 
 void fire(Scripting::Event& event, int player)
 {
+	event.unit = playerSlot | static_cast<uint32_t>(player);
 	event.classId = className(player);
 	session.fire(event);
+}
+
+void sync(int player)
+{
+	Modifiers& modifiers = stats[player]->modifiers;
+	if ( !modifiers.changed() && !(modifiers.any() && elapsed % resendInterval == 0) ) { return; }
+	for ( int i = 1; i < MAXPLAYERS; ++i )
+	{
+		if ( client_disconnected[i] || players[i]->isLocalPlayer() ) { continue; }
+		ModifierPacket::write(net_packet->data, player, modifiers.values());
+		net_packet->address = net_clients[i - 1];
+		net_packet->len = ModifierPacket::size;
+		sendPacketSafe(net_sock, -1, net_packet, i - 1);
+	}
+	modifiers.markSent();
 }
 }
 
@@ -139,21 +214,57 @@ void runStart(int player)
 	if ( !ready() ) { return; }
 	Scripting::Event event;
 	event.name = "run_start";
-	event.unit = playerSlot | static_cast<uint32_t>(player);
 	fire(event, player);
 }
 
-int beforeConsume(int player, const Item& item, const char* category, int minutes)
+void update()
 {
-	if ( !ready() || !players[player] || !players[player]->entity ) { return minutes; }
+	if ( multiplayer == CLIENT || intro ) { return; }
+	++elapsed;
+	// Expire before the handlers run, so one that keeps setting a modifier never lets it lapse.
+	for ( int i = 0; i < MAXPLAYERS; ++i )
+	{
+		if ( stats[i] ) { stats[i]->modifiers.advance(); }
+	}
+	for ( node_t* node = map.creatures ? map.creatures->first : nullptr; node; node = node->next )
+	{
+		Entity* entity = static_cast<Entity*>(node->element);
+		if ( !entity || entity->behavior != &actMonster ) { continue; }
+		if ( Stat* monster = entity->getStats() ) { monster->modifiers.advance(); }
+	}
+	if ( elapsed % updateInterval == 0 && ready() )
+	{
+		for ( int i = 0; i < MAXPLAYERS; ++i )
+		{
+			if ( client_disconnected[i] || !players[i] || !players[i]->entity || !stats[i] || stats[i]->HP <= 0 ) { continue; }
+			Scripting::Event event;
+			event.name = "update";
+			event.ticks = updateInterval;
+			fire(event, i);
+		}
+	}
+	if ( multiplayer == SERVER )
+	{
+		for ( int i = 0; i < MAXPLAYERS; ++i )
+		{
+			if ( stats[i] ) { sync(i); }
+		}
+	}
+}
+
+Buff beforeConsume(int player, const Item& item, const char* category)
+{
+	Buff buff;
+	if ( !ready() || !players[player] || !players[player]->entity ) { return buff; }
 	Scripting::Event event;
 	event.name = "before_consume";
-	event.unit = players[player]->entity->getUID();
 	event.item = itemNameStrings[item.type + 2];
 	event.category = category;
-	event.minutes = minutes;
+	event.minutes = buff.minutes;
 	fire(event, player);
-	return event.minutes;
+	buff.minutes = event.minutes;
+	buff.strength = event.strength;
+	return buff;
 }
 
 void spellCast(Entity& caster, const char* spell)
@@ -161,7 +272,6 @@ void spellCast(Entity& caster, const char* spell)
 	if ( caster.behavior != &actPlayer || !ready() ) { return; }
 	Scripting::Event event;
 	event.name = "spell_cast";
-	event.unit = caster.getUID();
 	event.spell = spell;
 	fire(event, caster.skill[2]);
 }

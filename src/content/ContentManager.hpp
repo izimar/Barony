@@ -3,60 +3,50 @@
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace Overhaul
 {
-struct CaptainSettings
+struct StartingItem
 {
-	int rally_cost = 20;
-	int rally_seconds = 10;
-	int rally_ac = 3;
-	int rally_mp_interval = 2;
-	int presence_divisor = 8;
-	int hp = 30;
-	int mp = 20;
-	int str = 1;
-	int dex = 1;
-	int con = 0;
-	int intelligence = -2;
-	int per = -1;
-	int cha = 1;
-	int leadership = 40;
-	int ranged = 25;
-	int sword = 25;
-	int polearm = 50;
-	int shield = 25;
-	int unarmed = 10;
-	int bread = 1;
-	int fish = 1;
-	std::string weapon = "steel_halberd";
-	std::string offhand = "bronze_shield";
-	std::string helm = "leather_helm";
-	std::string armor = "iron_breastpiece";
-	std::string boots = "leather_boots";
+	std::string item;                   // internal item name
+	std::string status = "serviceable"; // see itemStatusNames
+	int count = 1;
+	int appearance = 0;
+	int hotbar = -1;    // hotbar slot from 0, -1 for none
+	bool equip = false; // worn or wielded at the start
 };
 
-struct CookSettings
+// Index order matches the engine's PRO_ numbers, STATUS values and attributes.
+constexpr const char* skillNames[] = { "lockpicking", "stealth", "trading", "appraisal", "thaumaturgy",
+	"leadership", "mysticism", "sorcery", "ranged", "sword", "mace", "axe", "polearm", "shield",
+	"unarmed", "alchemy" };
+constexpr const char* attributeNames[] = { "str", "dex", "con", "int", "per", "chr" };
+constexpr const char* itemStatusNames[] = { "broken", "decrepit", "worn", "serviceable", "excellent" };
+
+struct ClassDefinition
 {
 	int hp = 30;
 	int mp = 20;
-	int str = 0;
-	int dex = 0;
-	int con = 1;
-	int intelligence = 1;
-	int per = 0;
-	int cha = 0;
-	int alchemy = 50;
-	int lore = 20;
-	int unarmed = 10;
-	int pans = 1;
-	int food_scrolls = 3;
-	int fruit_juice = 2;
-	int rations = 2;
-	int torches = 2;
-	int duration = 4;
-	int double_percent = 5;
+	int attributes[6] = {};
+	std::map<std::string, int> skills;
+	std::vector<StartingItem> items; // given in this order
+	int rationCost = 4;              // cooking costs, checked by the client that cooks
+	int torchCost = 4;
 };
+
+// Read natively because clients show these or the engine draws with them.
+// Lua reads the same files for the behavior.
+struct RallySettings
+{
+	int cost = 20;
+	int seconds = 10;
+	int ac = 3;
+	int mp_interval = 2;
+};
+
+// The compiled captain and cook, used when no package is mounted.
+std::map<std::string, ClassDefinition> defaultClasses();
 
 struct Package
 {
@@ -72,14 +62,20 @@ struct Package
 	std::map<std::string, std::string> scripts;
 	std::string root;
 	std::string digest = std::string(64, '0');
-	CaptainSettings captain;
-	CookSettings cook;
+	std::map<std::string, ClassDefinition> classes = defaultClasses(); // by class id
+	RallySettings rally;
+	int presenceDivisor = 8;
+	int doublePercent = 5;
 	int mappingBase = 16;
 	int mappingBonus = 8;
 };
 
 // Published only after the entire package validates. No disk reads during class selection.
 const Package& package();
-bool mount(const std::string& root, std::string& error);
+// Without knownItem, item names in class definitions are not checked.
+using ItemCheck = bool (*)(const std::string&);
+bool mount(const std::string& root, std::string& error, ItemCheck knownItem = nullptr);
+// Null for a class whose loadout is compiled.
+const ClassDefinition* classDefinition(int classId);
 bool isPackagePath(const std::string& path);
 }

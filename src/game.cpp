@@ -12,6 +12,7 @@
 #include "main.hpp"
 #include "draw.hpp"
 #include "game.hpp"
+#include "content/GameScripts.hpp"
 #include "stat.hpp"
 #include "messages.hpp"
 #include "entity.hpp"
@@ -2723,6 +2724,10 @@ void gameLogic(void)
 				entity->ranbehavior = false;
 			}
 			DebugStats.eventsT4 = std::chrono::high_resolution_clock::now();
+			if ( !gamePaused || (multiplayer && !client_disconnected[0]) )
+			{
+				Overhaul::GameScripts::update();
+			}
 			if ( multiplayer == SERVER )
 			{
 				// periodically remind clients of the current level

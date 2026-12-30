@@ -2,7 +2,7 @@
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [Parameter(Mandatory)][string]$Id,
-    [Parameter(Mandatory)][ValidateSet('run_start','before_consume','spell_cast')][string]$Event,
+    [Parameter(Mandatory)][ValidateSet('run_start','update','before_consume','spell_cast')][string]$Event,
     [string]$Class = 'all',
     [ValidateRange(1,100)][int]$Power = 1
 )
@@ -25,6 +25,7 @@ $filters = @()
 if ($Class -cne 'all') { $filters += "class = `"$Class`"" }
 $effect = switch ($Event) {
     'run_start' { "e.unit:add_max_hp($Power)" }
+    'update' { "e.unit:set_modifier(`"$Id/`" .. e.unit.id, { ac = $Power }, e.ticks * 2)" }
     'spell_cast' { $filters += 'spell = "rally"'; "e.unit:restore_mp($Power)" }
     'before_consume' { $filters += 'category = "ration"'; "e.minutes = $Power" }
 }

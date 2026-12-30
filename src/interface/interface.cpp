@@ -8532,6 +8532,19 @@ bool GenericGUIMenu::isItemRation(int type)
 	return false;
 }
 
+// What one cooking recipe takes. Class definitions can lower it.
+static int rationCost(const int player)
+{
+	const auto* definition = Overhaul::classDefinition(client_classes[player]);
+	return definition ? definition->rationCost : 4;
+}
+
+static int torchCost(const int player)
+{
+	const auto* definition = Overhaul::classDefinition(client_classes[player]);
+	return definition ? definition->torchCost : 4;
+}
+
 bool GenericGUIMenu::AlchemyGUI_t::alchemyMissingIngredientQty(Item* item)
 {
 	if ( currentView == ALCHEMY_VIEW_COOK || currentView == ALCHEMY_VIEW_RECIPES_COOK )
@@ -8540,7 +8553,7 @@ bool GenericGUIMenu::AlchemyGUI_t::alchemyMissingIngredientQty(Item* item)
 		{
 			if ( !item )
 			{
-				if ( torchCount.count >= 0 && torchCount.count < (client_classes[parentGUI.getPlayer()] == CLASS_COOK ? gameplayCustomManager.cook.torches : 4) )
+				if ( torchCount.count >= 0 && torchCount.count < torchCost(parentGUI.getPlayer()) )
 				{
 					return true;
 				}
@@ -8572,7 +8585,7 @@ bool GenericGUIMenu::AlchemyGUI_t::alchemyMissingIngredientQty(Item* item)
 ItemType alchemyCookResult(int player, Item* potion1Item, Item* potion2Item, int& outCreateCount, Status& statusOut, 
 	int& outMissingPotion1Count, int& outMissingPotion2Count)
 {
-	const int rationCost = client_classes[player] == CLASS_COOK ? gameplayCustomManager.cook.rations : 4;
+	const int rationsNeeded = rationCost(player);
 	ItemType result = POTION_EMPTY;
 	outCreateCount = 1;
 	outMissingPotion1Count = 0;
@@ -8601,16 +8614,16 @@ ItemType alchemyCookResult(int player, Item* potion1Item, Item* potion2Item, int
 		}
 		if ( potion1 == FOOD_RATION )
 		{
-			if ( potion1Item->count < rationCost )
+			if ( potion1Item->count < rationsNeeded )
 			{
-				outMissingPotion1Count = rationCost - potion1Item->count;
+				outMissingPotion1Count = rationsNeeded - potion1Item->count;
 			}
 		}
 		else if ( potion2 == FOOD_RATION )
 		{
-			if ( potion2Item->count < rationCost )
+			if ( potion2Item->count < rationsNeeded )
 			{
-				outMissingPotion2Count = rationCost - potion2Item->count;
+				outMissingPotion2Count = rationsNeeded - potion2Item->count;
 			}
 		}
 		statusOut = WORN;
@@ -8621,16 +8634,16 @@ ItemType alchemyCookResult(int player, Item* potion1Item, Item* potion2Item, int
 		result = SLOP_BALL;
 		if ( potion1 == FOOD_RATION )
 		{
-			if ( potion1Item->count < rationCost )
+			if ( potion1Item->count < rationsNeeded )
 			{
-				outMissingPotion1Count = rationCost - potion1Item->count;
+				outMissingPotion1Count = rationsNeeded - potion1Item->count;
 			}
 		}
 		else if ( potion2 == FOOD_RATION )
 		{
-			if ( potion2Item->count < rationCost )
+			if ( potion2Item->count < rationsNeeded )
 			{
-				outMissingPotion2Count = rationCost - potion2Item->count;
+				outMissingPotion2Count = rationsNeeded - potion2Item->count;
 			}
 		}
 		outCreateCount = 4;
@@ -8652,17 +8665,17 @@ ItemType alchemyCookResult(int player, Item* potion1Item, Item* potion2Item, int
 		{
 			if ( potion1 == FOOD_RATION )
 			{
-				if ( potion1Item->count < rationCost )
+				if ( potion1Item->count < rationsNeeded )
 				{
-					outMissingPotion1Count = rationCost - potion1Item->count;
+					outMissingPotion1Count = rationsNeeded - potion1Item->count;
 				}
 				statusOut = potion1Item->status;
 			}
 			else if ( potion2 == FOOD_RATION )
 			{
-				if ( potion2Item->count < rationCost )
+				if ( potion2Item->count < rationsNeeded )
 				{
-					outMissingPotion2Count = rationCost - potion2Item->count;
+					outMissingPotion2Count = rationsNeeded - potion2Item->count;
 				}
 				statusOut = potion2Item->status;
 			}
@@ -9201,11 +9214,11 @@ void GenericGUIMenu::alchemyCookCombination()
 		int consume2 = 1;
 		if ( basePotionType == FOOD_RATION )
 		{
-			consume1 = client_classes[gui_player] == CLASS_COOK ? gameplayCustomManager.cook.rations : 4;
+			consume1 = rationCost(gui_player);
 		}
 		if ( secondaryPotionType == FOOD_RATION )
 		{
-			consume2 = client_classes[gui_player] == CLASS_COOK ? gameplayCustomManager.cook.rations : 4;
+			consume2 = rationCost(gui_player);
 		}
 		while ( consume1 > 0 )
 		{
@@ -9247,7 +9260,7 @@ void GenericGUIMenu::alchemyCookCombination()
 					}
 				}
 			}
-			int consumeTorch = client_classes[gui_player] == CLASS_COOK ? gameplayCustomManager.cook.torches : 4;
+			int consumeTorch = torchCost(gui_player);
 			bool updateEquipSlot = false;
 			while ( consumeTorch > 0 )
 			{

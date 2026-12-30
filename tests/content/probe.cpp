@@ -4,20 +4,38 @@
 #include "content/LobbyCompatibility.hpp"
 #include "content/MonsterSkins.hpp"
 #include "content/Scenery.hpp"
+#include <cmath>
 #include <iostream>
+#include "ItemNames.inc" // generated from the engine's item table
 
-// Stands in for the game: one player whose rewards are only counted.
+static bool knownItem(const std::string& name)
+{
+	for ( const char* known : knownItemNames )
+	{
+		if ( name == known ) { return name != "spell_item" && name != "NULL"; }
+	}
+	return false;
+}
+
+// Stands in for the game: the acting player, whose rewards are only counted, an ally 3 tiles
+// away (unit 100) and one 20 tiles away (unit 101).
 struct FakeWorld : Overhaul::Scripting::World
 {
 	uint32_t present = 1;
 	const char* classId = "";
 	int hp = 0, mp = 0, maxHp = 0, maxMp = 0;
+	std::map<uint32_t, Overhaul::Modifiers> bonuses;
+	bool planted = false;
 	bool unit(uint32_t id, Overhaul::Scripting::UnitState& out) override
 	{
-		if ( id != present ) { return false; }
-		out = { 17, 30, 9, 20, classId };
+		if ( id != present && id != 100 && id != 101 ) { return false; }
+		out = { 17, 30, 9, 20, id == present ? classId : "", id == 100 ? 3.0 : id == 101 ? 20.0 : 0.0, 0.0 };
 		return true;
 	}
+	int ac(uint32_t id) override { return 17 + bonuses[id].total(Overhaul::MOD_AC); }
+	Overhaul::Modifiers* modifiers(uint32_t id) override { return &bonuses[id]; }
+	int allies(uint32_t, uint32_t* out, int) override { out[0] = 100; out[1] = 101; return 2; }
+	bool banner(uint32_t, double& x, double& y) override { x = 3; y = 4; return planted; }
 	void heal(uint32_t, int amount) override { hp += amount; }
 	void restoreMp(uint32_t, int amount) override { mp += amount; }
 	void addMaxHp(uint32_t, int amount) override { maxHp += amount; }
@@ -26,8 +44,49 @@ struct FakeWorld : Overhaul::Scripting::World
 	void log(const char* message) override { std::cout << "log " << message << '\n'; }
 };
 
+// Sources, expiry, prefixes, limits and the client packet.
+static bool modifiersWork()
+{
+	using namespace Overhaul;
+	Modifiers host, client;
+	ModifierValues values;
+	values.value[MOD_AC] = 4;
+	values.value[MOD_STR] = -2;
+	host.set("presence/1", values, 2);
+	values.value[MOD_AC] = 3;
+	values.value[MOD_STR] = 0;
+	host.set("rally/1", values);
+	host.set("rally/1", values);
+	if ( host.total(MOD_AC) != 7 || host.total(MOD_STR) != -2 || host.total(MOD_AC, "presence/") != 4
+		|| !host.changed() || !host.any() ) { return false; }
+	unsigned char data[ModifierPacket::size] = {};
+	ModifierPacket::write(data, 2, host.values());
+	ModifierValues received;
+	int player = -1;
+	if ( !ModifierPacket::read(data, ModifierPacket::size, 4, player, received) || player != 2 ) { return false; }
+	client.assign(received);
+	if ( client.total(MOD_AC) != 7 || client.total(MOD_STR) != -2 ) { return false; }
+	if ( ModifierPacket::read(data, ModifierPacket::size - 1, 4, player, received)
+		|| ModifierPacket::read(data, ModifierPacket::size, 2, player, received) ) { return false; }
+	++data[4]; // another version
+	if ( ModifierPacket::read(data, ModifierPacket::size, 4, player, received) ) { return false; }
+	host.markSent();
+	host.advance();
+	if ( host.changed() || host.total(MOD_AC) != 7 ) { return false; }
+	host.advance();
+	if ( !host.changed() || host.total(MOD_AC) != 3 || host.total(MOD_STR) != 0 ) { return false; }
+	host.clear("rally/1");
+	if ( host.any() ) { return false; }
+	for ( size_t i = 0; i < modifierSources; ++i )
+	{
+		if ( !host.set(std::to_string(i), values) ) { return false; }
+	}
+	return !host.set("one more", values) && host.set("0", values);
+}
+
 int main(int argc, char** argv)
 {
+	if ( !modifiersWork() ) { return 11; }
 	using namespace Overhaul::Lobby;
 	namespace skins = Overhaul::MonsterSkins;
 	if ( skins::frame(1066) != skins::rat + 5 || skins::frame(1073) != skins::rat + 12
@@ -57,7 +116,7 @@ int main(int argc, char** argv)
 	if ( (argc != 2 && argc != 3) || !PHYSFS_init(argv[0]) ) { return 2; }
 	std::string error;
 	const std::string root(argv[1]);
-	const bool mounted = Overhaul::mount(root, error);
+	const bool mounted = Overhaul::mount(root, error, knownItem);
 	const auto& pkg = Overhaul::package();
 	int result = 0;
 	if ( !mounted )
@@ -82,8 +141,8 @@ int main(int argc, char** argv)
 	}
 	else if ( argc == 3 && std::string(argv[2]) == "--native-abilities" )
 	{
-		std::cout << pkg.captain.rally_cost << ' ' << pkg.captain.rally_seconds << ' ' << pkg.captain.rally_ac
-			<< ' ' << pkg.captain.rally_mp_interval << ' ' << pkg.captain.presence_divisor << ' ' << pkg.cook.double_percent << '\n';
+		std::cout << pkg.rally.cost << ' ' << pkg.rally.seconds << ' ' << pkg.rally.ac
+			<< ' ' << pkg.rally.mp_interval << ' ' << pkg.presenceDivisor << ' ' << pkg.doublePercent << '\n';
 	}
 	else
 	{
@@ -101,6 +160,7 @@ int main(int argc, char** argv)
 				std::cout << error << '\n';
 				result = 8;
 			}
+			int strength = 1;
 			auto fire = [&](const char* name, const char* classId, uint32_t unit, int minutes) {
 				world.present = unit;
 				world.classId = classId;
@@ -110,8 +170,10 @@ int main(int argc, char** argv)
 				event.classId = classId;
 				event.minutes = minutes;
 				if ( event.name == "before_consume" ) { event.item = "food_ration_spicy"; event.category = "ration"; }
-				if ( event.name == "spell_cast" ) { event.spell = "rally"; }
+				if ( event.name == "spell_cast" ) { event.spell = "rally"; world.planted = true; }
+				if ( event.name == "update" ) { event.ticks = 5; }
 				session.fire(event);
+				if ( event.name == "before_consume" ) { strength = event.strength; }
 				return event.minutes;
 			};
 			// Twice, so a disabled handler and state kept between calls both show up.
@@ -120,13 +182,18 @@ int main(int argc, char** argv)
 				world.hp = world.mp = world.maxHp = world.maxMp = 0;
 				fire("run_start", argv[2], 1, 0);
 				fire("spell_cast", "captain", 2, 0);
-				const int ration = fire("before_consume", "cook", 3, pkg.cook.duration);
+				const int ration = fire("before_consume", "cook", 3, 1);
+				fire("update", "captain", 2, 0);
 				std::cout << "start " << world.maxHp << ' ' << world.maxMp << " rally " << world.hp << ' '
-					<< world.mp << " ration " << ration << '\n';
+					<< world.mp << " ration " << ration << " strength " << strength << " ac "
+					<< world.bonuses[2].total(Overhaul::MOD_AC) << ' ' << world.bonuses[100].total(Overhaul::MOD_AC)
+					<< ' ' << world.bonuses[101].total(Overhaul::MOD_AC) << '\n';
 			}
 		}
-		std::cout << pkg.cook.hp << ' ' << pkg.captain.rally_cost
-			<< ' ' << pkg.captain.weapon << ' ' << pkg.mappingBase << ' ' << pkg.mappingBonus << '\n';
+		const auto& captain = pkg.classes.at("captain");
+		const auto& cook = pkg.classes.at("cook");
+		std::cout << cook.hp << ' ' << pkg.rally.cost << ' ' << captain.items.at(0).item << ' '
+			<< pkg.mappingBase << ' ' << pkg.mappingBonus << '\n';
 	}
 	if ( !PHYSFS_deinit() ) { return 5; }
 	return result;

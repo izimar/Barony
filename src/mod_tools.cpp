@@ -2479,10 +2479,10 @@ std::string ItemTooltips_t::getSpellDescriptionText(const int player, Item& item
 	}
 	if ( spell->ID == SPELL_RALLY )
 	{
-		const auto& c = gameplayCustomManager.captain;
-		return "Plant a banner for " + std::to_string(c.rally_seconds)
-			+ " seconds.\nAllies within 8 tiles gain +" + std::to_string(c.rally_ac)
-			+ " AC\nand 1 MP every " + std::to_string(c.rally_mp_interval) + " seconds.";
+		const auto& rally = Overhaul::package().rally;
+		return "Plant a banner for " + std::to_string(rally.seconds)
+			+ " seconds.\nAllies within 8 tiles gain +" + std::to_string(rally.ac)
+			+ " AC\nand 1 MP every " + std::to_string(rally.mp_interval) + " seconds.";
 	}
 	std::string templateName = "template_desc_";
 	templateName += spellItems[spell->ID].internalName;
@@ -10045,24 +10045,28 @@ void ClassHotbarConfig_t::init()
 	}
 
 	readFromFile(HOTBAR_LAYOUT_DEFAULT_CONFIG);
-	auto& captain = ClassHotbarsDefault[CLASS_CAPTAIN];
-	for ( auto* layout : { &captain.layoutClassic, &captain.layoutModern } )
+	for ( const int classnum : { CLASS_CAPTAIN, CLASS_COOK } )
 	{
-		if ( layout->hasData ) { continue; }
-		const auto& gear = Overhaul::package().captain;
-		layout->hotbar[0].itemTypes = { gear.weapon == "iron_spear" ? IRON_SPEAR : STEEL_HALBERD };
-		layout->hotbar[1].itemTypes = { gear.offhand == "steel_shield" ? STEEL_SHIELD : BRONZE_SHIELD };
-		layout->hotbar[2].itemTypes = { 10000 + SPELL_RALLY };
-		layout->hasData = true;
-	}
-	auto& cook = ClassHotbarsDefault[CLASS_COOK];
-	for ( auto* layout : { &cook.layoutClassic, &cook.layoutModern } )
-	{
-		if ( layout->hasData ) { continue; }
-		layout->hotbar[0].itemTypes = { TOOL_FRYING_PAN };
-		layout->hotbar[1].itemTypes = { SCROLL_FOOD };
-		layout->hotbar[2].itemTypes = { POTION_JUICE };
-		layout->hasData = true;
+		const auto* definition = Overhaul::classDefinition(classnum);
+		if ( !definition ) { continue; }
+		auto& classHotbar = ClassHotbarsDefault[classnum];
+		for ( auto* layout : { &classHotbar.layoutClassic, &classHotbar.layoutModern } )
+		{
+			if ( layout->hasData ) { continue; }
+			int spellSlot = 0;
+			for ( const auto& entry : definition->items )
+			{
+				const int type = itemTypeByName(entry.item);
+				if ( entry.hotbar < 0 || type < 0 ) { continue; }
+				layout->hotbar[entry.hotbar].itemTypes = { type };
+				spellSlot = std::max(spellSlot, entry.hotbar + 1);
+			}
+			if ( classnum == CLASS_CAPTAIN && spellSlot < NUM_HOTBAR_SLOTS )
+			{
+				layout->hotbar[spellSlot].itemTypes = { 10000 + SPELL_RALLY };
+			}
+			layout->hasData = true;
+		}
 	}
 	readFromFile(HOTBAR_LAYOUT_CUSTOM_CONFIG);
 }

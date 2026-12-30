@@ -84,7 +84,7 @@ $classes = "$root/definitions/classes"
 $globalPath = "$root/game/data/gameplaymodifiers.json"
 New-Item -ItemType Directory -Path $classes,"$root/game/data" -Force | Out-Null
 try {
-    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":6,"requires_engine_api":4}'
+    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":7,"requires_engine_api":5}'
     $globals = '{"version":1}'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Set-Content $globalPath $globals -Encoding ascii
@@ -98,11 +98,18 @@ try {
     Assert-Probe $root 1 'captain_rally_cost'
     Set-Content $rally $baseRally -Encoding ascii
     Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
-    Assert-Probe $root 0 'start 0 0 rally 0 0 ration 1' cook
+    Assert-Probe $root 0 'start 0 0 rally 0 0 ration 1 strength 1 ac 0 0 0' cook
     $cook = Get-Content "$classes/cook.json" -Raw
-    foreach ($bad in '"cook_hp": 0','"cook_hp": false','"cook_hp": 32, "cook_hp": 22') {
-        Set-Content "$classes/cook.json" ($cook -replace '"cook_hp": 51',$bad) -Encoding ascii
-        Assert-Probe $root 1 'cook_hp|duplicate key'
+    foreach ($bad in @(
+        @('"hp": 51', '"hp": 0', 'hp must be'), @('"hp": 51', '"hp": false', 'hp must be'),
+        @('"hp": 51', '"hp": 32, "hp": 22', 'duplicate key'), @('"hp": 51', '"gold": 5', 'unexpected property gold'),
+        @('"hp": 51,', '', 'a class needs'), @('"con": 2', '"wis": 2', 'unknown attribute wis'),
+        @('"alchemy": 45', '"alchemy": 101', 'alchemy must be'), @('tool_frying_pan', 'frying_pan', 'unknown item frying_pan'),
+        @('tool_frying_pan', 'spell_item', 'unknown item spell_item'), @('"status": "excellent", "equip"', '"status": "fine", "equip"', 'invalid status'),
+        @('"count": 2', '"count": 0', 'invalid count'), @('"hotbar": 1', '"hotbar": 10', 'invalid hotbar'),
+        @('"equip": true', '"wear": true', 'unexpected item property wear'), @('"rations": 3', '"rations": 5', 'rations must be'))) {
+        Set-Content "$classes/cook.json" ($cook.Replace($bad[0], $bad[1])) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
     }
     Set-Content "$classes/cook.json" $cook -Encoding ascii
     Set-Content $globalPath '{"version":1,"global_xp_award_percent":175}' -Encoding ascii
@@ -132,7 +139,7 @@ try {
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping","scroll_magic_mapping_base_radius":0,"scroll_magic_mapping_radius_per_beatitude":4}' -Encoding ascii
     Assert-Probe $root 0 '^51 34 iron_spear 0 4$'
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping"}' -Encoding ascii
-    Set-Content "$root/content.json" ($manifest.Replace('api":4','api":5')) -Encoding ascii
+    Set-Content "$root/content.json" ($manifest.Replace('api":5','api":6')) -Encoding ascii
     Assert-Probe $root 1 'Incompatible'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Move-Item "$classes/captain.json" "$root/absent.json"
@@ -176,6 +183,33 @@ end)
     Set-Content "$scripts/after.lua" 'on("before_consume", { item = "food_ration_spicy" }, function(e) e.minutes = e.minutes + 1 end, 1)' -Encoding ascii
     Assert-Probe $root 0 'start 3 7 rally 3 8 ration 7' wizard
 
+    # Modifiers, auras and the strength of a buff.
+    Set-Content "$scripts/aura.lua" @'
+on("update", { class = "captain" }, function(e)
+  local captain = e.unit
+  captain:set_modifier("rally/" .. captain.id, { ac = 3 }, e.ticks * 2)
+  for _, ally in ipairs(captain:allies()) do
+    if captain:distance_to(ally) <= 8 then
+      ally:set_modifier("presence/" .. captain.id, { ac = (captain.ac - captain:modifier_total("ac", "rally/")) // 4 })
+    else
+      ally:set_modifier("presence/" .. captain.id, { ac = 1 })
+      ally:clear_modifier("presence/" .. captain.id)
+    end
+  end
+  local banner = captain:banner()
+  assert(banner and captain:distance_to(banner) == 5)
+end)
+on("before_consume", function(e) e.strength = 2 end)
+'@ -Encoding ascii
+    Assert-Probe $root 0 'ration 7 strength 2 ac 3 4 0' wizard
+    foreach ($bad in 'e.unit:set_modifier("", { ac = 1 })', 'e.unit:set_modifier("a", { wis = 1 })',
+            'e.unit:set_modifier("a", { ac = 1.5 })', 'e.unit:set_modifier("a", { ac = 1000 })',
+            'e.unit:set_modifier("a", { ac = 1 }, -1)', 'e.unit:modifier_total("wis")', 'e.unit:distance_to({})') {
+        Set-Content "$scripts/aura.lua" "on(`"update`", function(e) $bad end)" -Encoding ascii
+        Assert-Probe $root 0 'aura\.lua.*update disabled' wizard
+    }
+    Remove-Item "$scripts/aura.lua"
+
     # Broken files and unknown subscriptions reject the package.
     foreach ($bad in 'on(', 'os.time()', 'io.open("x")', 'require("x")', 'pcall(function() end)',
             'setmetatable({}, {})', 'load("return 1")', 'while true do end', 'local x = "abc"; for i=1,30 do x=x..x end',
@@ -185,13 +219,13 @@ end)
         Assert-Probe $root 1 'focus.lua'
     }
     # A broken handler logs once, is disabled and leaves the others and its event fields alone.
-    foreach ($bad in 'e.minutes = 0', 'e.minutes = 101', 'e.minutes = 1.5', 'e.minutes = "8"', 'e.minutes = 50; error("boom")',
+    foreach ($bad in 'e.minutes = 0', 'e.minutes = 101', 'e.strength = 3', 'e.minutes = 50; e.strength = 0', 'e.minutes = 1.5', 'e.minutes = "8"', 'e.minutes = 50; error("boom")',
             'e.minutes = 50; while true do end', 'local x = "abc"; for i=1,30 do x=x..x end', 'e.unit:heal(-1)',
             'e.unit:heal(1000)', 'e.unit.missing()', 'on("run_start", function() end)', 'leaked()') {
         Set-Content $lua "on(`"before_consume`", function(e) $bad end)" -Encoding ascii
         $output = @(& $Probe $root wizard)
         if ($LASTEXITCODE -or @($output -match '^log .*focus\.lua.*disabled').Count -ne 1 -or
-            @($output -match '^start 0 0 rally 3 8 ration 7$').Count -ne 2) {
+            @($output -match '^start 0 0 rally 3 8 ration 7 strength 1 ac 0 0 0$').Count -ne 2) {
             throw "Broken handler was not isolated: $bad gave $output"
         }
     }
@@ -227,12 +261,12 @@ end)
             $meta.enabled = $true
             $meta | ConvertTo-Json -Compress | Set-Content "$candidate/content.json" -Encoding ascii
         }
-        Assert-Probe $candidate 0 '^\d+ \d+ (steel_halberd|iron_spear) \d+ \d+$'
+        Assert-Probe $candidate 0 '^\d+ \d+ [a-z0-9_]+ \d+ \d+$'
         Assert-Paths $candidate $package.Files
         Write-Host "PASS: PhysFS opened all $($package.Files.Count) runtime files in the launch inventory."
         Test-ContentFolders $package.Root "$root/layout"
     }
-    Write-Host 'PASS: native mounts, nested data, all three script events, limits, lobby compatibility and invalid packages.'
+    Write-Host 'PASS: native mounts, nested data, all script events, limits, lobby compatibility and invalid packages.'
 } finally {
     $path = Get-Item -LiteralPath $root
     if ($path.Parent.FullName -eq (Get-Item $tempRoot).FullName -and $path.Name -match '^Barony-Native-[a-f0-9]{32}$') {

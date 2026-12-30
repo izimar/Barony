@@ -23,6 +23,10 @@ constexpr int instructionLimit = 100000; // per script load and per handler call
 constexpr size_t handlerLimit = 256;
 constexpr int amountLimit = 999;
 constexpr int minutesLimit = 100;
+constexpr int strengthLimit = 2;
+constexpr int alliesLimit = 128;
+constexpr int durationLimit = 1000000;
+constexpr size_t sourceLength = 64;
 const char* const unitType = "barony.unit";
 
 struct EventType
@@ -32,6 +36,7 @@ struct EventType
 };
 const EventType eventTypes[] = {
 	{ "run_start", { "class" } },
+	{ "update", { "class" } },
 	{ "before_consume", { "class", "item", "category" } },
 	{ "spell_cast", { "class", "spell" } },
 };
@@ -232,17 +237,167 @@ int unitMethod(lua_State* L)
 	return 0;
 }
 
-int unitIndex(lua_State* L)
+void pushUnit(lua_State* L, uint32_t id)
+{
+	*static_cast<uint32_t*>(lua_newuserdatauv(L, sizeof(uint32_t), 0)) = id;
+	luaL_setmetatable(L, unitType);
+}
+
+Modifiers& checkModifiers(lua_State* L, State& state)
+{
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	Modifiers* modifiers = state.world->modifiers(id);
+	if ( !modifiers ) { luaL_error(L, "unit no longer exists"); }
+	return *modifiers;
+}
+
+const char* checkSource(lua_State* L, int index)
+{
+	size_t length = 0;
+	const char* source = luaL_checklstring(L, index, &length);
+	luaL_argcheck(L, length > 0 && length <= sourceLength && std::strlen(source) == length, index,
+		"source must be 1 to 64 characters");
+	return source;
+}
+
+int checkStat(lua_State* L, const char* name)
+{
+	const int stat = modifierStat(name);
+	if ( stat < 0 ) { luaL_error(L, "unknown modifier %s", name); }
+	return stat;
+}
+
+// unit:set_modifier(source, values [, ticks])
+int setModifier(lua_State* L)
+{
+	State& state = self(L);
+	Modifiers& modifiers = checkModifiers(L, state);
+	const char* source = checkSource(L, 2);
+	luaL_checktype(L, 3, LUA_TTABLE);
+	ModifierValues values;
+	lua_pushnil(L);
+	while ( lua_next(L, 3) )
+	{
+		if ( lua_type(L, -2) != LUA_TSTRING ) { return luaL_error(L, "modifier names must be text"); }
+		const int stat = checkStat(L, lua_tostring(L, -2));
+		const double amount = luaL_checknumber(L, -1);
+		if ( !(amount >= -modifierLimit && amount <= modifierLimit) || amount != std::floor(amount) )
+		{
+			return luaL_error(L, "modifiers must be whole numbers from %d to %d", -modifierLimit, modifierLimit);
+		}
+		values.value[stat] = static_cast<int>(amount);
+		lua_pop(L, 1);
+	}
+	const lua_Integer ticks = luaL_optinteger(L, 4, 0);
+	luaL_argcheck(L, ticks >= 0 && ticks <= durationLimit, 4, "invalid duration");
+	// Nothing below raises a Lua error while the source string is alive.
+	const bool added = modifiers.set(source, values, static_cast<int>(ticks));
+	if ( !added ) { return luaL_error(L, "too many modifiers on one unit"); }
+	return 0;
+}
+
+int clearModifier(lua_State* L)
+{
+	State& state = self(L);
+	Modifiers& modifiers = checkModifiers(L, state);
+	const char* source = checkSource(L, 2);
+	modifiers.clear(source);
+	return 0;
+}
+
+// unit:modifier_total(name [, source prefix])
+int modifierTotal(lua_State* L)
+{
+	State& state = self(L);
+	Modifiers& modifiers = checkModifiers(L, state);
+	const int stat = checkStat(L, luaL_checkstring(L, 2));
+	const char* prefix = luaL_optstring(L, 3, "");
+	lua_pushinteger(L, modifiers.total(static_cast<ModifierStat>(stat), prefix));
+	return 1;
+}
+
+int allies(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	uint32_t ids[alliesLimit];
+	const int count = state.world->allies(id, ids, alliesLimit);
+	lua_createtable(L, count, 0);
+	for ( int i = 0; i < count; ++i )
+	{
+		pushUnit(L, ids[i]);
+		lua_rawseti(L, -2, i + 1);
+	}
+	return 1;
+}
+
+// A position in tiles, from a unit or a table with x and y.
+void checkPosition(lua_State* L, State& state, int index, double& x, double& y)
+{
+	if ( lua_type(L, index) == LUA_TTABLE )
+	{
+		lua_getfield(L, index, "x");
+		lua_getfield(L, index, "y");
+		x = luaL_checknumber(L, -2);
+		y = luaL_checknumber(L, -1);
+		lua_pop(L, 2);
+		return;
+	}
+	UnitState unit;
+	checkUnit(L, state, index, unit);
+	x = unit.x;
+	y = unit.y;
+}
+
+int distanceTo(lua_State* L)
 {
 	State& state = self(L);
 	UnitState unit;
 	checkUnit(L, state, 1, unit);
+	double x = 0, y = 0;
+	checkPosition(L, state, 2, x, y);
+	lua_pushnumber(L, std::hypot(unit.x - x, unit.y - y));
+	return 1;
+}
+
+int banner(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	double x = 0, y = 0;
+	if ( !state.world->banner(id, x, y) ) { lua_pushnil(L); return 1; }
+	lua_createtable(L, 0, 2);
+	lua_pushnumber(L, x);
+	lua_setfield(L, -2, "x");
+	lua_pushnumber(L, y);
+	lua_setfield(L, -2, "y");
+	return 1;
+}
+
+int unitIndex(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unit;
+	const uint32_t id = checkUnit(L, state, 1, unit);
 	const char* key = luaL_checkstring(L, 2);
 	if ( !std::strcmp(key, "hp") ) { lua_pushinteger(L, unit.hp); }
 	else if ( !std::strcmp(key, "max_hp") ) { lua_pushinteger(L, unit.maxHp); }
 	else if ( !std::strcmp(key, "mp") ) { lua_pushinteger(L, unit.mp); }
 	else if ( !std::strcmp(key, "max_mp") ) { lua_pushinteger(L, unit.maxMp); }
 	else if ( !std::strcmp(key, "class") ) { lua_pushstring(L, unit.classId); }
+	else if ( !std::strcmp(key, "id") ) { lua_pushinteger(L, id); }
+	else if ( !std::strcmp(key, "x") ) { lua_pushnumber(L, unit.x); }
+	else if ( !std::strcmp(key, "y") ) { lua_pushnumber(L, unit.y); }
+	else if ( !std::strcmp(key, "ac") ) { lua_pushinteger(L, state.world->ac(id)); }
+	else if ( !std::strcmp(key, "set_modifier") ) { pushFunction(L, state, setModifier); }
+	else if ( !std::strcmp(key, "clear_modifier") ) { pushFunction(L, state, clearModifier); }
+	else if ( !std::strcmp(key, "modifier_total") ) { pushFunction(L, state, modifierTotal); }
+	else if ( !std::strcmp(key, "allies") ) { pushFunction(L, state, allies); }
+	else if ( !std::strcmp(key, "distance_to") ) { pushFunction(L, state, distanceTo); }
+	else if ( !std::strcmp(key, "banner") ) { pushFunction(L, state, banner); }
 	else if ( !std::strcmp(key, "heal") ) { pushFunction(L, state, unitMethod<&World::heal>); }
 	else if ( !std::strcmp(key, "restore_mp") ) { pushFunction(L, state, unitMethod<&World::restoreMp>); }
 	else if ( !std::strcmp(key, "add_max_hp") ) { pushFunction(L, state, unitMethod<&World::addMaxHp>); }
@@ -345,7 +500,22 @@ struct Call
 	const Handler& handler;
 	const Event& event;
 	int minutes;
+	int strength;
 };
+
+// A field a handler may change: a whole number from 1 to limit.
+int readBack(lua_State* L, const char* field, int limit)
+{
+	lua_getfield(L, -1, field);
+	int whole = 0;
+	const lua_Integer value = lua_type(L, -1) == LUA_TNUMBER ? lua_tointegerx(L, -1, &whole) : 0;
+	if ( !whole || value < 1 || value > limit )
+	{
+		return luaL_error(L, "e.%s must be a whole number from 1 to %d", field, limit);
+	}
+	lua_pop(L, 1);
+	return static_cast<int>(value);
+}
 
 void setText(lua_State* L, const char* key, const std::string& value)
 {
@@ -359,18 +529,24 @@ int dispatch(lua_State* L)
 	Call& call = *static_cast<Call*>(lua_touserdata(L, 1));
 	const bool consume = call.event.name == "before_consume";
 	lua_rawgeti(L, LUA_REGISTRYINDEX, call.handler.function);
-	lua_createtable(L, 0, 6);
+	lua_createtable(L, 0, 8);
 	setText(L, "class", call.event.classId);
 	setText(L, "item", call.event.item);
 	setText(L, "category", call.event.category);
 	setText(L, "spell", call.event.spell);
-	*static_cast<uint32_t*>(lua_newuserdatauv(L, sizeof(uint32_t), 0)) = call.event.unit;
-	luaL_setmetatable(L, unitType);
+	pushUnit(L, call.event.unit);
 	lua_setfield(L, -2, "unit");
 	if ( consume )
 	{
 		lua_pushinteger(L, call.minutes);
 		lua_setfield(L, -2, "minutes");
+		lua_pushinteger(L, call.strength);
+		lua_setfield(L, -2, "strength");
+	}
+	if ( call.event.name == "update" )
+	{
+		lua_pushinteger(L, call.event.ticks);
+		lua_setfield(L, -2, "ticks");
 	}
 	// Keep the event table below the call so changed fields can be read back.
 	lua_insert(L, -2);
@@ -378,14 +554,9 @@ int dispatch(lua_State* L)
 	lua_call(L, 1, 0);
 	if ( consume )
 	{
-		lua_getfield(L, -1, "minutes");
-		int whole = 0;
-		const lua_Integer minutes = lua_type(L, -1) == LUA_TNUMBER ? lua_tointegerx(L, -1, &whole) : 0;
-		if ( !whole || minutes < 1 || minutes > minutesLimit )
-		{
-			return luaL_error(L, "e.minutes must be a whole number from 1 to %d", minutesLimit);
-		}
-		call.minutes = static_cast<int>(minutes);
+		const int minutes = readBack(L, "minutes", minutesLimit);
+		call.strength = readBack(L, "strength", strengthLimit);
+		call.minutes = minutes;
 	}
 	return 0;
 }
@@ -458,11 +629,12 @@ void Session::fire(Event& event)
 	for ( auto& handler : state->handlers )
 	{
 		if ( !matches(handler, event) ) { continue; }
-		Call call{ handler, event, event.minutes };
+		Call call{ handler, event, event.minutes, event.strength };
 		std::string error;
 		if ( protectedCall(*state, dispatch, &call, error) )
 		{
 			event.minutes = call.minutes;
+			event.strength = call.strength;
 			continue;
 		}
 		handler.disabled = true;

@@ -1,5 +1,6 @@
 #pragma once
 #include "ContentManager.hpp"
+#include "Modifiers.hpp"
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -11,7 +12,8 @@ namespace Scripting
 struct UnitState
 {
 	int hp = 0, maxHp = 0, mp = 0, maxMp = 0;
-	const char* classId = ""; // class name without the class_ prefix, static storage
+	const char* classId = ""; // class name without the class_ prefix, static storage; empty for monsters
+	double x = 0, y = 0;      // in tiles
 };
 
 // What scripts can reach in the game. Scripts hold unit ids, never pointers.
@@ -24,19 +26,25 @@ public:
 	virtual void restoreMp(uint32_t id, int amount) = 0;
 	virtual void addMaxHp(uint32_t id, int amount) = 0;
 	virtual void addMaxMp(uint32_t id, int amount) = 0;
+	virtual int ac(uint32_t id) = 0;
+	virtual Modifiers* modifiers(uint32_t id) = 0; // null once the unit is gone
+	virtual int allies(uint32_t id, uint32_t* out, int capacity) = 0; // friendly players and followers
+	virtual bool banner(uint32_t id, double& x, double& y) = 0; // the unit's standing Rally banner
 	virtual int random(int count) = 0; // 0 to count - 1
 	virtual void log(const char* message) = 0;
 };
 
 struct Event
 {
-	std::string name;     // run_start, before_consume or spell_cast
+	std::string name;     // run_start, update, before_consume or spell_cast
 	uint32_t unit = 0;
 	std::string classId;  // the unit's class
 	std::string item;     // before_consume: item name
 	std::string category; // before_consume: "ration"
 	std::string spell;    // spell_cast: "rally"
 	int minutes = 0;      // before_consume: handlers may change this
+	int strength = 1;     // before_consume: handlers may change this
+	int ticks = 0;        // update: game ticks since the last one
 };
 
 // One Lua state holding every handler the package registered.

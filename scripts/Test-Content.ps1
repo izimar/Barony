@@ -27,6 +27,9 @@ try {
     New-Item -ItemType Directory -Path $scripts,"$runtime\mods\Other","$runtime\data","$source\game\data" -Force | Out-Null
     New-Item -ItemType File -Path "$runtime\barony.exe","$runtime\mods\Other\keep","$runtime\data\original.json" | Out-Null
     Copy-Item -LiteralPath "$PSScriptRoot\Deploy-Content.ps1","$PSScriptRoot\Validate-Content.ps1" -Destination $scripts
+    # The validator reads item names from the engine source beside it.
+    New-Item -ItemType Directory -Path "$root\Barony\src" | Out-Null
+    Copy-Item -LiteralPath "$PSScriptRoot\..\src\entity_shared.cpp" -Destination "$root\Barony\src"
     Copy-Item -LiteralPath "$PSScriptRoot\..\..\Barony-Content\content.json" -Destination $manifest
     Copy-Item -LiteralPath $valid.File -Destination $file
     New-Item -ItemType Directory -Path "$source\definitions" | Out-Null
@@ -85,27 +88,28 @@ try {
         $path = Join-Path "$source/definitions" "$Id.json"
         $original = Get-Content $path -Raw
         $data = $original | ConvertFrom-Json
-        foreach ($key in $Changes.Keys) { $data.$key = $Changes[$key] }
+        foreach ($key in $Changes.Keys) { $data | Add-Member -NotePropertyName $key -NotePropertyValue $Changes[$key] -Force }
         try {
-            $data | ConvertTo-Json -Compress | Set-Content $path -Encoding ASCII
-            if ($Invalid) { Assert-Rejected { & $deploy 6>$null } 'flat JSON|integer from|Invalid class|Invalid ability class|Unsupported equipment' }
+            $data | ConvertTo-Json -Compress -Depth 5 | Set-Content $path -Encoding ASCII
+            if ($Invalid) { Assert-Rejected { & $deploy 6>$null } 'flat JSON|integer from|Invalid class|Invalid ability class|Unknown item|Unexpected property' }
             else { & $deploy 6>$null }
         } finally { Set-Content $path $original -Encoding ASCII }
     }
     foreach ($chance in 0,100) { Test-SettingEdit abilities/cook/double_strength @{cook_double_percent=$chance} }
-    Test-SettingEdit classes/cook @{cook_str=-1;cook_pans=0}
     Test-SettingEdit abilities/captain/rally @{captain_rally_cost=20}
-    Test-SettingEdit classes/captain @{captain_hp=45;captain_weapon='iron_spear';captain_offhand='steel_shield'}
-    Test-SettingEdit classes/captain @{captain_armor='steel_halberd'} -Invalid
-    Test-SettingEdit classes/captain @{captain_leadership=101} -Invalid
-    Test-SettingEdit classes/captain @{captain_mp=-1} -Invalid
+    $kit = @([pscustomobject]@{item='iron_spear';equip=$true;hotbar=0}, [pscustomobject]@{item='steel_shield'})
+    Test-SettingEdit classes/cook @{attributes=[pscustomobject]@{str=-1};items=@()}
+    Test-SettingEdit classes/captain @{hp=45;items=$kit}
+    Test-SettingEdit classes/captain @{items=@([pscustomobject]@{item='steel_halberdd'})} -Invalid
+    Test-SettingEdit classes/captain @{skills=[pscustomobject]@{leadership=101}} -Invalid
+    Test-SettingEdit classes/captain @{mp=-1} -Invalid
     $check = "$scripts\Validate-Content.ps1"
     $beforeEdit = (& $check).PackageSHA256
     $sampleClass = "$source\definitions\classes\captain.json"
     $originalClass = Get-Content $sampleClass -Raw
     $editedClass = $originalClass | ConvertFrom-Json
-    $editedClass.captain_hp = 1 + ($editedClass.captain_hp % 100)
-    $editedClass | ConvertTo-Json -Compress | Set-Content $sampleClass -Encoding ASCII
+    $editedClass.hp = 1 + ($editedClass.hp % 100)
+    $editedClass | ConvertTo-Json -Compress -Depth 5 | Set-Content $sampleClass -Encoding ASCII
     if ((& $check).PackageSHA256 -eq $beforeEdit) { throw 'Class edit left the package digest unchanged.' }
     [IO.File]::WriteAllText($sampleClass,$originalClass.Replace([Environment]::NewLine,[string][char]10))
     if ((& $check).PackageSHA256 -ne $beforeEdit) { throw 'Line endings changed the package digest.' }
@@ -151,16 +155,16 @@ try {
     Move-Item -LiteralPath $classPath -Destination "$source\cook.json"
     Assert-Rejected { & $check } 'Missing class'
     Copy-Item -LiteralPath "$source\cook.json" -Destination $classPath
-    $badClass = (Get-Content $classPath -Raw).Replace('"cook_mp"', '"cook_hp"')
+    $badClass = (Get-Content $classPath -Raw).Replace('"mp"', '"hp"')
     Set-Content $classPath $badClass -Encoding ASCII
-    Assert-Rejected { & $check } 'duplicate property'
+    Assert-Rejected { & $check } 'Missing mp'
     Copy-Item -LiteralPath "$source\cook.json" -Destination $classPath -Force
-    $settings.requires_engine_api = 5
+    $settings.requires_engine_api = 6
     $settings | ConvertTo-Json -Compress | Set-Content $manifest -Encoding ASCII
     Assert-Rejected { & $check } 'Incompatible'
     Assert-Rejected { & $launch -PrepareOnly } 'Incompatible'
     & $launch -Vanilla -PrepareOnly 6>$null
-    $settings.requires_engine_api = 4
+    $settings.requires_engine_api = 5
     $settings | ConvertTo-Json -Compress | Set-Content $manifest -Encoding ASCII
     & $deploy 6>$null
     Test-SettingEdit classes/cook @{id='captain'} -Invalid
@@ -171,8 +175,8 @@ try {
     }
     Test-SettingEdit abilities/captain/commanding_presence @{captain_presence_divisor=0} -Invalid
     Test-SettingEdit abilities/cook/double_strength @{cook_double_percent=101} -Invalid
-    foreach ($badCook in @(@{cook_hp=0}, @{cook_rations=0}, @{cook_torches=5},
-        @{cook_food_scrolls=-1}, @{cook_con=-11}, @{cook_lore=1.5})) {
+    foreach ($badCook in @(@{hp=0}, @{cooking=[pscustomobject]@{rations=0}}, @{cooking=[pscustomobject]@{torches=5}},
+        @{attributes=[pscustomobject]@{con=-11}}, @{skills=[pscustomobject]@{appraisal=1.5}}, @{gold=1})) {
         Test-SettingEdit classes/cook $badCook -Invalid
     }
     foreach ($field in $base,$bonus) {

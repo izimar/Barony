@@ -8560,7 +8560,7 @@ Sint32 statGetSTR(Stat* entitystats, Entity* my)
 		return 0;
 	}
 
-	STR = entitystats->STR;
+	STR = entitystats->STR + entitystats->modifiers.total(Overhaul::MOD_STR);
 
 	bool cursedItemIsBuff = false;
 	bool shapeshifted = false;
@@ -8795,7 +8795,7 @@ Sint32 statGetDEX(Stat* entitystats, Entity* my)
 		return -10;
 	}
 
-	DEX = entitystats->DEX;
+	DEX = entitystats->DEX + entitystats->modifiers.total(Overhaul::MOD_DEX);
 
 	bool cursedItemIsBuff = false;
 	bool shapeshifted = false;
@@ -9105,7 +9105,7 @@ Sint32 statGetCON(Stat* entitystats, Entity* my)
 		return 0;
 	}
 
-	CON = entitystats->CON;
+	CON = entitystats->CON + entitystats->modifiers.total(Overhaul::MOD_CON);
 
 	bool cursedItemIsBuff = false;
 	bool shapeshifted = false;
@@ -9290,7 +9290,7 @@ Sint32 statGetINT(Stat* entitystats, Entity* my)
 		return 0;
 	}
 
-	INT = entitystats->INT;
+	INT = entitystats->INT + entitystats->modifiers.total(Overhaul::MOD_INT);
 
 	bool cursedItemIsBuff = false;
 	bool shapeshifted = false;
@@ -9409,7 +9409,7 @@ Sint32 statGetPER(Stat* entitystats, Entity* my)
 		return 0;
 	}
 
-	PER = entitystats->PER;
+	PER = entitystats->PER + entitystats->modifiers.total(Overhaul::MOD_PER);
 
 	bool cursedItemIsBuff = false;
 	bool shapeshifted = false;
@@ -9586,7 +9586,7 @@ Sint32 statGetCHR(Stat* entitystats, Entity* my)
 		return 0;
 	}
 
-	CHR = entitystats->CHR;
+	CHR = entitystats->CHR + entitystats->modifiers.total(Overhaul::MOD_CHR);
 
 	bool cursedItemIsBuff = false;
 	bool shapeshifted = false;
@@ -16920,7 +16920,7 @@ static void actRallyMarker(Entity* marker)
 {
 	auto* owner = uidToEntity(marker->parent);
 	if ( !owner || owner->rallyGeneration != static_cast<Uint32>(marker->skill[0])
-		|| ::ticks - owner->rallyStart > gameplayCustomManager.captain.rally_seconds * TICKS_PER_SECOND )
+		|| ::ticks - owner->rallyStart > Overhaul::package().rally.seconds * TICKS_PER_SECOND )
 	{
 		list_RemoveNode(marker->mynode);
 	}
@@ -16969,48 +16969,6 @@ void Entity::plantRally(real_t px, real_t py)
 	}
 }
 
-void Entity::updateCaptainAuras()
-{
-	if ( intro ) { return; }
-	const bool follower = behavior == &actMonster;
-	auto* target = getStats();
-	if ( !target ) { return; }
-	target->rallyArmor = target->presenceArmor = 0;
-	if ( follower && monsterAllyIndex < 0 && !target->leader_uid ) { return; }
-	const auto& c = gameplayCustomManager.captain;
-	int banners = 0;
-	for ( int i = 0; i < MAXPLAYERS; ++i )
-	{
-		if ( client_classes[i] != CLASS_CAPTAIN || !players[i] || !stats[i] || stats[i]->HP <= 0 ) { continue; }
-		auto* captain = players[i]->entity;
-		if ( !captain || (captain != this && !captain->checkFriend(this)) ) { continue; }
-		if ( captain != this && entityDist(this, captain) <= HEAL_RADIUS )
-		{
-			// Never feed another Captain's passive back into the calculation.
-			const int armor = AC(stats[i]) - stats[i]->presenceArmor;
-			target->presenceArmor += std::max(0, armor) / c.presence_divisor;
-		}
-		const real_t dx = x - captain->rallyX, dy = y - captain->rallyY;
-		const Uint32 age = ::ticks - captain->rallyStart;
-		if ( captain->rallyGeneration && age > 0 && age <= c.rally_seconds * TICKS_PER_SECOND
-			&& dx * dx + dy * dy <= HEAL_RADIUS * HEAL_RADIUS )
-		{
-			++banners;
-		}
-	}
-	target->rallyArmor = banners * c.rally_ac;
-	if ( multiplayer != CLIENT && banners && target->HP > 0 )
-	{
-		rallyManaTicks += banners;
-		const int interval = c.rally_mp_interval * TICKS_PER_SECOND;
-		if ( rallyManaTicks >= interval )
-		{
-			rallyManaTicks -= interval;
-			if ( target->MP < target->MAXMP ) { setMP(target->MP + 1); }
-		}
-	}
-}
-
 int AC(Stat* stat)
 {
 	if ( !stat )
@@ -17033,7 +16991,7 @@ int AC(Stat* stat)
 		}
 	}
 	int armor = statGetCON(stat, playerEntity);
-	const int auraArmor = stat->rallyArmor + stat->presenceArmor;
+	const int auraArmor = stat->modifiers.total(Overhaul::MOD_AC);
 	if ( stat->getEffectActive(EFF_FOCI_LIGHT_SANCTUARY) )
 	{
 		armor += getSpellDamageFromID(SPELL_FOCI_LIGHT_SANCTUARY, nullptr, nullptr, nullptr);

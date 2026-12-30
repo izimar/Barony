@@ -1,5 +1,9 @@
 # Engine integration changelog
 
+## 0.7.0 · Unreleased
+
+- Added source-keyed modifiers, synced to clients with the `MODS` packet, the `update` event and `before_consume`'s `strength`. Commanding Presence, Rally's bonuses and Double Strength are now scripts, and Captain and Cook starting stats and kits come from definitions with any item name. Without a package these classes keep their stats and kits but have no abilities. Pair schema 7 with engine API 5 and lobby protocol 5.
+
 ## 0.6.0 · Unreleased
 
 - Replaced the per-script JSON bindings with `on(event, filter, handler)` in one Lua state per run. `class_start`, `ration_buff` and `rally_cast` became `run_start`, `before_consume` and `spell_cast`. A failing handler is disabled instead of discarding the whole event. Starting bonuses are now applied by the host only. Pair schema 6 with engine API 4 and lobby protocol 4.

@@ -1,25 +1,14 @@
 {
-  "id": "captain",
   "version": 1,
-  "captain_hp": 34,
-  "captain_mp": 34,
-  "captain_str": 10,
-  "captain_dex": 10,
-  "captain_con": 10,
-  "captain_intelligence": 10,
-  "captain_per": 10,
-  "captain_cha": 10,
-  "captain_leadership": 34,
-  "captain_ranged": 34,
-  "captain_sword": 34,
-  "captain_polearm": 34,
-  "captain_shield": 34,
-  "captain_unarmed": 34,
-  "captain_bread": 34,
-  "captain_fish": 34,
-  "captain_weapon": "iron_spear",
-  "captain_offhand": "steel_shield",
-  "captain_helm": "iron_helm",
-  "captain_armor": "leather_breastpiece",
-  "captain_boots": "iron_boots"
+  "id": "captain",
+  "hp": 42,
+  "mp": 12,
+  "attributes": { "str": 2, "int": -1 },
+  "skills": { "leadership": 30, "polearm": 35 },
+  "items": [
+    { "item": "iron_spear", "equip": true, "hotbar": 0 },
+    { "item": "steel_shield", "appearance": 1, "equip": true, "hotbar": 1 },
+    { "item": "hat_fez", "status": "worn", "equip": true },
+    { "item": "food_apple", "count": 3 }
+  ]
 }
