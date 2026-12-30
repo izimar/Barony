@@ -91,6 +91,11 @@ bool readPart(const rapidjson::Value& value, MotionPart& part, bool arm)
 			}
 		}
 		else if ( arm && key == "bent" ) { ok = readModel(field, part.bent); }
+		else if ( arm && key == "bent_adds" && field.IsInt() && field.GetInt() > 0 && field.GetInt() < 100 )
+		{
+			ok = true;
+			part.bentAdds = field.GetInt();
+		}
 		else if ( arm && key == "bend" ) { ok = numbers(field, 16, part.bend, 3); }
 		else if ( arm && key == "relaxed" ) { ok = numbers(field, 16, part.relaxed, 3); }
 		else if ( arm && key == "relaxed_roll" && number(field, 2, part.roll) )
@@ -181,6 +186,10 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 			{
 				const std::string name = entry.name.GetString();
 				if ( name == "sway" && entry.value.IsBool() ) { motion.cloakSway = entry.value.GetBool(); }
+				else if ( name == "pivot" && entry.value.IsInt() && entry.value.GetInt() >= 0 && entry.value.GetInt() < 20 )
+				{
+					motion.cloakPivot = entry.value.GetInt();
+				}
 				else if ( !(name == "back" && number(entry.value, 16, motion.cloakBack)) ) { return false; }
 			}
 		}
@@ -188,6 +197,10 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 		{
 			if ( !number(field, 8, motion.helmetScale) || motion.helmetScale <= 0.0 ) { return false; }
 		}
+		else if ( key == "body_pivot" && field.IsBool() ) { motion.bodyPivot = field.GetBool(); }
+		else if ( key == "leg_pivots" && field.IsBool() ) { motion.legPivots = field.GetBool(); }
+		else if ( key == "short_items" && field.IsBool() ) { motion.shortItems = field.GetBool(); }
+		else if ( key == "glasses_fit" && field.IsBool() ) { motion.glassesFit = field.GetBool(); }
 		else if ( key == "monocle" )
 		{
 			if ( !numbers(field, 16, motion.monocle, 2) ) { return false; }

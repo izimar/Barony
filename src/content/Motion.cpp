@@ -157,6 +157,10 @@ void arm(Entity* my, Stat* stats, Entity* limb, int species, const MotionPart& p
 		{
 			if ( has(part.bent) ) { limb->sprite = ownModel(part.bent, *my, stats); }
 		}
+		else if ( part.bentAdds && isDefault(part, limb->sprite) )
+		{
+			limb->sprite += part.bentAdds;
+		}
 		else if ( has(part.bent) && isDefault(part, limb->sprite) )
 		{
 			limb->sprite = ownModel(part.bent, *my, stats);
@@ -180,6 +184,8 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 	Entity* weaponarm = nullptr;
 	int bodypart;
 	bool wearingring = false;
+
+	if ( motion->bodyPivot ) { pivot(my, species, 0); }
 
 	// set invisibility //TODO: isInvisible()?
 	if ( multiplayer != CLIENT )
@@ -223,6 +229,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 		{
 			my->z -= motion->levitate; // floating
 		}
+		if ( hooks.beforeLift ) { hooks.beforeLift(*my, myStats); }
 		my->creatureHandleLiftZ();
 		if ( hooks.stance ) { hooks.stance(*my, myStats); }
 	}
@@ -302,13 +309,13 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				{
 					if ( multiplayer != CLIENT )
 					{
-						if ( !part.wears || myStats->breastplate == nullptr || !itemModel(myStats->breastplate, false, my) )
+						if ( !part.wears || myStats->breastplate == nullptr || !itemModel(myStats->breastplate, motion->shortItems, my) )
 						{
 							entity->sprite = ownModel(part.model, *my, myStats);
 						}
 						else
 						{
-							entity->sprite = itemModel(myStats->breastplate, false, my);
+							entity->sprite = itemModel(myStats->breastplate, motion->shortItems, my);
 						}
 						sync(my, entity, bodypart, false);
 					}
@@ -328,6 +335,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 			{
 				const bool right = bodypart == LIMB_HUMANOID_RIGHTLEG;
 				const MotionPart& part = right ? motion->rightLeg : motion->leftLeg;
+				if ( motion->legPivots ) { pivot(entity, species, right ? 2 : 3); }
 				if ( has(part.model) )
 				{
 					if ( multiplayer != CLIENT )
@@ -416,6 +424,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				else { my->handleHumanoidShieldLimb(entity, shieldarm); }
 				break;
 			case LIMB_HUMANOID_CLOAK:
+				if ( motion->cloakPivot >= 0 ) { pivot(entity, species, motion->cloakPivot); }
 				if ( multiplayer != CLIENT )
 				{
 					if ( myStats->cloak == nullptr || myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
@@ -492,7 +501,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 					entity->flags[INVISIBLE] = true;
 				}
 
-				if ( entity->sprite == 165 || entity->sprite == 1196 )
+				if ( motion->glassesFit && (entity->sprite == 165 || entity->sprite == 1196) )
 				{
 					entity->focalx = limbs[species][10][0] + .25; // .25
 					entity->focaly = limbs[species][10][1] + motion->glassesSide;

@@ -16,6 +16,8 @@ struct Hooks
 {
 	// Called for each of the two children that are not limbs, before the limbs move.
 	void (*root)(Entity& body, Stat* stats, int child) = nullptr;
+	// Just before the host applies levitation to the stance just set.
+	void (*beforeLift)(Entity& body, Stat* stats) = nullptr;
 	// After the body has settled into its stance, on the host.
 	void (*stance)(Entity& body, Stat* stats) = nullptr;
 	// Replaces the attack motion of the weapon arm. False ends this tick's update.

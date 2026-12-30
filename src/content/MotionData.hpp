@@ -29,6 +29,7 @@ struct MotionPart
 {
 	LimbModel model;
 	LimbModel bent;     // arms: the model while bent. Without one it is the straight model + 2.
+	int bentAdds = 0;   // arms: bending adds this to a model in clientDefaults, instead of bent
 	bool wears = false; // shows the breastplate (torso), boots (legs) or gloves (arms)
 	bool everywhere = false; // clients set the model too, rather than waiting for the host
 	double scale = 0.0;      // torso: its size, 0 to leave it
@@ -56,6 +57,11 @@ struct Motion
 	bool shieldRaise = true;   // turn the shield arm out while defending
 	bool cloakSway = true;     // the cloak's swing carries from tick to tick
 	double cloakBack = 1.0;    // how far behind the body the cloak hangs
+	int cloakPivot = -1;       // index into the species' limbs.txt offsets, -1 to leave it
+	bool bodyPivot = false;    // set the body's own pivot every tick
+	bool legPivots = false;    // and the legs'
+	bool shortItems = false;   // the breastplate uses its model for short creatures
+	bool glassesFit = true;    // glasses and monocles have their own place
 	double helmetScale = 0.0;  // 0 to leave the helmet the size its placement gives it
 	double monocle[2] = { 0.0, 0.0 }; // forward and down, added to the glasses' place
 	double maskSide = -2.0, glassesSide = -2.25; // how far the pivot moves for masks and glasses
