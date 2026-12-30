@@ -4,6 +4,7 @@
 #include "AnimationData.hpp"
 #include "BodyData.hpp"
 #include "MotionData.hpp"
+#include "RigData.hpp"
 #include <map>
 #include <set>
 #include <string>
@@ -180,6 +181,7 @@ struct Package
 	std::map<std::string, Mounts> mounts; // definitions/bodies: by species
 	std::map<std::string, std::vector<LimbSpec>> limbs;
 	std::map<std::string, Motion> motions;
+	std::map<std::string, Rig> rigs;
 	std::vector<LootTable> loot;
 	std::vector<SpellDefinition> spells;
 	// Floor rules, from dungeons/floor_rules: main dungeon floors where no minotaur hunts, and

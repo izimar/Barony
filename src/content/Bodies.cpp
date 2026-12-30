@@ -8,6 +8,7 @@
 #include "Bodies.hpp"
 #include "BodyData.hpp"
 #include "MotionData.hpp"
+#include "RigData.hpp"
 #include "ContentManager.hpp"
 #include "Enemies.hpp"
 #include "BuiltinBodies.inc"
@@ -25,7 +26,8 @@ struct Body
 	Mounts mounts;
 	std::vector<LimbSpec> limbs;
 	Motion motion;
-	bool moves = false;
+	Rig rig;
+	bool moves = false, rigged = false;
 };
 
 const std::map<std::string, Body>& builtins()
@@ -42,7 +44,8 @@ const std::map<std::string, Body>& builtins()
 			if ( doc.HasParseError() || !doc.IsObject()
 				|| (doc.HasMember("mounts") && !readMounts(doc["mounts"], body.mounts, error))
 				|| (doc.HasMember("limbs") && !readLimbs(doc["limbs"], body.limbs, error))
-				|| (doc.HasMember("motion") && !(body.moves = readMotion(doc["motion"], body.motion, error))) )
+				|| (doc.HasMember("motion") && !(body.moves = readMotion(doc["motion"], body.motion, error)))
+				|| (doc.HasMember("rig") && !(body.rigged = readRig(doc["rig"], body.rig, error))) )
 			{
 				printlog("[Content] built-in body %s is invalid: %s", file.first, error.c_str());
 			}
@@ -229,6 +232,15 @@ const Motion* motion(int species)
 	if ( content != package().motions.end() ) { return &content->second; }
 	const auto builtin = builtins().find(monstertypename[species]);
 	return builtin == builtins().end() || !builtin->second.moves ? nullptr : &builtin->second.motion;
+}
+
+const Rig* rig(int species)
+{
+	if ( species < 0 || species >= NUMMONSTERS ) { return nullptr; }
+	const auto content = package().rigs.find(monstertypename[species]);
+	if ( content != package().rigs.end() ) { return &content->second; }
+	const auto builtin = builtins().find(monstertypename[species]);
+	return builtin == builtins().end() || !builtin->second.rigged ? nullptr : &builtin->second.rig;
 }
 
 void mount(Entity& body, Entity& limb, int species, int part)

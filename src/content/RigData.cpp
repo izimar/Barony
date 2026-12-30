@@ -1,0 +1,353 @@
+#include "RigData.hpp"
+#include <cmath>
+#include <utility>
+
+namespace Overhaul
+{
+namespace
+{
+constexpr double pi = 3.14159265358979323846;
+
+struct Reader
+{
+	const Rig& rig;
+	std::string& error;
+
+	bool fail(const std::string& what) { if ( error.empty() ) { error = "rig: bad " + what; } return false; }
+
+	static bool number(const rapidjson::Value& value, double limit, double& out)
+	{
+		if ( !value.IsNumber() || std::fabs(value.GetDouble()) > limit ) { return false; }
+		out = value.GetDouble();
+		return true;
+	}
+
+	static bool integer(const rapidjson::Value& value, int low, int high, int& out)
+	{
+		if ( !value.IsInt() || value.GetInt() < low || value.GetInt() > high ) { return false; }
+		out = value.GetInt();
+		return true;
+	}
+
+	bool limb(const rapidjson::Value& value, int& out) const
+	{
+		if ( !value.IsString() ) { return false; }
+		for ( size_t i = 0; i < rig.parts.size(); ++i )
+		{
+			if ( rig.parts[i].name == value.GetString() ) { out = static_cast<int>(i); return true; }
+		}
+		return false;
+	}
+
+	static bool channel(const std::string& name, RigChannel& out)
+	{
+		static const std::pair<const char*, RigChannel> names[] = {
+			{ "pitch", RigChannel::PITCH }, { "roll", RigChannel::ROLL }, { "yaw", RigChannel::YAW },
+			{ "x", RigChannel::X }, { "z", RigChannel::Z }, { "phase", RigChannel::PHASE },
+			{ "stage", RigChannel::STAGE }, { "overshoot", RigChannel::OVERSHOOT },
+			{ "weapon_yaw", RigChannel::WEAPON_YAW }, { "armbent", RigChannel::ARMBENT },
+			{ "attack", RigChannel::ATTACK }, { "body_overshoot", RigChannel::BODY_OVERSHOOT } };
+		for ( const auto& entry : names )
+		{
+			if ( name == entry.first ) { out = entry.second; return true; }
+		}
+		return false;
+	}
+
+	static bool isAngle(RigChannel channel)
+	{
+		return channel == RigChannel::PITCH || channel == RigChannel::ROLL || channel == RigChannel::YAW
+			|| channel == RigChannel::WEAPON_YAW;
+	}
+
+	static int pose(const rapidjson::Value& value)
+	{
+		if ( !value.IsString() ) { return -2; }
+		const std::string name = value.GetString();
+		if ( name == "any" ) { return -1; }
+		for ( int i = 0; i < static_cast<int>(sizeof(rigPoseNames) / sizeof(rigPoseNames[0])); ++i )
+		{
+			if ( name == rigPoseNames[i] ) { return i; }
+		}
+		return -2;
+	}
+
+	bool range(const rapidjson::Value& value, double limit, double scale, RigCondition& condition)
+	{
+		double out = 0.0;
+		if ( !value.IsObject() || !value.MemberCount() ) { return false; }
+		condition.low = -1e9;
+		condition.high = 1e9;
+		for ( const auto& member : value.GetObject() )
+		{
+			const std::string key = member.name.GetString();
+			if ( !number(member.value, limit, out) ) { return false; }
+			if ( key == "min" ) { condition.low = out * scale; }
+			else if ( key == "max" ) { condition.high = out * scale; }
+			else if ( key == "is" ) { condition.low = condition.high = out * scale; }
+			else { return false; }
+		}
+		return true;
+	}
+
+	bool condition(const rapidjson::Value& value, RigCondition& out, int depth)
+	{
+		if ( depth > 8 || !value.IsObject() || value.MemberCount() != 1 ) { return fail("condition"); }
+		const std::string key = value.MemberBegin()->name.GetString();
+		const rapidjson::Value& field = value.MemberBegin()->value;
+		if ( key == "all" || key == "any" || key == "not" )
+		{
+			out.kind = key == "all" ? RigCondition::ALL : key == "any" ? RigCondition::ANY : RigCondition::NOT;
+			if ( key == "not" )
+			{
+				out.of.emplace_back();
+				return condition(field, out.of.back(), depth + 1);
+			}
+			if ( !field.IsArray() || field.Empty() || field.Size() > 16 ) { return fail(key); }
+			for ( const auto& entry : field.GetArray() )
+			{
+				out.of.emplace_back();
+				if ( !condition(entry, out.of.back(), depth + 1) ) { return false; }
+			}
+			return true;
+		}
+		if ( key == "host" || key == "asleep" || key == "overshooting" )
+		{
+			out.kind = key == "host" ? RigCondition::HOST
+				: key == "asleep" ? RigCondition::ASLEEP : RigCondition::OVERSHOOTING;
+			return (field.IsBool() && field.GetBool()) || fail(key);
+		}
+		if ( key == "attack" )
+		{
+			out.kind = RigCondition::ATTACK;
+			if ( field.IsArray() && !field.Empty() && field.Size() <= 16 )
+			{
+				for ( const auto& entry : field.GetArray() ) { out.values.push_back(pose(entry)); }
+			}
+			else { out.values.push_back(pose(field)); }
+			for ( int entry : out.values ) { if ( entry == -2 ) { return fail(key); } }
+			return true;
+		}
+		bool ok = false;
+		if ( key == "attack_time" ) { out.kind = RigCondition::ATTACK_TIME; ok = range(field, 100000, 1.0, out); }
+		else if ( key == "windup" ) { out.kind = RigCondition::WINDUP; ok = number(field, 100, out.low); }
+		else if ( key == "pitch" ) { out.kind = RigCondition::PITCH; ok = range(field, 16, pi, out); }
+		else if ( key == "dist_above" ) { out.kind = RigCondition::DIST; ok = number(field, 100, out.low); }
+		else if ( key == "body_z" && field.IsArray() && field.Size() == 2 )
+		{
+			out.kind = RigCondition::BODY_Z;
+			ok = number(field[0], 100, out.low) && number(field[1], 100, out.high);
+		}
+		else if ( key == "phase" || key == "stage" )
+		{
+			out.kind = key == "phase" ? RigCondition::PHASE : RigCondition::STAGE;
+			int n = 0;
+			ok = integer(field, 0, 100, n);
+			out.low = n;
+		}
+		return ok || fail("condition " + key);
+	}
+
+	bool values(const rapidjson::Value& value, RigStep& step)
+	{
+		if ( !value.IsObject() || !value.MemberCount() ) { return false; }
+		for ( const auto& member : value.GetObject() )
+		{
+			RigValue entry;
+			if ( !channel(member.name.GetString(), entry.channel) || !number(member.value, 10000, entry.value) )
+			{
+				return false;
+			}
+			if ( isAngle(entry.channel) ) { entry.value *= pi; }
+			step.values.push_back(entry);
+		}
+		return true;
+	}
+
+	bool swing(const rapidjson::Value& value, RigSwing& swing)
+	{
+		if ( !value.IsObject() ) { return false; }
+		for ( const auto& member : value.GetObject() )
+		{
+			const std::string key = member.name.GetString();
+			const rapidjson::Value& field = member.value;
+			bool ok = false;
+			if ( key == "limit" ) { ok = number(field, 2, swing.limit); swing.limit *= pi; }
+			else if ( key == "speed" ) { ok = number(field, 10, swing.speed); }
+			else if ( key == "scale" ) { ok = number(field, 10, swing.scale); }
+			else if ( key == "lead" ) { ok = limb(field, swing.lead); }
+			else if ( key == "mark" && field.IsBool() ) { ok = true; swing.mark = field.GetBool(); }
+			else if ( key == "sound" ) { ok = integer(field, 1, 100000, swing.sound); }
+			else if ( key == "volume" ) { ok = integer(field, 1, 255, swing.volume); }
+			else if ( key == "sound_every_tick" && field.IsBool() ) { ok = true; swing.soundEveryTick = field.GetBool(); }
+			else if ( key == "sound_speed" ) { ok = number(field, 10, swing.soundSpeed); }
+			if ( !ok ) { return false; }
+		}
+		return swing.limit > 0.0 && swing.speed > 0.0;
+	}
+
+	bool animate(const rapidjson::Value& value, RigAnimate& animate)
+	{
+		if ( !value.IsObject() ) { return false; }
+		bool hasTo = false;
+		for ( const auto& member : value.GetObject() )
+		{
+			const std::string key = member.name.GetString();
+			const rapidjson::Value& field = member.value;
+			bool ok = false;
+			if ( key == "channel" && field.IsString() )
+			{
+				ok = channel(field.GetString(), animate.channel) && isAngle(animate.channel);
+			}
+			else if ( key == "rate" ) { ok = number(field, 10, animate.rate); }
+			else if ( key == "to" ) { ok = hasTo = number(field, 16, animate.to); animate.to *= pi; }
+			else if ( key == "to_radians" ) { ok = hasTo = number(field, 50, animate.to); }
+			else if ( key == "shake" ) { ok = number(field, 10, animate.shake); }
+			else if ( key == "back_rate" ) { ok = number(field, 10, animate.backRate); animate.overshoot = true; }
+			else if ( key == "back_to" ) { ok = number(field, 16, animate.backTo); animate.backTo *= pi; }
+			else if ( key == "body" && field.IsBool() ) { ok = true; animate.body = field.GetBool(); }
+			if ( !ok ) { return false; }
+		}
+		return hasTo && animate.rate != 0.0;
+	}
+
+	bool steps(const rapidjson::Value& value, std::vector<RigStep>& out, int depth)
+	{
+		if ( depth > 16 || !value.IsArray() || value.Size() > 64 ) { return fail("steps"); }
+		for ( const auto& entry : value.GetArray() )
+		{
+			if ( !entry.IsObject() || !entry.MemberCount() ) { return fail("step"); }
+			out.emplace_back();
+			RigStep& step = out.back();
+			const std::string key = entry.MemberBegin()->name.GetString();
+			const rapidjson::Value& field = entry.MemberBegin()->value;
+			unsigned members = 1;
+			bool ok = false;
+			if ( key == "if" )
+			{
+				step.kind = RigStep::IF;
+				if ( !condition(field, step.condition, 0) ) { return false; }
+				ok = entry.HasMember("then") || entry.HasMember("else");
+			}
+			else if ( key == "set" ) { step.kind = RigStep::SET; ok = values(field, step); }
+			else if ( key == "add" ) { step.kind = RigStep::ADD; ok = values(field, step); }
+			else if ( key == "move" && field.IsArray() && field.Size() == 3 )
+			{
+				step.kind = RigStep::MOVE;
+				ok = number(field[0], 1000, step.value[0]) && number(field[1], 1000, step.value[1])
+					&& number(field[2], 1000, step.value[2]);
+			}
+			else if ( key == "move_by_pivot" && field.IsObject() && field.MemberCount() == 3
+				&& field.HasMember("pivot") && field.HasMember("side") && field.HasMember("down") )
+			{
+				step.kind = RigStep::MOVE_BY_PIVOT;
+				ok = integer(field["pivot"], 0, 19, step.number) && number(field["side"], 10, step.value[1])
+					&& number(field["down"], 1000, step.value[2]);
+			}
+			else if ( key == "pivot" ) { step.kind = RigStep::PIVOT; ok = integer(field, 0, 19, step.number); }
+			else if ( key == "twist" ) { step.kind = RigStep::TWIST; ok = number(field, 10, step.value[0]); }
+			else if ( key == "share_yaw" && field.IsArray() )
+			{
+				step.kind = RigStep::SHARE_YAW;
+				ok = true;
+				for ( const auto& name : field.GetArray() )
+				{
+					int index = 0;
+					ok = ok && limb(name, index);
+					step.limbs.push_back(index);
+				}
+			}
+			else if ( key == "swing" ) { step.kind = RigStep::SWING; ok = swing(field, step.swing); }
+			else if ( key == "animate" ) { step.kind = RigStep::ANIMATE; ok = animate(field, step.animate); }
+			else if ( key == "follow" && field.IsObject() && field.HasMember("limb") )
+			{
+				step.kind = RigStep::FOLLOW;
+				int index = 0;
+				ok = field.MemberCount() == 3 && limb(field["limb"], index) && field.HasMember("pitch")
+					&& field.HasMember("roll") && number(field["pitch"], 10, step.value[0])
+					&& number(field["roll"], 10, step.value[1]);
+				step.limbs.push_back(index);
+			}
+			else if ( key == "match" )
+			{
+				step.kind = RigStep::MATCH;
+				int index = 0;
+				ok = limb(field, index);
+				step.limbs.push_back(index);
+			}
+			else if ( key == "attack" && field.IsObject() && field.HasMember("pose") )
+			{
+				step.kind = RigStep::ATTACK;
+				step.number = pose(field["pose"]);
+				ok = step.number > 0 && (!field.HasMember("charge") || integer(field["charge"], 0, 1000, step.extra));
+			}
+			else if ( key == "sound" && field.IsObject() && field.MemberCount() == 2 && field.HasMember("id")
+				&& field.HasMember("volume") )
+			{
+				step.kind = RigStep::SOUND;
+				const bool spot = field["id"].IsString() && std::string(field["id"].GetString()) == "spot";
+				ok = (spot || integer(field["id"], 1, 100000, step.number)) && integer(field["volume"], 1, 255, step.extra);
+			}
+			else if ( key == "weapon_turn" ) { step.kind = RigStep::WEAPON_TURN; ok = number(field, 10, step.value[0]); }
+			else if ( key == "particles" && field.IsBool() ) { step.kind = RigStep::PARTICLES; ok = true; }
+			else if ( key == "paralyze" ) { step.kind = RigStep::PARALYZE; ok = integer(field, 1, 1000, step.number); }
+			else if ( key == "unparalyze" && field.IsBool() ) { step.kind = RigStep::UNPARALYZE; ok = true; }
+			else if ( key == "tick" && field.IsBool() ) { step.kind = RigStep::TICK; ok = true; }
+			if ( entry.HasMember("then") && (key == "if" || key == "animate") )
+			{
+				++members;
+				if ( !steps(entry["then"], step.then, depth + 1) ) { return false; }
+			}
+			if ( entry.HasMember("else") && key == "if" )
+			{
+				++members;
+				if ( !steps(entry["else"], step.otherwise, depth + 1) ) { return false; }
+			}
+			if ( !ok || entry.MemberCount() != members ) { return fail("step " + key); }
+		}
+		return true;
+	}
+};
+}
+
+bool readRig(const rapidjson::Value& value, Rig& rig, std::string& error)
+{
+	rig = Rig();
+	Reader reader{ rig, error };
+	if ( !value.IsObject() || !value.HasMember("parts") || !value["parts"].IsArray()
+		|| value["parts"].Empty() || value["parts"].Size() > 32 )
+	{
+		return reader.fail("parts");
+	}
+	// Names first: steps refer to limbs by them.
+	for ( const auto& part : value["parts"].GetArray() )
+	{
+		if ( !part.IsObject() || part.MemberCount() != 2 || !part.HasMember("name") || !part["name"].IsString()
+			|| !part.HasMember("steps") )
+		{
+			return reader.fail("part");
+		}
+		rig.parts.push_back({ part["name"].GetString(), {} });
+	}
+	for ( rapidjson::SizeType i = 0; i < value["parts"].Size(); ++i )
+	{
+		if ( !reader.steps(value["parts"][i]["steps"], rig.parts[i].steps, 0) ) { return false; }
+	}
+	for ( const auto& member : value.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		const rapidjson::Value& field = member.value;
+		bool ok = false;
+		if ( key == "parts" ) { ok = true; }
+		else if ( key == "body" ) { ok = reader.steps(field, rig.body, 0); }
+		else if ( key == "stand_z" ) { ok = rig.hasStandZ = Reader::number(field, 100, rig.standZ); }
+		else if ( key == "asleep_z" ) { ok = rig.hasAsleepZ = Reader::number(field, 100, rig.asleepZ); }
+		else if ( key == "min_z" ) { ok = rig.hasMinZ = Reader::number(field, 100, rig.minZ); }
+		else if ( key == "shift" ) { ok = Reader::number(field, 100, rig.shift); }
+		else if ( key == "hidden" ) { ok = Reader::integer(field, 0, 32, rig.hidden); }
+		else if ( key == "clock_runs" && field.IsBool() ) { ok = true; rig.clockRuns = field.GetBool(); }
+		if ( !ok ) { return reader.fail(key); }
+	}
+	return true;
+}
+}
