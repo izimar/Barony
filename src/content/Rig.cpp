@@ -79,6 +79,8 @@ struct Tick
 			case RigCondition::BODY_OVERSHOOT: return body.monsterAnimationLimbOvershoot == static_cast<int>(condition.low);
 			case RigCondition::ATTACK_FROM: return body.monsterAttack >= condition.low;
 			case RigCondition::AGE: return body.ticks < condition.low;
+			case RigCondition::ROLL: return limb.roll >= condition.low && limb.roll <= condition.high;
+			case RigCondition::STATE: return body.monsterState == static_cast<int>(condition.low);
 			case RigCondition::ON_TICK: return ticks % static_cast<Uint32>(condition.low) == 0;
 			case RigCondition::HAS_SPRITE: return limb.sprite == static_cast<int>(condition.low);
 			case RigCondition::WEAPON_YAW: return body.monsterWeaponYaw > condition.low;
@@ -345,6 +347,25 @@ void hide(Entity* my, int count, bool hidden)
 }
 }
 
+// Resends a limb to clients when its model or visibility changed, and every ten seconds.
+void sync(Entity& body, Entity& limb, int bodypart)
+{
+	if ( multiplayer != SERVER || limb.ticks < *cvar_entity_bodypart_sync_tick ) { return; }
+	bool update = false;
+	if ( limb.skill[10] != limb.sprite )
+	{
+		limb.skill[10] = limb.sprite;
+		update = true;
+	}
+	if ( limb.skill[11] != limb.flags[INVISIBLE] )
+	{
+		limb.skill[11] = limb.flags[INVISIBLE];
+		update = true;
+	}
+	if ( limb.getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) ) { update = true; }
+	if ( update ) { serverUpdateEntityBodypart(&body, bodypart); }
+}
+
 void run(Entity* my, Stat* stats, double dist, int species)
 {
 	const Rig* const rig = Bodies::rig(species);
@@ -400,6 +421,7 @@ void run(Entity* my, Stat* stats, double dist, int species)
 		const size_t index = bodypart - firstLimb;
 		if ( index >= rig->parts.size() || !rig->parts[index].keepsYaw ) { limb->yaw = my->yaw; }
 		if ( index < rig->parts.size() ) { tick.apply(*limb, rig->parts[index].steps); }
+		if ( rig->syncLimbs ) { sync(*my, *limb, bodypart); }
 	}
 
 	if ( rig->noClock ) {}

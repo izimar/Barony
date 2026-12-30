@@ -13,7 +13,7 @@ enum class RigChannel { PITCH, ROLL, YAW, X, Z, PHASE, STAGE, OVERSHOOT, WEAPON_
 
 struct RigCondition
 {
-	enum Kind { ALL, ANY, NOT, HOST, ASLEEP, ATTACK, ATTACK_TIME, WINDUP, BODY_Z, PITCH, DIST, PHASE, STAGE, OVERSHOOTING, BODY_OVERSHOOT, LIFTED, ATTACK_FROM, AGE, ON_TICK, HAS_SPRITE, WEAPON_YAW, ARMBENT };
+	enum Kind { ALL, ANY, NOT, HOST, ASLEEP, ATTACK, ATTACK_TIME, WINDUP, BODY_Z, PITCH, DIST, PHASE, STAGE, OVERSHOOTING, BODY_OVERSHOOT, LIFTED, ATTACK_FROM, AGE, ON_TICK, HAS_SPRITE, ROLL, STATE, WEAPON_YAW, ARMBENT };
 	Kind kind = ALL;
 	std::vector<RigCondition> of; // ALL, ANY, NOT
 	std::vector<int> values;      // ATTACK: poses as positions in rigPoseNames, -1 for any attack, 0 for none
@@ -87,6 +87,7 @@ struct Rig
 	struct Part { std::string name; std::vector<RigStep> steps; bool keepsYaw = false; };
 	std::vector<Part> parts;   // in the order the limbs were created
 	std::vector<RigStep> body; // run before the first limb
+	bool syncLimbs = false;    // the server resends each limb's model and visibility now and then
 	bool noClock = false;      // the attack clock is only moved by steps
 	std::vector<std::pair<std::string, std::vector<RigStep>>> groups; // steps several limbs share, run by "do"
 };
