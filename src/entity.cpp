@@ -21363,19 +21363,7 @@ int Entity::getAttackPose() const
 		{
 			if ( myStats->type == GOATMAN )
 			{
-				/*if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_GOATMAN_DRINK )
-				{
-					pose = MONSTER_POSE_RANGED_WINDUP3;
-				}
-				else if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_GOATMAN_THROW )
-				{
-					pose = MONSTER_POSE_MELEE_WINDUP1;
-				}*/
-				if ( monsterSpecialState == GOATMAN_POTION )
-				{
-					pose = MONSTER_POSE_RANGED_WINDUP3;
-				}
-
+				pose = MONSTER_POSE_RANGED_WINDUP3; // drunk or thrown
 			}
 			else if ( myStats->type == GREMLIN )
 			{

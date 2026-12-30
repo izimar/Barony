@@ -51,6 +51,7 @@ const EventType eventTypes[] = {
 	{ "consume", { "class", "item", "category" } },
 	{ "spell_hit", { "class", "spell" } },
 	{ "monster_attack", { "monster" } },
+	{ "monster_think", { "monster" } },
 };
 
 struct Handler
@@ -102,6 +103,7 @@ struct Session::State
 	uint64_t now = 0; // ticks since the scripts loaded
 	std::map<uint32_t, Action> actions; // by unit
 	uint64_t nextAction = 1;
+	bool skipAttack = false;
 	const std::string* code = nullptr; // the script being loaded
 	const std::string* loading = nullptr; // script being loaded, null once frozen
 	rapidjson::Document scratch;
@@ -633,13 +635,13 @@ Action& checkAct(lua_State* L, State& state, uint32_t& unit)
 	return found->second;
 }
 
-// act:hold("spellbook")
+// act:hold(category)
 int actHold(lua_State* L)
 {
 	State& state = self(L);
 	uint32_t unit = 0;
 	Action& action = checkAct(L, state, unit);
-	const char* const categories[] = { "spellbook", nullptr };
+	const char* const categories[] = { "spellbook", "healing_potion", "booze", "thrown", nullptr };
 	const char* category = categories[luaL_checkoption(L, 2, nullptr, categories)];
 	if ( action.holding ) { return luaL_error(L, "already holding an item"); }
 	action.holding = state.world->hold(unit, category);
@@ -652,9 +654,21 @@ int actWaitForAttack(lua_State* L)
 	State& state = self(L);
 	uint32_t unit = 0;
 	Action& action = checkAct(L, state, unit);
+	const lua_Integer limit = luaL_optinteger(L, 2, attackWaitLimit);
+	luaL_argcheck(L, limit >= 1 && limit <= durationLimit, 2, "invalid duration");
 	action.forAttack = true;
-	action.due = state.now + attackWaitLimit;
+	action.due = state.now + limit;
 	return lua_yield(L, 0);
+}
+
+// act:skip_attack(): the attack that is ready now does not happen.
+int actSkipAttack(lua_State* L)
+{
+	State& state = self(L);
+	uint32_t unit = 0;
+	checkAct(L, state, unit);
+	state.skipAttack = true;
+	return 0;
 }
 
 // act:wait(ticks)
@@ -811,8 +825,9 @@ int setup(lua_State* L)
 	lua_setglobal(L, "content");
 
 	luaL_newmetatable(L, actType);
-	lua_createtable(L, 0, 3);
-	const luaL_Reg actions[] = { { "hold", actHold }, { "wait", actWait }, { "wait_for_attack", actWaitForAttack } };
+	lua_createtable(L, 0, 4);
+	const luaL_Reg actions[] = { { "hold", actHold }, { "wait", actWait }, { "wait_for_attack", actWaitForAttack },
+		{ "skip_attack", actSkipAttack } };
 	for ( const auto& method : actions )
 	{
 		pushFunction(L, state, method.func);
@@ -896,8 +911,10 @@ int dispatch(lua_State* L)
 	setText(L, "spell", call.event.spell);
 	setText(L, "set", call.event.set);
 	setText(L, "type", call.event.type);
-	if ( call.event.name == "monster_attack" )
+	if ( call.event.name == "monster_attack" || call.event.name == "monster_think" )
 	{
+		lua_pushboolean(L, call.event.spellbook);
+		lua_setfield(L, -2, "spellbook");
 		setText(L, "monster", call.event.monster);
 		lua_pushnumber(L, call.event.distance);
 		lua_setfield(L, -2, "distance");
@@ -1145,6 +1162,13 @@ void Session::attackReady(uint32_t unit)
 	if ( found == state->actions.end() || !found->second.forAttack || found->second.running ) { return; }
 	if ( !state->world->canAct(unit) ) { endAction(*state, unit); return; }
 	resumeAction(*state, unit, 0);
+}
+
+bool Session::takeSkipAttack()
+{
+	if ( !state || !state->skipAttack ) { return false; }
+	state->skipAttack = false;
+	return true;
 }
 
 void Session::cancelActions()

@@ -73,10 +73,11 @@ struct Event
 	int amount = 0;       // before_damage: handlers may change this
 	uint32_t target = 0;  // spell_hit
 	int power = 100;      // spell_hit: the caster's spell power as a percentage
-	std::string monster;  // monster_attack: species name
+	std::string monster;  // monster_attack and monster_think: species name
 	double distance = 0;  // monster_attack: tiles to the target
 	bool ranged = false;  // monster_attack: holding a ranged weapon other than a spellbook
 	bool armed = false;   // monster_attack: holding anything
+	bool spellbook = false; // monster_attack and monster_think: holding a spellbook
 	std::string attack;   // monster_attack: handlers may set "slam" or "swing"; empty leaves it to the game
 };
 
@@ -106,6 +107,7 @@ public:
 	bool acting(uint32_t unit) const;
 	void attackReady(uint32_t unit); // resumes an action waiting for an attack
 	void cancelActions();
+	bool takeSkipAttack(); // true once if an action asked to skip the ready attack
 
 	struct State;
 private:

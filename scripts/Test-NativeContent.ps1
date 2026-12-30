@@ -318,6 +318,14 @@ end)
     Set-Content $worn 'on("monster_attack", function(e) e.attack = "bite" end)' -Encoding ascii
     $result = @(& $Probe $root '--monster' crystalgolem '-')
     if ($result[0] -notmatch 'worn\.lua.*disabled' -or $result[-1] -notmatch 'attack slam$') { throw "Bad attack value: $result" }
+    # The built-in goatman special: hold, throw on the next attack, then skip one to re-arm.
+    Set-Content $worn '' -Encoding ascii
+    foreach ($case in @(@('-','held 1 released 0 acting 1 cooldown 0'), @('t','held 1 released 0 acting 1 cooldown 0'),
+        @('a','held 1 released 0 acting 1 cooldown 350'), @('aa','held 1 released 1 acting 0 cooldown 350 skipped'),
+        @('x','held 1 released 1 acting 0 cooldown 0'), @('at','held 1 released 1 acting 0 cooldown 350'))) {
+        $result = & $Probe $root '--monster' goatman $case[0]
+        if ("$result" -cne $case[1]) { throw "Goatman special, step $($case[0]): $result" }
+    }
     Remove-Item $worn,"$gear/test_ring.json","$gear/test_charm.json","$sets/pair.json","$loot/finds.json"
     Set-Content $lock $baseLock -Encoding ascii
     # Scripts: events, filters, data, the sandbox, limits and failure isolation.

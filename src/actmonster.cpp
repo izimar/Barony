@@ -10330,7 +10330,10 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 	}
 
 	//TODO: I don't like this function getting called every frame. Find a better place to put it.
-	chooseWeapon(target, dist);
+	if ( !Overhaul::GameScripts::monsterThink(*this, *myStats, dist) )
+	{
+		chooseWeapon(target, dist);
+	}
 	bool hasrangedweapon = this->hasRangedWeapon(true);
 
 	bool lichRangeCheckOverride = false;
@@ -10567,8 +10570,9 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 			)
 		{
 			bool slam = false;
-			const bool scripted = Overhaul::GameScripts::monsterAttack(*this, *myStats, dist, slam);
-			bool shouldAttack = scripted || this->handleMonsterSpecialAttack(myStats, nullptr, dist, false);
+			bool skip = false;
+			const bool scripted = Overhaul::GameScripts::monsterAttack(*this, *myStats, dist, slam, skip);
+			bool shouldAttack = !skip && (scripted || this->handleMonsterSpecialAttack(myStats, nullptr, dist, false));
 			if ( !shouldAttack )
 			{
 				// handleMonsterSpecialAttack processed an action where the monster should not try to attack this frame.
@@ -11643,16 +11647,6 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 						break;
 					}
 					break;
-				case GOATMAN:
-					if ( monsterSpecialState == GOATMAN_POTION )
-					{
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOATMAN_DRINK;
-					}
-					else if ( monsterSpecialState == GOATMAN_THROW )
-					{
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOATMAN_THROW;
-					}
-					break;
 				default:
 					break;
 			}
@@ -11918,40 +11912,6 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 						shouldAttack = false;
 						monsterSpecialState = 0;
 						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SHADOW_SPELLCAST;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					break;
-				case GOATMAN:
-					if ( monsterSpecialState == GOATMAN_POTION || forceDeinit )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, POTION);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					else if ( monsterSpecialState == GOATMAN_THROW )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, THROWN);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
 						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
 						deinitSuccess = true;
 					}

@@ -289,21 +289,23 @@ int main(int argc, char** argv)
 			result = 8;
 		}
 		scripting::Event attack;
-		attack.name = "monster_attack";
+		attack.name = std::string(argv[3]) == "goatman" ? "monster_think" : "monster_attack";
 		attack.unit = 1;
 		attack.monster = argv[3];
 		attack.distance = 1;
 		session.fire(attack);
+		int skipped = 0;
 		for ( const char step : std::string(argv[4]) )
 		{
-			if ( step == 'a' ) { session.attackReady(1); }
+			if ( step == 'a' ) { session.attackReady(1); skipped += session.takeSkipAttack(); }
 			if ( step == 't' ) { for ( int i = 0; i < 100; ++i ) { session.tick(); } }
 			if ( step == 'x' ) { world.able = false; session.tick(); }
 			if ( step == 's' ) { session.cancelActions(); }
 		}
 		std::cout << "held " << world.holding << " released " << world.released << " acting "
 			<< session.acting(1) << " cooldown " << world.wait
-			<< (attack.attack.empty() ? "" : " attack ") << attack.attack << '\n';
+			<< (attack.attack.empty() ? "" : " attack ") << attack.attack
+			<< (skipped ? " skipped" : "") << '\n';
 	}
 	// --events <worn item id or -> <spell> <target unit> <updates of 5 ticks>
 	// A blocked hit of 100 on unit 1, then the spell landing from unit 1 and the time passing.

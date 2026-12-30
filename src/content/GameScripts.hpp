@@ -39,7 +39,11 @@ Buff beforeConsume(int player, const Item& item, const char* category);
 void spellCast(Entity& caster, const char* spell);
 // The host's monster is ready to attack. True if a script action has taken care of its special,
 // so the stock special must not run. slam is set if a script chose the golem's ground slam.
-bool monsterAttack(Entity& monster, Stat& stat, double distance, bool& slam);
+// skip is set if an action gave up this attack.
+bool monsterAttack(Entity& monster, Stat& stat, double distance, bool& slam, bool& skip);
+// The host's monster is choosing a weapon. True if a script action has its hands, so the
+// stock choice must not run.
+bool monsterThink(Entity& monster, Stat& stat, double distance);
 // Ends every monster action, putting held items back. Before saving or leaving a floor.
 void cancelActions();
 // The one place attacks take health from their target: runs before_damage for a player

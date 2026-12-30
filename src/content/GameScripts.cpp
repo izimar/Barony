@@ -297,25 +297,39 @@ public:
 		return true;
 	}
 
-	bool hold(uint32_t id, const char*) override // spellbooks are the only category so far
+	bool hold(uint32_t id, const char* category) override
 	{
 		const Unit found = monster(id);
 		if ( !found.stats ) { return false; }
-		node_t* node = itemNodeInInventory(found.stats, -1, SPELLBOOK);
-		return node && swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, false, true);
+		const Category any = static_cast<Category>(-1);
+		const bool spellbook = !std::strcmp(category, "spellbook");
+		node_t* node = nullptr;
+		if ( spellbook ) { node = itemNodeInInventory(found.stats, -1, SPELLBOOK); }
+		else if ( !std::strcmp(category, "thrown") ) { node = itemNodeInInventory(found.stats, -1, THROWN); }
+		else if ( !std::strcmp(category, "booze") ) { node = itemNodeInInventory(found.stats, POTION_BOOZE, any); }
+		else if ( !std::strcmp(category, "healing_potion") )
+		{
+			node = itemNodeInInventory(found.stats, POTION_EXTRAHEALING, any);
+			if ( !node ) { node = itemNodeInInventory(found.stats, POTION_HEALING, any); }
+		}
+		// A cursed weapon stays in hand, except that casters always reach their spellbook.
+		return node && swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, false, spellbook);
 	}
 
 	void release(uint32_t id) override
 	{
 		const Unit found = monster(id);
 		if ( !found.stats || found.stats->HP <= 0 ) { return; } // the dead drop what they hold
+		Item* const held = found.stats->weapon;
+		const Category borrowed = held ? itemCategory(held) : WEAPON;
+		if ( held && borrowed != SPELLBOOK && borrowed != POTION && borrowed != THROWN ) { return; }
 		if ( node_t* node = itemNodeInInventory(found.stats, -1, WEAPON) )
 		{
 			swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, false, true);
 		}
-		else
+		else if ( held )
 		{
-			monsterUnequipSlotFromCategory(found.stats, &found.stats->weapon, SPELLBOOK);
+			monsterUnequipSlotFromCategory(found.stats, &found.stats->weapon, borrowed);
 		}
 	}
 
@@ -594,26 +608,49 @@ void update()
 	}
 }
 
-bool monsterAttack(Entity& monster, Stat& stat, double distance, bool& slam)
+// What a monster_attack or monster_think handler is told about the monster.
+static Scripting::Event monsterEvent(const char* name, Entity& monster, Stat& stat, double distance)
 {
-	slam = false;
-	if ( !ready() ) { return false; }
-	const uint32_t id = monster.getUID();
-	if ( session.acting(id) )
-	{
-		session.attackReady(id);
-		return true;
-	}
 	Scripting::Event event;
-	event.name = "monster_attack";
-	event.unit = id;
+	event.name = name;
+	event.unit = monster.getUID();
 	event.monster = monstertypename[stat.type];
 	event.distance = distance / 16.0;
 	event.armed = stat.weapon != nullptr;
-	event.ranged = monster.hasRangedWeapon() && !(stat.weapon && itemCategory(stat.weapon) == SPELLBOOK);
+	event.spellbook = stat.weapon && itemCategory(stat.weapon) == SPELLBOOK;
+	event.ranged = monster.hasRangedWeapon() && !event.spellbook;
+	return event;
+}
+
+bool monsterAttack(Entity& monster, Stat& stat, double distance, bool& slam, bool& skip)
+{
+	slam = skip = false;
+	if ( !ready() ) { return false; }
+	const uint32_t id = monster.getUID();
+	session.takeSkipAttack(); // nothing left over from another monster
+	if ( session.acting(id) )
+	{
+		session.attackReady(id);
+		skip = session.takeSkipAttack();
+		return true;
+	}
+	Scripting::Event event = monsterEvent("monster_attack", monster, stat, distance);
 	session.fire(event);
 	// The slam is the crystal golem's animation; other species have none.
 	slam = stat.type == CRYSTALGOLEM && event.attack == "slam";
+	skip = session.takeSkipAttack();
+	return session.acting(id);
+}
+
+bool monsterThink(Entity& monster, Stat& stat, double distance)
+{
+	if ( !ready() ) { return false; }
+	const uint32_t id = monster.getUID();
+	if ( session.acting(id) ) { return true; }
+	// Five times a second, between attacks, as stock specials were rolled.
+	if ( ::ticks % 10 || monster.monsterAttack || stat.getEffectActive(EFF_FEAR) ) { return false; }
+	Scripting::Event event = monsterEvent("monster_think", monster, stat, distance);
+	session.fire(event);
 	return session.acting(id);
 }
 
