@@ -82,13 +82,16 @@ struct Reader
 		condition.high = 1e9;
 		for ( const auto& member : value.GetObject() )
 		{
-			const std::string key = member.name.GetString();
+			std::string key = member.name.GetString();
 			if ( key == "of" && limb(member.value, condition.limb) ) { continue; }
-			if ( !number(member.value, limit, out) ) { return false; }
-			if ( key == "above" ) { condition.low = out * scale; condition.strict = true; }
-			else if ( key == "below" ) { condition.high = out * scale; condition.strict = true; }
-			else if ( key == "min" ) { condition.low = out * scale; }
-			else if ( key == "max" ) { condition.high = out * scale; }
+			const bool radians = scale != 1.0 && key.size() > 8 && key.compare(key.size() - 8, 8, "_radians") == 0;
+			if ( radians ) { key.erase(key.size() - 8); }
+			if ( !number(member.value, radians ? 50 : limit, out) ) { return false; }
+			const double factor = radians ? 1.0 : scale;
+			if ( key == "above" ) { condition.low = out * factor; condition.strict = true; }
+			else if ( key == "below" ) { condition.high = out * factor; condition.strict = true; }
+			else if ( key == "min" ) { condition.low = out * factor; }
+			else if ( key == "max" ) { condition.high = out * factor; }
 			else if ( key == "is" ) { condition.low = condition.high = out * scale; }
 			else { return false; }
 		}
@@ -150,8 +153,10 @@ struct Reader
 			out.high = 1000.0;
 			const auto bound = field.MemberBegin();
 			const std::string name = bound->name.GetString();
-			ok = (name == "min" || name == "max") && number(bound->value, 16, name == "min" ? out.low : out.high);
-			(name == "min" ? out.low : out.high) *= pi;
+			const bool low = name == "min" || name == "min_radians";
+			double& limit = low ? out.low : out.high;
+			ok = (low || name == "max" || name == "max_radians") && number(bound->value, 50, limit);
+			if ( name == "min" || name == "max" ) { limit *= pi; }
 		}
 		else if ( key == "state" ) { int n = 0; out.kind = RigCondition::STATE; ok = integer(field, 0, 1000, n); out.low = n; }
 		else if ( key == "every" ) { int n = 0; out.kind = RigCondition::ON_TICK; ok = integer(field, 1, 1000, n); out.low = n; }
@@ -181,12 +186,18 @@ struct Reader
 		if ( !value.IsObject() || !value.MemberCount() ) { return false; }
 		for ( const auto& member : value.GetObject() )
 		{
+			// Angles are in half turns unless the name ends in "_radians", for values like 0.1
+			// that a fraction of pi cannot give exactly.
 			RigValue entry;
-			if ( !channel(member.name.GetString(), entry.channel) || !number(member.value, 10000, entry.value) )
+			std::string name = member.name.GetString();
+			const bool radians = name.size() > 8 && name.compare(name.size() - 8, 8, "_radians") == 0;
+			if ( radians ) { name.erase(name.size() - 8); }
+			if ( !channel(name.c_str(), entry.channel) || (radians && !isAngle(entry.channel))
+				|| !number(member.value, 10000, entry.value) )
 			{
 				return false;
 			}
-			if ( isAngle(entry.channel) ) { entry.value *= pi; }
+			if ( isAngle(entry.channel) && !radians ) { entry.value *= pi; }
 			step.values.push_back(entry);
 		}
 		return true;
