@@ -20,6 +20,7 @@ namespace
 {
 Package active;
 ItemCheck itemCheck = nullptr;
+const std::map<std::string, std::string>* addedItems = nullptr; // definitions of the package being read
 
 bool readBytes(const std::string& path, std::string& bytes, std::string& error)
 {
@@ -179,7 +180,11 @@ bool readStartingItem(const rapidjson::Value& value, StartingItem& item, std::st
 		return false;
 	}
 	item.item = value["item"].GetString();
-	if ( itemCheck && !itemCheck(item.item) ) { error = "unknown item " + item.item; return false; }
+	if ( itemCheck && !itemCheck(item.item) && !(addedItems && addedItems->count("equipment/" + item.item)) )
+	{
+		error = "unknown item " + item.item;
+		return false;
+	}
 	for ( const auto& member : value.GetObject() )
 	{
 		const std::string key = member.name.GetString();
@@ -371,21 +376,188 @@ bool readClass(const rapidjson::Document& doc, ClassDefinition& result, std::str
 	return true;
 }
 
-// Numbers come from ids.lock.json through the registry; everything else is class detail.
-bool loadClasses(Package& result, std::string& error)
+bool readLock(Package& result, rapidjson::Document& lock, std::string& error)
 {
-	rapidjson::Document lock;
 	lock.SetObject();
 	if ( PHYSFS_exists("content/ids.lock.json") )
 	{
 		if ( !readObject("content/ids.lock.json", lock, error) ) { return false; }
-		if ( !versionOne(lock) || lock.MemberCount() != 1u + (lock.HasMember("classes") ? 1 : 0) )
+		if ( !versionOne(lock) || lock.MemberCount() != 1u + (lock.HasMember("classes") ? 1 : 0)
+			+ (lock.HasMember("equipment") ? 1 : 0) )
 		{
 			error = "ids.lock.json expects version 1 and known categories";
 			return false;
 		}
 		result.files.insert("ids.lock.json");
 	}
+	return true;
+}
+
+bool readBonuses(const rapidjson::Value& value, ModifierValues& out, std::string& error)
+{
+	if ( !value.IsObject() ) { error = "bonuses must be an object"; return false; }
+	for ( const auto& member : value.GetObject() )
+	{
+		const int stat = modifierStat(member.name.GetString());
+		if ( stat < 0 || !wholeNumber(member.value, -modifierLimit, modifierLimit) )
+		{
+			error = std::string("invalid bonus ") + member.name.GetString();
+			return false;
+		}
+		out.value[stat] = member.value.GetInt();
+	}
+	return true;
+}
+
+// Every member must be known, and the required ones present.
+bool checkMembers(const rapidjson::Document& doc, std::set<std::string> required,
+	const std::set<std::string>& optional, std::string& error)
+{
+	for ( const auto& member : doc.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		if ( key == "version" || key == "id" || optional.count(key) || required.erase(key) ) { continue; }
+		error = "unexpected property " + key;
+		return false;
+	}
+	if ( !required.empty() ) { error = "needs " + *required.begin(); return false; }
+	return true;
+}
+
+// The ids under category/, in order, with their parsed documents.
+template<class Read>
+bool eachDefinition(const Package& package, const std::string& category, Read read, std::string& error)
+{
+	const std::string prefix = category + "/";
+	for ( auto it = package.definitions.lower_bound(prefix);
+		it != package.definitions.end() && it->first.compare(0, prefix.size(), prefix) == 0; ++it )
+	{
+		rapidjson::Document doc;
+		doc.Parse(it->second.c_str());
+		if ( !read(it->first.substr(prefix.size()), doc) )
+		{
+			error = it->first + " " + error;
+			return false;
+		}
+	}
+	return true;
+}
+
+// The numbers of a list of added item ids.
+bool readItemList(const rapidjson::Value& value, const std::map<std::string, int>& slots,
+	std::vector<int>& out, std::string& error)
+{
+	if ( !value.IsArray() || value.Empty() || value.Size() > 32 )
+	{
+		error = "needs a list of 1 to 32 items";
+		return false;
+	}
+	for ( const auto& entry : value.GetArray() )
+	{
+		const auto found = entry.IsString() ? slots.find(entry.GetString()) : slots.end();
+		if ( found == slots.end() || std::find(out.begin(), out.end(), found->second) != out.end() )
+		{
+			error = "names an unknown or repeated item";
+			return false;
+		}
+		out.push_back(found->second);
+	}
+	return true;
+}
+
+// Items, the sets made of them and where they are found.
+bool loadItems(Package& result, const rapidjson::Value& lock, std::string& error)
+{
+	std::map<std::string, int> slots;
+	if ( !Registry::assign({ "equipment", firstAddedItem, addedItemSlots }, result.definitions, lock, slots, error) )
+	{
+		return false;
+	}
+	const auto item = [&](const std::string& id, const rapidjson::Document& doc)
+	{
+		if ( !checkMembers(doc, { "base", "name", "tooltip", "bonuses" }, { "icon", "value", "weight" }, error) )
+		{
+			return false;
+		}
+		ItemDefinition next;
+		next.id = id;
+		if ( id.size() > 31 || (itemCheck && itemCheck(id)) ) { error = "uses a reserved or too long item id"; return false; }
+		if ( !readText(doc["base"], next.base, 31, false) || (itemCheck && !itemCheck(next.base)) )
+		{
+			error = "base must name a stock item";
+			return false;
+		}
+		if ( !readText(doc["name"], next.name, 48, false) || next.name.find('%') != std::string::npos )
+		{
+			error = "name must be 1 to 48 characters without %";
+			return false;
+		}
+		if ( !readText(doc["tooltip"], next.tooltip, 256, true) ) { error = "tooltip must be 1 to 256 characters"; return false; }
+		if ( doc.HasMember("icon") )
+		{
+			std::string path;
+			if ( !readText(doc["icon"], path, 63, false) || path.front() == '/' || path.find("..") != std::string::npos
+				|| path.size() < 5 || path.compare(path.size() - 4, 4, ".png") )
+			{
+				error = "icon must be a game image path ending in .png";
+				return false;
+			}
+			next.icon = path;
+		}
+		for ( const char* key : { "value", "weight" } )
+		{
+			if ( !doc.HasMember(key) ) { continue; }
+			if ( !wholeNumber(doc[key], 0, 100000) ) { error = std::string("invalid ") + key; return false; }
+			(key[0] == 'v' ? next.value : next.weight) = doc[key].GetInt();
+		}
+		if ( !readBonuses(doc["bonuses"], next.bonuses, error) ) { return false; }
+		result.items[slots.at(id)] = std::move(next);
+		return true;
+	};
+	const auto set = [&](const std::string& id, const rapidjson::Document& doc)
+	{
+		SetDefinition next;
+		next.id = id;
+		if ( id.size() > 48 || !checkMembers(doc, { "name", "pieces", "bonuses" }, {}, error)
+			|| !readItemList(doc["pieces"], slots, next.pieces, error) ) { return false; }
+		if ( !doc["bonuses"].IsObject() ) { error = "bonuses must be an object"; return false; }
+		for ( const auto& step : doc["bonuses"].GetObject() )
+		{
+			const int count = std::atoi(step.name.GetString());
+			if ( count < 1 || count > static_cast<int>(next.pieces.size())
+				|| std::to_string(count) != step.name.GetString() )
+			{
+				error = "bonuses are keyed by a number of pieces";
+				return false;
+			}
+			if ( !readBonuses(step.value, next.bonuses[count], error) ) { return false; }
+		}
+		result.sets.push_back(std::move(next));
+		return true;
+	};
+	const auto loot = [&](const std::string& id, const rapidjson::Document& doc)
+	{
+		LootTable next;
+		next.id = id;
+		if ( !checkMembers(doc, { "chest_percent", "min_floor", "items" }, {}, error)
+			|| !readItemList(doc["items"], slots, next.items, error) ) { return false; }
+		if ( !wholeNumber(doc["chest_percent"], 0, 100) || !wholeNumber(doc["min_floor"], 0, 100) )
+		{
+			error = "chest_percent and min_floor must be from 0 to 100";
+			return false;
+		}
+		next.chestPercent = doc["chest_percent"].GetInt();
+		next.minFloor = doc["min_floor"].GetInt();
+		result.loot.push_back(std::move(next));
+		return true;
+	};
+	return eachDefinition(result, "equipment", item, error) && eachDefinition(result, "sets", set, error)
+		&& eachDefinition(result, "loot", loot, error);
+}
+
+// Numbers come from ids.lock.json through the registry; everything else is class detail.
+bool loadClasses(Package& result, const rapidjson::Value& lock, std::string& error)
+{
 	std::map<std::string, int> slots;
 	if ( !Registry::assign({ "classes", firstAddedClass, addedClassSlots }, result.definitions, lock, slots, error) )
 	{
@@ -445,7 +617,10 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 		return false;
 	}
 	bool ok = true;
-	if ( category == "classes" ) {} // read once every file is known
+	if ( category == "classes" || category == "equipment" || category == "sets" || category == "loot" )
+	{
+		// read once every file is known
+	}
 	else if ( key == "items/scroll_magicmapping" )
 	{
 		Fields fields(doc, error);
@@ -570,11 +745,11 @@ bool readPackage(Package& result, std::string& error)
 		|| !manifest.HasMember("id") || manifest["id"] != "barony-overhaul"
 		|| !manifest.HasMember("version") || !manifest["version"].IsString() || !manifest["version"].GetStringLength()
 		|| !manifest.HasMember("base_game") || manifest["base_game"] != "5.0.2"
-		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 8
-		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 6
+		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 9
+		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 7
 		|| !manifest.HasMember("enabled") || !manifest["enabled"].IsBool() || !manifest["enabled"].GetBool() )
 	{
-		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 8, API 6)";
+		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 9, API 7)";
 		return false;
 	}
 	rapidjson::Document globals;
@@ -587,7 +762,10 @@ bool readPackage(Package& result, std::string& error)
 	{
 		if ( !discover(dir, "", 0, result, error) ) { return false; }
 	}
-	if ( !loadClasses(result, error) ) { return false; }
+	addedItems = &result.definitions;
+	rapidjson::Document lock;
+	if ( !readLock(result, lock, error) || !loadItems(result, lock, error)
+		|| !loadClasses(result, lock, error) ) { return false; }
 	const std::string prefix = "game/models/monster_skins/";
 	auto skin = result.files.lower_bound(prefix);
 	if ( skin != result.files.end() && skin->compare(0, prefix.size(), prefix) == 0 )

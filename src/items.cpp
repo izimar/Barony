@@ -3609,6 +3609,20 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			}
 			break;
 		default:
+			// Added items have no case of their own: their base item gave them a slot.
+			if ( item->type >= ITEM_ADDED_FIRST && item->type <= ITEM_ADDED_LAST )
+			{
+				Stat& stat = *stats[player];
+				Item** const slots[] = { &stat.weapon, &stat.shield, &stat.mask, &stat.helmet, &stat.gloves,
+					&stat.shoes, &stat.breastplate, &stat.cloak, &stat.amulet, &stat.ring };
+				static_assert(sizeof(slots) / sizeof(slots[0]) == NO_EQUIP, "a slot per equippable slot number");
+				const int slot = items[item->type].item_slot;
+				if ( slot >= 0 && slot < NO_EQUIP )
+				{
+					equipItemResult = equipItem(item, slots[slot], player, checkInventorySpaceForPaperDoll);
+					break;
+				}
+			}
 			printlog("error: item %d used, but it has no use case!\n", static_cast<int>(item->type));
 			break;
 	}

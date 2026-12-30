@@ -58,6 +58,7 @@ static ConsoleVariable<bool> cvar_sdl_disablejoystickrawinput("/sdl_joystick_raw
 #include <chrono>
 
 #include "content/ContentManager.hpp"
+#include "content/ClassNames.hpp"
 #include "content/MonsterSkins.hpp"
 #include "content/Scenery.hpp"
 #include <cstdlib>
@@ -65,14 +66,24 @@ static ConsoleVariable<bool> cvar_sdl_disablejoystickrawinput("/sdl_joystick_raw
 bool mountBaseDataFolders() {
     const char* root = std::getenv("BARONY_CONTENT_ROOT");
     std::string error;
-    const auto knownItem = [](const std::string& name) { return itemTypeByName(name) >= 0; };
+    // Stock items only, so a remount does not trip over the names registered below.
+    const auto knownItem = [](const std::string& name) {
+        const int type = itemTypeByName(name);
+        return type >= 0 && type < firstAddedItem;
+    };
     if (!Overhaul::mount(root ? root : "", error, knownItem)) {
         printlog("[Content] %s", error.c_str());
         return false;
     }
     const auto& package = Overhaul::package();
+    for ( int i = 0; i < addedItemSlots; ++i )
+    {
+        const auto added = package.items.find(firstAddedItem + i);
+        snprintf(itemNameStrings[firstAddedItem + i + 2], sizeof(itemNameStrings[0]), "%s",
+            added == package.items.end() ? "" : added->second.id.c_str());
+    }
     if (!package.root.empty()) {
-        printlog("[Content] Mounted %s (schema 8, API 6, files=%zu, definitions=%zu, Lua scripts=%zu, native abilities=%zu)",
+        printlog("[Content] Mounted %s (schema 9, API 7, files=%zu, definitions=%zu, Lua scripts=%zu, native abilities=%zu)",
             package.root.c_str(), package.files.size(), package.definitions.size(), package.scripts.size(),
             package.nativeAbilities.size());
     }

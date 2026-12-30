@@ -27,6 +27,7 @@ public:
 	virtual void addMaxHp(uint32_t id, int amount) = 0;
 	virtual void addMaxMp(uint32_t id, int amount) = 0;
 	virtual int ac(uint32_t id) = 0;
+	virtual int setCount(uint32_t id, const char* set) = 0; // pieces of a set worn
 	virtual Modifiers* modifiers(uint32_t id) = 0; // null once the unit is gone
 	virtual int allies(uint32_t id, uint32_t* out, int capacity) = 0; // friendly players and followers
 	virtual bool banner(uint32_t id, double& x, double& y) = 0; // the unit's standing Rally banner
@@ -36,7 +37,7 @@ public:
 
 struct Event
 {
-	std::string name;     // run_start, update, before_consume or spell_cast
+	std::string name;     // run_start, update, equipment_changed, before_consume or spell_cast
 	uint32_t unit = 0;
 	std::string classId;  // the unit's class
 	std::string item;     // before_consume: item name

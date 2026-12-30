@@ -34,4 +34,8 @@ static const std::vector<std::string> playerClassInternalNames = {
 
 // Class numbers from here on belong to classes that definitions add; see Registry.hpp.
 constexpr int firstAddedClass = 26;
+// Item numbers reserved for added content, well above the stock items so that
+// upstream additions do not move ours. Matches Validate-Content.ps1.
+constexpr int firstAddedItem = 600;
+constexpr int addedItemSlots = 64;
 constexpr int addedClassSlots = 14; // ends below the 40 classes the compendium's ids allow

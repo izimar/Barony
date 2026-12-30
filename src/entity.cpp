@@ -26842,6 +26842,7 @@ int Entity::getManaRegenInterval(Entity* my, Stat& myStats, bool isPlayer, bool 
 
 			if ( !excludeItemsEffectsBonus )
 			{
+				regenPerMinute *= 1.0 + std::max(-75, myStats.modifiers.total(Overhaul::MOD_MP_REGEN)) / 100.0;
 				if ( stats[player]->type == DRYAD )
 				{
 					int bonus = 0;
@@ -31190,6 +31191,10 @@ real_t Entity::getDamageTableMultiplier(Entity* my, Stat& myStats, DamageTableTy
 	{
 		int resistance = magicResistance ? *magicResistance : Entity::getMagicResistance(&myStats);
 		for ( int i = 0; i < resistance; ++i, allBonuses.push_back(-Entity::magicResistancePerPoint) ) {}
+		if ( const int percent = myStats.modifiers.total(Overhaul::MOD_MAGIC_RESIST) )
+		{
+			allBonuses.push_back(-std::min(percent, 100) / 100.0);
+		}
 	}
 
 	bool isPlayer = false;

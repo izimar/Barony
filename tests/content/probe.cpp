@@ -33,6 +33,7 @@ struct FakeWorld : Overhaul::Scripting::World
 		return true;
 	}
 	int ac(uint32_t id) override { return 17 + bonuses[id].total(Overhaul::MOD_AC); }
+	int setCount(uint32_t, const char*) override { return 2; }
 	Overhaul::Modifiers* modifiers(uint32_t id) override { return &bonuses[id]; }
 	int allies(uint32_t, uint32_t* out, int) override { out[0] = 100; out[1] = 101; return 2; }
 	bool banner(uint32_t, double& x, double& y) override { x = 3; y = 4; return planted; }
@@ -150,6 +151,26 @@ int main(int argc, char** argv)
 		}
 		std::cout << '\n';
 		if ( Overhaul::classExists(39) || !Overhaul::classExists(25) ) { result = 12; }
+	}
+	else if ( argc == 3 && std::string(argv[2]) == "--items" )
+	{
+		for ( const auto& item : pkg.items )
+		{
+			std::cout << item.first << ' ' << item.second.id << ' ' << item.second.base << ' '
+				<< item.second.bonuses.value[Overhaul::MOD_AC] << ' '
+				<< item.second.bonuses.value[Overhaul::MOD_MAGIC_RESIST] << '\n';
+		}
+		for ( const auto& set : pkg.sets )
+		{
+			for ( const auto& step : set.bonuses )
+			{
+				std::cout << set.id << ' ' << step.first << ' ' << step.second.value[Overhaul::MOD_MP_REGEN] << '\n';
+			}
+		}
+		for ( const auto& table : pkg.loot )
+		{
+			std::cout << table.id << ' ' << table.chestPercent << ' ' << table.minFloor << ' ' << table.items.size() << '\n';
+		}
 	}
 	else if ( argc == 3 && std::string(argv[2]) == "--native-abilities" )
 	{

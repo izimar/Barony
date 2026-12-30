@@ -138,39 +138,109 @@ function Assert-ClassDefinition([string]$Path, [string]$Id, [string[]]$ItemNames
     }
 }
 
-# ids.lock.json pins each added class to a number; the engine refuses a class without one.
+# ids.lock.json pins each added class and item to a number; the engine refuses one without.
 # New definitions get the next free number here. Numbers are never reused.
-function Update-ClassIds {
-    $folder = Join-Path $root 'definitions/classes'
-    if (!(Test-Path -LiteralPath $folder)) { return }
-    $ids = @(Get-ChildItem -LiteralPath $folder -Recurse -File -Filter '*.json' | ForEach-Object { $_.BaseName } | Sort-Object)
+function Update-Ids {
     $path = Join-Path $root 'ids.lock.json'
-    $taken = [ordered]@{}
+    $lock = $null
     if (Test-Path -LiteralPath $path) {
         Assert-PlainEntry $path
         $lock = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
-        Assert-Keys $lock @('version','classes') $path
+        Assert-Keys $lock (@('version') + @($numbered.Keys)) $path
         if ($lock.version -ne 1) { throw "Invalid version in $path" }
-        if ($lock.PSObject.Properties['classes']) {
-            foreach ($entry in $lock.classes.PSObject.Properties | Sort-Object Value) {
-                Assert-Whole $entry.Value $firstClass $lastClass "$path $($entry.Name)"
-                if (@($taken.Values) -contains $entry.Value) { throw "Two classes share number $($entry.Value) in $path" }
+    }
+    $sections = @()
+    $changed = $false
+    foreach ($category in $numbered.Keys) {
+        $first, $last = $numbered[$category]
+        $taken = [ordered]@{}
+        if ($lock -and $lock.PSObject.Properties[$category]) {
+            foreach ($entry in $lock.$category.PSObject.Properties | Sort-Object Value) {
+                Assert-Whole $entry.Value $first $last "$path $($entry.Name)"
+                if (@($taken.Values) -contains $entry.Value) { throw "Two $category share number $($entry.Value) in $path" }
                 $taken[$entry.Name] = $entry.Value
             }
         }
+        $folder = Join-Path $root "definitions/$category"
+        $new = @(if (Test-Path -LiteralPath $folder) {
+            Get-ChildItem -LiteralPath $folder -Recurse -File -Filter '*.json' | ForEach-Object { $_.BaseName } | Sort-Object |
+                Where-Object { @($taken.Keys) -cnotcontains $_ -and $_ -cmatch '^[a-z][a-z0-9_]*$' }
+        })
+        if ($new) {
+            if ($CheckSchemas) { throw "No number in ids.lock.json for: $new. Run Validate-Content.ps1 and commit the file." }
+            $next = $first
+            foreach ($value in @($taken.Values)) { $next = [Math]::Max($next, $value + 1) }
+            foreach ($id in $new) {
+                if ($next -gt $last) { throw "No free $category number for $id" }
+                $taken[$id] = $next++
+                Write-Warning "ids.lock.json: $category/$id is number $($taken[$id]). Commit the file."
+            }
+            $changed = $true
+        }
+        if ($taken.Count) {
+            $lines = @($taken.Keys | ForEach-Object { "    `"$_`": $($taken[$_])" }) -join ",`n"
+            $sections += "  `"$category`": {`n$lines`n  }"
+        }
     }
-    $new = @($ids | Where-Object { @($taken.Keys) -cnotcontains $_ -and $_ -cmatch '^[a-z][a-z0-9_]*$' })
-    if (!$new) { return }
-    if ($CheckSchemas) { throw "No number in ids.lock.json for: $new. Run Validate-Content.ps1 and commit the file." }
-    $next = $firstClass
-    foreach ($value in @($taken.Values)) { $next = [Math]::Max($next, $value + 1) }
-    foreach ($id in $new) {
-        if ($next -gt $lastClass) { throw "No free class number for $id" }
-        $taken[$id] = $next++
-        Write-Warning "ids.lock.json: classes/$id is number $($taken[$id]). Commit the file."
+    if ($changed) {
+        $body = (@('  "version": 1') + $sections) -join ",`n"
+        [IO.File]::WriteAllText($path, "{`n$body`n}`n", [Text.UTF8Encoding]::new($false))
     }
-    $lines = @($taken.Keys | ForEach-Object { "    `"$_`": $($taken[$_])" }) -join ",`n"
-    [IO.File]::WriteAllText($path, "{`n  `"version`": 1,`n  `"classes`": {`n$lines`n  }`n}`n", [Text.UTF8Encoding]::new($false))
+}
+
+# Items, sets and loot tables, mirroring loadItems in content/ContentManager.cpp.
+$bonusNames = @('ac') + $attributeNames + @('magic_resist','mp_regen')
+
+function Assert-Bonuses($Value, [string]$Where) {
+    Assert-Keys $Value $bonusNames "$Where bonuses"
+    foreach ($entry in $Value.PSObject.Properties) { Assert-Whole $entry.Value -999 999 "$Where $($entry.Name)" }
+}
+
+function Assert-ItemList($Value, [string[]]$Known, [string]$Where) {
+    if ($Value -isnot [array] -or $Value.Count -lt 1 -or $Value.Count -gt 32) { throw "$Where needs a list of 1 to 32 items" }
+    if (@($Value | Sort-Object -Unique).Count -ne $Value.Count -or @($Value | Where-Object { $Known -cnotcontains $_ }).Count) {
+        throw "$Where names an unknown or repeated item"
+    }
+}
+
+function Assert-ItemContent([string]$Category, [string]$Path, [string]$Id, [string[]]$ItemNames, [string[]]$Added) {
+    Assert-PlainEntry $Path
+    $record = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
+    $required = @('version','id') + @{ equipment = @('base','name','tooltip','bonuses'); sets = @('name','pieces','bonuses'); loot = @('chest_percent','min_floor','items') }[$Category]
+    $optional = @(if ($Category -ceq 'equipment') { 'icon','value','weight' })
+    Assert-Keys $record ($required + $optional) $Path
+    foreach ($name in $required) {
+        if (!$record.PSObject.Properties[$name]) { throw "Missing $name in $Path" }
+    }
+    if ($record.id -isnot [string] -or $record.id -cne $Id -or $record.version -ne 1) { throw "Invalid definition id or version in $Path" }
+    switch ($Category) {
+        'equipment' {
+            if ($Id.Length -gt 31 -or ($ItemNames -and $ItemNames -ccontains $Id)) { throw "Reserved or too long item id in $Path" }
+            if ($ItemNames -and $ItemNames -cnotcontains $record.base) { throw "base must name a stock item in $Path" }
+            Assert-Text $record.name 48 '^[ -$&-~]+$' "$Path name"
+            Assert-Text $record.tooltip 256 '^[ -~\n]+$' "$Path tooltip"
+            if ($record.PSObject.Properties['icon']) { Assert-Text $record.icon 63 '^(?!/)(?!.*\.\.)[ -~]+\.png$' "$Path icon" }
+            foreach ($field in 'value','weight') {
+                if ($record.PSObject.Properties[$field]) { Assert-Whole $record.$field 0 100000 "$Path $field" }
+            }
+            Assert-Bonuses $record.bonuses $Path
+        }
+        'sets' {
+            if ($Id.Length -gt 48) { throw "Too long set id in $Path" }
+            Assert-ItemList $record.pieces $Added $Path
+            foreach ($step in $record.bonuses.PSObject.Properties) {
+                if ($step.Name -cnotmatch '^[1-9][0-9]?$' -or [int]$step.Name -gt $record.pieces.Count) {
+                    throw "bonuses are keyed by a number of pieces in $Path"
+                }
+                Assert-Bonuses $step.Value $Path
+            }
+        }
+        'loot' {
+            Assert-ItemList $record.items $Added $Path
+            Assert-Whole $record.chest_percent 0 100 "$Path chest_percent"
+            Assert-Whole $record.min_floor 0 100 "$Path min_floor"
+        }
+    }
 }
 
 function Get-RuntimeFiles([string]$Relative, [int]$Depth = 0) {
@@ -235,10 +305,9 @@ function Get-PackageDigest([string[]]$Files) {
 
 $root = (Get-Item -LiteralPath $ContentRoot).FullName
 Assert-PlainEntry $root
-# Class numbers, matching content/ClassNames.hpp.
-$firstClass = 26
-$lastClass = 39
-Update-ClassIds
+# Class and item numbers, matching content/ClassNames.hpp.
+$numbered = [ordered]@{ classes = @(26, 39); equipment = @(600, 663) }
+Update-Ids
 # Keep non-runtime project files out of both the package and multiplayer signature.
 $files = @(Get-Inventory)
 if ($files -cmatch '^game/models/monster_skins/') {
@@ -280,8 +349,8 @@ $manifest = Read-ContentObject "$root/content.json" @('id','version','base_game'
 if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or
     $manifest.base_game -isnot [string] -or $manifest.base_game -cne '5.0.2' -or
     $manifest.version -isnot [string] -or $manifest.version -cnotmatch '^\d+\.\d+\.\d+(-poc\.\d+)?$' -or
-    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 8 -or
-    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 6 -or
+    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 9 -or
+    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 7 -or
     $manifest.enabled -isnot [bool]) { throw 'Incompatible game content manifest.' }
 $payload = Join-Path $root 'game/data/gameplaymodifiers.json'
 if ($files -cnotcontains 'game/data/gameplaymodifiers.json') { throw 'Missing gameplaymodifiers.json' }
@@ -338,6 +407,7 @@ if ($CheckSchemas) {
         throw 'The class schema does not match the registered class fields.'
     }
 }
+$addedItems = @($files -cmatch '^definitions/equipment/' | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) })
 foreach ($file in $files) {
     if ($file -cnotmatch '^definitions/([^/]+)/(.*/)?([^/]+)\.json$') { continue }
     $category = $Matches[1]
@@ -359,11 +429,15 @@ foreach ($file in $files) {
                 }
             }
         }
-    } elseif (!$isSetting -and $category -cne 'classes') {
+    } elseif (!$isSetting -and $category -cnotin 'classes','equipment','sets','loot') {
         # Arbitrary nested data is also checked by the native parser for duplicates and depth.
         $record = Get-Content -LiteralPath $entry.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
     } else {
         $record = $null
+    }
+    if ($category -cin 'equipment','sets','loot') {
+        Assert-ItemContent $category $entry.FullName $id $itemNames $addedItems
+        continue
     }
     if ($category -ceq 'classes') {
         Assert-ClassDefinition $entry.FullName $id $itemNames $spellNames
@@ -413,7 +487,7 @@ $usedData = @([regex]::Matches($lua, 'content\.get\s*\(?\s*["'']([^"'']+)["'']')
     $reference = $_.Groups[1].Value
     if ($definitions.Keys -ccontains $reference) { $definitions[$reference] } else { $reference }
 })
-$unbound = @($definitions.Keys | Where-Object { $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^classes/' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
+$unbound = @($definitions.Keys | Where-Object { $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(classes|equipment|sets|loot)/' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
 $unbound += @($patches | Where-Object { $_ -cnotin $usedData })
 if ($unbound.Count) { Write-Warning "Registered data with no gameplay consumer: $($unbound -join ', ')" }
 if (($config.version -isnot [int] -and $config.version -isnot [long]) -or $config.version -ne 1) {

@@ -41,6 +41,36 @@ const char* className(int player)
 		? playerClassInternalNames[id].c_str() + 6 : "";
 }
 
+constexpr int wornSlots = 10;
+
+// The item each slot holds, or null if it cannot count there: anything can be held
+// in a hand, but only what belongs in a slot gives its bonuses.
+void wornItems(const Stat& stat, const Item* (&out)[wornSlots])
+{
+	const std::pair<const Item*, ItemEquippableSlot> slots[wornSlots] = {
+		{ stat.weapon, EQUIPPABLE_IN_SLOT_WEAPON }, { stat.shield, EQUIPPABLE_IN_SLOT_SHIELD },
+		{ stat.mask, EQUIPPABLE_IN_SLOT_MASK }, { stat.helmet, EQUIPPABLE_IN_SLOT_HELM },
+		{ stat.gloves, EQUIPPABLE_IN_SLOT_GLOVES }, { stat.shoes, EQUIPPABLE_IN_SLOT_BOOTS },
+		{ stat.breastplate, EQUIPPABLE_IN_SLOT_BREASTPLATE }, { stat.cloak, EQUIPPABLE_IN_SLOT_CLOAK },
+		{ stat.amulet, EQUIPPABLE_IN_SLOT_AMULET }, { stat.ring, EQUIPPABLE_IN_SLOT_RING },
+	};
+	for ( int i = 0; i < wornSlots; ++i )
+	{
+		const Item* item = slots[i].first;
+		out[i] = item && item->status != BROKEN && item->type >= 0 && item->type < NUMITEMS
+			&& items[item->type].item_slot == slots[i].second ? item : nullptr;
+	}
+}
+
+int piecesWorn(const Item* const (&worn)[wornSlots], const SetDefinition& set)
+{
+	return static_cast<int>(std::count_if(set.pieces.begin(), set.pieces.end(), [&worn](int piece) {
+		return std::any_of(std::begin(worn), std::end(worn), [piece](const Item* item) {
+			return item && item->type == piece;
+		});
+	}));
+}
+
 class GameWorld : public Scripting::World
 {
 	struct Unit
@@ -170,6 +200,19 @@ public:
 		return true;
 	}
 
+	int setCount(uint32_t id, const char* set) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats ) { return 0; }
+		const Item* worn[wornSlots];
+		wornItems(*found.stats, worn);
+		for ( const auto& known : package().sets )
+		{
+			if ( known.id == set ) { return piecesWorn(worn, known); }
+		}
+		return 0;
+	}
+
 	int random(int count) override { return count > 0 ? local_rng.rand() % count : 0; }
 
 	void log(const char* message) override { printlog("[Content] %s", message); }
@@ -177,6 +220,8 @@ public:
 
 GameWorld world;
 Scripting::Session session;
+int lastWorn[MAXPLAYERS][wornSlots]; // item type per slot, for equipment_changed
+bool seenWorn[MAXPLAYERS];
 
 bool ready()
 {
@@ -195,6 +240,42 @@ void fire(Scripting::Event& event, int player)
 	session.fire(event);
 }
 
+// Plain item and set bonuses need no script. Rebuilt every tick from what is worn,
+// so they survive loading and never need saving. True if the worn items changed.
+bool applyGear(int player)
+{
+	Stat& stat = *stats[player];
+	const Item* worn[wornSlots];
+	wornItems(stat, worn);
+	bool changed = !seenWorn[player];
+	for ( int i = 0; i < wornSlots; ++i )
+	{
+		const int type = worn[i] ? static_cast<int>(worn[i]->type) : -1;
+		changed = changed || lastWorn[player][i] != type;
+		lastWorn[player][i] = type;
+		const auto item = package().items.find(type);
+		const std::string source = "gear:" + std::to_string(i);
+		if ( item != package().items.end() ) { stat.modifiers.set(source, item->second.bonuses); }
+		else { stat.modifiers.clear(source); }
+	}
+	seenWorn[player] = true;
+	for ( const auto& set : package().sets )
+	{
+		const int count = piecesWorn(worn, set);
+		ModifierValues total;
+		bool any = false;
+		for ( const auto& step : set.bonuses )
+		{
+			if ( step.first > count ) { break; }
+			any = true;
+			for ( int i = 0; i < MOD_COUNT; ++i ) { total.value[i] += step.second.value[i]; }
+		}
+		if ( any ) { stat.modifiers.set("set:" + set.id, total); }
+		else { stat.modifiers.clear("set:" + set.id); }
+	}
+	return changed;
+}
+
 void sync(int player)
 {
 	Modifiers& modifiers = stats[player]->modifiers;
@@ -211,7 +292,29 @@ void sync(int player)
 }
 }
 
-void reset() { session.close(); }
+void reset()
+{
+	session.close();
+	std::fill(std::begin(seenWorn), std::end(seenWorn), false);
+}
+
+void chestLoot(list_t& inventory, BaronyRNG& rng)
+{
+	if ( multiplayer == CLIENT ) { return; }
+	for ( const auto& table : package().loot )
+	{
+		// Both rolls are always made, so one table does not shift the next.
+		const int chance = rng.rand() % 100;
+		const int pick = rng.rand() % static_cast<int>(table.items.size());
+		const int status = WORN + rng.rand() % 3;
+		const Uint32 appearance = rng.rand();
+		if ( currentlevel >= table.minFloor && chance < table.chestPercent )
+		{
+			newItem(static_cast<ItemType>(table.items[pick]), static_cast<Status>(status), 0, 1,
+				appearance, false, &inventory);
+		}
+	}
+}
 
 void runStart(int player)
 {
@@ -235,6 +338,16 @@ void update()
 		Entity* entity = static_cast<Entity*>(node->element);
 		if ( !entity || entity->behavior != &actMonster ) { continue; }
 		if ( Stat* monster = entity->getStats() ) { monster->modifiers.advance(); }
+	}
+	for ( int i = 0; i < MAXPLAYERS; ++i )
+	{
+		if ( client_disconnected[i] || !players[i] || !players[i]->entity || !stats[i] ) { continue; }
+		if ( applyGear(i) && ready() )
+		{
+			Scripting::Event event;
+			event.name = "equipment_changed";
+			fire(event, i);
+		}
 	}
 	if ( elapsed % updateInterval == 0 && ready() )
 	{

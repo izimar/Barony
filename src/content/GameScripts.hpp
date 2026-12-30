@@ -1,5 +1,8 @@
 #pragma once
 
+struct list_t;
+class BaronyRNG;
+
 class Entity;
 class Item;
 
@@ -11,8 +14,11 @@ namespace GameScripts
 {
 void reset(); // a run is starting or loading: discard the previous Lua state
 void runStart(int player); // starting stats are set, before the player entity exists
-// Every game tick: expires modifiers, fires the update event and syncs totals to clients.
+// Every game tick: applies worn item and set bonuses, expires modifiers, fires the
+// equipment_changed and update events and syncs totals to clients.
 void update();
+// The host is filling a chest: roll each loot table.
+void chestLoot(list_t& inventory, BaronyRNG& rng);
 struct Buff
 {
 	int minutes = 1;

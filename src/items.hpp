@@ -545,9 +545,13 @@ typedef enum ItemType
 	SPELLBOOK_SANCTUARY,
 	SPELLBOOK_HOLY_BEAM,
 	SPELLBOOK_DOMINATE,
+	// Slots for items defined by content packages; see content/ClassNames.hpp.
+	ITEM_ADDED_FIRST = 600,
+	ITEM_ADDED_LAST = ITEM_ADDED_FIRST + 63,
 	ITEM_ENUM_MAX
 } ItemType;
 const int NUMITEMS = ITEM_ENUM_MAX;
+static_assert(SPELLBOOK_DOMINATE < ITEM_ADDED_FIRST, "stock items reach the added item slots");
 
 typedef enum Category
 {

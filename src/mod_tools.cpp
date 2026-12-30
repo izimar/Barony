@@ -10,6 +10,8 @@ See LICENSE for details.
 -------------------------------------------------------------------------------*/
 #include "items.hpp"
 #include "mod_tools.hpp"
+#include "content/ContentManager.hpp"
+#include <sstream>
 #include "menu.hpp"
 #include "classdescriptions.hpp"
 #include "draw.hpp"
@@ -975,6 +977,36 @@ void ItemTooltips_t::readItemsFromFile()
 	}
 
 	printlog("[JSON]: Successfully read %d items from '%s'", itemsRead, inputPath.c_str());
+	const int stockItems = itemsRead;
+
+	// Added items copy their base item. Unused slots are rocks that are never generated.
+	if ( itemsRead > GEM_ROCK && itemsRead <= ITEM_ADDED_FIRST )
+	{
+		tmpItem_t empty = tmpItems[GEM_ROCK];
+		empty.internalName = "content_empty";
+		empty.itemLevel = -1;
+		while ( static_cast<int>(tmpItems.size()) < NUMITEMS )
+		{
+			empty.itemId = static_cast<Sint32>(tmpItems.size());
+			tmpItems.push_back(empty);
+		}
+		for ( const auto& added : Overhaul::package().items )
+		{
+			const int base = itemTypeByName(added.second.base);
+			if ( base < 0 || base >= stockItems ) { continue; }
+			tmpItem_t t = tmpItems[base];
+			t.itemId = added.first;
+			t.internalName = added.second.id;
+			t.itemLevel = -1; // found through loot tables, not the stock random generation
+			t.attributes.clear();
+			t.tooltip = "tooltip_content_" + added.second.id;
+			if ( added.second.value >= 0 ) { t.gold = added.second.value; }
+			if ( added.second.weight >= 0 ) { t.weight = added.second.weight; }
+			if ( !added.second.icon.empty() ) { t.imagePaths = { added.second.icon }; }
+			tmpItems[added.first] = t;
+		}
+		itemsRead = NUMITEMS;
+	}
 
 	//itemValueTable.clear();
 	//itemValueTableByCategory.clear();
@@ -1129,9 +1161,12 @@ void ItemTooltips_t::readItemsFromFile()
 			items[i].item_slot = ItemEquippableSlot::EQUIPPABLE_IN_SLOT_HELM;
 		}
 
-		hash += (Uint32)((Uint32)items[i].weight << (shift % 32)); ++shift;
-		hash += (Uint32)((Uint32)items[i].gold_value << (shift % 32)); ++shift;
-		hash += (Uint32)((Uint32)items[i].level << (shift % 32)); ++shift;
+		if ( i < stockItems )
+		{
+			hash += (Uint32)((Uint32)items[i].weight << (shift % 32)); ++shift;
+			hash += (Uint32)((Uint32)items[i].gold_value << (shift % 32)); ++shift;
+			hash += (Uint32)((Uint32)items[i].level << (shift % 32)); ++shift;
+		}
 		/*{
 			auto pair = std::make_pair(items[i].value, i);
 			auto lower = std::lower_bound(itemValueTable.begin(), itemValueTable.end(), pair,
@@ -1621,7 +1656,7 @@ void ItemTooltips_t::readItemLocalizationsFromFile(bool forceLoadBaseDirectory)
 	}
 
 	printlog("[JSON]: Successfully read %d item names, %d spell names from '%s'", itemNameLocalizations.size(), spellNameLocalizations.size(), inputPath.c_str());
-	assert(itemNameLocalizations.size() == (NUMITEMS));
+	assert(itemNameLocalizations.size() <= (NUMITEMS));
 #ifndef NDEBUG
 	//assert(spellNameLocalizations.size() == (NUM_SPELLS - 1)); // ignore SPELL_NONE
 #endif
@@ -1631,6 +1666,19 @@ void ItemTooltips_t::readItemLocalizationsFromFile(bool forceLoadBaseDirectory)
 	{
 		items[i].setIdentifiedName("default_identified_item_name");
 		items[i].setUnidentifiedName("default_unidentified_item_name");
+	}
+	// Added items take their own name and their base item's unidentified name.
+	for ( const auto& added : Overhaul::package().items )
+	{
+		if ( added.first >= static_cast<int>(tmpItems.size()) ) { continue; }
+		auto& localization = itemNameLocalizations[added.second.id];
+		localization.name_identified = added.second.name;
+		localization.name_unidentified = itemNameLocalizations[added.second.base].name_unidentified;
+	}
+	if ( static_cast<int>(tmpItems.size()) == NUMITEMS )
+	{
+		const auto rock = itemNameLocalizations[tmpItems[GEM_ROCK].internalName];
+		itemNameLocalizations["content_empty"] = rock;
 	}
 	for ( auto& item : tmpItems )
 	{
@@ -2082,6 +2130,21 @@ void ItemTooltips_t::readTooltipsFromFile(bool forceLoadBaseDirectory)
 	}
 
 	printlog("[JSON]: Successfully read %d item tooltips from '%s'", tooltips.size(), inputPath.c_str());
+
+	// Added items keep the base tooltip's colors and size with their own description.
+	for ( const auto& added : Overhaul::package().items )
+	{
+		const int base = itemTypeByName(added.second.base);
+		if ( base < 0 || base >= static_cast<int>(tmpItems.size()) ) { continue; }
+		ItemTooltip_t tooltip = tooltips[tmpItems[base].tooltip];
+		tooltip.icons.clear();
+		tooltip.detailsText.clear();
+		tooltip.detailsTextInsertOrder.clear();
+		tooltip.descriptionText.clear();
+		std::istringstream lines(added.second.tooltip);
+		for ( std::string line; std::getline(lines, line); ) { tooltip.descriptionText.push_back(line); }
+		tooltips["tooltip_content_" + added.second.id] = tooltip;
+	}
 	/*for ( auto tmp : tagsRead )
 	{
 		printlog("%s", tmp.c_str());

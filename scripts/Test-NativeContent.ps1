@@ -62,8 +62,8 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
                 foreach ($slot in 0..1) { $expected += "$relative/$slot.vox" }
                 continue
             }
-            # Settings and classes have fixed fields, so they take no sample data.
-            if ($relative -cmatch '^definitions/(abilities|classes)(/|$)') { continue }
+            # Settings, classes and items have fixed fields, so they take no sample data.
+            if ($relative -cmatch '^definitions/(abilities|classes|equipment|sets|loot)(/|$)') { continue }
             $ext = 'json'
             $record = [ordered]@{id=$id;version=1}
             $text = switch ($tree) {
@@ -87,7 +87,7 @@ $classes = "$root/definitions/classes"
 $globalPath = "$root/game/data/gameplaymodifiers.json"
 New-Item -ItemType Directory -Path $classes,"$root/game/data" -Force | Out-Null
 try {
-    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":8,"requires_engine_api":6}'
+    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":9,"requires_engine_api":7}'
     $globals = '{"version":1}'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Set-Content $globalPath $globals -Encoding ascii
@@ -143,7 +143,7 @@ try {
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping","scroll_magic_mapping_base_radius":0,"scroll_magic_mapping_radius_per_beatitude":4}' -Encoding ascii
     Assert-Probe $root 0 '^51 34 iron_spear 0 4$'
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping"}' -Encoding ascii
-    Set-Content "$root/content.json" ($manifest.Replace('api":6','api":7')) -Encoding ascii
+    Set-Content "$root/content.json" ($manifest.Replace('api":7','api":8')) -Encoding ascii
     Assert-Probe $root 1 'Incompatible'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     # An ability setting must name a defined class; its number stays reserved without one.
@@ -176,6 +176,41 @@ try {
         Set-Content "$classes/captain.json" $captain -Encoding ascii
     }
     Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    # Added items, sets and loot tables are definitions with locked numbers.
+    $gear = "$root/definitions/equipment/accessories"
+    $sets = "$root/definitions/sets"
+    $loot = "$root/definitions/loot/tables"
+    New-Item -ItemType Directory -Path $gear,$sets,$loot -Force | Out-Null
+    $ring = '{"version":1,"id":"test_ring","base":"ring_adornment","name":"test ring","tooltip":"one\ntwo","bonuses":{"ac":2,"magic_resist":15}}'
+    $charm = $ring.Replace('test_ring','test_charm').Replace('test ring','test charm')
+    $set = '{"version":1,"id":"pair","name":"Pair","pieces":["test_ring","test_charm"],"bonuses":{"2":{"mp_regen":50}}}'
+    $table = '{"version":1,"id":"finds","chest_percent":4,"min_floor":5,"items":["test_ring"]}'
+    Set-Content "$gear/test_ring.json" $ring -Encoding ascii
+    Set-Content "$gear/test_charm.json" $charm -Encoding ascii
+    Set-Content "$sets/pair.json" $set -Encoding ascii
+    Set-Content "$loot/finds.json" $table -Encoding ascii
+    Assert-Probe $root 1 'equipment/test_charm has no number'
+    Set-Content $lock ($baseLock.TrimEnd().TrimEnd('}') + ',"equipment":{"test_ring":600,"test_charm":601}}') -Encoding ascii
+    Assert-Probe $root 0 '600 test_ring ring_adornment 2 15' '--items'
+    Assert-Probe $root 0 'pair 2 50' '--items'
+    Assert-Probe $root 0 'finds 4 5 1' '--items'
+    foreach ($bad in @(
+        @("$gear/test_ring.json", $ring, '"ring_adornment"', '"ring_nothing"', 'base must name a stock item'),
+        @("$gear/test_ring.json", $ring, '"ac":2', '"wis":2', 'invalid bonus wis'),
+        @("$gear/test_ring.json", $ring, '"bonuses"', '"effects"', 'unexpected property effects'),
+        @("$sets/pair.json", $set, '"test_charm"]', '"test_crown"]', 'unknown or repeated item'),
+        @("$sets/pair.json", $set, '"2":', '"3":', 'keyed by a number of pieces'),
+        @("$loot/finds.json", $table, '"chest_percent":4', '"chest_percent":101', 'from 0 to 100'))) {
+        Set-Content $bad[0] ($bad[1].Replace($bad[2], $bad[3])) -Encoding ascii
+        Assert-Probe $root 1 $bad[4]
+        Set-Content $bad[0] $bad[1] -Encoding ascii
+    }
+    New-Item -ItemType Directory -Path "$root/lua/abilities/shared" -Force | Out-Null
+    $worn = "$root/lua/abilities/shared/worn.lua"
+    Set-Content $worn 'on("equipment_changed", function(e) assert(e.unit:set_count("pair") == 2) end)' -Encoding ascii
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    Remove-Item $worn,"$gear/test_ring.json","$gear/test_charm.json","$sets/pair.json","$loot/finds.json"
+    Set-Content $lock $baseLock -Encoding ascii
     # Scripts: events, filters, data, the sandbox, limits and failure isolation.
     $scripts = "$root/lua/abilities/shared/examples"
     $data = "$root/definitions/training/bonus"

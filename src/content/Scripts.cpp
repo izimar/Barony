@@ -37,6 +37,7 @@ struct EventType
 const EventType eventTypes[] = {
 	{ "run_start", { "class" } },
 	{ "update", { "class" } },
+	{ "equipment_changed", { "class" } },
 	{ "before_consume", { "class", "item", "category" } },
 	{ "spell_cast", { "class", "spell" } },
 };
@@ -337,6 +338,24 @@ int allies(lua_State* L)
 	return 1;
 }
 
+// unit:set_count(set id)
+int setCount(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* set = luaL_checkstring(L, 2);
+	for ( const auto& known : state.source->sets )
+	{
+		if ( known.id == set )
+		{
+			lua_pushinteger(L, state.world->setCount(id, set));
+			return 1;
+		}
+	}
+	return luaL_error(L, "unknown set %s", set);
+}
+
 // A position in tiles, from a unit or a table with x and y.
 void checkPosition(lua_State* L, State& state, int index, double& x, double& y)
 {
@@ -399,6 +418,7 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "set_modifier") ) { pushFunction(L, state, setModifier); }
 	else if ( !std::strcmp(key, "clear_modifier") ) { pushFunction(L, state, clearModifier); }
 	else if ( !std::strcmp(key, "modifier_total") ) { pushFunction(L, state, modifierTotal); }
+	else if ( !std::strcmp(key, "set_count") ) { pushFunction(L, state, setCount); }
 	else if ( !std::strcmp(key, "allies") ) { pushFunction(L, state, allies); }
 	else if ( !std::strcmp(key, "distance_to") ) { pushFunction(L, state, distanceTo); }
 	else if ( !std::strcmp(key, "banner") ) { pushFunction(L, state, banner); }

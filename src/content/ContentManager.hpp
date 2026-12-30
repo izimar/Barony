@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Modifiers.hpp"
 #include <map>
 #include <set>
 #include <string>
@@ -58,6 +59,35 @@ struct ClassDefinition
 	int torchCost = 4;
 };
 
+// An added item behaves like its base item, apart from what is listed here.
+struct ItemDefinition
+{
+	std::string id;      // also its internal item name
+	std::string base;    // stock item that gives the slot, category, models and icons
+	std::string name;    // identified name
+	std::string tooltip; // description lines
+	std::string icon;    // game image path, empty to use the base item's
+	int value = -1;      // gold, -1 for the base item's
+	int weight = -1;     // -1 for the base item's
+	ModifierValues bonuses; // applied while worn
+};
+
+struct SetDefinition
+{
+	std::string id;
+	std::vector<int> pieces;               // item numbers
+	std::map<int, ModifierValues> bonuses; // by pieces worn; every step reached applies
+};
+
+// Extra items a chest can hold. Rolled once per chest for each table.
+struct LootTable
+{
+	std::string id;
+	int chestPercent = 0;
+	int minFloor = 0;
+	std::vector<int> items; // item numbers, one picked at random
+};
+
 // Read natively because clients show these or the engine draws with them.
 // Lua reads the same files for the behavior.
 struct RallySettings
@@ -84,6 +114,9 @@ struct Package
 	std::string root;
 	std::string digest = std::string(64, '0');
 	std::map<int, ClassDefinition> classes; // added classes by class number
+	std::map<int, ItemDefinition> items;    // added items by item number
+	std::vector<SetDefinition> sets;
+	std::vector<LootTable> loot;
 	RallySettings rally;
 	int presenceDivisor = 8;
 	int doublePercent = 5;
