@@ -1,9 +1,11 @@
 #include "Scripts.hpp"
 #include "ClassNames.hpp"
+#include "BuiltinScripts.inc"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <vector>
 #include <rapidjson/document.h>
 extern "C" {
@@ -21,6 +23,9 @@ namespace
 constexpr size_t memoryLimit = 16 * 1024 * 1024;
 constexpr int instructionLimit = 100000; // per script load and per handler call
 constexpr size_t handlerLimit = 256;
+constexpr size_t timerLimit = 1024;
+constexpr int attackWaitLimit = 100; // ticks an action may wait for an attack
+const char* const actType = "barony.act";
 constexpr int amountLimit = 999;
 constexpr int damageLimit = 1000000;
 constexpr int minutesLimit = 100;
@@ -45,6 +50,7 @@ const EventType eventTypes[] = {
 	{ "before_damage", { "class", "type" } },
 	{ "consume", { "class", "item", "category" } },
 	{ "spell_hit", { "class", "spell" } },
+	{ "monster_attack", { "monster" } },
 };
 
 struct Handler
@@ -54,6 +60,31 @@ struct Handler
 	int priority = 0;
 	int function = LUA_NOREF;
 	bool disabled = false;
+};
+
+struct Timer
+{
+	uint64_t due = 0;
+	int interval = 0; // ticks between calls, 0 to call once
+	int function = LUA_NOREF;
+};
+
+// A coroutine driving one monster.
+struct Action
+{
+	uint64_t serial = 0;
+	lua_State* thread = nullptr;
+	int reference = LUA_NOREF;
+	bool forAttack = false; // waiting for an attack, not for time
+	bool running = false;
+	bool holding = false;
+	uint64_t due = 0;
+};
+
+struct ActHandle
+{
+	uint32_t unit;
+	uint64_t serial;
 };
 }
 
@@ -66,6 +97,12 @@ struct Session::State
 	lua_State* lua = nullptr;
 	size_t used = 0;
 	std::vector<Handler> handlers;
+	std::map<lua_Integer, Timer> timers; // by handle, so ties run in creation order
+	lua_Integer nextTimer = 1;
+	uint64_t now = 0; // ticks since the scripts loaded
+	std::map<uint32_t, Action> actions; // by unit
+	uint64_t nextAction = 1;
+	const std::string* code = nullptr; // the script being loaded
 	const std::string* loading = nullptr; // script being loaded, null once frozen
 	rapidjson::Document scratch;
 
@@ -220,6 +257,38 @@ int subscribe(lua_State* L)
 			handler.filters.emplace_back(lua_tostring(L, -2), lua_tostring(L, -1));
 			lua_pop(L, 1);
 		}
+	}
+	return 0;
+}
+
+// set_timeout(ticks, function) and set_interval(ticks, function). Returns a handle.
+template<bool Repeats>
+int setTimer(lua_State* L)
+{
+	State& state = self(L);
+	if ( state.loading ) { return luaL_error(L, "timers can only be started from a handler"); }
+	const lua_Integer ticks = luaL_checkinteger(L, 1);
+	luaL_argcheck(L, ticks >= 1 && ticks <= durationLimit, 1, "invalid duration");
+	luaL_checktype(L, 2, LUA_TFUNCTION);
+	if ( state.timers.size() >= timerLimit ) { return luaL_error(L, "too many timers"); }
+	lua_pushvalue(L, 2);
+	const int function = luaL_ref(L, LUA_REGISTRYINDEX);
+	const lua_Integer handle = state.nextTimer++;
+	state.timers[handle] = { state.now + ticks, Repeats ? static_cast<int>(ticks) : 0, function };
+	lua_pushinteger(L, handle);
+	return 1;
+}
+
+// clear_timeout(handle) and clear_interval(handle). A spent or nil handle does nothing.
+int clearTimer(lua_State* L)
+{
+	State& state = self(L);
+	if ( lua_isnoneornil(L, 1) ) { return 0; }
+	const auto found = state.timers.find(luaL_checkinteger(L, 1));
+	if ( found != state.timers.end() )
+	{
+		luaL_unref(L, LUA_REGISTRYINDEX, found->second.function);
+		state.timers.erase(found);
 	}
 	return 0;
 }
@@ -489,6 +558,140 @@ int unequip(lua_State* L)
 	return 1;
 }
 
+void endAction(State& state, uint32_t unit)
+{
+	const auto found = state.actions.find(unit);
+	if ( found == state.actions.end() ) { return; }
+	const Action action = found->second;
+	state.actions.erase(found);
+	if ( action.holding ) { state.world->release(unit); }
+	luaL_unref(state.lua, LUA_REGISTRYINDEX, action.reference);
+}
+
+// Runs an action up to its next wait, or to its end.
+void resumeAction(State& state, uint32_t unit, int arguments)
+{
+	Action& action = state.actions.at(unit);
+	lua_State* thread = action.thread;
+	action.running = true;
+	lua_sethook(thread, interrupt, LUA_MASKCOUNT, instructionLimit);
+	int results = 0;
+	const int status = lua_resume(thread, state.lua, arguments, &results);
+	if ( status == LUA_YIELD )
+	{
+		lua_pop(thread, results);
+		state.actions.at(unit).running = false;
+		return;
+	}
+	if ( status != LUA_OK )
+	{
+		const char* error = lua_type(thread, -1) == LUA_TSTRING ? lua_tostring(thread, -1) : "Lua error";
+		std::string message = std::string("action stopped: ") + error;
+		state.world->log(message.c_str());
+	}
+	endAction(state, unit);
+}
+
+// unit:act(function(act) ... end). False if the unit cannot start one now.
+int act(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	luaL_checktype(L, 2, LUA_TFUNCTION);
+	if ( state.actions.count(id) || !state.world->canAct(id) )
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
+	lua_State* thread = lua_newthread(L);
+	const int reference = luaL_ref(L, LUA_REGISTRYINDEX);
+	lua_pushvalue(L, 2);
+	lua_xmove(L, thread, 1);
+	const uint64_t serial = state.nextAction++;
+	*static_cast<ActHandle*>(lua_newuserdatauv(thread, sizeof(ActHandle), 0)) = { id, serial };
+	luaL_setmetatable(thread, actType);
+	Action& action = state.actions[id];
+	action.serial = serial;
+	action.thread = thread;
+	action.reference = reference;
+	resumeAction(state, id, 1);
+	lua_pushboolean(L, true);
+	return 1;
+}
+
+// The handle only works inside its own running action.
+Action& checkAct(lua_State* L, State& state, uint32_t& unit)
+{
+	const ActHandle handle = *static_cast<ActHandle*>(luaL_checkudata(L, 1, actType));
+	const auto found = state.actions.find(handle.unit);
+	if ( found == state.actions.end() || found->second.serial != handle.serial || found->second.thread != L )
+	{
+		luaL_error(L, "act can only be used inside its own action");
+	}
+	unit = handle.unit;
+	return found->second;
+}
+
+// act:hold("spellbook")
+int actHold(lua_State* L)
+{
+	State& state = self(L);
+	uint32_t unit = 0;
+	Action& action = checkAct(L, state, unit);
+	const char* const categories[] = { "spellbook", nullptr };
+	const char* category = categories[luaL_checkoption(L, 2, nullptr, categories)];
+	if ( action.holding ) { return luaL_error(L, "already holding an item"); }
+	action.holding = state.world->hold(unit, category);
+	lua_pushboolean(L, action.holding);
+	return 1;
+}
+
+int actWaitForAttack(lua_State* L)
+{
+	State& state = self(L);
+	uint32_t unit = 0;
+	Action& action = checkAct(L, state, unit);
+	action.forAttack = true;
+	action.due = state.now + attackWaitLimit;
+	return lua_yield(L, 0);
+}
+
+// act:wait(ticks)
+int actWait(lua_State* L)
+{
+	State& state = self(L);
+	uint32_t unit = 0;
+	Action& action = checkAct(L, state, unit);
+	const lua_Integer ticks = luaL_checkinteger(L, 2);
+	luaL_argcheck(L, ticks >= 1 && ticks <= durationLimit, 2, "invalid duration");
+	action.forAttack = false;
+	action.due = state.now + ticks;
+	return lua_yield(L, 0);
+}
+
+int setCooldown(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const lua_Integer ticks = luaL_checkinteger(L, 2);
+	luaL_argcheck(L, ticks >= 0 && ticks <= durationLimit, 2, "invalid duration");
+	state.world->setCooldown(id, static_cast<int>(ticks));
+	return 0;
+}
+
+int enemiesWithin(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const double tiles = luaL_checknumber(L, 2);
+	luaL_argcheck(L, tiles >= 0 && tiles <= 64, 2, "distance must be from 0 to 64 tiles");
+	lua_pushinteger(L, state.world->enemiesWithin(id, tiles));
+	return 1;
+}
+
 int unitIndex(lua_State* L)
 {
 	State& state = self(L);
@@ -511,6 +714,11 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "x") ) { lua_pushnumber(L, unit.x); }
 	else if ( !std::strcmp(key, "y") ) { lua_pushnumber(L, unit.y); }
 	else if ( !std::strcmp(key, "ac") ) { lua_pushinteger(L, state.world->ac(id)); }
+	else if ( !std::strcmp(key, "monster") ) { lua_pushstring(L, unit.monster); }
+	else if ( !std::strcmp(key, "cooldown") ) { lua_pushinteger(L, state.world->cooldown(id)); }
+	else if ( !std::strcmp(key, "set_cooldown") ) { pushFunction(L, state, setCooldown); }
+	else if ( !std::strcmp(key, "act") ) { pushFunction(L, state, act); }
+	else if ( !std::strcmp(key, "enemies_within") ) { pushFunction(L, state, enemiesWithin); }
 	else if ( !std::strcmp(key, "set_modifier") ) { pushFunction(L, state, setModifier); }
 	else if ( !std::strcmp(key, "clear_modifier") ) { pushFunction(L, state, clearModifier); }
 	else if ( !std::strcmp(key, "modifier_total") ) { pushFunction(L, state, modifierTotal); }
@@ -588,10 +796,32 @@ int setup(lua_State* L)
 
 	pushFunction(L, state, subscribe);
 	lua_setglobal(L, "on");
+	const luaL_Reg timers[] = {
+		{ "set_timeout", setTimer<false> }, { "set_interval", setTimer<true> },
+		{ "clear_timeout", clearTimer }, { "clear_interval", clearTimer },
+	};
+	for ( const auto& timer : timers )
+	{
+		pushFunction(L, state, timer.func);
+		lua_setglobal(L, timer.name);
+	}
 	lua_createtable(L, 0, 1);
 	pushFunction(L, state, contentGet);
 	lua_setfield(L, -2, "get");
 	lua_setglobal(L, "content");
+
+	luaL_newmetatable(L, actType);
+	lua_createtable(L, 0, 3);
+	const luaL_Reg actions[] = { { "hold", actHold }, { "wait", actWait }, { "wait_for_attack", actWaitForAttack } };
+	for ( const auto& method : actions )
+	{
+		pushFunction(L, state, method.func);
+		lua_setfield(L, -2, method.name);
+	}
+	lua_setfield(L, -2, "__index");
+	lua_pushboolean(L, 0);
+	lua_setfield(L, -2, "__metatable");
+	lua_pop(L, 1);
 
 	luaL_newmetatable(L, unitType);
 	pushFunction(L, state, unitIndex);
@@ -606,7 +836,7 @@ int setup(lua_State* L)
 int runScript(lua_State* L)
 {
 	State& state = *static_cast<State*>(lua_touserdata(L, 1));
-	const std::string& code = state.source->scripts.at(*state.loading);
+	const std::string& code = *state.code;
 	if ( luaL_loadbufferx(L, code.data(), code.size(), state.loading->c_str(), "t") != LUA_OK )
 	{
 		return lua_error(L);
@@ -629,6 +859,7 @@ struct Call
 	int strength;
 	bool cancel;
 	int amount;
+	const char* attack; // static text, so dispatch holds nothing that needs destroying
 };
 
 // A field a handler may change: a whole number from 1 to limit.
@@ -665,6 +896,21 @@ int dispatch(lua_State* L)
 	setText(L, "spell", call.event.spell);
 	setText(L, "set", call.event.set);
 	setText(L, "type", call.event.type);
+	if ( call.event.name == "monster_attack" )
+	{
+		setText(L, "monster", call.event.monster);
+		lua_pushnumber(L, call.event.distance);
+		lua_setfield(L, -2, "distance");
+		lua_pushboolean(L, call.event.ranged);
+		lua_setfield(L, -2, "ranged");
+		lua_pushboolean(L, call.event.armed);
+		lua_setfield(L, -2, "armed");
+		if ( *call.attack )
+		{
+			lua_pushstring(L, call.attack);
+			lua_setfield(L, -2, "attack");
+		}
+	}
 	if ( call.event.name == "equipment_changed" )
 	{
 		lua_createtable(L, 0, 2);
@@ -744,6 +990,23 @@ int dispatch(lua_State* L)
 		call.cancel = lua_toboolean(L, -1) != 0;
 		lua_pop(L, 1);
 	}
+	if ( call.event.name == "monster_attack" )
+	{
+		lua_getfield(L, -1, "attack");
+		if ( !lua_isnil(L, -1) )
+		{
+			const char* const attacks[] = { "slam", "swing", nullptr };
+			call.attack = attacks[luaL_checkoption(L, -1, nullptr, attacks)];
+		}
+		lua_pop(L, 1);
+	}
+	return 0;
+}
+
+int runTimer(lua_State* L)
+{
+	lua_rawgeti(L, LUA_REGISTRYINDEX, *static_cast<int*>(lua_touserdata(L, 1)));
+	lua_call(L, 0, 0);
 	return 0;
 }
 
@@ -771,6 +1034,7 @@ bool matches(const Handler& handler, const Event& event)
 			: filter.first == "item" ? event.item
 			: filter.first == "category" ? event.category
 			: filter.first == "set" ? event.set
+			: filter.first == "monster" ? event.monster
 			: filter.first == "type" ? event.type : event.spell;
 		if ( value != filter.second ) { return false; }
 	}
@@ -794,21 +1058,98 @@ bool Session::load(const Package& source, World* world, std::string& error)
 	next->lua = lua_newstate(allocate, &next->used);
 	if ( !next->lua ) { error = "could not allocate Lua state"; return false; }
 	if ( !protectedCall(*next, setup, next.get(), error) ) { return false; }
-	for ( const auto& script : source.scripts ) // sorted by path
+	const auto run = [&](const std::string& name, const std::string& code) {
+		next->loading = &name;
+		next->code = &code;
+		if ( protectedCall(*next, runScript, next.get(), error) ) { return true; }
+		if ( error.find(name) == std::string::npos ) { error = name + " " + error; }
+		return false;
+	};
+	// The engine's own behavior first, then the package in path order.
+	for ( const auto& script : builtinScripts )
 	{
-		next->loading = &script.first;
-		if ( !protectedCall(*next, runScript, next.get(), error) )
-		{
-			if ( error.find(script.first) == std::string::npos ) { error = script.first + " " + error; }
-			return false;
-		}
+		if ( !run(script.first, script.second) ) { return false; }
+	}
+	for ( const auto& script : source.scripts )
+	{
+		if ( !run(script.first, script.second) ) { return false; }
 	}
 	next->loading = nullptr;
+	next->code = nullptr;
 	// Lower priority first, then script path and registration order.
 	std::stable_sort(next->handlers.begin(), next->handlers.end(),
 		[](const Handler& a, const Handler& b) { return a.priority < b.priority; });
 	state = std::move(next);
 	return true;
+}
+
+void Session::tick()
+{
+	if ( !state || !state->world ) { return; }
+	++state->now;
+	std::vector<uint32_t> acting;
+	for ( const auto& action : state->actions ) { acting.push_back(action.first); }
+	for ( const uint32_t unit : acting )
+	{
+		const auto found = state->actions.find(unit);
+		if ( found == state->actions.end() ) { continue; }
+		const Action& action = found->second;
+		if ( !state->world->canAct(unit) || (action.forAttack && action.due <= state->now) )
+		{
+			endAction(*state, unit);
+		}
+		else if ( action.due <= state->now ) { resumeAction(*state, unit, 0); }
+	}
+	// Collect first: a callback may start or clear timers.
+	std::vector<lua_Integer> due;
+	for ( const auto& timer : state->timers )
+	{
+		if ( timer.second.due <= state->now ) { due.push_back(timer.first); }
+	}
+	for ( const lua_Integer handle : due )
+	{
+		auto found = state->timers.find(handle);
+		if ( found == state->timers.end() ) { continue; } // cleared by an earlier callback
+		int function = found->second.function;
+		std::string error;
+		const bool ok = protectedCall(*state, runTimer, &function, error);
+		// The callback may have cleared its own timer.
+		found = state->timers.find(handle);
+		if ( found != state->timers.end() )
+		{
+			if ( ok && found->second.interval )
+			{
+				found->second.due = state->now + found->second.interval;
+			}
+			else
+			{
+				luaL_unref(state->lua, LUA_REGISTRYINDEX, found->second.function);
+				state->timers.erase(found);
+			}
+		}
+		if ( !ok )
+		{
+			lua_gc(state->lua, LUA_GCCOLLECT);
+			const std::string message = "timer stopped: " + error;
+			state->world->log(message.c_str());
+		}
+	}
+}
+
+bool Session::acting(uint32_t unit) const { return state && state->actions.count(unit) != 0; }
+
+void Session::attackReady(uint32_t unit)
+{
+	if ( !state || !state->world ) { return; }
+	const auto found = state->actions.find(unit);
+	if ( found == state->actions.end() || !found->second.forAttack || found->second.running ) { return; }
+	if ( !state->world->canAct(unit) ) { endAction(*state, unit); return; }
+	resumeAction(*state, unit, 0);
+}
+
+void Session::cancelActions()
+{
+	while ( state && !state->actions.empty() ) { endAction(*state, state->actions.begin()->first); }
 }
 
 void Session::fire(Event& event)
@@ -817,7 +1158,8 @@ void Session::fire(Event& event)
 	for ( auto& handler : state->handlers )
 	{
 		if ( !matches(handler, event) ) { continue; }
-		Call call{ handler, event, event.minutes, event.strength, event.cancel, event.amount };
+		const char* attack = event.attack == "slam" ? "slam" : event.attack == "swing" ? "swing" : "";
+		Call call{ handler, event, event.minutes, event.strength, event.cancel, event.amount, attack };
 		std::string error;
 		if ( protectedCall(*state, dispatch, &call, error) )
 		{
@@ -825,6 +1167,7 @@ void Session::fire(Event& event)
 			event.strength = call.strength;
 			event.cancel = call.cancel;
 			event.amount = call.amount;
+			event.attack = call.attack;
 			continue;
 		}
 		handler.disabled = true;

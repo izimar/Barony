@@ -10566,7 +10566,9 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 			|| (this->monsterHitTime >= HITRATE * 2 && myStats->type == LICH_ICE)
 			)
 		{
-			bool shouldAttack = this->handleMonsterSpecialAttack(myStats, nullptr, dist, false);
+			bool slam = false;
+			const bool scripted = Overhaul::GameScripts::monsterAttack(*this, *myStats, dist, slam);
+			bool shouldAttack = scripted || this->handleMonsterSpecialAttack(myStats, nullptr, dist, false);
 			if ( !shouldAttack )
 			{
 				// handleMonsterSpecialAttack processed an action where the monster should not try to attack this frame.
@@ -10632,7 +10634,7 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 				if ( hitstats != nullptr )
 				{
 					// prepare attack, set the animation of the attack based on the current weapon.
-					int pose = this->getAttackPose();
+					int pose = slam ? MONSTER_POSE_MELEE_WINDUP3 : this->getAttackPose();
 
 					int oldDefend = monsterDefend;
 					monsterDefend = shouldMonsterDefend(*myStats, *hit.entity, *hitstats, dist, hasrangedweapon);
@@ -11353,93 +11355,12 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 			{
 				case BUGBEAR:
 					break;
-				case KOBOLD:
-					if ( (hasrangedweapon && !(myStats->weapon && itemCategory(myStats->weapon) == SPELLBOOK)) || myStats->weapon == nullptr )
-					{
-						specialRoll = local_rng.rand() % 20;
-						//messagePlayer(0, "Rolled: %d", specialRoll);
-						if ( myStats->HP < myStats->MAXHP / 2 )
-						{
-							if ( (dist < 40 && specialRoll < 10) || (dist < 100 && specialRoll < 5) ) // 50%/25% chance
-							{
-								node = itemNodeInInventory(myStats, -1, SPELLBOOK);
-								if ( node != nullptr )
-								{
-									swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-									this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_KOBOLD;
-								}
-							}
-						}
-						else if ( myStats->HP < (0.8 * myStats->MAXHP) )
-						{
-							if ( (dist < 40 && specialRoll < 5) || (dist < 100 && specialRoll < 2) ) // 25%/10% chance
-							{
-								node = itemNodeInInventory(myStats, -1, SPELLBOOK);
-								if ( node != nullptr )
-								{
-									swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-									this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_KOBOLD;
-								}
-							}
-						}
-					}
-					break;
 				case SUCCUBUS:
 					if ( monsterSpecialState == SUCCUBUS_CHARM )
 					{
 						// special handled in succubusChooseWeapon()
 						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SUCCUBUS_CHARM;
 						break;
-					}
-					break;
-				case CRYSTALGOLEM:
-					specialRoll = local_rng.rand() % 20;
-					enemiesNearby = numTargetsAroundEntity(this, TOUCHRANGE, PI, MONSTER_TARGET_ENEMY);
-					if ( enemiesNearby > 1 )
-					{
-						enemiesNearby = std::min(enemiesNearby, 4);
-						if ( specialRoll < enemiesNearby * 2 ) // 10% for each enemy > 1, capped at 40%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOLEM;
-							break;
-						}
-					}		
-					
-					specialRoll = local_rng.rand() % 20;
-					if ( myStats->HP > myStats->MAXHP * 0.8 )
-					{
-						if ( specialRoll < 2 ) // 10%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOLEM;
-						}
-					}
-					else if ( myStats->HP > myStats->MAXHP * 0.6 )
-					{
-						if ( specialRoll < 3 ) // 15%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOLEM;
-						}
-					}
-					else if ( myStats->HP > myStats->MAXHP * 0.4 )
-					{
-						if ( specialRoll < 4 ) // 20%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOLEM;
-						}
-					}
-					else if ( myStats->HP > myStats->MAXHP * 0.2 )
-					{
-						if ( specialRoll < 5 ) // 25%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOLEM;
-						}
-					}
-					else if ( myStats->HP > myStats->MAXHP * 0.2 )
-					{
-						if ( specialRoll < 5 ) // 25%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOLEM;
-						}
 					}
 					break;
 				case COCKATRICE:
@@ -11781,18 +11702,6 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 
 			switch ( myStats->type )
 			{
-				case KOBOLD:
-					node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-					if ( node != nullptr )
-					{
-						swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-					}
-					else
-					{
-						monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);	
-					}
-					deinitSuccess = true;
-					break;
 				case GNOME:
 					break;
 				case SUCCUBUS:

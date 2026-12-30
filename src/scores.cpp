@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/GameScripts.hpp"
 #include "content/ContentManager.hpp"
 #include "files.hpp"
 #include "game.hpp"
@@ -6058,6 +6059,7 @@ int saveGame(int saveIndex) {
 	if (!gameModeManager.allowsSaves()) {
 		return 1; // can't save tutorial games
 	}
+	Overhaul::GameScripts::cancelActions(); // a suspended action cannot be saved
 	if (!intro) {
 		messagePlayer(clientnum, MESSAGE_MISC, Language::get(1121));
 	}

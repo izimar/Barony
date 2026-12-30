@@ -21568,14 +21568,7 @@ int Entity::getAttackPose() const
 		}
 		else if ( myStats->type == CRYSTALGOLEM )
 		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_GOLEM )
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP3;
-			}
-			else
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2;
-			}
+			pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2; // the slam comes from a script
 		}
 		else if ( myStats->type == COCKATRICE )
 		{

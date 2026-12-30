@@ -2012,6 +2012,9 @@ void gameLogic(void)
 						}
 					}
 
+					// followers must not carry borrowed items to the next floor
+					Overhaul::GameScripts::cancelActions();
+
 					// copy followers list
 					list_t tempFollowers[MAXPLAYERS];
 					bool bCopyFollowers = true;

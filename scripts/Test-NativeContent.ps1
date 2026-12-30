@@ -271,6 +271,53 @@ on("update", function(e) e.unit:set_modifier("guard", { phys_resist = 20 }, 100)
 '@ -Encoding ascii
     $result = & $Probe $root '--events' - spell_test 200 3
     if ("$result" -cne 'amount 10 hp 0 mp -3 harm 5 resist 20') { throw "New events: $result" }
+    # Timers: a timeout runs once, an interval repeats until it clears itself, a cleared
+    # timeout never runs and a failing callback is stopped without affecting the others.
+    Set-Content $worn @'
+on("update", function(e)
+  local unit, count, repeating = e.unit, 0, nil
+  set_timeout(3, function() unit:heal(100) end)
+  repeating = set_interval(2, function()
+    count = count + 1
+    unit:restore_mp(1)
+    if count == 3 then clear_interval(repeating) end
+  end)
+  clear_timeout(set_timeout(1, function() unit:heal(7) end))
+  set_interval(1, function() error("boom") end)
+  clear_timeout(nil)
+end)
+'@ -Encoding ascii
+    foreach ($case in @(@(2,'hp 0 mp 1'), @(3,'hp 100 mp 1'), @(20,'hp 100 mp 3'))) {
+        $result = @(& $Probe $root '--timers' $case[0])
+        if ($result[-1] -cne $case[1] -or @($result -match 'timer stopped.*boom').Count -ne 1) { throw "Timers after $($case[0]) ticks: $result" }
+    }
+    Set-Content $worn 'set_timeout(1, function() end)' -Encoding ascii
+    Assert-Probe $root 1 'timers can only be started from a handler'
+    # The built-in kobold special: it borrows a spellbook and puts it back after the next
+    # attack, or when it cannot act, waits too long or the engine cancels.
+    Set-Content $worn '' -Encoding ascii
+    foreach ($case in @(@('-','held 1 released 0 acting 1 cooldown 250'), @('a','held 1 released 1 acting 0 cooldown 250'),
+        @('x','held 1 released 1 acting 0 cooldown 250'), @('t','held 1 released 1 acting 0 cooldown 250'),
+        @('saa','held 1 released 1 acting 0 cooldown 250'))) {
+        $result = & $Probe $root '--monster' kobold $case[0]
+        if ("$result" -cne $case[1]) { throw "Kobold special, step $($case[0]): $result" }
+    }
+    $result = & $Probe $root '--monster' goblin '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 0') { throw "Kobold special ran for a goblin: $result" }
+    # Content runs before the built-in script. A failed action releases its item and the built-in takes over.
+    Set-Content $worn 'on("monster_attack", { monster = "kobold" }, function(e) e.unit:act(function(act) act:hold("spellbook"); error("boom") end) end)' -Encoding ascii
+    $result = @(& $Probe $root '--monster' kobold '-')
+    if ($result[0] -notmatch 'action stopped.*boom' -or $result[1] -cne 'held 2 released 1 acting 1 cooldown 250') { throw "Failing action: $result" }
+    # The built-in golem slam, and content deciding the attack before it.
+    Set-Content $worn '' -Encoding ascii
+    $result = & $Probe $root '--monster' crystalgolem '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 150 attack slam') { throw "Golem slam: $result" }
+    Set-Content $worn 'on("monster_attack", { monster = "crystalgolem" }, function(e) e.attack = "swing" end)' -Encoding ascii
+    $result = & $Probe $root '--monster' crystalgolem '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 0 attack swing') { throw "Golem override: $result" }
+    Set-Content $worn 'on("monster_attack", function(e) e.attack = "bite" end)' -Encoding ascii
+    $result = @(& $Probe $root '--monster' crystalgolem '-')
+    if ($result[0] -notmatch 'worn\.lua.*disabled' -or $result[-1] -notmatch 'attack slam$') { throw "Bad attack value: $result" }
     Remove-Item $worn,"$gear/test_ring.json","$gear/test_charm.json","$sets/pair.json","$loot/finds.json"
     Set-Content $lock $baseLock -Encoding ascii
     # Scripts: events, filters, data, the sandbox, limits and failure isolation.

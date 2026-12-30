@@ -104,6 +104,11 @@ class GameWorld : public Scripting::World
 		return unit.stats ? unit : Unit{};
 	}
 
+	static Unit monster(uint32_t id)
+	{
+		return (id & playerSlot) ? Unit{} : find(id);
+	}
+
 public:
 	bool unit(uint32_t id, Scripting::UnitState& out) override
 	{
@@ -114,6 +119,7 @@ public:
 		out.mp = found.stats->MP;
 		out.maxMp = found.stats->MAXMP;
 		out.classId = found.player >= 0 ? className(found.player) : "";
+		out.monster = found.player < 0 ? monstertypename[found.stats->type] : "";
 		out.x = found.entity ? found.entity->x / 16.0 : 0.0;
 		out.y = found.entity ? found.entity->y / 16.0 : 0.0;
 		return true;
@@ -273,6 +279,58 @@ public:
 
 	int random(int count) override { return count > 0 ? local_rng.rand() % count : 0; }
 
+	int enemiesWithin(uint32_t id, double tiles) override
+	{
+		const Unit found = monster(id);
+		return found.entity ? numTargetsAroundEntity(found.entity, tiles * 16.0, PI, MONSTER_TARGET_ENEMY) : 0;
+	}
+
+	// A stock special in progress, or anything that stops a monster choosing, ends an action.
+	bool canAct(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		if ( !found.stats || found.stats->HP <= 0 || found.entity->monsterSpecialState != 0 ) { return false; }
+		for ( int effect : { EFF_PARALYZED, EFF_STUNNED, EFF_ASLEEP, EFF_FEAR, EFF_PACIFY } )
+		{
+			if ( found.stats->getEffectActive(effect) ) { return false; }
+		}
+		return true;
+	}
+
+	bool hold(uint32_t id, const char*) override // spellbooks are the only category so far
+	{
+		const Unit found = monster(id);
+		if ( !found.stats ) { return false; }
+		node_t* node = itemNodeInInventory(found.stats, -1, SPELLBOOK);
+		return node && swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, false, true);
+	}
+
+	void release(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		if ( !found.stats || found.stats->HP <= 0 ) { return; } // the dead drop what they hold
+		if ( node_t* node = itemNodeInInventory(found.stats, -1, WEAPON) )
+		{
+			swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, false, true);
+		}
+		else
+		{
+			monsterUnequipSlotFromCategory(found.stats, &found.stats->weapon, SPELLBOOK);
+		}
+	}
+
+	int cooldown(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		return found.entity ? found.entity->monsterSpecialTimer : 0;
+	}
+
+	void setCooldown(uint32_t id, int ticks) override
+	{
+		const Unit found = monster(id);
+		if ( found.entity ) { found.entity->monsterSpecialTimer = ticks; }
+	}
+
 	bool held(uint32_t id, int hand, std::string& item, bool& cursed) override
 	{
 		const int player = static_cast<int>(id & ~playerSlot);
@@ -315,7 +373,7 @@ bool seenWorn[MAXPLAYERS];
 
 bool ready()
 {
-	if ( multiplayer == CLIENT || package().scripts.empty() ) { return false; }
+	if ( multiplayer == CLIENT ) { return false; } // built-in scripts run with or without a package
 	if ( session.loaded() ) { return true; }
 	std::string error;
 	if ( session.load(package(), &world, error) ) { return true; }
@@ -491,6 +549,7 @@ void update()
 {
 	if ( multiplayer == CLIENT || intro ) { return; }
 	++elapsed;
+	session.tick();
 	// Expire before the handlers run, so one that keeps setting a modifier never lets it lapse.
 	for ( int i = 0; i < MAXPLAYERS; ++i )
 	{
@@ -534,6 +593,31 @@ void update()
 		}
 	}
 }
+
+bool monsterAttack(Entity& monster, Stat& stat, double distance, bool& slam)
+{
+	slam = false;
+	if ( !ready() ) { return false; }
+	const uint32_t id = monster.getUID();
+	if ( session.acting(id) )
+	{
+		session.attackReady(id);
+		return true;
+	}
+	Scripting::Event event;
+	event.name = "monster_attack";
+	event.unit = id;
+	event.monster = monstertypename[stat.type];
+	event.distance = distance / 16.0;
+	event.armed = stat.weapon != nullptr;
+	event.ranged = monster.hasRangedWeapon() && !(stat.weapon && itemCategory(stat.weapon) == SPELLBOOK);
+	session.fire(event);
+	// The slam is the crystal golem's animation; other species have none.
+	slam = stat.type == CRYSTALGOLEM && event.attack == "slam";
+	return session.acting(id);
+}
+
+void cancelActions() { session.cancelActions(); }
 
 void unequipHand(int player, int hand)
 {
