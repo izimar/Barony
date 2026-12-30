@@ -15,6 +15,8 @@
 #include <string>
 
 char gibtype[NUMMONSTERS];
+bool swornenemies[NUMMONSTERS][NUMMONSTERS]; // which monsters fight which
+bool monsterally[NUMMONSTERS][NUMMONSTERS];  // which come to the aid of which
 double damagetables[NUMMONSTERS][7];
 double sightranges[NUMMONSTERS];
 
@@ -87,8 +89,24 @@ int indexOf(const char* const (&names)[N], const std::string& name)
 	return -1;
 }
 
+void applyRelations(bool (&table)[NUMMONSTERS], const rapidjson::Value& record, const char* key)
+{
+	if ( !record.HasMember(key) ) { return; }
+	std::fill(std::begin(table), std::end(table), false);
+	const rapidjson::Value& others = record[key];
+	for ( rapidjson::SizeType i = 0; i < others.Size(); ++i )
+	{
+		for ( int other = 0; other < NUMMONSTERS; ++other )
+		{
+			if ( !strcmp(monstertypename[other], others[i].GetString()) ) { table[other] = true; }
+		}
+	}
+}
+
 void applyTables(int type, const rapidjson::Value& record)
 {
+	applyRelations(swornenemies[type], record, "enemies");
+	applyRelations(monsterally[type], record, "allies");
 	if ( record.HasMember("sight") ) { sightranges[type] = record["sight"].GetDouble(); }
 	if ( record.HasMember("blood") )
 	{
@@ -187,6 +205,8 @@ void loadSpeciesTables()
 		std::fill(std::begin(damagetables[type]), std::end(damagetables[type]), 1.0);
 	}
 	gibtype[NOTHING] = 0; // not a creature, so it has no record
+	memset(swornenemies, 0, sizeof(swornenemies));
+	memset(monsterally, 0, sizeof(monsterally));
 
 	for ( int type = 0; type < NUMMONSTERS; ++type )
 	{

@@ -25,5 +25,7 @@
   "sight": 512,
   "blood": "green",
   "damage_taken": {"sword": 1.5, "mace": 1.5, "axe": 1.5, "polearm": 1.5, "ranged": 1.5, "magic": 0.7, "unarmed": 1.2},
-  "sounds": {"spot": 377, "spot_count": 4, "idle": -1, "idle_count": 1}
+  "sounds": {"spot": 377, "spot_count": 4, "idle": -1, "idle_count": 1},
+  "enemies": ["human", "shopkeeper", "sentrybot", "spellbot", "gyrobot", "dummybot"],
+  "allies": ["lichice", "lichfire"]
 }

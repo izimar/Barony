@@ -1074,6 +1074,15 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		else if ( inRoll ) {} // a roll only changes numbers
 		else if ( key == "version" || key == "id" || key == "sprites" ) { ok = true; }
 		else if ( key == "sounds" ) { ok = validSounds(value, true); }
+		else if ( key == "enemies" || key == "allies" )
+		{
+			ok = value.IsArray();
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i )
+			{
+				ok = value[i].IsString() && (speciesNames.count(value[i].GetString())
+					|| std::string(value[i].GetString()) == "crab");
+			}
+		}
 		else if ( key == "sight" ) { ok = wholeNumber(value, 0, 4096); }
 		else if ( key == "blood" )
 		{

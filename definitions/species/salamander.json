@@ -22,5 +22,7 @@
   "sight": 256,
   "blood": "red",
   "damage_taken": {"sword": 0.8, "mace": 1, "axe": 1, "polearm": 1.2, "ranged": 1.1, "magic": 1, "unarmed": 0.9},
-  "sounds": {"spot": 853, "spot_count": 3, "idle": 850, "idle_count": 3}
+  "sounds": {"spot": 853, "spot_count": 3, "idle": 850, "idle_count": 3},
+  "enemies": ["human"],
+  "allies": ["salamander"]
 }

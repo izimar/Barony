@@ -22,5 +22,7 @@
   "sight": 256,
   "blood": "red",
   "damage_taken": {"sword": 0.9, "mace": 0.8, "axe": 1, "polearm": 0.8, "ranged": 0.9, "magic": 1.1, "unarmed": 0.8},
-  "sounds": {"spot": 210, "spot_count": 3, "idle": 214, "idle_count": 3}
+  "sounds": {"spot": 210, "spot_count": 3, "idle": 214, "idle_count": 3},
+  "enemies": ["human", "rat", "goblin", "troll", "bat", "spider", "scorpion", "gnome", "shopkeeper", "kobold", "scarab", "crystalgolem", "insectoid", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "bugbear"],
+  "allies": ["imp", "demon", "succubus", "lich", "incubus", "vampire", "goatman", "lichice", "lichfire"]
 }

@@ -32,5 +32,7 @@
   "sight": 256,
   "blood": "red",
   "damage_taken": {"sword": 0.9, "mace": 1, "axe": 1.1, "polearm": 1.1, "ranged": 1.1, "magic": 1, "unarmed": 0.8},
-  "sounds": {"spot": 60, "spot_count": 3, "idle": 98, "idle_count": 3}
+  "sounds": {"spot": 60, "spot_count": 3, "idle": 98, "idle_count": 3},
+  "enemies": ["human", "rat", "slime", "bat", "spider", "ghoul", "skeleton", "imp", "gnome", "minotaur", "devil", "scarab", "crystalgolem", "insectoid", "goatman", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
+  "allies": ["goblin", "kobold", "automaton"]
 }
