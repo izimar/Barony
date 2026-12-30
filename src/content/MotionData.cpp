@@ -78,6 +78,8 @@ bool readPart(const rapidjson::Value& value, MotionPart& part, bool arm)
 		bool ok = false;
 		if ( key == "model" ) { ok = readModel(field, part.model); }
 		else if ( key == "wears" && field.IsBool() ) { ok = true; part.wears = field.GetBool(); }
+		else if ( key == "everywhere" && field.IsBool() ) { ok = true; part.everywhere = field.GetBool(); }
+		else if ( key == "scale" ) { ok = number(field, 8, part.scale) && part.scale > 0.0; }
 		else if ( key == "client_defaults" && field.IsArray() && field.Size() <= 16 )
 		{
 			ok = true;
@@ -173,6 +175,18 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 		else if ( key == "monocle" )
 		{
 			if ( !numbers(field, 16, motion.monocle, 2) ) { return false; }
+		}
+		else if ( key == "mask" && field.IsObject() )
+		{
+			for ( const auto& entry : field.GetObject() )
+			{
+				const std::string name = entry.name.GetString();
+				if ( !(name == "side" ? number(entry.value, 16, motion.maskSide)
+					: name == "glasses_side" && number(entry.value, 16, motion.glassesSide)) )
+				{
+					return false;
+				}
+			}
 		}
 		else if ( key == "parts" )
 		{

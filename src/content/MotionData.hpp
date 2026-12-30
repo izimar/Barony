@@ -30,6 +30,8 @@ struct MotionPart
 	LimbModel model;
 	LimbModel bent;     // arms: the model while bent. Without one it is the straight model + 2.
 	bool wears = false; // shows the breastplate (torso), boots (legs) or gloves (arms)
+	bool everywhere = false; // clients set the model too, rather than waiting for the host
+	double scale = 0.0;      // torso: its size, 0 to leave it
 	// A client keeps the last model the host sent, unless it is one of these.
 	std::vector<int> clientDefaults;
 	// Arms.
@@ -50,6 +52,7 @@ struct Motion
 	bool tiltsAsleep = false; // whether sleeping sets the pitch
 	bool ringHidesBody = true; // else only the invisibility effect hides the body itself
 	double monocle[2] = { 0.0, 0.0 }; // forward and down, added to the glasses' place
+	double maskSide = -2.0, glassesSide = -2.25; // how far the pivot moves for masks and glasses
 	MotionPart torso, rightLeg, leftLeg, rightArm, leftArm;
 };
 

@@ -35,5 +35,19 @@
       {"move": [-0.2, -2.5, 0.5]},
       {"if": {"body_z": [1.4, 1.6]}, "then": [{"pitch": 0}]}
     ]
+  },
+  "motion": {
+    "walk": {"speed": 0.07, "footstep": 0.4},
+    "stance": {"asleep_z": 1.5, "z": -1, "level": "never"},
+    "ring_hides_body": false,
+    "monocle": [-0.4, 0],
+    "mask": {"side": -2.5, "glasses_side": -2.5},
+    "parts": {
+      "torso": {"model": {"default": 1827, "by_head": {"445": 446}}, "everywhere": true, "scale": 0.975},
+      "right_leg": {"model": {"default": 1831, "by_head": {"445": 450}}, "wears": true},
+      "left_leg": {"model": {"default": 1830, "by_head": {"445": 449}}, "wears": true},
+      "right_arm": {"model": {"default": 1829, "by_head": {"445": 448}}, "bent": {"default": 1833, "by_head": {"445": 595}}, "relax_when": "not_attacking", "relaxed": [-0.25, -0.25, 0], "relaxed_roll": -0.03125, "relaxed_roll_only_idle": true},
+      "left_arm": {"model": {"default": 1828, "by_head": {"445": 447}}, "bent": {"default": 1832, "by_head": {"445": 594}}, "relax_when": "not_attacking", "relaxed": [-0.25, 0.25, 0], "relaxed_roll": 0.03125, "relaxed_roll_only_idle": true}
+    }
   }
 }

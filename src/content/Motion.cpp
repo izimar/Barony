@@ -84,7 +84,7 @@ void keepHostModel(Entity* my, Entity* limb, const MotionPart& part, int bodypar
 	{
 		hooks.clientModel(*my, bodypart);
 	}
-	else
+	else if ( !part.clientDefaults.empty() )
 	{
 		limb->sprite = ownModel(part.model, *my, stats);
 	}
@@ -139,17 +139,21 @@ void arm(Entity* my, Stat* stats, Entity* limb, int species, const MotionPart& p
 		if ( !part.wears && has(part.model) ) { limb->sprite = ownModel(part.model, *my, stats); }
 		if ( part.hasRoll && (!part.rollOnlyIdle || my->monsterAttack == 0) ) { limb->roll = part.roll; }
 	}
-	else if ( !part.wears )
-	{
-		if ( has(part.bent) ) { limb->sprite = ownModel(part.bent, *my, stats); }
-	}
-	else if ( has(part.bent) && isDefault(part, limb->sprite) )
-	{
-		limb->sprite = ownModel(part.bent, *my, stats);
-	}
 	else
 	{
-		limb->sprite += 2;
+		if ( !part.wears )
+		{
+			if ( has(part.bent) ) { limb->sprite = ownModel(part.bent, *my, stats); }
+		}
+		else if ( has(part.bent) && isDefault(part, limb->sprite) )
+		{
+			limb->sprite = ownModel(part.bent, *my, stats);
+		}
+		else
+		{
+			limb->sprite += 2;
+		}
+		if ( hooks.bentArm ) { hooks.bentArm(*my, *limb, bodypart); }
 	}
 }
 }
@@ -234,7 +238,12 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 
 		if ( bodypart == LIMB_HUMANOID_RIGHTLEG || bodypart == LIMB_HUMANOID_LEFTARM )
 		{
-			my->humanoidAnimateWalk(entity, node, bodypart, motion->walkSpeed, dist, motion->footstep);
+			const Step step = hooks.step ? hooks.step(*my, *entity, bodypart) : Step::WALK;
+			if ( step == Step::STOP ) { return; }
+			if ( step == Step::WALK )
+			{
+				my->humanoidAnimateWalk(entity, node, bodypart, motion->walkSpeed, dist, motion->footstep);
+			}
 		}
 		else if ( bodypart == LIMB_HUMANOID_LEFTLEG || bodypart == LIMB_HUMANOID_RIGHTARM || bodypart == LIMB_HUMANOID_CLOAK )
 		{
@@ -270,7 +279,11 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				entity->scaley = 1.0;
 				entity->scalez = 1.0;
 				pivot(entity, species, 1);
-				if ( has(part.model) )
+				if ( has(part.model) && part.everywhere )
+				{
+					entity->sprite = ownModel(part.model, *my, myStats);
+				}
+				else if ( has(part.model) )
 				{
 					if ( multiplayer != CLIENT )
 					{
@@ -287,6 +300,12 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 					if ( !part.clientDefaults.empty() ) { keepHostModel(my, entity, part, bodypart, myStats, hooks); }
 				}
 				my->setHumanoidLimbOffset(entity, static_cast<Monster>(species), LIMB_HUMANOID_TORSO);
+				if ( part.scale > 0.0 )
+				{
+					entity->scalex = part.scale;
+					entity->scaley = part.scale;
+					entity->scalez = part.scale;
+				}
 				break;
 			}
 			case LIMB_HUMANOID_RIGHTLEG:
@@ -450,7 +469,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				if ( entity->sprite == 165 || entity->sprite == 1196 )
 				{
 					entity->focalx = limbs[species][10][0] + .25; // .25
-					entity->focaly = limbs[species][10][1] - 2.25; // -2.25
+					entity->focaly = limbs[species][10][1] + motion->glassesSide;
 					entity->focalz = limbs[species][10][2]; // .25
 					if ( entity->sprite == 1196 ) // MonocleWorn.vox
 					{
@@ -472,7 +491,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				else
 				{
 					entity->focalx = limbs[species][10][0] + .35; // .35
-					entity->focaly = limbs[species][10][1] - 2; // -2
+					entity->focaly = limbs[species][10][1] + motion->maskSide;
 					entity->focalz = limbs[species][10][2]; // .25
 				}
 				break;

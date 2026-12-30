@@ -571,48 +571,48 @@ bool windUpThrow(Entity& body, Stat* myStats, Entity& arm)
 		body.handleWeaponArmAttack(&arm);
 		return true;
 	}
-Entity* rightbody = nullptr;
-		// set rightbody to left leg.
-		node_t* rightbodyNode = list_Node(&my->children, LIMB_HUMANOID_LEFTLEG);
-		if ( rightbodyNode )
-		{
-			rightbody = (Entity*)rightbodyNode->element;
-		}
-		else
-		{
-			return false;
-		}
+	Entity* rightbody = nullptr;
+	// set rightbody to left leg.
+	node_t* rightbodyNode = list_Node(&my->children, LIMB_HUMANOID_LEFTLEG);
+	if ( rightbodyNode )
+	{
+		rightbody = (Entity*)rightbodyNode->element;
+	}
+	else
+	{
+		return false;
+	}
 
-		if ( my->monsterAttackTime == 0 )
-		{
-			// init rotations
-			arm.pitch = 0;
-			my->monsterArmbended = 0;
-			my->monsterWeaponYaw = 0;
-			arm.roll = 0;
-			arm.skill[1] = 0;
-			if ( multiplayer != CLIENT )
-			{
-				myStats->setEffectActive(EFF_PARALYZED, 1);
-				myStats->EFFECTS_TIMERS[EFF_PARALYZED] = 40;
-			}
-		}
+	if ( my->monsterAttackTime == 0 )
+	{
+		// init rotations
+		arm.pitch = 0;
+		my->monsterArmbended = 0;
+		my->monsterWeaponYaw = 0;
+		arm.roll = 0;
+		arm.skill[1] = 0;
 		if ( multiplayer != CLIENT )
 		{
-			// move the head and weapon yaw
-			limbAnimateToLimit(my, ANIMATE_PITCH, -0.1, 11 * PI / 6, true, 0.05);
-			limbAnimateToLimit(my, ANIMATE_WEAPON_YAW, -0.25, 14 * PI / 8, false, 0.0);
+			myStats->setEffectActive(EFF_PARALYZED, 1);
+			myStats->EFFECTS_TIMERS[EFF_PARALYZED] = 40;
 		}
-		limbAnimateToLimit(&arm, ANIMATE_PITCH, -0.25, 7 * PI / 4, true, 0.0);
-		//limbAnimateToLimit(&arm, ANIMATE_ROLL, -0.25, 7 * PI / 4, false, 0.0);
+	}
+	if ( multiplayer != CLIENT )
+	{
+		// move the head and weapon yaw
+		limbAnimateToLimit(my, ANIMATE_PITCH, -0.1, 11 * PI / 6, true, 0.05);
+		limbAnimateToLimit(my, ANIMATE_WEAPON_YAW, -0.25, 14 * PI / 8, false, 0.0);
+	}
+	limbAnimateToLimit(&arm, ANIMATE_PITCH, -0.25, 7 * PI / 4, true, 0.0);
+	//limbAnimateToLimit(&arm, ANIMATE_ROLL, -0.25, 7 * PI / 4, false, 0.0);
 
-		if ( my->monsterAttackTime >= 4 * ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
+	if ( my->monsterAttackTime >= 4 * ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
+	{
+		if ( multiplayer != CLIENT )
 		{
-			if ( multiplayer != CLIENT )
-			{
-				my->attack(MONSTER_POSE_MELEE_WINDUP1, 0, nullptr);
-			}
+			my->attack(MONSTER_POSE_MELEE_WINDUP1, 0, nullptr);
 		}
+	}
 	return true;
 }
 }

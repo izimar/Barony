@@ -8,6 +8,9 @@ namespace Overhaul
 {
 namespace Motions
 {
+// What a step hook decides.
+enum class Step { WALK, SKIP, STOP };
+
 // What only one species does. Any may be null.
 struct Hooks
 {
@@ -17,6 +20,10 @@ struct Hooks
 	void (*stance)(Entity& body, Stat* stats) = nullptr;
 	// Replaces the attack motion of the weapon arm. False ends this tick's update.
 	bool (*weaponArm)(Entity& body, Stat* stats, Entity& arm) = nullptr;
+	// Before a right leg or left arm steps. SKIP leaves the limb where this put it, STOP ends the tick.
+	Step (*step)(Entity& body, Entity& limb, int part) = nullptr;
+	// After an arm that holds something is bent and dressed, before it is attached.
+	void (*bentArm)(Entity& body, Entity& limb, int part) = nullptr;
 	// The model a client shows before the host has sent one.
 	void (*clientModel)(Entity& body, int part) = nullptr;
 };
