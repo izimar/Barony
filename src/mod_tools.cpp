@@ -1000,6 +1000,10 @@ void ItemTooltips_t::readItemsFromFile()
 			t.itemLevel = -1; // found through loot tables, not the stock random generation
 			t.attributes.clear();
 			t.tooltip = "tooltip_content_" + added.second.id;
+			if ( const auto* spell = Overhaul::spellDefinition(added.second.teaches) )
+			{
+				t.attributes["spellbook_spell"] = spell->number;
+			}
 			if ( added.second.value >= 0 ) { t.gold = added.second.value; }
 			if ( added.second.weight >= 0 ) { t.weight = added.second.weight; }
 			if ( !added.second.icon.empty() ) { t.imagePaths = { added.second.icon }; }
@@ -1687,6 +1691,58 @@ void ItemTooltips_t::readItemLocalizationsFromFile(bool forceLoadBaseDirectory)
 			items[item.itemId].setIdentifiedName(itemNameLocalizations[item.internalName].name_identified);
 			items[item.itemId].setUnidentifiedName(itemNameLocalizations[item.internalName].name_unidentified);
 		}
+	}
+	// Spells from the content package, registered here so they stay out of the stock hash.
+	for ( const auto& added : Overhaul::package().spells )
+	{
+		const auto base = spellNameStringToSpellID.find(added.base.empty() ? added.internalName : added.base);
+		if ( base == spellNameStringToSpellID.end() || !spellItems.count(base->second) )
+		{
+			printlog("[Content] spells/%s names no stock spell", added.id.c_str());
+			continue;
+		}
+		const int id = added.base.empty() ? base->second : added.number;
+		spellItem_t next = spellItems[base->second];
+		next.id = id;
+		next.internalName = added.internalName;
+		next.mana = added.mana;
+		if ( added.seconds ) { next.duration = added.seconds * TICKS_PER_SECOND; }
+		if ( !added.base.empty() )
+		{
+			next.spellbookInternalName = next.magicstaffInternalName = next.fociInternalName = "";
+			next.spellbookId = next.magicstaffId = next.fociId = -1;
+			next.drop_table = 1000; // known to the player's lists, never rolled into stock loot
+			for ( const auto& item : Overhaul::package().items )
+			{
+				if ( item.second.teaches == added.internalName )
+				{
+					next.spellbookId = item.first;
+					next.spellbookInternalName = item.second.id;
+				}
+			}
+		}
+		spellItems[id] = next;
+		spellNameStringToSpellID[next.internalName] = id;
+		// Spell icons are looked up by spell number.
+		list_t& images = items[SPELL_ITEM].images;
+		node_t* source = list_Node(&images, base->second);
+		if ( !added.base.empty() && source )
+		{
+			const std::string icon = added.icon.empty() ? static_cast<string_t*>(source->element)->data : added.icon;
+			while ( static_cast<int>(list_Size(&images)) <= id )
+			{
+				string_t* string = static_cast<string_t*>(malloc(sizeof(string_t)));
+				string->data = static_cast<char*>(calloc(64, 1));
+				string->lines = 1;
+				node_t* node = list_AddNodeLast(&images);
+				node->element = string;
+				node->deconstructor = &stringDeconstructor;
+				node->size = sizeof(string_t);
+				string->node = node;
+			}
+			snprintf(static_cast<string_t*>(list_Node(&images, id)->element)->data, 64, "%s", icon.c_str());
+		}
+		spellNameLocalizations[next.internalName] = added.name;
 	}
 	for ( auto& spell : spellItems )
 	{
@@ -2546,6 +2602,10 @@ std::string ItemTooltips_t::getSpellDescriptionText(const int player, Item& item
 		return "Plant a banner for " + std::to_string(rally.seconds)
 			+ " seconds.\nAllies within 8 tiles gain +" + std::to_string(rally.ac)
 			+ " AC\nand 1 MP every " + std::to_string(rally.mp_interval) + " seconds.";
+	}
+	if ( const auto* added = Overhaul::spellDefinition(spellItems[spell->ID].internalName) )
+	{
+		return added->tooltip;
 	}
 	std::string templateName = "template_desc_";
 	templateName += spellItems[spell->ID].internalName;

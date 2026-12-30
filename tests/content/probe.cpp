@@ -30,7 +30,7 @@ struct FakeWorld : Overhaul::Scripting::World
 	bool planted = false;
 	bool unit(uint32_t id, Overhaul::Scripting::UnitState& out) override
 	{
-		if ( id != present && id != 100 && id != 101 ) { return false; }
+		if ( id != present && id != 100 && id != 101 && id != 200 ) { return false; } // 200: an enemy
 		out = { 17, 30, 9, 20, id == present ? classId : "", id == 100 ? 3.0 : id == 101 ? 20.0 : 0.0, 0.0 };
 		return true;
 	}
@@ -48,6 +48,10 @@ struct FakeWorld : Overhaul::Scripting::World
 	bool banner(uint32_t, double& x, double& y) override { x = 3; y = 4; return planted; }
 	void heal(uint32_t, int amount) override { hp += amount; }
 	void restoreMp(uint32_t, int amount) override { mp += amount; }
+	void spendMp(uint32_t, int amount) override { mp -= amount; }
+	int effect(uint32_t, const char* name) override { return std::string(name) == "trolls_blood" ? 1 : 0; }
+	int harmed = 0;
+	void damage(uint32_t, int amount, uint32_t) override { harmed += amount; }
 	void addMaxHp(uint32_t, int amount) override { maxHp += amount; }
 	void addMaxMp(uint32_t, int amount) override { maxMp += amount; }
 	int random(int count) override { return roll < 0 ? count - 1 : roll; }
@@ -123,7 +127,7 @@ int main(int argc, char** argv)
 		|| matches(packet, joinSize, "v5.0.2", "") ) { return 6; }
 	packet[protocolOffset]++;
 	if ( matches(packet, joinSize, "v5.0.2", digest) ) { return 7; }
-	if ( (argc != 2 && argc != 3 && argc != 8) || !PHYSFS_init(argv[0]) ) { return 2; }
+	if ( (argc != 2 && argc != 3 && argc != 8 && argc != 7) || !PHYSFS_init(argv[0]) ) { return 2; }
 	std::string error;
 	const std::string root(argv[1]);
 	const bool mounted = Overhaul::mount(root, error, knownItem);
@@ -221,6 +225,43 @@ int main(int argc, char** argv)
 				<< bonus.total(Overhaul::MOD_MAX_HP) << ',' << bonus.total(Overhaul::MOD_MAX_MP) << ' ';
 		}
 		std::cout << "cancel " << loss.cancel << '\n';
+	}
+	// --events <worn item id or -> <spell> <target unit> <updates of 5 ticks>
+	// A blocked hit of 100 on unit 1, then the spell landing from unit 1 and the time passing.
+	else if ( argc == 7 && std::string(argv[2]) == "--events" )
+	{
+		namespace scripting = Overhaul::Scripting;
+		FakeWorld world;
+		for ( const auto& item : pkg.items )
+		{
+			if ( item.second.id == argv[3] ) { world.wornItem = item.first; }
+		}
+		scripting::Session session;
+		if ( !session.load(pkg, &world, error) )
+		{
+			std::cout << error << '\n';
+			result = 8;
+		}
+		scripting::Event hit;
+		hit.name = "before_damage";
+		hit.unit = 1;
+		hit.type = "melee";
+		hit.blocked = true;
+		hit.amount = 100;
+		session.fire(hit);
+		scripting::Event landed;
+		landed.name = "spell_hit";
+		landed.unit = 1;
+		landed.spell = argv[4];
+		landed.target = std::strtoul(argv[5], nullptr, 10);
+		session.fire(landed);
+		scripting::Event update;
+		update.name = "update";
+		update.unit = 1;
+		update.ticks = 5;
+		for ( int i = 0, count = std::atoi(argv[6]); i < count; ++i ) { session.fire(update); }
+		std::cout << "amount " << hit.amount << " hp " << world.hp << " mp " << world.mp
+			<< " harm " << world.harmed << " resist " << world.bonuses[1].total(Overhaul::MOD_PHYS_RESIST) << '\n';
 	}
 	else if ( argc == 3 && std::string(argv[2]) == "--native-abilities" )
 	{

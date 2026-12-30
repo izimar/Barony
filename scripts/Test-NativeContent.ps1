@@ -63,7 +63,7 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
                 continue
             }
             # Settings, classes and items have fixed fields, so they take no sample data.
-            if ($relative -cmatch '^definitions/(abilities|classes|equipment|sets|loot)(/|$)') { continue }
+            if ($relative -cmatch '^definitions/(abilities|classes|equipment|sets|loot|spells)(/|$)') { continue }
             $ext = 'json'
             $record = [ordered]@{id=$id;version=1}
             $text = switch ($tree) {
@@ -87,7 +87,7 @@ $classes = "$root/definitions/classes"
 $globalPath = "$root/game/data/gameplaymodifiers.json"
 New-Item -ItemType Directory -Path $classes,"$root/game/data" -Force | Out-Null
 try {
-    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":10,"requires_engine_api":8}'
+    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":11,"requires_engine_api":9}'
     $globals = '{"version":1}'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Set-Content $globalPath $globals -Encoding ascii
@@ -143,7 +143,7 @@ try {
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping","scroll_magic_mapping_base_radius":0,"scroll_magic_mapping_radius_per_beatitude":4}' -Encoding ascii
     Assert-Probe $root 0 '^51 34 iron_spear 0 4$'
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping"}' -Encoding ascii
-    Set-Content "$root/content.json" ($manifest.Replace('api":8','api":9')) -Encoding ascii
+    Set-Content "$root/content.json" ($manifest.Replace('api":9','api":10')) -Encoding ascii
     Assert-Probe $root 1 'Incompatible'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     # An ability setting must name a defined class; its number stays reserved without one.
@@ -205,6 +205,29 @@ try {
         Assert-Probe $root 1 $bad[4]
         Set-Content $bad[0] $bad[1] -Encoding ascii
     }
+    # Spells, teaching books, casting scrolls and the pace settings.
+    New-Item -ItemType Directory -Path "$root/definitions/spells","$root/definitions/progression" -Force | Out-Null
+    $spell = '{"version":1,"id":"test_curse","base":"spell_shadow_tag","name":"Curse","tooltip":"a\nb","mana":9}'
+    $book = '{"version":1,"id":"test_book","base":"spellbook_shadow_tag","name":"book","tooltip":"t","teaches":"spell_test_curse","bonuses":{"phys_resist":10}}'
+    $pace = '{"version":1,"id":"tinkering","learn_rate_percent":200,"novice_chance_percent":10}'
+    Set-Content "$root/definitions/spells/test_curse.json" $spell -Encoding ascii
+    Set-Content "$gear/test_book.json" $book -Encoding ascii
+    Set-Content "$root/definitions/progression/tinkering.json" $pace -Encoding ascii
+    $current = Get-Content $lock -Raw
+    Assert-Probe $root 1 'spells/test_curse has no number'
+    Set-Content $lock ($current.Replace('"test_charm":601}', '"test_charm":601,"test_book":602},"spells":{"test_curse":226}')) -Encoding ascii
+    Assert-Probe $root 0 '602 test_book spellbook_shadow_tag 0 0' '--items'
+    foreach ($bad in @(
+        @("$root/definitions/spells/test_curse.json", $spell, '"mana":9', '"mana":0', 'mana'),
+        @("$gear/test_book.json", $book, 'spell_test_curse', 'spell_nothing', 'teaches'),
+        @("$gear/test_book.json", $book, '"teaches":"spell_test_curse"', '"casts":"spell_fireball"', 'casts'),
+        @("$root/definitions/progression/tinkering.json", $pace, '200', '50', 'learn_rate_percent'))) {
+        Set-Content $bad[0] ($bad[1].Replace($bad[2], $bad[3])) -Encoding ascii
+        Assert-Probe $root 1 $bad[4]
+        Set-Content $bad[0] $bad[1] -Encoding ascii
+    }
+    Remove-Item "$root/definitions/spells/test_curse.json","$gear/test_book.json","$root/definitions/progression/tinkering.json"
+    Set-Content $lock $current -Encoding ascii
     New-Item -ItemType Directory -Path "$root/lua/abilities/shared" -Force | Out-Null
     $worn = "$root/lua/abilities/shared/worn.lua"
     Set-Content $worn 'on("equipment_changed", function(e) assert(e.unit:set_count("pair") == 2) end)' -Encoding ascii
@@ -217,6 +240,13 @@ try {
         $result = @(& $Probe $root '--gear' test_ring 1 -99 2 0)
         if ("$result" -notmatch 'worn\.lua.*disabled.*cancel 0') { throw "Bad durability handler was not isolated: $result" }
     }
+    Set-Content $worn @'
+on("before_damage", function(e) if e.blocked and e.type == "melee" then e.amount = e.amount // 10 end end)
+on("spell_hit", { spell = "spell_test" }, function(e) assert(e.target.exists); e.target:damage(e.power // 20, e.unit) end)
+on("update", function(e) e.unit:set_modifier("guard", { phys_resist = 20 }, 100); e.unit:spend_mp(1) end)
+'@ -Encoding ascii
+    $result = & $Probe $root '--events' - spell_test 200 3
+    if ("$result" -cne 'amount 10 hp 0 mp -3 harm 5 resist 20') { throw "New events: $result" }
     Remove-Item $worn,"$gear/test_ring.json","$gear/test_charm.json","$sets/pair.json","$loot/finds.json"
     Set-Content $lock $baseLock -Encoding ascii
     # Scripts: events, filters, data, the sandbox, limits and failure isolation.
@@ -344,6 +374,14 @@ on("before_consume", function(e) e.strength = 2 end)
             foreach ($case in (Get-Content -LiteralPath $casePath -Raw | ConvertFrom-Json).cases) {
                 $result = & $Probe $candidate '--gear' $case.item $case.blessing $case.ally $case.pieces $case.roll
                 if ($LASTEXITCODE -or "$result" -cne $case.expect) { throw "Gear scripts: $($case.item) $($case.blessing) gave $result" }
+            }
+        }
+        # Its event cases run the scripts against the stand-in world in probe.cpp.
+        $casePath = Join-Path $package.Root 'tests/event_cases.json'
+        if (Test-Path -LiteralPath $casePath) {
+            foreach ($case in (Get-Content -LiteralPath $casePath -Raw | ConvertFrom-Json).cases) {
+                $result = & $Probe $candidate '--events' $case.item $case.spell $case.target $case.updates
+                if ($LASTEXITCODE -or "$result" -cne $case.expect) { throw "Event scripts: $($case.item) $($case.spell) gave $result" }
             }
         }
         Test-ContentFolders $package.Root "$root/layout"

@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -1153,7 +1154,11 @@ char* Item::getName() const
 	{
 		if ( identified )
 		{
-			if ( itemCategory(this) == BOOK )
+			if ( itemPotency(*this) < 100 )
+			{
+				snprintf(tempstr, sizeof(tempstr), "%s (%d%%)", items[type].getIdentifiedName(), itemPotency(*this));
+			}
+			else if ( itemCategory(this) == BOOK )
 			{
 				snprintf(tempstr, sizeof(tempstr), Language::get(1007), getBookLocalizedNameFromIndex(appearance % numbooks).c_str());
 			}
@@ -1274,6 +1279,63 @@ ItemType itemLookType(ItemType type)
 	returns a model index number based on the properties of the given item
 
 -------------------------------------------------------------------------------*/
+
+namespace
+{
+constexpr Uint32 weakPotion = 0xD1000000; // marks the top byte; the next byte is the strength
+}
+
+int itemPotency(const Item& item)
+{
+	if ( item.type < 0 || item.type >= NUMITEMS || items[item.type].category != POTION
+		|| (item.appearance & 0xFF000000) != weakPotion || (item.appearance & 0xFFFF) >= 256 )
+	{
+		return 100;
+	}
+	const int potency = (item.appearance >> 16) & 0xFF;
+	return potency > 0 && potency < 100 ? potency : 100;
+}
+
+Uint32 dilutedAppearance(ItemType type, Uint32 appearance, int potency)
+{
+	const Uint32 variations = std::max(1, items[type].variations);
+	const Uint32 look = appearance % variations;
+	if ( potency >= 100 )
+	{
+		return (appearance & 0xFF000000) == weakPotion ? look : appearance;
+	}
+	const Uint32 base = weakPotion | static_cast<Uint32>(std::max(1, potency)) << 16;
+	return base + (look + variations - base % variations) % variations;
+}
+
+PotionDose::PotionDose(const Item* item, Entity* drinker)
+{
+	if ( multiplayer == CLIENT || !item || !drinker || itemPotency(*item) >= 100 ) { return; }
+	Stat* stat = drinker->getStats();
+	if ( !stat ) { return; }
+	target = drinker;
+	potency = itemPotency(*item);
+	hp = stat->HP;
+	mp = stat->MP;
+	timers.assign(stat->EFFECTS_TIMERS, stat->EFFECTS_TIMERS + NUMEFFECTS);
+}
+
+void PotionDose::apply()
+{
+	Stat* stat = target ? target->getStats() : nullptr;
+	if ( !stat ) { return; }
+	if ( stat->HP != hp ) { target->setHP(hp + (stat->HP - hp) * potency / 100); }
+	if ( stat->MP != mp ) { target->setMP(mp + (stat->MP - mp) * potency / 100); }
+	for ( int i = 0; i < NUMEFFECTS; ++i )
+	{
+		// Only what the potion added or lengthened: curing and permanent effects stay as they are.
+		const Sint32 before = std::max<Sint32>(0, timers[i]);
+		if ( stat->EFFECTS_TIMERS[i] > before )
+		{
+			stat->EFFECTS_TIMERS[i] = std::max<Sint32>(1, before + (stat->EFFECTS_TIMERS[i] - before) * potency / 100);
+		}
+	}
+}
 
 Sint32 itemModel(const Item* const item, bool shortModel, Entity* creature)
 {
@@ -1486,6 +1548,10 @@ int itemCompare(const Item* const item1, const Item* const item2, bool checkAppe
 		}
 	}
 	if (item1->beatitude != item2->beatitude)
+	{
+		return 1;
+	}
+	if ( itemPotency(*item1) != itemPotency(*item2) )
 	{
 		return 1;
 	}
@@ -2738,6 +2804,9 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		}
 	}
 
+	const int countBefore = item->count;
+	PotionDose dose(item, players[player] ? players[player]->entity : nullptr);
+
 	switch ( item->type )
 	{
 		case WOODEN_SHIELD:
@@ -3621,6 +3690,16 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			// Added items have no case of their own: their base item gave them a slot.
 			if ( item->type >= ITEM_ADDED_FIRST && item->type <= ITEM_ADDED_LAST )
 			{
+				if ( itemCategory(item) == SPELLBOOK )
+				{
+					item_Spellbook(item, player);
+					break;
+				}
+				if ( itemCategory(item) == SCROLL )
+				{
+					item_ScrollCast(item, player);
+					break;
+				}
 				Stat& stat = *stats[player];
 				Item** const slots[] = { &stat.weapon, &stat.shield, &stat.mask, &stat.helmet, &stat.gloves,
 					&stat.shoes, &stat.breastplate, &stat.cloak, &stat.amulet, &stat.ring };
@@ -3634,6 +3713,13 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			}
 			printlog("error: item %d used, but it has no use case!\n", static_cast<int>(item->type));
 			break;
+	}
+
+	dose.apply();
+	const Category used = items[potionType].category;
+	if ( multiplayer != CLIENT && (used == POTION || used == FOOD) && (!item || item->count < countBefore) )
+	{
+		Overhaul::GameScripts::consumed(player, potionType, used == POTION ? "potion" : "food");
 	}
 
 	if ( players[player]->isLocalPlayer() )
@@ -5388,6 +5474,10 @@ Sint32 Item::potionGetCursedEffectDurationRandom(Entity* my, Stat* myStats) cons
 
 Sint32 Item::getGoldValue() const
 {
+	if ( itemPotency(*this) < 100 )
+	{
+		return items[type].gold_value * itemPotency(*this) / 100;
+	}
 	if ( type >= 0 && type < NUMITEMS )
 	{
 		if ( items[type].category == TOME_SPELL )

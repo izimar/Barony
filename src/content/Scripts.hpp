@@ -24,6 +24,7 @@ public:
 	virtual bool unit(uint32_t id, UnitState& out) = 0; // false once the unit is gone
 	virtual void heal(uint32_t id, int amount) = 0;
 	virtual void restoreMp(uint32_t id, int amount) = 0;
+	virtual void spendMp(uint32_t id, int amount) = 0; // down to none
 	virtual void addMaxHp(uint32_t id, int amount) = 0;
 	virtual void addMaxMp(uint32_t id, int amount) = 0;
 	virtual int ac(uint32_t id) = 0;
@@ -33,6 +34,9 @@ public:
 	virtual Modifiers* modifiers(uint32_t id) = 0; // null once the unit is gone
 	virtual int allies(uint32_t id, uint32_t* out, int capacity) = 0; // friendly players and followers
 	virtual bool banner(uint32_t id, double& x, double& y) = 0; // the unit's standing Rally banner
+	virtual int effect(uint32_t id, const char* name) = 0; // strength, 0 if inactive, -1 if unknown
+	// Magic damage from a script, after the target's resistance. A lethal hit credits the source.
+	virtual void damage(uint32_t id, int amount, uint32_t source) = 0;
 	virtual int random(int count) = 0; // 0 to count - 1
 	virtual void log(const char* message) = 0;
 };
@@ -42,14 +46,20 @@ struct Event
 	std::string name;     // one of the events in Scripts.cpp
 	uint32_t unit = 0;
 	std::string classId;  // the unit's class
-	std::string item;     // before_consume and before_durability_loss: item name
-	std::string category; // before_consume: "ration"
-	std::string spell;    // spell_cast: "rally"
+	std::string item;     // consume, before_consume and before_durability_loss: item name
+	std::string category; // before_consume: "ration"; consume: "food" or "potion"
+	std::string spell;    // spell_cast: "rally"; spell_hit: the spell's internal name
+	std::string type;     // before_damage: "melee", "ranged" or "magic"
 	std::string set;      // before_durability_loss: the item's set, if any
 	bool cancel = false;  // before_durability_loss: handlers may change this
 	int minutes = 0;      // before_consume: handlers may change this
 	int strength = 1;     // before_consume: handlers may change this
 	int ticks = 0;        // update: game ticks since the last one
+	int floor = 0;        // update: changes whenever the party changes floors
+	bool blocked = false; // before_damage: the unit was blocking
+	int amount = 0;       // before_damage: handlers may change this
+	uint32_t target = 0;  // spell_hit
+	int power = 100;      // spell_hit: the caster's spell power as a percentage
 };
 
 // One Lua state holding every handler the package registered.

@@ -24,6 +24,7 @@
 #include "../scores.hpp"
 #include "../prng.hpp"
 #include "magic.hpp"
+#include "../content/GameScripts.hpp"
 #include "../mod_tools.hpp"
 
 static ConsoleVariable<float> cvar_magic_fx_light_bonus("/magic_fx_light_bonus", 0.25f);
@@ -3355,7 +3356,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 					preResistanceDamageTmp = preResistanceDamage;
 				}
 				const Sint32 preResistanceDamage = preResistanceDamageTmp;
-				const int damage = damageTmp;
+				int damage = damageTmp;
 
 				if ( hit.entity && hitstats && hitstats->getEffectActive(EFF_ABSORB_MAGIC) )
 				{
@@ -3458,7 +3459,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 							}
 
 							Sint32 oldHP = hitstats->HP;
-							hit.entity->modHP(-damage);
+							Overhaul::GameScripts::damage(*hit.entity, parent, "magic", damage);
 							magicOnEntityHit(parent, my, hit.entity, hitstats, preResistanceDamage, damage, oldHP, spell ? spell->ID : SPELL_NONE);
 							magicTrapOnHit(parent, hit.entity, hitstats, oldHP, spell ? spell->ID : SPELL_NONE);
 
@@ -3916,7 +3917,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 								playSoundEntity(hit.entity, 28, 128);
 
 								Sint32 oldHP = hitstats->HP;
-								hit.entity->modHP(-damage);
+								Overhaul::GameScripts::damage(*hit.entity, parent, "magic", damage);
 								magicTrapOnHit(parent, hit.entity, hitstats, oldHP, spell ? spell->ID : SPELL_NONE);
 								magicOnEntityHit(parent, my, hit.entity, hitstats, preResistanceDamage, damage, oldHP, spell ? spell->ID : SPELL_NONE);
 								int numGibs = damage / 2;
@@ -4259,7 +4260,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 							}
 
 							int oldHP = hitstats->HP;
-							hit.entity->modHP(-damage);
+							Overhaul::GameScripts::damage(*hit.entity, parent, "magic", damage);
 							magicOnEntityHit(parent, my, hit.entity, hitstats, preResistanceDamage, damage, oldHP, spell ? spell->ID : SPELL_NONE);
 							magicTrapOnHit(parent, hit.entity, hitstats, oldHP, spell ? spell->ID : SPELL_NONE);
 							//for (i = 0; i < damage; i += 2) { //Spawn a gib for every two points of damage.
@@ -4608,7 +4609,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 							int oldHP = hitstats->HP;
 							if ( damage > 0 )
 							{
-								hit.entity->modHP(-damage);
+								Overhaul::GameScripts::damage(*hit.entity, parent, "magic", damage);
 								magicOnEntityHit(parent, my, hit.entity, hitstats, preResistanceDamage, damage, oldHP, spell ? spell->ID : SPELL_NONE);
 								Entity* gib = spawnGib(hit.entity);
 								serverSpawnGibForClient(gib);
@@ -5052,7 +5053,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 							playSoundEntity(hit.entity, 28, 128);
 
 							int oldHP = hitstats->HP;
-							hit.entity->modHP(-damage);
+							Overhaul::GameScripts::damage(*hit.entity, parent, "magic", damage);
 							magicOnEntityHit(parent, my, hit.entity, hitstats, preResistanceDamage, damage, oldHP, spell ? spell->ID : SPELL_NONE);
 							magicTrapOnHit(parent, hit.entity, hitstats, oldHP, spell ? spell->ID : SPELL_NONE);
 
@@ -5588,7 +5589,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 								}
 							}
 
-							hit.entity->modHP(-damage);
+							Overhaul::GameScripts::damage(*hit.entity, parent, "magic", damage);
 							magicOnEntityHit(parent, my, hit.entity, hitstats, preResistanceDamage, damage, oldHP, spell ? spell->ID : SPELL_NONE);
 							magicTrapOnHit(parent, hit.entity, hitstats, oldHP, spell ? spell->ID : SPELL_NONE);
 
@@ -6538,7 +6539,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 							}
 							
 							Sint32 oldHP = hitstats->HP;
-							hit.entity->modHP(-damage);
+							Overhaul::GameScripts::damage(*hit.entity, parent, "magic", damage);
 							magicOnEntityHit(parent, my, hit.entity, hitstats, preResistanceDamage, damage, oldHP, spell ? spell->ID : SPELL_NONE);
 							magicTrapOnHit(parent, hit.entity, hitstats, oldHP, spell ? spell->ID : SPELL_NONE);
 
@@ -6782,6 +6783,10 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 					if ( caster )
 					{
 						spellEffectShadowTag(*my, *element, parent, resistance);
+						if ( hit.entity && (hit.entity->behavior == &actMonster || hit.entity->behavior == &actPlayer) )
+						{
+							Overhaul::GameScripts::spellHit(*caster, *hit.entity, spell->ID, 100);
+						}
 					}
 				}
 				else if ( !strcmp(element->element_internal_name, spellElement_demonIllusion.element_internal_name) )

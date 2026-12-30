@@ -383,7 +383,7 @@ bool readLock(Package& result, rapidjson::Document& lock, std::string& error)
 	{
 		if ( !readObject("content/ids.lock.json", lock, error) ) { return false; }
 		if ( !versionOne(lock) || lock.MemberCount() != 1u + (lock.HasMember("classes") ? 1 : 0)
-			+ (lock.HasMember("equipment") ? 1 : 0) )
+			+ (lock.HasMember("equipment") ? 1 : 0) + (lock.HasMember("spells") ? 1 : 0) )
 		{
 			error = "ids.lock.json expects version 1 and known categories";
 			return false;
@@ -465,6 +465,76 @@ bool readItemList(const rapidjson::Value& value, const std::map<std::string, int
 	return true;
 }
 
+bool spellName(const std::string& name)
+{
+	return name.compare(0, 6, "spell_") == 0 && name.size() < 48 && identifier(name);
+}
+
+// Definitions with a base add a spell and take a number; the rest change a stock spell.
+bool loadSpells(Package& result, const rapidjson::Value& lock, std::string& error)
+{
+	std::map<std::string, std::string> added;
+	const auto find = [&](const std::string& id, const rapidjson::Document& doc)
+	{
+		if ( doc.HasMember("base") ) { added.emplace("spells/" + id, ""); }
+		return true;
+	};
+	std::map<std::string, int> slots;
+	if ( !eachDefinition(result, "spells", find, error)
+		|| !Registry::assign({ "spells", firstAddedSpell, addedSpellSlots }, added, lock, slots, error) )
+	{
+		return false;
+	}
+	const auto spell = [&](const std::string& id, const rapidjson::Document& doc)
+	{
+		if ( !checkMembers(doc, { "name", "tooltip", "mana" }, { "base", "seconds", "icon" }, error) ) { return false; }
+		SpellDefinition next;
+		next.id = id;
+		next.internalName = "spell_" + id;
+		if ( !spellName(next.internalName) ) { error = "uses a too long spell id"; return false; }
+		if ( doc.HasMember("base") )
+		{
+			if ( !readText(doc["base"], next.base, 47, false) || !spellName(next.base) )
+			{
+				error = "base must name a stock spell such as spell_trolls_blood";
+				return false;
+			}
+			next.number = slots.at(id);
+		}
+		if ( !readText(doc["name"], next.name, 48, false) || next.name.find('%') != std::string::npos )
+		{
+			error = "name must be 1 to 48 characters without %";
+			return false;
+		}
+		if ( !readText(doc["tooltip"], next.tooltip, 256, true) || next.tooltip.find('%') != std::string::npos )
+		{
+			error = "tooltip must be 1 to 256 characters without %";
+			return false;
+		}
+		if ( !wholeNumber(doc["mana"], 1, 200) ) { error = "mana must be from 1 to 200"; return false; }
+		next.mana = doc["mana"].GetInt();
+		if ( doc.HasMember("seconds") )
+		{
+			if ( !wholeNumber(doc["seconds"], 1, 600) ) { error = "seconds must be from 1 to 600"; return false; }
+			next.seconds = doc["seconds"].GetInt();
+		}
+		if ( doc.HasMember("icon") )
+		{
+			std::string path;
+			if ( !readText(doc["icon"], path, 63, false) || path.front() == '/' || path.find("..") != std::string::npos
+				|| path.size() < 5 || path.compare(path.size() - 4, 4, ".png") )
+			{
+				error = "icon must be a game image path ending in .png";
+				return false;
+			}
+			next.icon = path;
+		}
+		result.spells.push_back(std::move(next));
+		return true;
+	};
+	return eachDefinition(result, "spells", spell, error);
+}
+
 // Items, the sets made of them and where they are found.
 bool loadItems(Package& result, const rapidjson::Value& lock, std::string& error)
 {
@@ -475,7 +545,8 @@ bool loadItems(Package& result, const rapidjson::Value& lock, std::string& error
 	}
 	const auto item = [&](const std::string& id, const rapidjson::Document& doc)
 	{
-		if ( !checkMembers(doc, { "base", "name", "tooltip", "bonuses" }, { "icon", "value", "weight" }, error) )
+		if ( !checkMembers(doc, { "base", "name", "tooltip", "bonuses" },
+			{ "icon", "value", "weight", "teaches", "casts" }, error) )
 		{
 			return false;
 		}
@@ -511,6 +582,28 @@ bool loadItems(Package& result, const rapidjson::Value& lock, std::string& error
 			(key[0] == 'v' ? next.value : next.weight) = doc[key].GetInt();
 		}
 		if ( !readBonuses(doc["bonuses"], next.bonuses, error) ) { return false; }
+		if ( doc.HasMember("teaches") )
+		{
+			const bool known = readText(doc["teaches"], next.teaches, 47, false)
+				&& std::any_of(result.spells.begin(), result.spells.end(), [&next](const SpellDefinition& s) {
+					return !s.base.empty() && s.internalName == next.teaches;
+				});
+			if ( !known || next.base.compare(0, 10, "spellbook_") )
+			{
+				error = "teaches needs a spellbook base and the name of an added spell";
+				return false;
+			}
+		}
+		if ( doc.HasMember("casts") )
+		{
+			// Only spells the engine can aim without the targeting cursor.
+			if ( !readText(doc["casts"], next.casts, 47, false) || next.casts != "spell_void_chest"
+				|| next.base.compare(0, 7, "scroll_") )
+			{
+				error = "casts needs a scroll base and can only name spell_void_chest";
+				return false;
+			}
+		}
 		result.items[slots.at(id)] = std::move(next);
 		return true;
 	};
@@ -617,7 +710,8 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 		return false;
 	}
 	bool ok = true;
-	if ( category == "classes" || category == "equipment" || category == "sets" || category == "loot" )
+	if ( category == "classes" || category == "equipment" || category == "sets" || category == "loot"
+		|| category == "spells" )
 	{
 		// read once every file is known
 	}
@@ -626,6 +720,20 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 		Fields fields(doc, error);
 		fields.integer("scroll_magic_mapping_base_radius", result.mappingBase, 0, 46340, true);
 		fields.integer("scroll_magic_mapping_radius_per_beatitude", result.mappingBonus, 0, 46340, true);
+		ok = fields.complete();
+	}
+	else if ( key == "items/potion_duplication" )
+	{
+		Fields fields(doc, error);
+		fields.integer("potency_percent", result.duplicatePotency, 1, 100);
+		fields.integer("potency_percent_per_skill", result.duplicatePotencyPerSkill, 0, 100);
+		ok = fields.complete();
+	}
+	else if ( key == "progression/tinkering" )
+	{
+		Fields fields(doc, error);
+		fields.integer("learn_rate_percent", result.tinkeringRate, 100, 1000);
+		fields.integer("novice_chance_percent", result.tinkeringNovice, 0, 100);
 		ok = fields.complete();
 	}
 	else if ( key == "abilities/rally" )
@@ -745,11 +853,11 @@ bool readPackage(Package& result, std::string& error)
 		|| !manifest.HasMember("id") || manifest["id"] != "barony-overhaul"
 		|| !manifest.HasMember("version") || !manifest["version"].IsString() || !manifest["version"].GetStringLength()
 		|| !manifest.HasMember("base_game") || manifest["base_game"] != "5.0.2"
-		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 10
-		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 8
+		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 11
+		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 9
 		|| !manifest.HasMember("enabled") || !manifest["enabled"].IsBool() || !manifest["enabled"].GetBool() )
 	{
-		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 10, API 8)";
+		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 11, API 9)";
 		return false;
 	}
 	rapidjson::Document globals;
@@ -764,7 +872,7 @@ bool readPackage(Package& result, std::string& error)
 	}
 	addedItems = &result.definitions;
 	rapidjson::Document lock;
-	if ( !readLock(result, lock, error) || !loadItems(result, lock, error)
+	if ( !readLock(result, lock, error) || !loadSpells(result, lock, error) || !loadItems(result, lock, error)
 		|| !loadClasses(result, lock, error) ) { return false; }
 	const std::string prefix = "game/models/monster_skins/";
 	auto skin = result.files.lower_bound(prefix);
@@ -829,6 +937,15 @@ const ClassDefinition* classDefinition(int classId)
 {
 	const auto found = active.classes.find(classId);
 	return found == active.classes.end() ? nullptr : &found->second;
+}
+
+const SpellDefinition* spellDefinition(const std::string& internalName)
+{
+	for ( const auto& spell : active.spells )
+	{
+		if ( spell.internalName == internalName ) { return &spell; }
+	}
+	return nullptr;
 }
 
 bool classExists(int classId)

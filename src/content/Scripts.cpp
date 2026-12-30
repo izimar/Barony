@@ -22,6 +22,7 @@ constexpr size_t memoryLimit = 16 * 1024 * 1024;
 constexpr int instructionLimit = 100000; // per script load and per handler call
 constexpr size_t handlerLimit = 256;
 constexpr int amountLimit = 999;
+constexpr int damageLimit = 1000000;
 constexpr int minutesLimit = 100;
 constexpr int strengthLimit = 2;
 constexpr int alliesLimit = 128;
@@ -41,6 +42,9 @@ const EventType eventTypes[] = {
 	{ "before_consume", { "class", "item", "category" } },
 	{ "spell_cast", { "class", "spell" } },
 	{ "before_durability_loss", { "class", "item", "set" } },
+	{ "before_damage", { "class", "type" } },
+	{ "consume", { "class", "item", "category" } },
+	{ "spell_hit", { "class", "spell" } },
 };
 
 struct Handler
@@ -419,18 +423,55 @@ int banner(lua_State* L)
 	return 1;
 }
 
+// unit:has_effect(name): the strength of an active effect, otherwise nil.
+int hasEffect(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* name = luaL_checkstring(L, 2);
+	const int strength = state.world->effect(id, name);
+	if ( strength < 0 ) { return luaL_error(L, "unknown effect %s", name); }
+	if ( strength ) { lua_pushinteger(L, strength); }
+	else { lua_pushnil(L); }
+	return 1;
+}
+
+// unit:damage(amount [, source])
+int damage(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const double amount = std::floor(luaL_checknumber(L, 2));
+	if ( !(amount >= 0 && amount <= amountLimit) )
+	{
+		return luaL_error(L, "amount must be from 0 to %d", amountLimit);
+	}
+	const uint32_t source = lua_isnoneornil(L, 3) ? id : *static_cast<uint32_t*>(luaL_checkudata(L, 3, unitType));
+	state.world->damage(id, static_cast<int>(amount), source);
+	return 0;
+}
+
 int unitIndex(lua_State* L)
 {
 	State& state = self(L);
-	UnitState unit;
-	const uint32_t id = checkUnit(L, state, 1, unit);
+	const uint32_t handle = *static_cast<uint32_t*>(luaL_checkudata(L, 1, unitType));
 	const char* key = luaL_checkstring(L, 2);
+	UnitState unit;
+	// These two work on a unit that is gone, so a script can tell before touching it.
+	if ( !std::strcmp(key, "exists") )
+	{
+		lua_pushboolean(L, state.world && state.world->unit(handle, unit));
+		return 1;
+	}
+	if ( !std::strcmp(key, "id") ) { lua_pushinteger(L, handle); return 1; }
+	const uint32_t id = checkUnit(L, state, 1, unit);
 	if ( !std::strcmp(key, "hp") ) { lua_pushinteger(L, unit.hp); }
 	else if ( !std::strcmp(key, "max_hp") ) { lua_pushinteger(L, unit.maxHp); }
 	else if ( !std::strcmp(key, "mp") ) { lua_pushinteger(L, unit.mp); }
 	else if ( !std::strcmp(key, "max_mp") ) { lua_pushinteger(L, unit.maxMp); }
 	else if ( !std::strcmp(key, "class") ) { lua_pushstring(L, unit.classId); }
-	else if ( !std::strcmp(key, "id") ) { lua_pushinteger(L, id); }
 	else if ( !std::strcmp(key, "x") ) { lua_pushnumber(L, unit.x); }
 	else if ( !std::strcmp(key, "y") ) { lua_pushnumber(L, unit.y); }
 	else if ( !std::strcmp(key, "ac") ) { lua_pushinteger(L, state.world->ac(id)); }
@@ -442,8 +483,11 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "allies") ) { pushFunction(L, state, allies); }
 	else if ( !std::strcmp(key, "distance_to") ) { pushFunction(L, state, distanceTo); }
 	else if ( !std::strcmp(key, "banner") ) { pushFunction(L, state, banner); }
+	else if ( !std::strcmp(key, "has_effect") ) { pushFunction(L, state, hasEffect); }
+	else if ( !std::strcmp(key, "damage") ) { pushFunction(L, state, damage); }
 	else if ( !std::strcmp(key, "heal") ) { pushFunction(L, state, unitMethod<&World::heal>); }
 	else if ( !std::strcmp(key, "restore_mp") ) { pushFunction(L, state, unitMethod<&World::restoreMp>); }
+	else if ( !std::strcmp(key, "spend_mp") ) { pushFunction(L, state, unitMethod<&World::spendMp>); }
 	else if ( !std::strcmp(key, "add_max_hp") ) { pushFunction(L, state, unitMethod<&World::addMaxHp>); }
 	else if ( !std::strcmp(key, "add_max_mp") ) { pushFunction(L, state, unitMethod<&World::addMaxMp>); }
 	else { return luaL_error(L, "unit has no field %s", key); }
@@ -546,6 +590,7 @@ struct Call
 	int minutes;
 	int strength;
 	bool cancel;
+	int amount;
 };
 
 // A field a handler may change: a whole number from 1 to limit.
@@ -575,12 +620,28 @@ int dispatch(lua_State* L)
 	const bool consume = call.event.name == "before_consume";
 	const bool durability = call.event.name == "before_durability_loss";
 	lua_rawgeti(L, LUA_REGISTRYINDEX, call.handler.function);
-	lua_createtable(L, 0, 8);
+	lua_createtable(L, 0, 12);
 	setText(L, "class", call.event.classId);
 	setText(L, "item", call.event.item);
 	setText(L, "category", call.event.category);
 	setText(L, "spell", call.event.spell);
 	setText(L, "set", call.event.set);
+	setText(L, "type", call.event.type);
+	const bool hurt = call.event.name == "before_damage";
+	if ( hurt )
+	{
+		lua_pushboolean(L, call.event.blocked);
+		lua_setfield(L, -2, "blocked");
+		lua_pushinteger(L, call.amount);
+		lua_setfield(L, -2, "amount");
+	}
+	if ( call.event.name == "spell_hit" )
+	{
+		pushUnit(L, call.event.target);
+		lua_setfield(L, -2, "target");
+		lua_pushinteger(L, call.event.power);
+		lua_setfield(L, -2, "power");
+	}
 	if ( durability )
 	{
 		lua_pushboolean(L, call.cancel);
@@ -599,6 +660,8 @@ int dispatch(lua_State* L)
 	{
 		lua_pushinteger(L, call.event.ticks);
 		lua_setfield(L, -2, "ticks");
+		lua_pushinteger(L, call.event.floor);
+		lua_setfield(L, -2, "floor");
 	}
 	// Keep the event table below the call so changed fields can be read back.
 	lua_insert(L, -2);
@@ -609,6 +672,17 @@ int dispatch(lua_State* L)
 		const int minutes = readBack(L, "minutes", minutesLimit);
 		call.strength = readBack(L, "strength", strengthLimit);
 		call.minutes = minutes;
+	}
+	if ( hurt )
+	{
+		lua_getfield(L, -1, "amount");
+		const double amount = lua_type(L, -1) == LUA_TNUMBER ? std::floor(lua_tonumber(L, -1)) : -1.0;
+		if ( !(amount >= 0 && amount <= damageLimit) )
+		{
+			return luaL_error(L, "e.amount must be from 0 to %d", damageLimit);
+		}
+		call.amount = static_cast<int>(amount);
+		lua_pop(L, 1);
 	}
 	if ( durability )
 	{
@@ -643,7 +717,8 @@ bool matches(const Handler& handler, const Event& event)
 		const std::string& value = filter.first == "class" ? event.classId
 			: filter.first == "item" ? event.item
 			: filter.first == "category" ? event.category
-			: filter.first == "set" ? event.set : event.spell;
+			: filter.first == "set" ? event.set
+			: filter.first == "type" ? event.type : event.spell;
 		if ( value != filter.second ) { return false; }
 	}
 	return true;
@@ -689,13 +764,14 @@ void Session::fire(Event& event)
 	for ( auto& handler : state->handlers )
 	{
 		if ( !matches(handler, event) ) { continue; }
-		Call call{ handler, event, event.minutes, event.strength, event.cancel };
+		Call call{ handler, event, event.minutes, event.strength, event.cancel, event.amount };
 		std::string error;
 		if ( protectedCall(*state, dispatch, &call, error) )
 		{
 			event.minutes = call.minutes;
 			event.strength = call.strength;
 			event.cancel = call.cancel;
+			event.amount = call.amount;
 			continue;
 		}
 		handler.disabled = true;

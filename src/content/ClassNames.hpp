@@ -38,4 +38,7 @@ constexpr int firstAddedClass = 26;
 // upstream additions do not move ours. Matches Validate-Content.ps1.
 constexpr int firstAddedItem = 600;
 constexpr int addedItemSlots = 64;
+// Spell numbers for added spells, after the stock spells. They travel as one byte.
+constexpr int firstAddedSpell = 226;
+constexpr int addedSpellSlots = 16;
 constexpr int addedClassSlots = 14; // ends below the 40 classes the compendium's ids allow

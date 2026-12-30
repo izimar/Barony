@@ -333,7 +333,7 @@ void spellEffectAcid(Entity& my, spellElement_t& element, Entity* parent, int da
 			damage *= damageMultiplier;
 			if ( !hasgoggles )
 			{
-				hit.entity->modHP(-damage);
+				Overhaul::GameScripts::damage(*hit.entity, parent, "magic", damage);
 				magicOnEntityHit(parent, &my, hit.entity, hitstats, preResistanceDamage, damage, oldHP, SPELL_ACID_SPRAY);
 			}
 			else
@@ -537,7 +537,7 @@ void spellEffectPoison(Entity& my, spellElement_t& element, Entity* parent, int 
 			Sint32 preResistanceDamage = damage;
 			damage *= damageMultiplier;
 			Sint32 oldHP = hitstats->HP;
-			hit.entity->modHP(-damage);
+			Overhaul::GameScripts::damage(*hit.entity, parent, "magic", damage);
 
 			magicOnEntityHit(parent, &my, hit.entity, hitstats, preResistanceDamage, damage, oldHP, SPELL_POISON);
 
@@ -1047,7 +1047,7 @@ void spellEffectDrainSoul(Entity& my, spellElement_t& element, Entity* parent, i
 			int damageHP = hitstats->HP;
 			int damageMP = hitstats->MP;
 			Sint32 oldHP = hitstats->HP;
-			hit.entity->modHP(-damage);
+			Overhaul::GameScripts::damage(*hit.entity, parent, "magic", damage);
 
 			magicOnEntityHit(parent, &my, hit.entity, hitstats, preResistanceDamage, damage, oldHP, SPELL_DRAIN_SOUL);
 
@@ -3954,7 +3954,7 @@ bool applyGenericMagicDamage(Entity* caster, Entity* hitentity, Entity& damageSo
 			damage = std::max(1, damage);
 		}
 
-		hitentity->modHP(-damage);
+		Overhaul::GameScripts::damage(*hitentity, caster, "magic", damage);
 		if ( damage > 0 )
 		{
 			Entity* gib = spawnGib(hitentity);

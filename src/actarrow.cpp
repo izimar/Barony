@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -971,7 +972,7 @@ void actArrow(Entity* my)
 					/*messagePlayer(0, "My damage: %d, AC: %d, Pierce: %d", my->arrowPower, AC(hitstats), my->arrowArmorPierce);
 					messagePlayer(0, "Resolved to %d damage.", damage);*/
 					Sint32 oldHP = hitstats->HP;
-					hit.entity->modHP(-damage);
+					Overhaul::GameScripts::damage(*hit.entity, parent, "ranged", damage);
 
 					if ( hitstats )
 					{

@@ -70,6 +70,22 @@ struct ItemDefinition
 	int value = -1;      // gold, -1 for the base item's
 	int weight = -1;     // -1 for the base item's
 	ModifierValues bonuses; // applied while worn
+	std::string teaches;    // spellbooks: the added spell it teaches
+	std::string casts;      // scrolls: the stock spell reading it casts
+};
+
+// A new spell built from a stock one, or new numbers for a stock spell.
+struct SpellDefinition
+{
+	std::string id;           // its internal spell name without the spell_ prefix
+	std::string internalName; // "spell_<id>"
+	std::string base;         // stock spell that gives the behavior, empty to change a stock spell
+	std::string name;
+	std::string tooltip;
+	std::string icon;         // game image path, empty to use the base spell's
+	int number = 0;           // added spells only
+	int mana = 0;
+	int seconds = 0;          // how long its effect lasts, 0 for the base spell's
 };
 
 struct SetDefinition
@@ -117,6 +133,15 @@ struct Package
 	std::map<int, ItemDefinition> items;    // added items by item number
 	std::vector<SetDefinition> sets;
 	std::vector<LootTable> loot;
+	std::vector<SpellDefinition> spells;
+	// Potion copies, from items/potion_duplication: a copy always succeeds, with this much of
+	// the original's strength. Zero keeps the stock chance to fail.
+	int duplicatePotency = 0;
+	int duplicatePotencyPerSkill = 0;
+	// Tinkering, from progression/tinkering: how much likelier each action is to teach, and the
+	// least chance it has below basic skill.
+	int tinkeringRate = 100;
+	int tinkeringNovice = 0;
 	RallySettings rally;
 	int presenceDivisor = 8;
 	int doublePercent = 5;
@@ -131,6 +156,7 @@ using ItemCheck = bool (*)(const std::string&);
 bool mount(const std::string& root, std::string& error, ItemCheck knownItem = nullptr);
 // Null for compiled classes and for numbers without a class.
 const ClassDefinition* classDefinition(int classId);
+const SpellDefinition* spellDefinition(const std::string& internalName); // null if not defined
 bool classExists(int classId); // compiled or added; empty slots are hidden everywhere
 std::string classInternalName(int classId); // "class_<id>", empty without a class
 int classNumber(const std::string& internalName); // -1 if unknown

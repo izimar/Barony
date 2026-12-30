@@ -245,7 +245,7 @@ static const int SPELL_SIGIL = 222;
 static const int SPELL_SANCTUARY = 223;
 static const int SPELL_HOLY_BEAM = 224;
 static const int SPELL_RALLY = 225;
-static const int NUM_SPELLS = 226;
+static const int NUM_SPELLS = 242; // stock spells, then the slots content adds; see content/ClassNames.hpp
 
 #define SPELLELEMENT_CONFUSE_BASE_DURATION 2//In seconds.
 #define SPELLELEMENT_BLEED_BASE_DURATION 10//In seconds.

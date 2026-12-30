@@ -13141,7 +13141,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 					}
 
 					Sint32 oldHP = hitstats->HP;
-					hit.entity->modHP(-damage); // do the damage
+					Overhaul::GameScripts::damage(*hit.entity, this, "melee", damage);
 
 					if ( hitstats )
 					{
@@ -26888,7 +26888,8 @@ int Entity::getHealringFromEffects(Entity* my, Stat& myStats)
 			healring += 2;
 		}
 	}
-	if ( myStats.getEffectActive(EFF_TROLLS_BLOOD) )
+	// A spell definition replaces the stock faster healing with its own, from a script.
+	if ( myStats.getEffectActive(EFF_TROLLS_BLOOD) && !Overhaul::GameScripts::spellDefined(SPELL_TROLLS_BLOOD) )
 	{
 		healring += 1;
 	}
@@ -31187,6 +31188,14 @@ real_t Entity::getDamageTableMultiplier(Entity* my, Stat& myStats, DamageTableTy
 			res = std::min(0.75, 0.25 + 0.25 * (abs(myStats.cloak->beatitude)));
 		}
 		allBonuses.push_back(-res);
+	}
+
+	if ( damageType != DAMAGE_TABLE_MAGIC )
+	{
+		if ( const int percent = myStats.modifiers.total(Overhaul::MOD_PHYS_RESIST) )
+		{
+			allBonuses.push_back(-std::min(percent, 100) / 100.0);
+		}
 	}
 
 	if ( damageType == DAMAGE_TABLE_MAGIC )

@@ -872,7 +872,25 @@ enum Category itemCategory(const Item* item);
 // The stock item an added item looks like when worn; any other type is returned unchanged.
 extern ItemType addedItemLooks[ITEM_ADDED_LAST - ITEM_ADDED_FIRST + 1];
 ItemType itemLookType(ItemType type);
+
+// A potion copy can be weaker than the original. Its strength is kept in the appearance,
+// so saves and packets carry it, and the potion still looks like its kind.
+int itemPotency(const Item& item); // percent, 100 for anything that is not a weak copy
+Uint32 dilutedAppearance(ItemType type, Uint32 appearance, int potency);
+
+// Scales what a weak potion copy did to whoever it affected: made before the potion's
+// effect runs, applied after it.
+struct PotionDose
+{
+	PotionDose(const Item* item, Entity* target);
+	void apply();
+private:
+	Entity* target = nullptr;
+	int potency = 100, hp = 0, mp = 0;
+	std::vector<Sint32> timers;
+};
 Sint32 itemModel(const Item* item, bool shortModel = false, Entity* creature = nullptr);
+void item_ScrollCast(Item*& item, int player); // added scrolls that cast a spell
 Sint32 itemModelFirstperson(const Item* item);
 void consumeItem(Item*& item, int player); //NOTE: Items have to be unequipped before calling this function on them. NOTE: THIS CAN FREE THE ITEM POINTER. Sets item to nullptr if it does.
 bool dropItem(Item* item, int player, const bool notifyMessage = true, const bool dropAll = false); // return true on free'd item

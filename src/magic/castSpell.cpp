@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "../content/GameScripts.hpp"
 #include "../main.hpp"
 #include "../game.hpp"
 #include "../stat.hpp"
@@ -6060,15 +6061,29 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 				if ( players[i] && caster && (caster == players[i]->entity) )
 				{
 					int amount = element->duration;
-					amount += ((spellBookBonusPercent * 2 / 100.f) * amount); // 100-200%
+					// A spell definition keeps the duration fixed and scales what a script heals.
+					const bool defined = Overhaul::GameScripts::spellDefined(spell->ID);
+					int power = 100;
+					if ( defined )
+					{
+						power += spellBookBonusPercent + static_cast<int>(100 * getBonusFromCasterOfSpellElement(
+							caster, nullptr, element, spell->ID, spell->skillID));
+						power = std::max(0, power);
+						if ( overdrewIntoHP ) { power /= 4; }
+					}
+					else
+					{
+						amount += ((spellBookBonusPercent * 2 / 100.f) * amount); // 100-200%
+					}
 
 					if ( overdrewIntoHP )
 					{
-						amount /= 4;
+						if ( !defined ) { amount /= 4; }
 						messagePlayerColor(player, MESSAGE_COMBAT, makeColorRGB(255, 255, 255), Language::get(3400));
 					}
 
 					caster->setEffect(EFF_TROLLS_BLOOD, true, amount, true);
+					Overhaul::GameScripts::spellHit(*caster, *caster, spell->ID, power);
 					Uint32 color = makeColorRGB(0, 255, 0);
 					messagePlayerColor(i, MESSAGE_HINT, color, Language::get(3490));
 					for ( node = map.creatures->first; node; node = node->next )
@@ -6086,6 +6101,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 						if ( entityDist(entity, caster) <= HEAL_RADIUS && entity->checkFriend(caster) )
 						{
 							entity->setEffect(EFF_TROLLS_BLOOD, true, amount, true);
+							Overhaul::GameScripts::spellHit(*caster, *entity, spell->ID, power);
 							playSoundEntity(entity, 168, 128);
 							spawnMagicEffectParticles(entity->x, entity->y, entity->z, 169);
 							if ( entity->behavior == &actPlayer )

@@ -163,7 +163,10 @@ function Update-Ids {
         }
         $folder = Join-Path $root "definitions/$category"
         $new = @(if (Test-Path -LiteralPath $folder) {
-            Get-ChildItem -LiteralPath $folder -Recurse -File -Filter '*.json' | ForEach-Object { $_.BaseName } | Sort-Object |
+            Get-ChildItem -LiteralPath $folder -Recurse -File -Filter '*.json' |
+                # A spell definition without a base only changes a stock spell, which has a number.
+                Where-Object { $category -cne 'spells' -or (Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties['base'] } |
+                ForEach-Object { $_.BaseName } | Sort-Object |
                 Where-Object { @($taken.Keys) -cnotcontains $_ -and $_ -cmatch '^[a-z][a-z0-9_]*$' }
         })
         if ($new) {
@@ -189,7 +192,7 @@ function Update-Ids {
 }
 
 # Items, sets and loot tables, mirroring loadItems in content/ContentManager.cpp.
-$bonusNames = @('ac') + $attributeNames + @('magic_resist','mp_regen','max_hp','max_mp')
+$bonusNames = @('ac') + $attributeNames + @('magic_resist','mp_regen','max_hp','max_mp','phys_resist')
 
 function Assert-Bonuses($Value, [string]$Where) {
     Assert-Keys $Value $bonusNames "$Where bonuses"
@@ -207,7 +210,7 @@ function Assert-ItemContent([string]$Category, [string]$Path, [string]$Id, [stri
     Assert-PlainEntry $Path
     $record = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
     $required = @('version','id') + @{ equipment = @('base','name','tooltip','bonuses'); sets = @('name','pieces','bonuses'); loot = @('chest_percent','min_floor','items') }[$Category]
-    $optional = @(if ($Category -ceq 'equipment') { 'icon','value','weight' })
+    $optional = @(if ($Category -ceq 'equipment') { 'icon','value','weight','teaches','casts' })
     Assert-Keys $record ($required + $optional) $Path
     foreach ($name in $required) {
         if (!$record.PSObject.Properties[$name]) { throw "Missing $name in $Path" }
@@ -222,6 +225,14 @@ function Assert-ItemContent([string]$Category, [string]$Path, [string]$Id, [stri
             if ($record.PSObject.Properties['icon']) { Assert-Text $record.icon 63 '^(?!/)(?!.*\.\.)[ -~]+\.png$' "$Path icon" }
             foreach ($field in 'value','weight') {
                 if ($record.PSObject.Properties[$field]) { Assert-Whole $record.$field 0 100000 "$Path $field" }
+            }
+            if ($record.PSObject.Properties['teaches']) {
+                if ($record.base -cnotlike 'spellbook_*' -or $record.teaches -isnot [string] -or $addedSpellNames -cnotcontains $record.teaches) {
+                    throw "teaches needs a spellbook base and an added spell in $Path"
+                }
+            }
+            if ($record.PSObject.Properties['casts'] -and ($record.casts -cne 'spell_void_chest' -or $record.base -cnotlike 'scroll_*')) {
+                throw "casts needs a scroll base and spell_void_chest in $Path"
             }
             Assert-Bonuses $record.bonuses $Path
         }
@@ -240,6 +251,39 @@ function Assert-ItemContent([string]$Category, [string]$Path, [string]$Id, [stri
             Assert-Whole $record.chest_percent 0 100 "$Path chest_percent"
             Assert-Whole $record.min_floor 0 100 "$Path min_floor"
         }
+    }
+}
+
+# Spell definitions and the pace settings, mirroring the readers in content/ContentManager.cpp.
+function Assert-RuleContent([string]$Key, [string]$Path, [string]$Id, [string[]]$SpellNames) {
+    Assert-PlainEntry $Path
+    $record = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($Key -ceq 'items/potion_duplication') {
+        $required = @('version','id','potency_percent','potency_percent_per_skill'); $optional = @()
+    } elseif ($Key -ceq 'progression/tinkering') {
+        $required = @('version','id','learn_rate_percent','novice_chance_percent'); $optional = @()
+    } else {
+        $required = @('version','id','name','tooltip','mana'); $optional = @('base','seconds','icon')
+    }
+    Assert-Keys $record ($required + $optional) $Path
+    foreach ($name in $required) {
+        if (!$record.PSObject.Properties[$name]) { throw "Missing $name in $Path" }
+    }
+    if ($record.id -isnot [string] -or $record.id -cne $Id -or $record.version -ne 1) { throw "Invalid definition id or version in $Path" }
+    if ($Key -ceq 'items/potion_duplication') {
+        Assert-Whole $record.potency_percent 1 100 "$Path potency_percent"
+        Assert-Whole $record.potency_percent_per_skill 0 100 "$Path potency_percent_per_skill"
+    } elseif ($Key -ceq 'progression/tinkering') {
+        Assert-Whole $record.learn_rate_percent 100 1000 "$Path learn_rate_percent"
+        Assert-Whole $record.novice_chance_percent 0 100 "$Path novice_chance_percent"
+    } else {
+        Assert-Text $record.name 48 '^[ -$&-~]+$' "$Path name"
+        Assert-Text $record.tooltip 256 '^[ -~\n]+$' "$Path tooltip"
+        Assert-Whole $record.mana 1 200 "$Path mana"
+        if ($record.PSObject.Properties['seconds']) { Assert-Whole $record.seconds 1 600 "$Path seconds" }
+        if ($record.PSObject.Properties['icon']) { Assert-Text $record.icon 63 '^(?!/)(?!.*\.\.)[ -~]+\.png$' "$Path icon" }
+        $target = if ($record.PSObject.Properties['base']) { $record.base } else { "spell_$Id" }
+        if ($target -isnot [string] -or ($SpellNames -and $SpellNames -cnotcontains $target)) { throw "$Path names no stock spell" }
     }
 }
 
@@ -306,7 +350,7 @@ function Get-PackageDigest([string[]]$Files) {
 $root = (Get-Item -LiteralPath $ContentRoot).FullName
 Assert-PlainEntry $root
 # Class and item numbers, matching content/ClassNames.hpp.
-$numbered = [ordered]@{ classes = @(26, 39); equipment = @(600, 663) }
+$numbered = [ordered]@{ classes = @(26, 39); equipment = @(600, 663); spells = @(226, 241) }
 Update-Ids
 # Keep non-runtime project files out of both the package and multiplayer signature.
 $files = @(Get-Inventory)
@@ -349,8 +393,8 @@ $manifest = Read-ContentObject "$root/content.json" @('id','version','base_game'
 if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or
     $manifest.base_game -isnot [string] -or $manifest.base_game -cne '5.0.2' -or
     $manifest.version -isnot [string] -or $manifest.version -cnotmatch '^\d+\.\d+\.\d+(-poc\.\d+)?$' -or
-    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 10 -or
-    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 8 -or
+    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 11 -or
+    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 9 -or
     $manifest.enabled -isnot [bool]) { throw 'Incompatible game content manifest.' }
 $payload = Join-Path $root 'game/data/gameplaymodifiers.json'
 if ($files -cnotcontains 'game/data/gameplaymodifiers.json') { throw 'Missing gameplaymodifiers.json' }
@@ -408,6 +452,9 @@ if ($CheckSchemas) {
     }
 }
 $addedItems = @($files -cmatch '^definitions/equipment/' | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) })
+$addedSpellNames = @($files -cmatch '^definitions/spells/' | Where-Object {
+    (Get-Content -LiteralPath (Join-Path $root $_) -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties['base']
+} | ForEach-Object { "spell_$([IO.Path]::GetFileNameWithoutExtension($_))" })
 foreach ($file in $files) {
     if ($file -cnotmatch '^definitions/([^/]+)/(.*/)?([^/]+)\.json$') { continue }
     $category = $Matches[1]
@@ -429,6 +476,9 @@ foreach ($file in $files) {
                 }
             }
         }
+    } elseif ($category -ceq 'spells' -or $key -cin 'items/potion_duplication','progression/tinkering') {
+        Assert-RuleContent $key $entry.FullName $id $spellNames
+        continue
     } elseif (!$isSetting -and $category -cnotin 'classes','equipment','sets','loot') {
         # Arbitrary nested data is also checked by the native parser for duplicates and depth.
         $record = Get-Content -LiteralPath $entry.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -487,7 +537,7 @@ $usedData = @([regex]::Matches($lua, 'content\.get\s*\(?\s*["'']([^"'']+)["'']')
     $reference = $_.Groups[1].Value
     if ($definitions.Keys -ccontains $reference) { $definitions[$reference] } else { $reference }
 })
-$unbound = @($definitions.Keys | Where-Object { $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(classes|equipment|sets|loot)/' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
+$unbound = @($definitions.Keys | Where-Object { $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(classes|equipment|sets|loot|spells)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
 $unbound += @($patches | Where-Object { $_ -cnotin $usedData })
 if ($unbound.Count) { Write-Warning "Registered data with no gameplay consumer: $($unbound -join ', ')" }
 if (($config.version -isnot [int] -and $config.version -isnot [long]) -or $config.version -ne 1) {

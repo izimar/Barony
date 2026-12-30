@@ -26,6 +26,16 @@ struct Buff
 };
 Buff beforeConsume(int player, const Item& item, const char* category);
 void spellCast(Entity& caster, const char* spell);
+// The one place attacks take health from their target: runs before_damage for a player
+// target, takes the health and leaves the amount that was applied in amount.
+// type is "melee", "ranged" or "magic".
+void damage(Entity& target, Entity* attacker, const char* type, int& amount);
+// A player has eaten food or drunk a potion. category is "food" or "potion".
+void consumed(int player, int itemType, const char* category);
+// A content spell reached a target. power is the caster's spell power as a percentage.
+void spellHit(Entity& caster, Entity& target, int spellID, int power);
+// True if a spell definition covers this spell number.
+bool spellDefined(int spellID);
 // A player's equipped item is about to lose durability: true if a script stops it.
 bool preventDurabilityLoss(int player, const Item& item);
 // False for the first moments of a run or load, before unsaved modifiers have been set again.

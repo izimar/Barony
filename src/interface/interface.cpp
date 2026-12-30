@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "../content/ContentManager.hpp"
 #include "../main.hpp"
 #include "../files.hpp"
 #include "../game.hpp"
@@ -9529,6 +9530,8 @@ void GenericGUIMenu::alchemyCombinePotions()
 	bool samePotion = false;
 	const ItemType basePotionType = basePotion->type;
 	const ItemType secondaryPotionType = secondaryPotion->type;
+	const int basePotionPotency = itemPotency(*basePotion);
+	const int secondaryPotionPotency = itemPotency(*secondaryPotion);
 	ItemType result = alchemyMixResult(basePotion->type, secondaryPotion->type, randomResult, tryDuplicatePotion, samePotion, explodeSelf);
 
 	//switch ( basePotion->type )
@@ -9814,7 +9817,8 @@ void GenericGUIMenu::alchemyCombinePotions()
 	if ( tryDuplicatePotion && !explodeSelf && !randomResult )
 	{
 		// do duplicate.
-		if ( local_rng.rand() % 100 < (50 + skillLVL * 10) ) // 50 - 100% chance
+		// With potion duplication defined a copy always succeeds, and is weaker instead.
+		if ( Overhaul::package().duplicatePotency || local_rng.rand() % 100 < (50 + skillLVL * 10) ) // 50 - 100% chance
 		{
 			duplicateSucceed = true;
 			if ( basePotion->type == POTION_WATER )
@@ -10188,6 +10192,19 @@ void GenericGUIMenu::alchemyCombinePotions()
 				count = 2;
 			}
 			appearance = std::max(0, appearance);
+			{
+				// Weak ingredients give a weak result, and a copy is weaker than its source.
+				int potency = std::min(basePotionPotency, secondaryPotionPotency);
+				if ( duplicateSucceed )
+				{
+					potency = basePotionType == POTION_WATER ? secondaryPotionPotency : basePotionPotency;
+					if ( const int copy = Overhaul::package().duplicatePotency )
+					{
+						potency = potency * std::min(100, copy + skillLVL * Overhaul::package().duplicatePotencyPerSkill) / 100;
+					}
+				}
+				appearance = dilutedAppearance(result, appearance, std::max(1, potency));
+			}
 			Item* newPotion = newItem(result, status, blessing, count, appearance, knewBothBaseIngredients, nullptr);
 			if ( tryDuplicatePotion )
 			{
@@ -10746,6 +10763,19 @@ bool GenericGUIMenu::tinkeringCraftItem(Item* item)
 	return false;
 }
 
+// A one in n chance to learn from a tinkering action, raised by progression/tinkering.
+static bool tinkeringRoll(int n)
+{
+	return local_rng.rand() % (n * 100) < Overhaul::package().tinkeringRate;
+}
+
+// Below basic skill, any tinkering action has at least this chance to teach.
+static bool tinkeringNoviceRoll(int player)
+{
+	return stats[player] && stats[player]->getProficiency(PRO_LOCKPICKING) < SKILL_LEVEL_BASIC
+		&& local_rng.rand() % 100 < Overhaul::package().tinkeringNovice;
+}
+
 bool GenericGUIMenu::tinkeringSalvageItem(Item* item, bool outsideInventory, int player)
 {
 	if ( !item )
@@ -10931,7 +10961,7 @@ bool GenericGUIMenu::tinkeringSalvageItem(Item* item, bool outsideInventory, int
 	{
 		if ( metal >= 4 || magic >= 4 )
 		{
-			if ( local_rng.rand() % 2 == 0 ) // 50%
+			if ( tinkeringRoll(2) ) // 50%
 			{
 				if ( stats[player]->getProficiency(PRO_LOCKPICKING) < SKILL_LEVEL_EXPERT )
 				{
@@ -10945,7 +10975,7 @@ bool GenericGUIMenu::tinkeringSalvageItem(Item* item, bool outsideInventory, int
 		}
 		else if ( metal >= 2 || magic >= 2 )
 		{
-			if ( local_rng.rand() % 5 == 0 ) // 20%
+			if ( tinkeringRoll(5) ) // 20%
 			{
 				if ( stats[player]->getProficiency(PRO_LOCKPICKING) < SKILL_LEVEL_EXPERT )
 				{
@@ -10995,6 +11025,7 @@ bool GenericGUIMenu::tinkeringSalvageItem(Item* item, bool outsideInventory, int
 		}
 	}
 
+	increaseSkill = increaseSkill || (didCraft && tinkeringNoviceRoll(player));
 	if ( increaseSkill )
 	{
 		if ( player != gui_player ) // server initiated craft for client.
@@ -11190,7 +11221,7 @@ Item* GenericGUIMenu::tinkeringCraftItemAndConsumeMaterials(const Item* item)
 		{
 			if ( metal > 4 || magic > 4 )
 			{
-				if ( local_rng.rand() % 10 == 0 )
+				if ( tinkeringRoll(10) )
 				{
 					increaseSkill = true;
 				}
@@ -11199,7 +11230,7 @@ Item* GenericGUIMenu::tinkeringCraftItemAndConsumeMaterials(const Item* item)
 			{
 				if ( metal > 2 || magic > 2 )
 				{
-					if ( local_rng.rand() % 20 == 0 )
+					if ( tinkeringRoll(20) )
 					{
 						increaseSkill = true;
 					}
@@ -11208,7 +11239,7 @@ Item* GenericGUIMenu::tinkeringCraftItemAndConsumeMaterials(const Item* item)
 				{
 					if ( stats[gui_player]->getProficiency(PRO_LOCKPICKING) < SKILL_LEVEL_BASIC )
 					{
-						if ( local_rng.rand() % 10 == 0 )
+						if ( tinkeringRoll(10) )
 						{
 							increaseSkill = true;
 						}
@@ -12883,20 +12914,21 @@ bool GenericGUIMenu::tinkeringConsumeMaterialsForRepair(Item* item, bool upgradi
 		{
 			if ( !upgradingItem )
 			{
-				if ( local_rng.rand() % 40 == 0 )
+				if ( tinkeringRoll(40) )
 				{
 					increaseSkill = true;
 				}
 			}
 			else
 			{
-				if ( local_rng.rand() % 10 == 0 )
+				if ( tinkeringRoll(10) )
 				{
 					increaseSkill = true;
 				}
 			}
 		}
 
+		increaseSkill = increaseSkill || tinkeringNoviceRoll(gui_player);
 		if ( increaseSkill )
 		{
 			if ( multiplayer == CLIENT )

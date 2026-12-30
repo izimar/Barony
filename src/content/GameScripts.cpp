@@ -13,6 +13,7 @@
 #include "ContentManager.hpp"
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 
 static_assert(NUMCLASSES == firstAddedClass + addedClassSlots, "class slots");
 
@@ -136,6 +137,15 @@ public:
 		else { found.stats->MP = mp; }
 	}
 
+	void spendMp(uint32_t id, int amount) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats ) { return; }
+		const int mp = std::max<int>(0, found.stats->MP - amount);
+		if ( found.entity ) { found.entity->setMP(mp); }
+		else { found.stats->MP = mp; }
+	}
+
 	// Clients receive the new values with the host's regular player stat update.
 	void addMaxHp(uint32_t id, int amount) override
 	{
@@ -227,6 +237,38 @@ public:
 			return true;
 		}
 		return false;
+	}
+
+	int effect(uint32_t id, const char* name) override
+	{
+		// Effects content reads. Add names here as scripts need them.
+		const std::pair<const char*, int> known[] = {
+			{ "ration_herbal", EFF_RATION_HERBAL }, { "trolls_blood", EFF_TROLLS_BLOOD },
+		};
+		for ( const auto& entry : known )
+		{
+			if ( std::strcmp(entry.first, name) ) { continue; }
+			const Unit found = find(id);
+			return found.stats ? found.stats->getEffectActive(entry.second) : 0;
+		}
+		return -1;
+	}
+
+	void damage(uint32_t id, int amount, uint32_t source) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats || !found.entity || found.stats->HP <= 0 ) { return; }
+		amount = static_cast<int>(amount
+			* Entity::getDamageTableMultiplier(found.entity, *found.stats, DAMAGE_TABLE_MAGIC));
+		const Unit from = find(source);
+		if ( from.entity && from.entity != found.entity )
+		{
+			if ( found.entity->behavior == &actPlayer ) { found.entity->setObituary(Language::get(1500)); }
+			found.entity->modHP(-amount);
+			if ( found.stats->HP <= 0 ) { from.entity->awardXP(found.entity, true, true); }
+			return;
+		}
+		found.entity->modHP(-amount);
 	}
 
 	int random(int count) override { return count > 0 ? local_rng.rand() % count : 0; }
@@ -374,6 +416,7 @@ void update()
 			Scripting::Event event;
 			event.name = "update";
 			event.ticks = updateInterval;
+			event.floor = currentlevel + (secretlevel ? 1000 : 0);
 			fire(event, i);
 		}
 	}
@@ -420,6 +463,55 @@ bool preventDurabilityLoss(int player, const Item& item)
 }
 
 bool modifiersSettled() { return elapsed >= 2 * updateInterval; }
+
+void damage(Entity& target, Entity* attacker, const char* type, int& amount)
+{
+	if ( amount > 0 && target.behavior == &actPlayer && ready() )
+	{
+		const int player = target.skill[2];
+		Scripting::Event event;
+		event.name = "before_damage";
+		event.type = type;
+		event.blocked = stats[player]->defending && stats[player]->shield;
+		event.amount = amount;
+		fire(event, player);
+		amount = event.amount;
+	}
+	target.modHP(-amount);
+}
+
+void consumed(int player, int itemType, const char* category)
+{
+	if ( !ready() || !players[player] || !players[player]->entity ) { return; }
+	Scripting::Event event;
+	event.name = "consume";
+	event.item = itemNameStrings[itemType + 2];
+	event.category = category;
+	fire(event, player);
+}
+
+void spellHit(Entity& caster, Entity& target, int spellID, int power)
+{
+	if ( caster.behavior != &actPlayer || !ready() ) { return; }
+	for ( const auto& spell : package().spells )
+	{
+		const auto found = allGameSpells.find(spellID);
+		if ( found == allGameSpells.end() || spell.internalName != found->second->spell_internal_name ) { continue; }
+		Scripting::Event event;
+		event.name = "spell_hit";
+		event.spell = spell.internalName;
+		event.target = unitId(target);
+		event.power = power;
+		fire(event, caster.skill[2]);
+		return;
+	}
+}
+
+bool spellDefined(int spellID)
+{
+	const auto found = allGameSpells.find(spellID);
+	return found != allGameSpells.end() && spellDefinition(found->second->spell_internal_name);
+}
 
 void spellCast(Entity& caster, const char* spell)
 {
