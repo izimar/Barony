@@ -43,6 +43,16 @@ bool speciesWord(int type, int which, bool arachnophobia, const char*& text, int
 bool rollsAsleep(BaronyRNG& rng, int type);
 int sleepTurns(BaronyRNG& rng, int type);
 
+// What killing a species is worth, from the record's "xp", and who gets none.
+struct XpRules
+{
+	int kill = 10, extra = 0; // kill, plus a roll below extra
+	bool noKillXp = false;     // killing it gives nothing
+	bool noFollowerXp = false; // as a follower it shares in nothing
+	bool noVictorXp = false;   // its own kills earn it nothing
+};
+const XpRules& xpRules(int type);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }

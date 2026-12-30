@@ -144,8 +144,21 @@ struct Sleep
 };
 Sleep sleeps[NUMMONSTERS];
 
+XpRules experience[NUMMONSTERS];
+
 void applyTables(int type, const rapidjson::Value& record)
 {
+	if ( record.HasMember("xp") )
+	{
+		const rapidjson::Value& xp = record["xp"];
+		XpRules& rules = experience[type];
+		rules = XpRules();
+		if ( xp.HasMember("kill") ) { rules.kill = xp["kill"].GetInt(); }
+		if ( xp.HasMember("extra") ) { rules.extra = xp["extra"].GetInt(); }
+		if ( xp.HasMember("no_kill_xp") ) { rules.noKillXp = xp["no_kill_xp"].GetBool(); }
+		if ( xp.HasMember("no_follower_xp") ) { rules.noFollowerXp = xp["no_follower_xp"].GetBool(); }
+		if ( xp.HasMember("no_victor_xp") ) { rules.noVictorXp = xp["no_victor_xp"].GetBool(); }
+	}
 	if ( record.HasMember("sleep") )
 	{
 		const rapidjson::Value& sleep = record["sleep"];
@@ -259,6 +272,7 @@ void loadSpeciesTables()
 	gibtype[NOTHING] = 0; // not a creature, so it has no record
 	for ( auto& models : monsterSprites ) { models.clear(); }
 	std::fill(std::begin(sleeps), std::end(sleeps), Sleep());
+	std::fill(std::begin(experience), std::end(experience), XpRules());
 	monsterSprites[NOTHING] = { 0 };
 	++monsterSpritesGeneration;
 	for ( auto& type : words )
@@ -300,6 +314,12 @@ bool rollsAsleep(BaronyRNG& rng, int type)
 int sleepTurns(BaronyRNG& rng, int type)
 {
 	return sleeps[type].turns + rng.rand() % sleeps[type].extra;
+}
+
+const XpRules& xpRules(int type)
+{
+	static const XpRules stock;
+	return type >= 0 && type < NUMMONSTERS ? experience[type] : stock;
 }
 
 #ifndef EDITOR

@@ -45,5 +45,6 @@
   "allies": ["troll", "gnome"],
   "names": {"name": 103, "plural": 124, "injury": 145},
   "models": [295, 1426, 1430, 2213, 2214],
-  "sleep": {"one_in": 8, "turns": 1800, "extra": 1800}
+  "sleep": {"one_in": 8, "turns": 1800, "extra": 1800},
+  "xp": {"kill": 5}
 }

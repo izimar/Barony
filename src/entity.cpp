@@ -9,6 +9,7 @@ See LICENSE for details.
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "content/Animations.hpp"
@@ -17843,14 +17844,10 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 
 	if ( src->behavior == &actMonster 
 		&& (src->monsterAllySummonRank != 0
-			|| srcStats->type == REVENANT_SKULL
-			|| srcStats->type == MONSTER_ADORCISED_WEAPON
+			|| Overhaul::xpRules(srcStats->type).noKillXp
 			|| (srcStats->type == MOTH_SMALL && srcStats->getAttribute("fire_sprite") != "")
 			|| (srcStats->type == SKELETON && srcStats->getAttribute("revenant_skeleton") != "")
-			|| srcStats->type == FLAME_ELEMENTAL
-			|| srcStats->type == DUCK_SMALL
 			|| (srcStats->type == EARTH_ELEMENTAL && src->monsterAllyGetPlayerLeader())
-			|| srcStats->type == HOLOGRAM
 			|| src->monsterIsTinkeringCreation()) )
 	{
 		if ( root )
@@ -17916,19 +17913,8 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 	}
 
 	// calculate XP gain
-	int baseXp = 10;
-	if ( srcStats->type == BAT_SMALL )
-	{
-		baseXp = 1 + local_rng.rand() % 2;
-	}
-	/*else if ( srcStats->type == SLIME )
-	{
-		baseXp = 5;
-	}*/
-	else if ( srcStats->type == GNOME )
-	{
-		baseXp = 5;
-	}
+	const Overhaul::XpRules& rules = Overhaul::xpRules(srcStats->type);
+	int baseXp = rules.kill + (rules.extra > 0 ? local_rng.rand() % rules.extra : 0);
 	int baseXpTop = baseXp;
 
 	static ConsoleVariable<bool> cvar_level_curve("/levelcurve", true);
@@ -18097,13 +18083,11 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 						if ( follower && entityDist(this, follower) < shareRange && follower != src )
 						{
 							if ( follower->monsterIsTinkeringCreation()
-								|| (follower->getStats() && follower->getStats()->type == REVENANT_SKULL)
-								|| (follower->getStats() && follower->getStats()->type == MONSTER_ADORCISED_WEAPON)
+								|| (follower->getStats() && Overhaul::xpRules(follower->getStats()->type).noFollowerXp)
 								|| (follower->getStats() && follower->getStats()->type == SKELETON && follower->getStats()->getAttribute("revenant_skeleton") != "")
 								|| (follower->getStats() && follower->getStats()->type == MOTH_SMALL && follower->getStats()->getAttribute("fire_sprite") != "")
 								|| (follower->getStats() && follower->getStats()->type == EARTH_ELEMENTAL && follower->monsterAllyGetPlayerLeader())
-								|| (follower->getStats() && follower->getStats()->type == FLAME_ELEMENTAL)
-								|| (follower->getStats() && follower->getStats()->type == DUCK_SMALL) )
+								)
 							{
 								continue; // no award xp
 							}
@@ -18166,14 +18150,10 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 
 	// award XP to main victor
 	if ( !(this->monsterIsTinkeringCreation()
-		|| destStats->type == REVENANT_SKULL
-		|| destStats->type == MONSTER_ADORCISED_WEAPON
+		|| Overhaul::xpRules(destStats->type).noVictorXp
 		|| (destStats->type == MOTH_SMALL && destStats->getAttribute("fire_sprite") != "" )
 		|| (destStats->type == SKELETON && destStats->getAttribute("revenant_skeleton") != "")
-		|| destStats->type == FLAME_ELEMENTAL
-		|| destStats->type == DUCK_SMALL
 		|| (destStats->type == EARTH_ELEMENTAL && monsterAllyGetPlayerLeader())
-		|| destStats->type == HOLOGRAM
 		)
 		)
 	{
