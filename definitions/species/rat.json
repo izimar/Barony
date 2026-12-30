@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "rat",
+  "sprites": [81],
+  "sex": "random",
+  "appearance": "random",
+  "clear_inventory": true,
+  "hp": 30,
+  "mp": 10,
+  "str": 0,
+  "dex": 2,
+  "con": 1,
+  "int": -2,
+  "per": 0,
+  "chr": -1,
+  "exp": 0,
+  "lvl": 1,
+  "gold": 0,
+  "hunger": 900,
+  "slot_inv_1": 1,
+  "slot_inv_1_chance": 25
+}

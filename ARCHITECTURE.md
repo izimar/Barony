@@ -75,3 +75,6 @@ Keep numeric IDs stable. Cook and Captain extend the original 26 classes at 26 a
 ## Enemy definitions
 
 A creature that is a stock species with its own numbers, gear and looks is an enemy definition, `definitions/enemies/**/<id>.json`, read by `src/content/ContentManager.cpp` and applied by `src/content/Enemies.cpp`. The host picks the variant when the monster initializes and repeats it to clients, which use it only for drawing and collision width. Its models are appended after the model list, outside the base model cache, and the package digest covers them.
+
+Stock species' starting stats are `definitions/species/*.json`, compiled into the binary and applied by `src/content/Species.cpp`. A content package can replace a species' record.
+

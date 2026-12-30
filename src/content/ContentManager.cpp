@@ -1,4 +1,5 @@
 #include "ContentManager.hpp"
+#include "Species.hpp"
 
 #include "ClassNames.hpp"
 #include "Registry.hpp"
@@ -915,6 +916,82 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 	return true;
 }
 
+// A replacement for a stock species' record. Its sprites stay the built-in ones.
+bool speciesStat(const std::string& name)
+{
+	return std::find(std::begin(speciesStatNames), std::end(speciesStatNames), name) != std::end(speciesStatNames);
+}
+
+bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& error)
+{
+	for ( const auto& member : record.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		const auto& value = member.value;
+		bool ok = false;
+		if ( speciesStat(key) )
+		{
+			ok = wholeNumber(value, -1000, 100000) || (value.IsString() && speciesStat(value.GetString()));
+		}
+		else if ( key.compare(0, 6, "skill_") == 0 )
+		{
+			ok = wholeNumber(value, 0, 100) && std::find(std::begin(speciesSkillNames), std::end(speciesSkillNames),
+				key.substr(6)) != std::end(speciesSkillNames);
+		}
+		else if ( key.compare(0, 5, "slot_") == 0 )
+		{
+			std::string slot = key.substr(5);
+			if ( slot.size() > 7 && slot.compare(slot.size() - 7, 7, "_chance") == 0 ) { slot.resize(slot.size() - 7); }
+			ok = wholeNumber(value, 0, 100) && std::find(std::begin(speciesSlotNames), std::end(speciesSlotNames),
+				slot) != std::end(speciesSlotNames);
+		}
+		else if ( inRoll ) {} // a roll only changes numbers
+		else if ( key == "version" || key == "id" || key == "sprites" ) { ok = true; }
+		else if ( key == "sex" )
+		{
+			ok = value.IsString() && (std::string(value.GetString()) == "male"
+				|| std::string(value.GetString()) == "female" || std::string(value.GetString()) == "random");
+		}
+		else if ( key == "appearance" )
+		{
+			ok = wholeNumber(value, 0, 100000) || (value.IsString() && std::string(value.GetString()) == "random")
+				|| (value.IsObject() && value.MemberCount() == 1 && value.HasMember("below")
+					&& wholeNumber(value["below"], 1, 100000));
+		}
+		else if ( key == "name" ) { ok = value.IsString() && value.GetStringLength() < 64; }
+		else if ( key == "keep_type" || key == "clear_inventory" || key == "clear_followers" || key == "levitating" )
+		{
+			ok = value.IsTrue();
+		}
+		else if ( key == "tinkering_status" ) { ok = value.IsString() && std::string(value.GetString()) == "decrepit"; }
+		else if ( key == "roll" )
+		{
+			ok = value.IsObject() && value.MemberCount() == 4 && value.HasMember("sides") && value.HasMember("under")
+				&& value.HasMember("then") && value.HasMember("else") && wholeNumber(value["sides"], 1, 1000)
+				&& wholeNumber(value["under"], 0, 1000) && value["then"].IsObject() && value["else"].IsObject();
+			if ( ok && (!validSpecies(value["then"], true, error) || !validSpecies(value["else"], true, error)) )
+			{
+				return false;
+			}
+		}
+		if ( !ok ) { error = "invalid " + key; return false; }
+	}
+	return true;
+}
+
+bool loadSpecies(const Package& result, std::string& error)
+{
+	for ( const auto& entry : result.definitions )
+	{
+		if ( entry.first.compare(0, 8, "species/") ) { continue; }
+		rapidjson::Document doc;
+		doc.Parse(entry.second.c_str());
+		if ( !speciesNames.count(entry.first.substr(8)) ) { error = entry.first + " needs a stock species name"; return false; }
+		if ( !validSpecies(doc, false, error) ) { error = entry.first + " " + error; return false; }
+	}
+	return true;
+}
+
 bool loadEnemies(Package& result, std::string& error)
 {
 	// definitions is sorted by category/id, so every peer numbers them alike.
@@ -951,7 +1028,8 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 	}
 	bool ok = true;
 	if ( category == "classes" || category == "equipment" || category == "sets" || category == "loot"
-		|| category == "spells" || category == "enemies" )
+		|| category == "spells" || category == "enemies"
+		|| category == "species" )
 	{
 		// read once every file is known
 	}
@@ -1118,7 +1196,7 @@ bool readPackage(Package& result, std::string& error)
 	rapidjson::Document lock;
 	if ( !readLock(result, lock, error) || !loadSpells(result, lock, error) || !loadItems(result, lock, error)
 		|| !loadClasses(result, lock, error) ) { return false; }
-	if ( !loadEnemies(result, error) ) { return false; }
+	if ( !loadEnemies(result, error) || !loadSpecies(result, error) ) { return false; }
 	const std::string scenery = "game/models/scenery/";
 	int count = 0;
 	for ( auto file = result.files.lower_bound(scenery); file != result.files.end()

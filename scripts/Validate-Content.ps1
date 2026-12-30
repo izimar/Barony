@@ -570,7 +570,7 @@ $usedData = @([regex]::Matches($lua, 'content\.get\s*\(?\s*["'']([^"'']+)["'']')
     $reference = $_.Groups[1].Value
     if ($definitions.Keys -ccontains $reference) { $definitions[$reference] } else { $reference }
 })
-$unbound = @($definitions.Keys | Where-Object { $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(classes|enemies|equipment|sets|loot|spells)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
+$unbound = @($definitions.Keys | Where-Object { $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(classes|enemies|equipment|sets|loot|species|spells)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
 $unbound += @($patches | Where-Object { $_ -cnotin $usedData })
 if ($unbound.Count) { Write-Warning "Registered data with no gameplay consumer: $($unbound -join ', ')" }
 if (($config.version -isnot [int] -and $config.version -isnot [long]) -or $config.version -ne 1) {

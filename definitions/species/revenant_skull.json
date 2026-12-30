@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "revenant_skull",
+  "sprites": [246],
+  "sex": "random",
+  "appearance": "random",
+  "clear_inventory": true,
+  "hp": 80,
+  "random_hp": 0,
+  "random_maxhp": 0,
+  "mp": 30,
+  "str": 10,
+  "dex": 3,
+  "con": 5,
+  "per": 8,
+  "int": -1,
+  "chr": 0,
+  "exp": 0,
+  "lvl": 10,
+  "gold": 0,
+  "hunger": 900
+}

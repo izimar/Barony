@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "moth",
+  "sprites": [],
+  "appearance": "random",
+  "clear_inventory": true,
+  "hp": 100,
+  "random_hp": "random_maxhp",
+  "str": 0,
+  "dex": 0,
+  "con": 0,
+  "per": 5,
+  "chr": 0,
+  "exp": 0,
+  "lvl": 10,
+  "gold": 0,
+  "random_gold": 0
+}

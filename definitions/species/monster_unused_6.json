@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "monster_unused_6",
+  "sprites": [],
+  "appearance": "random",
+  "clear_inventory": true,
+  "hp": 10,
+  "random_maxhp": 20,
+  "random_hp": 20,
+  "str": 0,
+  "dex": 0,
+  "con": 0,
+  "per": 5,
+  "chr": 0,
+  "exp": 0,
+  "lvl": 10,
+  "gold": 0,
+  "random_gold": 0
+}

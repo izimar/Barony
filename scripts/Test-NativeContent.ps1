@@ -63,7 +63,7 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
                 continue
             }
             # Settings, classes and items have fixed fields, so they take no sample data.
-            if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|loot|spells)(/|$)') { continue }
+            if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|loot|species|spells)(/|$)') { continue }
             $ext = 'json'
             $record = [ordered]@{id=$id;version=1}
             $text = switch ($tree) {
@@ -136,6 +136,19 @@ try {
         Assert-Probe $root 1 $bad[2]
     }
     Remove-Item "$enemies/test_brute.json","$art/0.vox","$art/1.vox"
+    # A replacement for a stock species' numbers.
+    $speciesDir = "$root/definitions/species"
+    [void][IO.Directory]::CreateDirectory($speciesDir)
+    $rat = '{"version":1,"id":"rat","sex":"random","hp":40,"random_hp":"random_maxhp","skill_sword":20,"slot_weapon_chance":50,"roll":{"sides":3,"under":1,"then":{"gold":10},"else":{"gold":0}}}'
+    Set-Content "$speciesDir/rat.json" $rat -Encoding ascii
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    foreach ($bad in @(@('"hp":40','"hp":"forty"','invalid hp'), @('skill_sword','skill_swords','invalid skill_swords'),
+        @('slot_weapon_chance','slot_tail_chance','invalid slot_tail_chance'), @('"sides":3','"sides":0','invalid roll'),
+        @('{"gold":10}','{"sex":"male"}','invalid sex'), @('"sex":"random"','"size":1','invalid size'))) {
+        Set-Content "$speciesDir/rat.json" $rat.Replace($bad[0],$bad[1]) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Remove-Item "$speciesDir/rat.json"
     $scenery = "$root/game/models/scenery"
     [void][IO.Directory]::CreateDirectory($scenery)
     New-SyntheticSkins $scenery 2

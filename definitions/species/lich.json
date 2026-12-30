@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "lich",
+  "sprites": [62],
+  "sex": "male",
+  "appearance": "random",
+  "name": "Baron Herx",
+  "clear_inventory": true,
+  "hp": 1000,
+  "mp": 1000,
+  "str": 20,
+  "dex": 8,
+  "con": 8,
+  "int": 20,
+  "per": 80,
+  "chr": 50,
+  "exp": 0,
+  "lvl": 25,
+  "gold": 100,
+  "hunger": 900,
+  "slot_weapon": 1
+}

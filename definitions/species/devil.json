@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "devil",
+  "sprites": [71],
+  "sex": "random",
+  "appearance": "random",
+  "name": "Baphomet",
+  "clear_inventory": true,
+  "hp": 1250,
+  "mp": 2000,
+  "str": -50,
+  "dex": -20,
+  "con": 10,
+  "int": 50,
+  "per": 500,
+  "chr": 50,
+  "exp": 0,
+  "lvl": 30,
+  "hunger": 900,
+  "levitating": true,
+  "skill_sorcery": 100,
+  "skill_mysticism": 100
+}

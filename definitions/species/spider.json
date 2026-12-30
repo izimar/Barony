@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "spider",
+  "sprites": [48],
+  "sex": "random",
+  "appearance": "random",
+  "clear_inventory": true,
+  "hp": 50,
+  "mp": 10,
+  "str": 3,
+  "dex": 8,
+  "con": 4,
+  "int": -3,
+  "per": -3,
+  "chr": -1,
+  "exp": 0,
+  "lvl": 5,
+  "gold": 0,
+  "hunger": 900
+}
