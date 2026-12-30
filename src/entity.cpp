@@ -10,7 +10,7 @@ See LICENSE for details.
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
-#include "content/Abilities.hpp"
+#include "content/GameScripts.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -16933,20 +16933,7 @@ void Entity::plantRally(real_t px, real_t py)
 	rallyY = py;
 	rallyStart = ::ticks;
 	++rallyGeneration;
-	if ( multiplayer != CLIENT && !Overhaul::package().abilities.empty() )
-	{
-		if ( auto* caster = getStats() )
-		{
-			Overhaul::Effects bonus;
-			std::string error;
-			if ( Overhaul::runAbilities(Overhaul::package(), "rally_cast", "captain", caster->HP, caster->MP, bonus, error) )
-			{
-				if ( bonus.hp ) { setHP(std::min<int>(caster->MAXHP, caster->HP + bonus.hp)); }
-				if ( bonus.mp ) { setMP(std::min<int>(caster->MAXMP, caster->MP + bonus.mp)); }
-			}
-			else { printlog("[Content] %s", error.c_str()); }
-		}
-	}
+	Overhaul::GameScripts::spellCast(*this, "rally");
 	if ( multiplayer == SERVER )
 	{
 		for ( int i = 1; i < MAXPLAYERS; ++i )

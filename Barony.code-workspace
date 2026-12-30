@@ -27,15 +27,6 @@
     "json.schemas": [
       {
         "fileMatch": [
-          "**/definitions/abilities/**/*.json",
-          "!**/definitions/abilities/**/rally.json",
-          "!**/definitions/abilities/**/commanding_presence.json",
-          "!**/definitions/abilities/**/double_strength.json"
-        ],
-        "url": "./schemas/abilities/ability.schema.json"
-      },
-      {
-        "fileMatch": [
           "**/definitions/items/**/scroll_magicmapping.json"
         ],
         "url": "./schemas/items/scrolls/scroll_magicmapping.schema.json"
@@ -112,9 +103,9 @@
         "type": "pickString",
         "description": "When does it run?",
         "options": [
-          "class_start",
-          "ration_buff",
-          "rally_cast"
+          "run_start",
+          "before_consume",
+          "spell_cast"
         ]
       },
       {

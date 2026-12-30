@@ -60,15 +60,9 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
                 foreach ($slot in 0..1) { $expected += "$relative/$slot.vox" }
                 continue
             }
+            if ($relative -cmatch '^definitions/abilities(/|$)') { continue } # native settings only
             $ext = 'json'
             $record = [ordered]@{id=$id;version=1}
-            if ($relative -cmatch '^definitions/abilities(/|$)') {
-                $script = "lua/abilities/shared/$id.lua"
-                [void][IO.Directory]::CreateDirectory("$Layout/lua/abilities/shared")
-                Set-Content "$Layout/$script" 'return {}' -Encoding ascii
-                $expected += $script
-                $record += @{event='class_start';class='wizard';power=1;script=$script}
-            }
             $text = switch ($tree) {
                 'game' { $ext='txt'; 'asset path test' }
                 'lua' { $ext='lua'; 'return {}' }
@@ -90,7 +84,7 @@ $classes = "$root/definitions/classes"
 $globalPath = "$root/game/data/gameplaymodifiers.json"
 New-Item -ItemType Directory -Path $classes,"$root/game/data" -Force | Out-Null
 try {
-    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":5,"requires_engine_api":3}'
+    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":6,"requires_engine_api":4}'
     $globals = '{"version":1}'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Set-Content $globalPath $globals -Encoding ascii
@@ -138,65 +132,86 @@ try {
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping","scroll_magic_mapping_base_radius":0,"scroll_magic_mapping_radius_per_beatitude":4}' -Encoding ascii
     Assert-Probe $root 0 '^51 34 iron_spear 0 4$'
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping"}' -Encoding ascii
-    Set-Content "$root/content.json" ($manifest.Replace('api":3','api":4')) -Encoding ascii
+    Set-Content "$root/content.json" ($manifest.Replace('api":4','api":5')) -Encoding ascii
     Assert-Probe $root 1 'Incompatible'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Move-Item "$classes/captain.json" "$root/absent.json"
     Assert-Probe $root 1 'Missing.*captain'
     Move-Item "$root/absent.json" "$classes/captain.json"
     Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
-    $abilities = "$root/definitions/abilities/passives"
+    # Scripts: events, filters, data, the sandbox, limits and failure isolation.
     $scripts = "$root/lua/abilities/shared/examples"
     $data = "$root/definitions/training/bonus"
-    New-Item -ItemType Directory -Path $abilities,$scripts,$data -Force | Out-Null
-    $sample = '{"version":1,"id":"focus","class":"wizard","event":"class_start","power":3,"script":"lua/abilities/shared/examples/focus.lua","data":"training/extra"}'
-    Set-Content "$abilities/focus.json" $sample -Encoding ascii
-    Assert-Probe $root 1 'missing script'
+    New-Item -ItemType Directory -Path $scripts,$data -Force | Out-Null
     $lua = "$scripts/focus.lua"
-    $good = 'local ctx = ...; return {hp = ctx.power, mp = ctx.data.tiers[1].bonus}'
+    $good = @'
+local extra = content.get("training/extra")
+on("run_start", { class = "wizard" }, function(e)
+  e.unit:add_max_hp(3)
+  e.unit:add_max_mp(extra.tiers[1].bonus)
+end)
+'@
     Set-Content $lua $good -Encoding ascii
-    Assert-Probe $root 1 'data reference'
+    Assert-Probe $root 1 'focus.lua.*missing data reference training/extra'
     Set-Content "$data/extra.json" '{"version":1,"id":"extra","tiers":[{"bonus":7}]}' -Encoding ascii
-    Assert-Probe $root 0 'start 3 7' wizard
+    Assert-Probe $root 0 'start 3 7 rally 0 0 ration 1' wizard
     Assert-Probe $root 0 'start 0 0' warrior
-    Set-Content "$abilities/focus.json" ($sample.Replace('training/extra','definitions/training/bonus/extra.json')) -Encoding ascii
+    Set-Content $lua ($good.Replace('training/extra','definitions/training/bonus/extra.json')) -Encoding ascii
     Assert-Probe $root 0 'start 3 7' wizard
     foreach ($invalidPath in 'definitions/training/bonus/Extra.json','../extra.json','definitions/training/../training/bonus/extra.json') {
-        Set-Content "$abilities/focus.json" ($sample.Replace('training/extra',$invalidPath)) -Encoding ascii
-        Assert-Probe $root 1 'data reference'
+        Set-Content $lua ($good.Replace('training/extra',$invalidPath)) -Encoding ascii
+        Assert-Probe $root 1 'missing data reference'
     }
     New-Item -ItemType Directory -Path "$root/patches/balance/traits","$root/game/images/Spell Icons" -Force | Out-Null
     Set-Content "$root/patches/balance/traits/extra.json" '{"tiers":[{"bonus":11}]}' -Encoding ascii
-    Set-Content "$abilities/focus.json" ($sample.Replace('training/extra','patches/balance/traits/extra.json')) -Encoding ascii
+    Set-Content $lua ($good.Replace('training/extra','patches/balance/traits/extra.json')) -Encoding ascii
     Assert-Probe $root 0 'start 3 11' wizard
-    Set-Content "$abilities/focus.json" $sample -Encoding ascii
+    Set-Content $lua $good -Encoding ascii
     [IO.File]::WriteAllBytes("$root/game/images/Spell Icons/demo-icon.png",[byte[]](0,255,13,10))
     Assert-Probe $root 0 'game/images/Spell Icons/demo-icon.png' '--files'
     Assert-Probe $root 0 'definitions/items/scrolls/scroll_magicmapping.json' '--files'
-    Set-Content "$abilities/restore.json" '{"version":1,"id":"restore","class":"captain","event":"rally_cast","power":8,"script":"lua/abilities/shared/examples/restore.lua"}' -Encoding ascii
-    Set-Content "$scripts/restore.lua" 'local ctx = ...; return {mp = ctx.power}' -Encoding ascii
-    Set-Content "$abilities/lunch.json" '{"version":1,"id":"lunch","class":"cook","event":"ration_buff","power":6,"script":"lua/abilities/shared/examples/lunch.lua"}' -Encoding ascii
-    Set-Content "$scripts/lunch.lua" 'local ctx = ...; return {minutes = ctx.power + ctx.minutes}' -Encoding ascii
-    Assert-Probe $root 0 'start 3 7 rally 0 8 ration 7' wizard
-    foreach ($bad in 'return {','return os.time()', 'return io.open("x")','return require("x")','return {hp = 1.5}',
-            'return {mp = 101}', 'return {gold = 99}', 'return 1', 'while true do end',
-            'local x = "abc"; for i=1,25 do x=x..x end; return {}') {
+    Set-Content "$scripts/restore.lua" 'on("spell_cast", { spell = "rally" }, function(e) e.unit:restore_mp(8.9); e.unit:heal(e.unit.max_hp * 0.1) end)' -Encoding ascii
+    Set-Content "$scripts/lunch.lua" 'on("before_consume", { class = "cook", category = "ration" }, function(e) e.minutes = 6 end)' -Encoding ascii
+    # A later priority sees the earlier change, whatever the file names say.
+    Set-Content "$scripts/after.lua" 'on("before_consume", { item = "food_ration_spicy" }, function(e) e.minutes = e.minutes + 1 end, 1)' -Encoding ascii
+    Assert-Probe $root 0 'start 3 7 rally 3 8 ration 7' wizard
+
+    # Broken files and unknown subscriptions reject the package.
+    foreach ($bad in 'on(', 'os.time()', 'io.open("x")', 'require("x")', 'pcall(function() end)',
+            'setmetatable({}, {})', 'load("return 1")', 'while true do end', 'local x = "abc"; for i=1,30 do x=x..x end',
+            'on("unknown", function() end)', 'on("run_start", { class = "wizrad" }, function() end)',
+            'on("run_start", { spell = "rally" }, function() end)', 'on("run_start", 5)') {
         Set-Content $lua $bad -Encoding ascii
         Assert-Probe $root 1 'focus.lua'
     }
-    Set-Content $lua 'local ctx = ...; if ctx.hp == 17 then return {hp = -1} end; return {}' -Encoding ascii
-    Assert-Probe $root 8 'expected hp' wizard
-    Set-Content $lua $good -Encoding ascii
-    foreach ($bad in $sample.Replace('class_start','unknown'),$sample.Replace('wizard','wizrad'),$sample.Replace('"power":3','"power":103')) {
-        Set-Content "$abilities/focus.json" $bad -Encoding ascii
-        Assert-Probe $root 1 'focus.json'
+    # A broken handler logs once, is disabled and leaves the others and its event fields alone.
+    foreach ($bad in 'e.minutes = 0', 'e.minutes = 101', 'e.minutes = 1.5', 'e.minutes = "8"', 'e.minutes = 50; error("boom")',
+            'e.minutes = 50; while true do end', 'local x = "abc"; for i=1,30 do x=x..x end', 'e.unit:heal(-1)',
+            'e.unit:heal(1000)', 'e.unit.missing()', 'on("run_start", function() end)', 'leaked()') {
+        Set-Content $lua "on(`"before_consume`", function(e) $bad end)" -Encoding ascii
+        $output = @(& $Probe $root wizard)
+        if ($LASTEXITCODE -or @($output -match '^log .*focus\.lua.*disabled').Count -ne 1 -or
+            @($output -match '^start 0 0 rally 3 8 ration 7$').Count -ne 2) {
+            throw "Broken handler was not isolated: $bad gave $output"
+        }
     }
-    Set-Content "$abilities/focus.json" $sample -Encoding ascii
-    Set-Content "$root/definitions/abilities/focus.json" $sample -Encoding ascii
+    # Globals stay within one script, and a unit handle stops working once its unit is gone.
+    Set-Content $lua 'kept = 1; on("run_start", function(e) who = e.unit end); on("spell_cast", function() who:heal(1) end)' -Encoding ascii
+    Set-Content "$scripts/other.lua" 'on("run_start", function() assert(kept == nil) end)' -Encoding ascii
+    Assert-Probe $root 0 'focus\.lua.*spell_cast disabled.*unit no longer exists' wizard
+    Remove-Item "$scripts/other.lua"
+    Set-Content $lua $good -Encoding ascii
+
+    New-Item -ItemType Directory -Path "$root/definitions/abilities/passives" -Force | Out-Null
+    $stale = "$root/definitions/abilities/passives/focus.json"
+    Set-Content $stale '{"version":1,"id":"focus"}' -Encoding ascii
+    Assert-Probe $root 1 'behavior belongs in lua'
+    Remove-Item $stale
+    Copy-Item $rally "$root/definitions/abilities/rally.json"
     Assert-Probe $root 1 'Duplicate definition'
     # Exercise recovery and leave the last native process status successful for GitHub's pwsh runner.
-    Move-Item "$root/definitions/abilities/focus.json" "$root/duplicate.json"
-    Assert-Probe $root 0 'start 3 7 rally 0 8 ration 7' wizard
+    Remove-Item "$root/definitions/abilities/rally.json"
+    Assert-Probe $root 0 'start 3 7 rally 3 8 ration 7' wizard
     if (!$FixturesOnly) {
         $package = & "$PSScriptRoot/Validate-Content.ps1" -ContentRoot $ContentRoot
         $candidate = $package.Root
@@ -217,7 +232,7 @@ try {
         Write-Host "PASS: PhysFS opened all $($package.Files.Count) runtime files in the launch inventory."
         Test-ContentFolders $package.Root "$root/layout"
     }
-    Write-Host 'PASS: native mounts, nested data, all three Lua events, limits, lobby compatibility and invalid packages.'
+    Write-Host 'PASS: native mounts, nested data, all three script events, limits, lobby compatibility and invalid packages.'
 } finally {
     $path = Get-Item -LiteralPath $root
     if ($path.Parent.FullName -eq (Get-Item $tempRoot).FullName -and $path.Name -match '^Barony-Native-[a-f0-9]{32}$') {

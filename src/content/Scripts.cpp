@@ -1,0 +1,475 @@
+#include "Scripts.hpp"
+#include "ClassNames.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+#include <rapidjson/document.h>
+extern "C" {
+#include <lua.h>
+#include <lauxlib.h>
+#include <lualib.h>
+}
+
+namespace Overhaul
+{
+namespace Scripting
+{
+namespace
+{
+constexpr size_t memoryLimit = 16 * 1024 * 1024;
+constexpr int instructionLimit = 100000; // per script load and per handler call
+constexpr size_t handlerLimit = 256;
+constexpr int amountLimit = 999;
+constexpr int minutesLimit = 100;
+const char* const unitType = "barony.unit";
+
+struct EventType
+{
+	const char* name;
+	const char* filters[3];
+};
+const EventType eventTypes[] = {
+	{ "run_start", { "class" } },
+	{ "before_consume", { "class", "item", "category" } },
+	{ "spell_cast", { "class", "spell" } },
+};
+
+struct Handler
+{
+	std::string event, id;
+	std::vector<std::pair<std::string, std::string>> filters;
+	int priority = 0;
+	int function = LUA_NOREF;
+	bool disabled = false;
+};
+}
+
+// Lua errors unwind with longjmp. Functions that can raise keep no C++ objects with
+// destructors alive at that point, and every entry into Lua goes through lua_pcall.
+struct Session::State
+{
+	const Package* source = nullptr;
+	World* world = nullptr;
+	lua_State* lua = nullptr;
+	size_t used = 0;
+	std::vector<Handler> handlers;
+	const std::string* loading = nullptr; // script being loaded, null once frozen
+	rapidjson::Document scratch;
+
+	~State() { if ( lua ) { lua_close(lua); } }
+};
+
+namespace
+{
+using State = Session::State;
+
+void* allocate(void* ud, void* ptr, size_t oldSize, size_t newSize)
+{
+	auto& used = *static_cast<size_t*>(ud);
+	if ( !ptr ) { oldSize = 0; } // Lua can pass a type tag for new allocations.
+	if ( !newSize )
+	{
+		used -= oldSize;
+		std::free(ptr);
+		return nullptr;
+	}
+	if ( newSize > memoryLimit - used + oldSize ) { return nullptr; }
+	void* result = std::realloc(ptr, newSize);
+	if ( result ) { used = used - oldSize + newSize; }
+	return result;
+}
+
+void interrupt(lua_State* L, lua_Debug*)
+{
+	luaL_error(L, "instruction limit exceeded");
+}
+
+State& self(lua_State* L)
+{
+	return *static_cast<State*>(lua_touserdata(L, lua_upvalueindex(1)));
+}
+
+void pushFunction(lua_State* L, State& state, lua_CFunction function)
+{
+	lua_pushlightuserdata(L, &state);
+	lua_pushcclosure(L, function, 1);
+}
+
+void pushValue(lua_State* L, const rapidjson::Value& value)
+{
+	luaL_checkstack(L, 4, "definition depth");
+	if ( value.IsObject() )
+	{
+		lua_createtable(L, 0, value.MemberCount());
+		for ( auto it = value.MemberBegin(); it != value.MemberEnd(); ++it )
+		{
+			pushValue(L, it->value);
+			lua_setfield(L, -2, it->name.GetString());
+		}
+	}
+	else if ( value.IsArray() )
+	{
+		lua_createtable(L, value.Size(), 0);
+		for ( rapidjson::SizeType i = 0; i < value.Size(); ++i )
+		{
+			pushValue(L, value[i]);
+			lua_rawseti(L, -2, i + 1);
+		}
+	}
+	else if ( value.IsBool() ) { lua_pushboolean(L, value.GetBool()); }
+	else if ( value.IsInt64() ) { lua_pushinteger(L, value.GetInt64()); }
+	else if ( value.IsNumber() ) { lua_pushnumber(L, value.GetDouble()); }
+	else if ( value.IsString() ) { lua_pushlstring(L, value.GetString(), value.GetStringLength()); }
+	else { lua_pushnil(L); }
+}
+
+// content.get(reference): a private copy of a definition or patch object.
+int contentGet(lua_State* L)
+{
+	State& state = self(L);
+	const char* reference = luaL_checkstring(L, 1);
+	const std::string* json = state.source->findData(reference);
+	if ( !json ) { return luaL_error(L, "missing data reference %s", reference); }
+	state.scratch.Parse(json->c_str());
+	pushValue(L, state.scratch);
+	return 1;
+}
+
+bool knownClass(const char* name)
+{
+	for ( const auto& internal : playerClassInternalNames )
+	{
+		if ( internal.compare(6, std::string::npos, name) == 0 ) { return true; }
+	}
+	return false;
+}
+
+// on(event, handler) or on(event, filter, handler [, priority])
+int subscribe(lua_State* L)
+{
+	State& state = self(L);
+	if ( !state.loading ) { return luaL_error(L, "on() is only allowed while scripts load"); }
+	const char* name = luaL_checkstring(L, 1);
+	const EventType* type = nullptr;
+	for ( const auto& candidate : eventTypes )
+	{
+		if ( !std::strcmp(candidate.name, name) ) { type = &candidate; }
+	}
+	if ( !type ) { return luaL_error(L, "unknown event %s", name); }
+
+	const int function = lua_isfunction(L, 2) ? 2 : 3;
+	luaL_checktype(L, function, LUA_TFUNCTION);
+	if ( function == 3 )
+	{
+		luaL_checktype(L, 2, LUA_TTABLE);
+		lua_pushnil(L);
+		while ( lua_next(L, 2) )
+		{
+			if ( lua_type(L, -2) != LUA_TSTRING || lua_type(L, -1) != LUA_TSTRING )
+			{
+				return luaL_error(L, "%s filters must be name = \"text\"", name);
+			}
+			const char* key = lua_tostring(L, -2);
+			bool known = false;
+			for ( const char* filter : type->filters )
+			{
+				known = known || (filter && !std::strcmp(filter, key));
+			}
+			if ( !known ) { return luaL_error(L, "%s has no filter %s", name, key); }
+			if ( !std::strcmp(key, "class") && !knownClass(lua_tostring(L, -1)) )
+			{
+				return luaL_error(L, "unknown class %s", lua_tostring(L, -1));
+			}
+			lua_pop(L, 1);
+		}
+	}
+	const int priority = static_cast<int>(luaL_optinteger(L, function + 1, 0));
+	if ( state.handlers.size() >= handlerLimit ) { return luaL_error(L, "too many handlers"); }
+	lua_pushvalue(L, function);
+	const int reference = luaL_ref(L, LUA_REGISTRYINDEX);
+
+	// Nothing below raises a Lua error.
+	state.handlers.emplace_back();
+	Handler& handler = state.handlers.back();
+	handler.event = name;
+	handler.id = *state.loading + " #" + std::to_string(state.handlers.size()) + " " + name;
+	handler.priority = priority;
+	handler.function = reference;
+	if ( function == 3 )
+	{
+		lua_pushnil(L);
+		while ( lua_next(L, 2) )
+		{
+			handler.filters.emplace_back(lua_tostring(L, -2), lua_tostring(L, -1));
+			lua_pop(L, 1);
+		}
+	}
+	return 0;
+}
+
+uint32_t checkUnit(lua_State* L, State& state, int index, UnitState& out)
+{
+	const uint32_t id = *static_cast<uint32_t*>(luaL_checkudata(L, index, unitType));
+	if ( !state.world || !state.world->unit(id, out) ) { luaL_error(L, "unit no longer exists"); }
+	return id;
+}
+
+// unit:method(amount). Amounts are rounded down and cannot be negative.
+template<void (World::*Apply)(uint32_t, int)>
+int unitMethod(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const double amount = std::floor(luaL_checknumber(L, 2));
+	if ( !(amount >= 0 && amount <= amountLimit) )
+	{
+		return luaL_error(L, "amount must be from 0 to %d", amountLimit);
+	}
+	(state.world->*Apply)(id, static_cast<int>(amount));
+	return 0;
+}
+
+int unitIndex(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unit;
+	checkUnit(L, state, 1, unit);
+	const char* key = luaL_checkstring(L, 2);
+	if ( !std::strcmp(key, "hp") ) { lua_pushinteger(L, unit.hp); }
+	else if ( !std::strcmp(key, "max_hp") ) { lua_pushinteger(L, unit.maxHp); }
+	else if ( !std::strcmp(key, "mp") ) { lua_pushinteger(L, unit.mp); }
+	else if ( !std::strcmp(key, "max_mp") ) { lua_pushinteger(L, unit.maxMp); }
+	else if ( !std::strcmp(key, "class") ) { lua_pushstring(L, unit.classId); }
+	else if ( !std::strcmp(key, "heal") ) { pushFunction(L, state, unitMethod<&World::heal>); }
+	else if ( !std::strcmp(key, "restore_mp") ) { pushFunction(L, state, unitMethod<&World::restoreMp>); }
+	else if ( !std::strcmp(key, "add_max_hp") ) { pushFunction(L, state, unitMethod<&World::addMaxHp>); }
+	else if ( !std::strcmp(key, "add_max_mp") ) { pushFunction(L, state, unitMethod<&World::addMaxMp>); }
+	else { return luaL_error(L, "unit has no field %s", key); }
+	return 1;
+}
+
+// math.random([m [, n]]) on the engine's generator.
+int mathRandom(lua_State* L)
+{
+	State& state = self(L);
+	const int args = lua_gettop(L);
+	if ( !args )
+	{
+		constexpr int steps = 1 << 30;
+		lua_pushnumber(L, state.world ? state.world->random(steps) / static_cast<double>(steps) : 0.0);
+		return 1;
+	}
+	const lua_Integer low = args == 1 ? 1 : luaL_checkinteger(L, 1);
+	const lua_Integer high = luaL_checkinteger(L, args == 1 ? 1 : 2);
+	if ( low > high || low < -1000000 || high > 1000000 ) { return luaL_error(L, "invalid random range"); }
+	const int count = static_cast<int>(high - low + 1);
+	lua_pushinteger(L, low + (state.world ? state.world->random(count) : 0));
+	return 1;
+}
+
+void removeGlobal(lua_State* L, const char* table, const char* name)
+{
+	if ( table ) { lua_getglobal(L, table); }
+	else { lua_pushglobaltable(L); }
+	lua_pushnil(L);
+	lua_setfield(L, -2, name);
+	lua_pop(L, 1);
+}
+
+// Only libraries without files, processes, modules or clocks. pcall would let a script swallow
+// the instruction limit, and metatables would allow finalizers that run outside it.
+int setup(lua_State* L)
+{
+	State& state = *static_cast<State*>(lua_touserdata(L, 1));
+	const luaL_Reg libraries[] = {
+		{ "_G", luaopen_base }, { LUA_MATHLIBNAME, luaopen_math },
+		{ LUA_STRLIBNAME, luaopen_string }, { LUA_TABLIBNAME, luaopen_table },
+	};
+	for ( const auto& library : libraries )
+	{
+		luaL_requiref(L, library.name, library.func, 1);
+		lua_pop(L, 1);
+	}
+	for ( const char* name : { "dofile", "loadfile", "load", "print", "warn", "collectgarbage", "pcall",
+		"xpcall", "getmetatable", "setmetatable", "rawequal", "rawlen", "rawget", "rawset", "_G" } )
+	{
+		removeGlobal(L, nullptr, name);
+	}
+	removeGlobal(L, LUA_STRLIBNAME, "dump");
+	removeGlobal(L, LUA_MATHLIBNAME, "randomseed");
+	lua_getglobal(L, LUA_MATHLIBNAME);
+	pushFunction(L, state, mathRandom);
+	lua_setfield(L, -2, "random");
+	lua_pop(L, 1);
+
+	pushFunction(L, state, subscribe);
+	lua_setglobal(L, "on");
+	lua_createtable(L, 0, 1);
+	pushFunction(L, state, contentGet);
+	lua_setfield(L, -2, "get");
+	lua_setglobal(L, "content");
+
+	luaL_newmetatable(L, unitType);
+	pushFunction(L, state, unitIndex);
+	lua_setfield(L, -2, "__index");
+	lua_pushboolean(L, 0);
+	lua_setfield(L, -2, "__metatable");
+	lua_pop(L, 1);
+	return 0;
+}
+
+// Each script gets its own globals, falling back to the shared libraries.
+int runScript(lua_State* L)
+{
+	State& state = *static_cast<State*>(lua_touserdata(L, 1));
+	const std::string& code = state.source->scripts.at(*state.loading);
+	if ( luaL_loadbufferx(L, code.data(), code.size(), state.loading->c_str(), "t") != LUA_OK )
+	{
+		return lua_error(L);
+	}
+	lua_createtable(L, 0, 0);
+	lua_createtable(L, 0, 1);
+	lua_pushglobaltable(L);
+	lua_setfield(L, -2, "__index");
+	lua_setmetatable(L, -2);
+	if ( !lua_setupvalue(L, -2, 1) ) { lua_pop(L, 1); } // a chunk that uses no globals
+	lua_call(L, 0, 0);
+	return 0;
+}
+
+struct Call
+{
+	const Handler& handler;
+	const Event& event;
+	int minutes;
+};
+
+void setText(lua_State* L, const char* key, const std::string& value)
+{
+	if ( value.empty() ) { return; }
+	lua_pushlstring(L, value.data(), value.size());
+	lua_setfield(L, -2, key);
+}
+
+int dispatch(lua_State* L)
+{
+	Call& call = *static_cast<Call*>(lua_touserdata(L, 1));
+	const bool consume = call.event.name == "before_consume";
+	lua_rawgeti(L, LUA_REGISTRYINDEX, call.handler.function);
+	lua_createtable(L, 0, 6);
+	setText(L, "class", call.event.classId);
+	setText(L, "item", call.event.item);
+	setText(L, "category", call.event.category);
+	setText(L, "spell", call.event.spell);
+	*static_cast<uint32_t*>(lua_newuserdatauv(L, sizeof(uint32_t), 0)) = call.event.unit;
+	luaL_setmetatable(L, unitType);
+	lua_setfield(L, -2, "unit");
+	if ( consume )
+	{
+		lua_pushinteger(L, call.minutes);
+		lua_setfield(L, -2, "minutes");
+	}
+	// Keep the event table below the call so changed fields can be read back.
+	lua_insert(L, -2);
+	lua_pushvalue(L, -2);
+	lua_call(L, 1, 0);
+	if ( consume )
+	{
+		lua_getfield(L, -1, "minutes");
+		int whole = 0;
+		const lua_Integer minutes = lua_type(L, -1) == LUA_TNUMBER ? lua_tointegerx(L, -1, &whole) : 0;
+		if ( !whole || minutes < 1 || minutes > minutesLimit )
+		{
+			return luaL_error(L, "e.minutes must be a whole number from 1 to %d", minutesLimit);
+		}
+		call.minutes = static_cast<int>(minutes);
+	}
+	return 0;
+}
+
+bool protectedCall(State& state, lua_CFunction function, void* argument, std::string& error)
+{
+	lua_State* L = state.lua;
+	lua_sethook(L, interrupt, LUA_MASKCOUNT, instructionLimit);
+	lua_pushcfunction(L, function);
+	lua_pushlightuserdata(L, argument);
+	const bool ok = lua_pcall(L, 1, 0, 0) == LUA_OK;
+	if ( !ok )
+	{
+		error = lua_type(L, -1) == LUA_TSTRING ? lua_tostring(L, -1) : "Lua error";
+	}
+	lua_settop(L, 0);
+	return ok;
+}
+
+bool matches(const Handler& handler, const Event& event)
+{
+	if ( handler.disabled || handler.event != event.name ) { return false; }
+	for ( const auto& filter : handler.filters )
+	{
+		const std::string& value = filter.first == "class" ? event.classId
+			: filter.first == "item" ? event.item
+			: filter.first == "category" ? event.category : event.spell;
+		if ( value != filter.second ) { return false; }
+	}
+	return true;
+}
+}
+
+Session::Session() = default;
+Session::~Session() = default;
+
+void Session::close() { state.reset(); }
+
+bool Session::loaded() const { return state != nullptr; }
+
+bool Session::load(const Package& source, World* world, std::string& error)
+{
+	close();
+	std::unique_ptr<State> next(new State);
+	next->source = &source;
+	next->world = world;
+	next->lua = lua_newstate(allocate, &next->used);
+	if ( !next->lua ) { error = "could not allocate Lua state"; return false; }
+	if ( !protectedCall(*next, setup, next.get(), error) ) { return false; }
+	for ( const auto& script : source.scripts ) // sorted by path
+	{
+		next->loading = &script.first;
+		if ( !protectedCall(*next, runScript, next.get(), error) )
+		{
+			if ( error.find(script.first) == std::string::npos ) { error = script.first + " " + error; }
+			return false;
+		}
+	}
+	next->loading = nullptr;
+	// Lower priority first, then script path and registration order.
+	std::stable_sort(next->handlers.begin(), next->handlers.end(),
+		[](const Handler& a, const Handler& b) { return a.priority < b.priority; });
+	state = std::move(next);
+	return true;
+}
+
+void Session::fire(Event& event)
+{
+	if ( !state || !state->world ) { return; }
+	for ( auto& handler : state->handlers )
+	{
+		if ( !matches(handler, event) ) { continue; }
+		Call call{ handler, event, event.minutes };
+		std::string error;
+		if ( protectedCall(*state, dispatch, &call, error) )
+		{
+			event.minutes = call.minutes;
+			continue;
+		}
+		handler.disabled = true;
+		lua_gc(state->lua, LUA_GCCOLLECT);
+		const std::string message = handler.id + " disabled: " + error;
+		state->world->log(message.c_str());
+	}
+}
+}
+}

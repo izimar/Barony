@@ -4,6 +4,10 @@
 
 Schema 5 and engine API 3 separate the three native ability settings from character loadouts. Preserve numeric IDs and simulation behavior. Use stable category/id references or exact package-relative paths. The engine opens runtime files through PhysFS. Team checks compare the native inventory with the validator and the staged package. Patch JSON may supply data to an explicit consumer. Automatic database merging remains unsupported. Lobby protocol 2 already checks the resulting package digest.
 
+## 2026-12-29 · One Lua state and event subscriptions
+
+Schema 6 and engine API 4 replace bindings and returned effect tables with `on(...)` handlers that run on the host, following the scripting design in the content repository. This supersedes the fresh state per call described below.
+
 ## 2026-12-26 · Content discovery and Lua
 
 Schema 4 and engine API 2 replace the fixed file list with discovery under definitions, lua and game. Use stable category and ID keys. Bind Lua explicitly to class initialization, ration buffs and Rally. Restrict scripts to a fresh state, bounded execution, value copies and validated results. Lobby protocol 2 includes the runtime inventory in the compatibility check. Numeric game and save IDs stay unchanged.

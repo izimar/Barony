@@ -10,7 +10,6 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
-#include "content/Abilities.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "interface/interface.hpp"
@@ -666,22 +665,6 @@ void initClassStats(const int classnum, void* myStats)
 		stat->setProficiency(PRO_APPRAISAL, 25);
 		stat->setProficiency(PRO_SHIELD, 10);
 		stat->setProficiency(PRO_LEADERSHIP, 10);
-	}
-
-	if ( !Overhaul::package().abilities.empty() && classnum >= 0 && classnum < playerClassInternalNames.size() )
-	{
-		Overhaul::Effects bonus;
-		std::string error;
-		if ( Overhaul::runAbilities(Overhaul::package(), "class_start", playerClassInternalNames[classnum].substr(6),
-			stat->HP, stat->MP, bonus, error) )
-		{
-			stat->HP += bonus.hp;
-			stat->MAXHP += bonus.hp;
-			if ( bonus.hp ) { stat->OLDHP = stat->HP; }
-			stat->MP += bonus.mp;
-			stat->MAXMP += bonus.mp;
-		}
-		else { printlog("[Content] %s", error.c_str()); }
 	}
 
 	if ( gameModeManager.currentSession.challengeRun.isActive() )

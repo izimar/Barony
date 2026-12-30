@@ -133,8 +133,8 @@ $manifest = Read-ContentObject "$root/content.json" @('id','version','base_game'
 if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or
     $manifest.base_game -isnot [string] -or $manifest.base_game -cne '5.0.2' -or
     $manifest.version -isnot [string] -or $manifest.version -cnotmatch '^\d+\.\d+\.\d+(-poc\.\d+)?$' -or
-    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 5 -or
-    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 3 -or
+    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 6 -or
+    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 4 -or
     $manifest.enabled -isnot [bool]) { throw 'Incompatible game content manifest.' }
 $payload = Join-Path $root 'game/data/gameplaymodifiers.json'
 if ($files -cnotcontains 'game/data/gameplaymodifiers.json') { throw 'Missing gameplaymodifiers.json' }
@@ -190,7 +190,6 @@ $equipment = @{
 $config = Read-ContentObject $payload @('version')
 $remaining = @('cook','captain')
 $definitions = @{}
-$abilities = @{}
 $nativeAbilities = @{}
 $abilitySettings = @{
     rally = @{ owner = 'captain'; fields = @('captain_rally_cost','captain_rally_seconds','captain_rally_ac','captain_rally_mp_interval') }
@@ -207,19 +206,8 @@ foreach ($path in $patches) {
     }
 }
 $native = @('classes/captain','classes/cook','items/scroll_magicmapping')
-$events = @('class_start','ration_buff','rally_cast')
 $targets = @('all','barbarian','warrior','healer','rogue','wanderer','cleric','merchant','wizard','arcanist','joker','sexton','ninja','monk','conjurer','accursed','mesmer','brewer','machinist','punisher','shaman','hunter','bard','sapper','scion','hermit','paladin','cook','captain')
 if ($CheckSchemas) {
-    $schema = Get-Content "$root/schemas/abilities/ability.schema.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-    $required = @('id','version','class','event','power','script')
-    if ($schema.additionalProperties -ne $false -or
-        (Compare-Object $required $schema.required -CaseSensitive) -or
-        (Compare-Object ($required + 'data') $schema.properties.PSObject.Properties.Name -CaseSensitive) -or
-        (Compare-Object $events $schema.properties.event.enum -CaseSensitive) -or
-        (Compare-Object $targets $schema.properties.class.enum -CaseSensitive) -or
-        $schema.properties.power.minimum -ne 0 -or $schema.properties.power.maximum -ne 100) {
-        throw 'Ability schema and validator disagree. Check script fields, targets, events and power limits.'
-    }
     $itemSchema = Get-Content "$root/schemas/items/scrolls/scroll_magicmapping.schema.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($field in $radiusFields) {
         $rule = $itemSchema.properties.$field
@@ -238,15 +226,7 @@ foreach ($file in $files) {
     $entry = Get-Item -LiteralPath (Join-Path $root $file)
     $isSetting = $category -ceq 'abilities' -and $abilitySettings.ContainsKey($id)
     if ($category -ceq 'abilities' -and !$isSetting) {
-        $record = Read-ContentObject $entry.FullName @('version','id','class','event','power','script') @('data')
-        if ($events -cnotcontains $record.event -or $targets -cnotcontains $record.class -or
-            ($record.event -ceq 'rally_cast' -and $record.class -cnotin 'captain','all') -or
-            ($record.power -isnot [int] -and $record.power -isnot [long]) -or $record.power -lt 0 -or $record.power -gt 100 -or
-            $record.script -cnotmatch '^lua/abilities/' -or $files -cnotcontains $record.script) {
-            throw "Invalid ability event, class, power or missing script in $file"
-        }
-        $abilities[$id] = $record
-        if ($abilities.Count -gt 128) { throw 'At most 128 active abilities' }
+        throw "Behavior belongs in lua/ as on(...); only rally, commanding_presence and double_strength are settings: $file"
     } elseif ($key -ceq 'items/scroll_magicmapping') {
         $record = Read-ContentObject $entry.FullName @('version','id') $radiusFields
         foreach ($field in $radiusFields) {
@@ -328,23 +308,15 @@ foreach ($file in $files) {
     }
 }
 if ($remaining.Count) { throw "Missing class definitions: $remaining" }
-$usedScripts = @()
-$usedData = @()
-foreach ($ability in $abilities.Values) {
-    $usedScripts += $ability.script
-    if ($ability.PSObject.Properties['data']) {
-        if ($definitions.Keys -ccontains $ability.data) {
-            $usedData += $definitions[$ability.data]
-        } elseif ($definitions.Values -ccontains $ability.data -or $patches -ccontains $ability.data) {
-            $usedData += $ability.data
-        } else { throw "Missing ability data: $($ability.data)" }
-    }
-}
+# Scripts name the data they read with content.get("category/id") or a full path.
+$lua = @($files -clike 'lua/*' | ForEach-Object { Get-Content -LiteralPath (Join-Path $root $_) -Raw -Encoding UTF8 }) -join "`n"
+$usedData = @([regex]::Matches($lua, 'content\.get\s*\(?\s*["'']([^"'']+)["'']') | ForEach-Object {
+    $reference = $_.Groups[1].Value
+    if ($definitions.Keys -ccontains $reference) { $definitions[$reference] } else { $reference }
+})
 $unbound = @($definitions.Keys | Where-Object { $_ -cnotin $native -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
 $unbound += @($patches | Where-Object { $_ -cnotin $usedData })
-$unused = @($files | Where-Object { $_ -cmatch '^lua/' -and $_ -cnotin $usedScripts })
 if ($unbound.Count) { Write-Warning "Registered data with no gameplay consumer: $($unbound -join ', ')" }
-if ($unused.Count) { Write-Warning "Lua scripts with no ability binding: $($unused -join ', ')" }
 if (($config.version -isnot [int] -and $config.version -isnot [long]) -or $config.version -ne 1) {
     throw 'Expected modifier version 1 as a JSON integer.'
 }
@@ -357,7 +329,6 @@ if ((Get-PackageDigest @(Get-Inventory)) -cne $digest -or (Get-FileHash -Literal
     RelativePath = 'data/gameplaymodifiers.json'
     Files = $files
     Definitions = $definitions
-    Abilities = $abilities
     ClassTargets = $targets
     NativeAbilityIds = @($abilitySettings.Keys)
     NativeAbilities = $nativeAbilities

@@ -36,16 +36,17 @@ try {
     $settings | ConvertTo-Json -Compress | Set-Content -LiteralPath $manifest -Encoding ASCII
     Copy-Item -LiteralPath "$PSScriptRoot/../tests/content/definitions/abilities" -Destination "$source/definitions/abilities" -Recurse
     Copy-Item -LiteralPath "$PSScriptRoot/New-Ability.ps1" -Destination $scripts
-    & "$scripts/New-Ability.ps1" -Id preview_focus -Event class_start -Class wizard -Power 7 6>$null
-    if (!(Test-Path "$source/definitions/abilities/wizard/preview_focus.json") -or
-        !(Test-Path "$source/lua/abilities/wizard/preview_focus.lua")) { throw 'Class ability paths do not match.' }
-    & "$scripts/New-Ability.ps1" -Id preview_shared -Event class_start 6>$null
-    if (!(Test-Path "$source/definitions/abilities/shared/preview_shared.json") -or
-        !(Test-Path "$source/lua/abilities/shared/preview_shared.lua")) { throw 'Shared ability paths do not match.' }
-    Assert-Rejected { & "$scripts/New-Ability.ps1" -Id rally -Event class_start } 'already exists'
-    Assert-Rejected { & "$scripts/New-Ability.ps1" -Id test -Event class_start -Class '../other' } 'Invalid ability class'
-    Assert-Rejected { & "$scripts/New-Ability.ps1" -Id preview_focus -Event class_start } 'already exists'
-    Assert-Rejected { & "$scripts/New-Ability.ps1" -Id wrong -Event rally_cast -Class wizard } 'Invalid ability'
+    & "$scripts/New-Ability.ps1" -Id preview_focus -Event run_start -Class wizard -Power 7 6>$null
+    $made = Get-Content "$source/lua/abilities/wizard/preview_focus.lua" -Raw
+    if ($made -cnotmatch 'on\("run_start", \{ class = "wizard" \}' -or $made -cnotmatch 'add_max_hp\(7\)') {
+        throw 'Class ability script does not match.'
+    }
+    & "$scripts/New-Ability.ps1" -Id preview_shared -Event run_start 6>$null
+    if (!(Test-Path "$source/lua/abilities/shared/preview_shared.lua")) { throw 'Shared ability path does not match.' }
+    Assert-Rejected { & "$scripts/New-Ability.ps1" -Id rally -Event run_start } 'already exists'
+    Assert-Rejected { & "$scripts/New-Ability.ps1" -Id test -Event run_start -Class '../other' } 'Invalid ability class'
+    Assert-Rejected { & "$scripts/New-Ability.ps1" -Id preview_focus -Event run_start } 'already exists'
+    Assert-Rejected { & "$scripts/New-Ability.ps1" -Id wrong -Event spell_cast -Class wizard } 'Invalid ability'
     if (Test-Path "$source/lua/abilities/wizard/wrong.lua") { throw 'Unexpected script after failed creation.' }
     $release = "$root\BaronyDev\build-fmod\Release"
     New-Item -ItemType Directory -Path "$scripts\windows","$runtime\sound",$release -Force | Out-Null
@@ -111,35 +112,30 @@ try {
     $extra = "$source\definitions\classes\other.json"
     Set-Content $extra '{}' -Encoding ASCII
     Assert-Rejected { & $check } 'Invalid definition'
-    $ability = "$source/definitions/abilities/passives/bonus.json"
+    $stale = "$source/definitions/abilities/passives/bonus.json"
     $lua = "$source/lua/abilities/bonus.lua"
     $data = "$source/definitions/traits/test.json"
     $asset = "$source/game/images/sprite.png"
-    foreach ($path in $ability,$lua,$data,$asset) {
+    foreach ($path in $stale,$lua,$data,$asset) {
         New-Item -ItemType Directory -Path (Split-Path $path) -Force | Out-Null
     }
     Set-Content $extra '{"version":1,"id":"other"}' -Encoding ASCII
-    Set-Content $ability '{"version":1,"id":"bonus","event":"class_start","class":"wizard","script":"lua/abilities/bonus.lua","power":2,"data":"traits/test"}' -Encoding ASCII
-    Assert-Rejected { & $check } 'missing script'
-    Set-Content $lua 'local ctx = ...; return { hp = ctx.data.value }' -Encoding ASCII
-    Assert-Rejected { & $check -WarningAction SilentlyContinue } 'Missing ability data'
+    Set-Content $stale '{"version":1,"id":"bonus","event":"class_start","class":"wizard","power":2}' -Encoding ASCII
+    Assert-Rejected { & $check } 'Behavior belongs in lua'
+    Remove-Item -LiteralPath $stale
+    Set-Content $lua 'on("run_start", function(e) e.unit:add_max_hp(content.get("traits/test").value) end)' -Encoding ASCII
     Set-Content $data '{"version":1,"id":"test","value":5}' -Encoding ASCII
     [IO.File]::WriteAllBytes($asset,[byte[]](0,255,13,10))
     $inventory = & $check -WarningAction SilentlyContinue
-    foreach ($relative in 'definitions/traits/test.json','definitions/abilities/passives/bonus.json','lua/abilities/bonus.lua','game/images/sprite.png') {
+    foreach ($relative in 'definitions/traits/test.json','lua/abilities/bonus.lua','game/images/sprite.png') {
         if ($inventory.Files -cnotcontains $relative) { throw "Missing runtime file $relative" }
     }
-    $ref = Get-Content $ability -Raw
-    Set-Content $ability ($ref.Replace('traits/test','definitions/traits/test.json')) -Encoding ASCII
-    $null = & $check -WarningAction SilentlyContinue
-    Set-Content $ability ($ref.Replace('traits/test','definitions/traits/../traits/test.json')) -Encoding ASCII
-    Assert-Rejected { & $check } 'Missing ability data'
+    $null = & $check -WarningVariable unused -WarningAction SilentlyContinue
+    if ("$unused" -match 'traits/test') { throw 'Data read by a script was reported unused.' }
     New-Item -ItemType Directory -Path "$source/patches/balance/test" -Force | Out-Null
     Set-Content "$source/patches/balance/test/demo.json" '{"value":8}' -Encoding ASCII
-    Set-Content $ability ($ref.Replace('traits/test','patches/balance/test/demo.json')) -Encoding ASCII
     $inventory = & $check -WarningAction SilentlyContinue
     if ($inventory.Files -cnotcontains 'patches/balance/test/demo.json') { throw 'Nested patch was missed.' }
-    Set-Content $ability $ref -Encoding ASCII
     Move-Item "$source/patches/balance/test/demo.json" "$source/demo.json"
     $inventory = & $check -WarningAction SilentlyContinue
     Add-Content $lua '-- revised' -Encoding ASCII
@@ -147,9 +143,9 @@ try {
     if ($inventory.PackageSHA256 -eq $luaHash) { throw 'Changed Lua did not change the digest.' }
     [IO.File]::WriteAllBytes($asset,[byte[]](0,255,10))
     if ((& $check -WarningAction SilentlyContinue).PackageSHA256 -eq $luaHash) { throw 'Binary asset was normalized as text.' }
-    Set-Content "$source/definitions/abilities/bonus.json" (Get-Content $ability -Raw) -Encoding ascii
+    Set-Content "$source/definitions/abilities/rally.json" (Get-Content "$source/definitions/abilities/captain/rally.json" -Raw) -Encoding ascii
     Assert-Rejected { & $check } 'Duplicate definition'
-    Move-Item "$source/definitions/abilities/bonus.json" "$source/duplicate.json"
+    Remove-Item -LiteralPath "$source/definitions/abilities/rally.json"
     Move-Item -LiteralPath $extra -Destination "$source\other.json"
     $classPath = "$source\definitions\classes\cook.json"
     Move-Item -LiteralPath $classPath -Destination "$source\cook.json"
@@ -159,12 +155,12 @@ try {
     Set-Content $classPath $badClass -Encoding ASCII
     Assert-Rejected { & $check } 'duplicate property'
     Copy-Item -LiteralPath "$source\cook.json" -Destination $classPath -Force
-    $settings.requires_engine_api = 4
+    $settings.requires_engine_api = 5
     $settings | ConvertTo-Json -Compress | Set-Content $manifest -Encoding ASCII
     Assert-Rejected { & $check } 'Incompatible'
     Assert-Rejected { & $launch -PrepareOnly } 'Incompatible'
     & $launch -Vanilla -PrepareOnly 6>$null
-    $settings.requires_engine_api = 3
+    $settings.requires_engine_api = 4
     $settings | ConvertTo-Json -Compress | Set-Content $manifest -Encoding ASCII
     & $deploy 6>$null
     Test-SettingEdit classes/cook @{id='captain'} -Invalid
@@ -238,7 +234,7 @@ if ($Log) {
     $lines = Get-Content -LiteralPath $logPath -Encoding UTF8
     $marker = "[Content] Mounted $($valid.Root) (schema $($valid.Schema), API $($valid.EngineAPI),"
     if (!($lines | Where-Object { $_.Contains($marker) })) { throw "Missing package marker $marker" }
-    $counts = "files=$($valid.Files.Count), definitions=$($valid.Definitions.Count), Lua scripts=$(@($valid.Files -clike 'lua/*').Count), abilities=$($valid.Abilities.Count + $valid.NativeAbilities.Count)"
+    $counts = "files=$($valid.Files.Count), definitions=$($valid.Definitions.Count), Lua scripts=$(@($valid.Files -clike 'lua/*').Count), native abilities=$($valid.NativeAbilities.Count)"
     if (!($lines | Where-Object { $_.Contains($marker) -and $_.Contains($counts) })) {
         throw "Runtime discovery differs from the verified inventory. Expected $counts"
     }

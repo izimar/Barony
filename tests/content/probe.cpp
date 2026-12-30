@@ -1,10 +1,30 @@
 #include "content/ContentManager.hpp"
-#include "content/Abilities.hpp"
+#include "content/Scripts.hpp"
 #include <physfs.h>
 #include "content/LobbyCompatibility.hpp"
 #include "content/MonsterSkins.hpp"
 #include "content/Scenery.hpp"
 #include <iostream>
+
+// Stands in for the game: one player whose rewards are only counted.
+struct FakeWorld : Overhaul::Scripting::World
+{
+	uint32_t present = 1;
+	const char* classId = "";
+	int hp = 0, mp = 0, maxHp = 0, maxMp = 0;
+	bool unit(uint32_t id, Overhaul::Scripting::UnitState& out) override
+	{
+		if ( id != present ) { return false; }
+		out = { 17, 30, 9, 20, classId };
+		return true;
+	}
+	void heal(uint32_t, int amount) override { hp += amount; }
+	void restoreMp(uint32_t, int amount) override { mp += amount; }
+	void addMaxHp(uint32_t, int amount) override { maxHp += amount; }
+	void addMaxMp(uint32_t, int amount) override { maxMp += amount; }
+	int random(int count) override { return count - 1; }
+	void log(const char* message) override { std::cout << "log " << message << '\n'; }
+};
 
 int main(int argc, char** argv)
 {
@@ -73,18 +93,36 @@ int main(int argc, char** argv)
 			|| Overhaul::isPackagePath(root + "/unrelated") ) { result = 4; }
 		if ( argc == 3 )
 		{
-			Overhaul::Effects start, rally, ration{ 0, 0, pkg.cook.duration };
-			if ( !Overhaul::runAbilities(pkg, "class_start", argv[2], 17, 9, start, error)
-				|| !Overhaul::runAbilities(pkg, "rally_cast", "captain", 17, 9, rally, error)
-				|| !Overhaul::runAbilities(pkg, "ration_buff", "cook", 17, 9, ration, error) )
+			namespace scripting = Overhaul::Scripting;
+			FakeWorld world;
+			scripting::Session session;
+			if ( !session.load(pkg, &world, error) )
 			{
 				std::cout << error << '\n';
 				result = 8;
 			}
-			else
+			auto fire = [&](const char* name, const char* classId, uint32_t unit, int minutes) {
+				world.present = unit;
+				world.classId = classId;
+				scripting::Event event;
+				event.name = name;
+				event.unit = unit;
+				event.classId = classId;
+				event.minutes = minutes;
+				if ( event.name == "before_consume" ) { event.item = "food_ration_spicy"; event.category = "ration"; }
+				if ( event.name == "spell_cast" ) { event.spell = "rally"; }
+				session.fire(event);
+				return event.minutes;
+			};
+			// Twice, so a disabled handler and state kept between calls both show up.
+			for ( int round = 0; round < 2 && result == 0; ++round )
 			{
-				std::cout << "start " << start.hp << ' ' << start.mp << " rally " << rally.hp << ' '
-					<< rally.mp << " ration " << ration.minutes << '\n';
+				world.hp = world.mp = world.maxHp = world.maxMp = 0;
+				fire("run_start", argv[2], 1, 0);
+				fire("spell_cast", "captain", 2, 0);
+				const int ration = fire("before_consume", "cook", 3, pkg.cook.duration);
+				std::cout << "start " << world.maxHp << ' ' << world.maxMp << " rally " << world.hp << ' '
+					<< world.mp << " ration " << ration << '\n';
 			}
 		}
 		std::cout << pkg.cook.hp << ' ' << pkg.captain.rally_cost

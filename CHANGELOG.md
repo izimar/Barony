@@ -1,5 +1,9 @@
 # Engine integration changelog
 
+## 0.6.0 · Unreleased
+
+- Replaced the per-script JSON bindings with `on(event, filter, handler)` in one Lua state per run. `class_start`, `ration_buff` and `rally_cast` became `run_start`, `before_consume` and `spell_cast`. A failing handler is disabled instead of discarding the whole event. Starting bonuses are now applied by the host only. Pair schema 6 with engine API 4 and lobby protocol 4.
+
 ## 0.5.0 · Unreleased
 
 - Separated class loadouts from class-owned ability settings. Moved Lua bindings into matching owner folders and grouped schemas by subject.

@@ -1,7 +1,6 @@
 #include "ContentManager.hpp"
 
-#include "Abilities.hpp"
-#include "ClassNames.hpp"
+#include "Scripts.hpp"
 #include "MonsterSkins.hpp"
 #include "Scenery.hpp"
 #include <algorithm>
@@ -181,30 +180,6 @@ bool identifier(const std::string& name)
 		&& name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") == std::string::npos;
 }
 
-bool readAbility(const rapidjson::Document& doc, Ability& ability, std::string& error)
-{
-	auto stringField = [&](const char* name, std::string& value) {
-		if ( !doc.HasMember(name) || !doc[name].IsString() || !doc[name].GetStringLength() ) { return false; }
-		value.assign(doc[name].GetString(), doc[name].GetStringLength());
-		return true;
-	};
-	const bool data = doc.HasMember("data");
-	if ( !stringField("event", ability.event) || !stringField("class", ability.target)
-		|| !stringField("script", ability.script) || ability.script.find("lua/abilities/") != 0
-		|| (data && !stringField("data", ability.data))
-		|| (ability.event != "class_start" && ability.event != "ration_buff" && ability.event != "rally_cast")
-		|| (ability.event == "rally_cast" && ability.target != "captain" && ability.target != "all")
-		|| (ability.target != "all" && std::find(playerClassInternalNames.begin(), playerClassInternalNames.end(),
-			"class_" + ability.target) == playerClassInternalNames.end()) )
-	{
-		error = "invalid event, class, script or data";
-		return false;
-	}
-	Fields fields(doc, error, data ? 6 : 5);
-	fields.integer("power", ability.power, 0, 100);
-	return fields.complete();
-}
-
 bool readDefinition(const std::string& path, const std::string& category, const std::string& id,
 	Package& result, std::string& error)
 {
@@ -261,8 +236,8 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 	}
 	else if ( category == "abilities" )
 	{
-		if ( result.abilities.size() >= 128 ) { error = "At most 128 active abilities"; return false; }
-		ok = readAbility(doc, result.abilities[id], error);
+		error = "behavior belongs in lua/ as on(...); only rally, commanding_presence and double_strength are settings";
+		ok = false;
 	}
 	if ( !ok ) { error = path + " " + error; }
 	return ok;
@@ -349,11 +324,11 @@ bool readPackage(Package& result, std::string& error)
 		|| !manifest.HasMember("id") || manifest["id"] != "barony-overhaul"
 		|| !manifest.HasMember("version") || !manifest["version"].IsString() || !manifest["version"].GetStringLength()
 		|| !manifest.HasMember("base_game") || manifest["base_game"] != "5.0.2"
-		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 5
-		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 3
+		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 6
+		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 4
 		|| !manifest.HasMember("enabled") || !manifest["enabled"].IsBool() || !manifest["enabled"].GetBool() )
 	{
-		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 5, API 3)";
+		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 6, API 4)";
 		return false;
 	}
 	rapidjson::Document globals;
@@ -413,7 +388,8 @@ bool readPackage(Package& result, std::string& error)
 			return false;
 		}
 	}
-	return validateAbilities(result, error);
+	Scripting::Session check;
+	return check.load(result, nullptr, error);
 }
 }
 
@@ -440,7 +416,7 @@ bool mount(const std::string& root, std::string& error)
 	if ( !root.empty() )
 	{
 		next.root = root;
-		// The package supplies the Cook bonus through ration_buff. Removing that binding
+		// The package supplies the Cook bonus in a before_consume script. Removing it
 		// should restore the standard minute. The package-free profile keeps its compiled bonus.
 		next.cook.duration = 1;
 		const char* digest = std::getenv("BARONY_CONTENT_SHA256");

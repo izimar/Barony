@@ -5,7 +5,7 @@
 See [TEAM.md](TEAM.md) for worktrees and [SETUP.md](SETUP.md) for prerequisites. The generated sibling runtime contains private SDK dependencies, licensed asset copies, builds and saves. Keep the Steam installation read-only.
 
 1. [Launch-Content.ps1](scripts/Launch-Content.ps1) validates the selected package, removes only receipt-managed legacy files and passes the root and digest to the child process. The disabled and vanilla modes omit those variables.
-2. [ContentManager.cpp](src/content/ContentManager.cpp) mounts the source under /content and reads schema 5, engine API 3, the native customization marker, all version 1 definitions and all Lua source. It rejects malformed packages before publishing a complete snapshot and mounts game/ at the virtual root. The two registered IDs remain compiled. No directory-order IDs or arbitrary script loading.
+2. [ContentManager.cpp](src/content/ContentManager.cpp) mounts the source under /content and reads schema 6, engine API 4, the native customization marker, all version 1 definitions and all Lua source. It rejects malformed packages before publishing a complete snapshot and mounts game/ at the virtual root. The two registered IDs remain compiled. No directory-order IDs or arbitrary script loading.
 3. [GameplayCustomManager](src/mod_tools.hpp) uses the snapshot for the mounted package. The class preview, starting items, skills and abilities use that configuration. Third-party overrides still use the native loose-file reader. Mod cleanup preserves the two base package paths. A restart is required after changes.
 4. [files.cpp](src/files.cpp) selects the original assets year-round. The FMOD development profile uses Play Game. A separate silent profile is available. Only the launcher supplies team content by default.
 
@@ -43,17 +43,20 @@ The package mount makes files addressable. Only registered consumers give a file
 
 [Abilities.cpp](src/content/Abilities.cpp) uses [Lua 5.4.9](LUA-LICENSE.md), pinned in [CMake](cmake/lua/CMakeLists.txt) and the Windows download lock. The native probe builds the same sources. A fresh state loads text chunks without standard libraries. Each invocation uses a 512 KiB allocation cap, a 20,000 instruction hook and a protected call. Treat scripts as trusted team code. Syntax checks cover every script. Binding preflight evaluates sample contexts. An error during play discards that event’s changes and logs the script.
 
-| Event | Native call | Result |
-|---|---|---|
-| `class_start` | [initClassStats](src/charclass.cpp) before challenge overrides | Current and maximum HP and MP bonuses |
-| `ration_buff` | [Eligible rations](src/item_usage_funcs.cpp) | Duration in minutes |
-| `rally_cast` | [plantRally](src/entity.cpp) on host or solo | Restore caster HP and MP within maxima |
 
-The loader recognizes native settings for `rally`, `commanding_presence` and `double_strength`. Their numeric tuning keys bind to the existing Captain and Cook settings. Lua bindings use `definitions/abilities/<owner>/<id>.json` with version, id, event, class, power, script and optional data. The script must resolve under `lua/abilities/` and data references an existing `category/id` or a full relative path under `definitions/` or `patches/`. `Package::findData` resolves references from the validated snapshot. No implicit merge is performed. The context supplies class, power, HP, MP, minutes and optional data. Matching abilities run by ascending ID. HP and MP stack to 100 each and duration replacements feed the following script. See the paired private guide for authoring details.
+[Scripts.cpp](src/content/Scripts.cpp) keeps one sandboxed Lua 5.4 state per run. Every script under `lua/` runs once to register `on(event, filter, handler)`; registration is then closed. [GameScripts.cpp](src/content/GameScripts.cpp) is the game's side: it discards the state when a run starts or loads, supplies unit access and fires events on the host or in solo play only. Mounting loads the scripts into a throwaway state, so a broken file rejects the package. A handler that fails during play is logged and disabled until the next run.
+
+| Event | Engine call site | Script can change |
+|---|---|---|
+| `run_start` | New run in [menu.cpp](src/menu.cpp) and assist shrine class change in [actgeneral.cpp](src/actgeneral.cpp), after `initClass` | Unit HP and MP; clients receive them with the regular player stat update |
+| `before_consume` | [Flavored ration buffs](src/item_usage_funcs.cpp) | `minutes` |
+| `spell_cast` | [plantRally](src/entity.cpp) | Unit HP and MP |
+
+The loader recognizes native settings for `rally`, `commanding_presence` and `double_strength`. Their numeric tuning keys bind to the existing Captain and Cook settings. Any other file in `definitions/abilities/` is rejected.
 
 ## Networking, versions and saves
 
-[The lobby check](src/content/LobbyCompatibility.hpp) adds a team suffix to the join version, followed at byte 69 by protocol 3 and a 64-character SHA-256 value. This changes only lobby compatibility. The display and save versions remain v5.0.2. Stock games cannot join team lobbies in either profile. [net.cpp](src/net.cpp) checks the request before assigning a player slot.
+[The lobby check](src/content/LobbyCompatibility.hpp) adds a team suffix to the join version, followed at byte 69 by protocol 4 and a 64-character SHA-256 value. This changes only lobby compatibility. The display and save versions remain v5.0.2. Stock games cannot join team lobbies in either profile. [net.cpp](src/net.cpp) checks the request before assigning a player slot.
 
 [Validate-Content.ps1](scripts/Validate-Content.ps1) computes SHA-256 twice, before and after validation, over a path-ordered listing of hashes for the entire runtime inventory. LF and CRLF normalize identically for text. Binary assets retain their bytes. Other byte changes can require a matching package even when values are equivalent. No package uses the all-zero digest. The check establishes compatibility only. Other mods, executable and Steam data are outside its scope.
 

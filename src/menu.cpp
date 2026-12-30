@@ -55,6 +55,7 @@
 #include "ui/Font.hpp"
 #include "ui/MainMenu.hpp"
 #include "ui/Image.hpp"
+#include "content/GameScripts.hpp"
 
 #ifdef STEAMWORKS
 //Helper func. //TODO: Bugger.
@@ -8640,6 +8641,7 @@ void doNewGame(bool makeHighscore) {
 			loadinglobbykey = 0;
 		}
 	}
+	Overhaul::GameScripts::reset();
 	camera_charsheet_offsetyaw = (330) * PI / 180; // reset player camera view.
 
 	// undo shopkeeper grudge
@@ -8972,6 +8974,7 @@ void doNewGame(bool makeHighscore) {
 					GenericGUI[c].assistShrineGUI.onGameStart();
 					stats[c]->clearStats();
 					initClass(c);
+					Overhaul::GameScripts::runStart(c);
 				}
 				else
 				{

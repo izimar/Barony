@@ -50,13 +50,11 @@ if ($Action -eq 'Status') {
     }
     $package = & "$PSScriptRoot\Validate-Content.ps1"
     Write-Host "Content $($package.Version) enabled=$($package.Enabled) SHA256 $($package.PackageSHA256)"
-    Write-Host "Runtime files=$($package.Files.Count), definitions=$($package.Definitions.Count), abilities=$($package.Abilities.Count + $package.NativeAbilities.Count)"
+    Write-Host "Runtime files=$($package.Files.Count), definitions=$($package.Definitions.Count), Lua scripts=$(@($package.Files -clike 'lua/*').Count), native abilities=$($package.NativeAbilities.Count)"
     foreach ($ability in $package.NativeAbilities.Values | Sort-Object id) {
         Write-Host "  $($ability.id)  native  $($ability.class)  $($package.Definitions['abilities/' + $ability.id])"
     }
-    foreach ($ability in $package.Abilities.Values | Sort-Object id) {
-        Write-Host "  $($ability.id)  $($ability.event)  $($ability.class)  $($ability.script)"
-    }
+    foreach ($script in @($package.Files -clike 'lua/*')) { Write-Host "  $script" }
     return
 }
 if ($Action -eq 'Native') { & "$PSScriptRoot\Test-NativeContent.ps1"; return }
@@ -80,15 +78,16 @@ if ($Action -eq 'Test') {
             throw "Missing workspace schema $($association.url)"
         }
     }
-    $schema = Get-Content "$source/Barony-Content/schemas/abilities/ability.schema.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     $classNames = [IO.File]::ReadAllText("$source/Barony/src/content/ClassNames.hpp")
     $compiled = @('all') + @([regex]::Matches($classNames, '"class_([a-z0-9_]+)"') | ForEach-Object { $_.Groups[1].Value })
     $classOptions = ($workspace.tasks.inputs | Where-Object id -eq 'abilityClass').options
     $eventOptions = ($workspace.tasks.inputs | Where-Object id -eq 'abilityEvent').options
-    if ((Compare-Object $compiled $schema.properties.class.enum -CaseSensitive) -or
-        (Compare-Object $classOptions $schema.properties.class.enum -CaseSensitive) -or
-        (Compare-Object $eventOptions $schema.properties.event.enum -CaseSensitive)) {
-        throw 'Ability choices differ between VS Code, the private schema or native class names.'
+    $events = (Get-Command "$PSScriptRoot\New-Ability.ps1").Parameters['Event'].Attributes.ValidValues
+    $targets = (& "$PSScriptRoot\Validate-Content.ps1" -WarningAction SilentlyContinue).ClassTargets
+    if ((Compare-Object $compiled $targets -CaseSensitive) -or
+        (Compare-Object $compiled $classOptions -CaseSensitive) -or
+        (Compare-Object $events $eventOptions -CaseSensitive)) {
+        throw 'Ability choices differ between VS Code, the scripts or native class names.'
     }
     & "$PSScriptRoot\Test-Content.ps1"
     foreach ($file in Get-ChildItem $PSScriptRoot -Filter '*.ps1' -Recurse) {

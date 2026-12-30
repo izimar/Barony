@@ -58,12 +58,6 @@ struct CookSettings
 	int double_percent = 5;
 };
 
-struct Ability
-{
-	std::string event, target, script, data;
-	int power = 0;
-};
-
 struct Package
 {
 	// All paths are package-relative with forward slashes. Lookups never open arbitrary paths.
@@ -76,7 +70,6 @@ struct Package
 	// A definition is indexed by category/id, independent of organizational subfolders.
 	std::map<std::string, std::string> definitions;
 	std::map<std::string, std::string> scripts;
-	std::map<std::string, Ability> abilities;
 	std::string root;
 	std::string digest = std::string(64, '0');
 	CaptainSettings captain;

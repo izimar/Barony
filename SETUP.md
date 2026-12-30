@@ -69,7 +69,7 @@ For the silent build use only the first command with `-Fallback`. For FMOD, run 
 - Edit the matching file in `Barony-Content\definitions\classes` for class settings. Adjust optional Magic Mapping radii in `Barony-Content\definitions\items\scrolls\scroll_magicmapping.json`. A zero base radius reveals the whole floor for uncursed and blessed scrolls. Omit both radii for the 16 and 8 tile defaults.
 - Check `.\Barony\scripts\Team.ps1 Test` and relaunch after edits. The launcher mounts the validated package directly. To opt out persistently set `enabled` to false. The manifest and inputs still have to validate. A direct executable launch lacks the launcher's environment.
 - Use `.\Barony\scripts\Test-Content.ps1 -Log .\BaronyDev\runtime-fmod\log.txt` to verify package selection. Both FMOD modes share development saves. Loading the package affects custom conduct and achievements. The package leaves XP rules unchanged.
-- To add an ability, use **Barony New ability** and review the generated JSON and Lua together. Run **Barony Test** and **Barony Test native loader**, then relaunch. See the private Content folder’s `docs/ABILITIES.md`.
+- To add an ability, use **Barony New ability** and review the generated Lua. Run **Barony Test** and **Barony Test native loader**, then relaunch. See the private Content folder’s `docs/ABILITIES.md`.
 
 ## What setup downloads and generates
 

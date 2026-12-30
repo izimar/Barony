@@ -24,6 +24,7 @@
 #include "scores.hpp"
 #include "mod_tools.hpp"
 #include "paths.hpp"
+#include "content/GameScripts.hpp"
 
 /*-------------------------------------------------------------------------------
 
@@ -3158,6 +3159,7 @@ void TextSourceScript::handleTextSourceScript(Entity& src, std::string input)
 					intro = true;
 					initClass(player);
 					intro = oldIntro;
+					Overhaul::GameScripts::runStart(player);
 
 					if (multiplayer == SERVER)
 					{
