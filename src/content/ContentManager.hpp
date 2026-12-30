@@ -95,13 +95,17 @@ struct SetDefinition
 	std::map<int, ModifierValues> bonuses; // by pieces worn; every step reached applies
 };
 
-// Extra items a chest can hold. Rolled once per chest for each table.
+// Extra items found in chests, on monsters and in shops. Each use picks one at random.
 struct LootTable
 {
 	std::string id;
 	int chestPercent = 0;
 	int minFloor = 0;
-	std::vector<int> items; // item numbers, one picked at random
+	std::vector<int> items; // item numbers
+	int monsterPermille = 0; // chance, in thousandths, that a dying monster drops one
+	int bossPermille = 0;    // the same for the monsters named in bosses
+	std::set<std::string> bosses; // monster type names or special NPC names
+	int shopPrice = 0;       // if set, shops stock one and these items cost this much
 };
 
 // Read natively because clients show these or the engine draws with them.
@@ -134,6 +138,10 @@ struct Package
 	std::vector<SetDefinition> sets;
 	std::vector<LootTable> loot;
 	std::vector<SpellDefinition> spells;
+	// Floor rules, from dungeons/floor_rules: main dungeon floors where no minotaur hunts, and
+	// whether a classic mode run still ends at Baron Herx instead of going on to Baphomet.
+	std::set<int> noMinotaurFloors;
+	bool baronEndsClassicRun = true;
 	// Potion copies, from items/potion_duplication: a copy always succeeds, with this much of
 	// the original's strength. Zero keeps the stock chance to fail.
 	int duplicatePotency = 0;

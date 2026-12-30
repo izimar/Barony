@@ -5,6 +5,7 @@ class BaronyRNG;
 
 class Entity;
 class Item;
+class Stat;
 
 // The game's side of the script session. Handlers only run on the host or in solo play,
 // so every function here does nothing on a client.
@@ -19,6 +20,14 @@ void runStart(int player); // starting stats are set, before the player entity e
 void update();
 // The host is filling a chest: roll each loot table.
 void chestLoot(list_t& inventory, BaronyRNG& rng);
+// The host's monster is dying: put any loot it drops in its inventory.
+void monsterLoot(Entity& monster, Stat& stat);
+// The host is stocking a shop of this store type.
+void shopStock(list_t& inventory, int storeType, BaronyRNG& rng);
+// The fixed price of an item that loot tables put in shops, else 0. Same on every peer.
+int shopPrice(int itemType);
+// True if beating the boss on this map ends the run because of classic mode.
+bool classicEnding(const char* mapName);
 struct Buff
 {
 	int minutes = 1;

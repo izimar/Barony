@@ -26,6 +26,7 @@
 #include "ui/MainMenu.hpp"
 #include "colors.hpp"
 #include "content/Scenery.hpp"
+#include "content/GameScripts.hpp"
 
 /*-------------------------------------------------------------------------------
 
@@ -444,7 +445,7 @@ void actWinningPortal(Entity* my)
 		{
 			if ( !strncmp(map.name, "Boss", 4) || !strncmp(map.name, "Hell Boss", 9) )
 			{
-				if ( !(svFlags & SV_FLAG_CLASSIC) )
+				if ( !Overhaul::GameScripts::classicEnding(map.name) )
 				{
 					return; // classic mode disabled.
 				}
@@ -486,7 +487,7 @@ void actWinningPortal(Entity* my)
 		{
 			if ( !strncmp(map.name, "Boss", 4) || !strncmp(map.name, "Hell Boss", 9) )
 			{
-				if ( !(svFlags & SV_FLAG_CLASSIC) )
+				if ( !Overhaul::GameScripts::classicEnding(map.name) )
 				{
 					my->flags[INVISIBLE] = true; // classic mode disabled, hide.
 					serverUpdateEntityFlag(my, INVISIBLE);
@@ -915,7 +916,7 @@ void Entity::actMidGamePortal()
 		{
 			if ( !strncmp(map.name, "Boss", 4) || !strncmp(map.name, "Hell Boss", 9) )
 			{
-				if ( (svFlags & SV_FLAG_CLASSIC) )
+				if ( Overhaul::GameScripts::classicEnding(map.name) )
 				{
 					return; // classic mode enabled, don't process.
 				}
@@ -960,7 +961,7 @@ void Entity::actMidGamePortal()
 		{
 			if ( !strncmp(map.name, "Boss", 4) || !strncmp(map.name, "Hell Boss", 9) )
 			{
-				if ( (svFlags & SV_FLAG_CLASSIC) )
+				if ( Overhaul::GameScripts::classicEnding(map.name) )
 				{
 					flags[INVISIBLE] = true; // classic mode enabled, hide.
 					serverUpdateEntityFlag(this, INVISIBLE);

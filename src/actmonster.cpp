@@ -29,6 +29,7 @@
 #include "mod_tools.hpp"
 #include "ui/MainMenu.hpp"
 #include "menu.hpp"
+#include "content/GameScripts.hpp"
 
 float limbs[NUMMONSTERS][30][3];
 
@@ -3688,6 +3689,8 @@ void actMonster(Entity* my)
 				cursedFlesh &= ~(1 << 7); // revert to revenant skull
 			}
 		}
+
+		Overhaul::GameScripts::monsterLoot(*my, *myStats);
 
 		//TODO: Refactor die function.
 		// drop all equipment

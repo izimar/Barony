@@ -6069,6 +6069,10 @@ bool Item::canUnequip(const Stat* const wielder)
 
 int Item::buyValue(const int player) const
 {
+	if ( const int price = Overhaul::GameScripts::shopPrice(type) )
+	{
+		return price; // fixed: trading, blessing and condition do not change it
+	}
 	int value = this->getGoldValue(); // base value
 
 	// identified bonus

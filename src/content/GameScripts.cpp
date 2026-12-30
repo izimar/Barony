@@ -375,6 +375,74 @@ void chestLoot(list_t& inventory, BaronyRNG& rng)
 	}
 }
 
+void monsterLoot(Entity& monster, Stat& stat)
+{
+	if ( multiplayer == CLIENT ) { return; }
+	// Followers, summons and built gadgets would make drops farmable; shopkeepers are not monsters.
+	if ( monster.monsterAllyGetPlayerLeader() || monster.monsterAllySummonRank != 0
+		|| !stat.getAttribute("revenant_skeleton").empty() || stat.type == SHOPKEEPER
+		|| stat.type == HOLOGRAM || stat.type == MONSTER_ADORCISED_WEAPON || stat.type == GYROBOT
+		|| stat.type == SENTRYBOT || stat.type == SPELLBOT || stat.type == DUMMYBOT )
+	{
+		return;
+	}
+	const std::string special = stat.getAttribute("special_npc");
+	for ( const auto& table : package().loot )
+	{
+		const bool boss = table.bosses.count(monstertypename[stat.type]) || table.bosses.count(special);
+		const int chance = boss ? table.bossPermille : table.monsterPermille;
+		if ( currentlevel < table.minFloor || static_cast<int>(local_rng.rand() % 1000) >= chance ) { continue; }
+		const int type = table.items[local_rng.rand() % table.items.size()];
+		newItem(static_cast<ItemType>(type), static_cast<Status>(WORN + local_rng.rand() % 3), 0, 1,
+			local_rng.rand(), false, &stat.inventory);
+	}
+}
+
+void shopStock(list_t& inventory, int storeType, BaronyRNG& rng)
+{
+	constexpr int armsAndArmor = 0, jewelry = 2, general = 9;
+	if ( multiplayer == CLIENT || (storeType != armsAndArmor && storeType != jewelry && storeType != general) )
+	{
+		return;
+	}
+	for ( const auto& table : package().loot )
+	{
+		if ( !table.shopPrice || currentlevel < table.minFloor ) { continue; }
+		std::vector<int> fits;
+		for ( int type : table.items )
+		{
+			const Category category = items[type].category;
+			if ( storeType == general || (storeType == armsAndArmor && category == ARMOR)
+				|| (storeType == jewelry && (category == RING || category == AMULET)) )
+			{
+				fits.push_back(type);
+			}
+		}
+		if ( fits.empty() ) { continue; }
+		const int type = fits[rng.rand() % fits.size()];
+		newItem(static_cast<ItemType>(type), static_cast<Status>(WORN + rng.rand() % 3), 0, 1,
+			rng.rand(), false, &inventory);
+	}
+}
+
+int shopPrice(int itemType)
+{
+	for ( const auto& table : package().loot )
+	{
+		if ( table.shopPrice && std::find(table.items.begin(), table.items.end(), itemType) != table.items.end() )
+		{
+			return table.shopPrice;
+		}
+	}
+	return 0;
+}
+
+bool classicEnding(const char* mapName)
+{
+	if ( !(svFlags & SV_FLAG_CLASSIC) ) { return false; }
+	return package().baronEndsClassicRun || std::strncmp(mapName, "Boss", 4);
+}
+
 void runStart(int player)
 {
 	if ( !ready() ) { return; }

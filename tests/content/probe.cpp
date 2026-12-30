@@ -182,8 +182,13 @@ int main(int argc, char** argv)
 		}
 		for ( const auto& table : pkg.loot )
 		{
-			std::cout << table.id << ' ' << table.chestPercent << ' ' << table.minFloor << ' ' << table.items.size() << '\n';
+			std::cout << table.id << ' ' << table.chestPercent << ' ' << table.minFloor << ' ' << table.items.size() << ' '
+				<< table.monsterPermille << ' ' << table.bossPermille << ' ' << table.bosses.size() << ' '
+				<< table.shopPrice << '\n';
 		}
+		std::cout << "floors";
+		for ( int floor : pkg.noMinotaurFloors ) { std::cout << ' ' << floor; }
+		std::cout << " baron " << pkg.baronEndsClassicRun << '\n';
 	}
 	// --gear <item id> <blessing> <ally blessing, -99 for none> <set pieces> <random roll>
 	else if ( argc == 8 && std::string(argv[2]) == "--gear" )

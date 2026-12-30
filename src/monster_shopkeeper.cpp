@@ -23,6 +23,7 @@
 #include "shops.hpp"
 #include "mod_tools.hpp"
 #include "prng.hpp"
+#include "content/GameScripts.hpp"
 
 std::vector<Item*> generateShopkeeperConsumables(Entity& my, Stat& myStats, int storetype)
 {
@@ -1057,6 +1058,10 @@ void initShopkeeper(Entity* my, Stat* myStats)
 				}
 				default:
 					break;
+			}
+			if ( customShopkeeperInUse != MonsterStatCustomManager::StatEntry::ShopkeeperCustomFlags::DISABLE_GEN_ITEMS )
+			{
+				Overhaul::GameScripts::shopStock(myStats->inventory, my->monsterStoreType, rng);
 			}
 		}
 

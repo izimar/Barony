@@ -87,7 +87,7 @@ $classes = "$root/definitions/classes"
 $globalPath = "$root/game/data/gameplaymodifiers.json"
 New-Item -ItemType Directory -Path $classes,"$root/game/data" -Force | Out-Null
 try {
-    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":11,"requires_engine_api":9}'
+    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":12,"requires_engine_api":10}'
     $globals = '{"version":1}'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Set-Content $globalPath $globals -Encoding ascii
@@ -143,7 +143,7 @@ try {
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping","scroll_magic_mapping_base_radius":0,"scroll_magic_mapping_radius_per_beatitude":4}' -Encoding ascii
     Assert-Probe $root 0 '^51 34 iron_spear 0 4$'
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping"}' -Encoding ascii
-    Set-Content "$root/content.json" ($manifest.Replace('api":9','api":10')) -Encoding ascii
+    Set-Content "$root/content.json" ($manifest.Replace('api":10','api":11')) -Encoding ascii
     Assert-Probe $root 1 'Incompatible'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     # An ability setting must name a defined class; its number stays reserved without one.
@@ -193,7 +193,31 @@ try {
     Set-Content $lock ($baseLock.TrimEnd().TrimEnd('}') + ',"equipment":{"test_ring":600,"test_charm":601}}') -Encoding ascii
     Assert-Probe $root 0 '600 test_ring ring_adornment 2 15' '--items'
     Assert-Probe $root 0 'pair 2 50' '--items'
-    Assert-Probe $root 0 'finds 4 5 1' '--items'
+    Assert-Probe $root 0 'finds 4 5 1 0 0 0 0' '--items'
+    Assert-Probe $root 0 'floors baron 1' '--items'
+    $pieces = '{"version":1,"id":"finds","chest_percent":10,"min_floor":0,"set_pieces":true,"monster_percent":0.5,"boss_percent":50,"bosses":["lich","potato king"],"shop_price":10000}'
+    Set-Content "$loot/finds.json" $pieces -Encoding ascii
+    Assert-Probe $root 0 'finds 10 0 2 5 500 2 10000' '--items'
+    foreach ($bad in @(
+        @('"monster_percent":0.5', '"monster_percent":0.55', 'steps of 0.1'),
+        @('"boss_percent":50', '"boss_percent":101', 'boss_percent'),
+        @('"potato king"', '"lich"', 'repeated name'),
+        @('"shop_price":10000', '"shop_price":0', 'shop_price'),
+        @('"set_pieces":true', '"set_pieces":true,"items":["test_ring"]', 'replaces items'),
+        @('"set_pieces":true,', '', 'needs items or set_pieces'))) {
+        Set-Content "$loot/finds.json" ($pieces.Replace($bad[0], $bad[1])) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Set-Content "$loot/finds.json" $table -Encoding ascii
+    New-Item -ItemType Directory -Path "$root/definitions/dungeons" -Force | Out-Null
+    $rules = '{"version":1,"id":"floor_rules","no_minotaur_floors":[2,7],"baron_ends_classic_run":false}'
+    Set-Content "$root/definitions/dungeons/floor_rules.json" $rules -Encoding ascii
+    Assert-Probe $root 0 'floors 2 7 baron 0' '--items'
+    foreach ($bad in @(@('[2,7]', '[101]', 'from 0 to 100'), @('false', '0', 'true or false'))) {
+        Set-Content "$root/definitions/dungeons/floor_rules.json" ($rules.Replace($bad[0], $bad[1])) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Remove-Item "$root/definitions/dungeons/floor_rules.json"
     foreach ($bad in @(
         @("$gear/test_ring.json", $ring, '"ring_adornment"', '"ring_nothing"', 'base must name a stock item'),
         @("$gear/test_ring.json", $ring, '"ac":2', '"wis":2', 'invalid bonus wis'),

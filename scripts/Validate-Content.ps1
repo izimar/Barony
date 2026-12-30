@@ -209,8 +209,9 @@ function Assert-ItemList($Value, [string[]]$Known, [string]$Where) {
 function Assert-ItemContent([string]$Category, [string]$Path, [string]$Id, [string[]]$ItemNames, [string[]]$Added) {
     Assert-PlainEntry $Path
     $record = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
-    $required = @('version','id') + @{ equipment = @('base','name','tooltip','bonuses'); sets = @('name','pieces','bonuses'); loot = @('chest_percent','min_floor','items') }[$Category]
-    $optional = @(if ($Category -ceq 'equipment') { 'icon','value','weight','teaches','casts' })
+    $required = @('version','id') + @{ equipment = @('base','name','tooltip','bonuses'); sets = @('name','pieces','bonuses'); loot = @('chest_percent','min_floor') }[$Category]
+    $optional = @(if ($Category -ceq 'equipment') { 'icon','value','weight','teaches','casts' }
+        elseif ($Category -ceq 'loot') { 'items','set_pieces','monster_percent','boss_percent','bosses','shop_price' })
     Assert-Keys $record ($required + $optional) $Path
     foreach ($name in $required) {
         if (!$record.PSObject.Properties[$name]) { throw "Missing $name in $Path" }
@@ -247,7 +248,29 @@ function Assert-ItemContent([string]$Category, [string]$Path, [string]$Id, [stri
             }
         }
         'loot' {
-            Assert-ItemList $record.items $Added $Path
+            if ($record.PSObject.Properties['set_pieces']) {
+                if ($record.set_pieces -isnot [bool] -or !$record.set_pieces -or $record.PSObject.Properties['items']) {
+                    throw "set_pieces must be true and replaces items in $Path"
+                }
+                if (!$addedSetCount) { throw "set_pieces needs at least one set in $Path" }
+            } elseif ($record.PSObject.Properties['items']) {
+                Assert-ItemList $record.items $Added $Path
+            } else { throw "$Path needs items or set_pieces" }
+            foreach ($field in 'monster_percent','boss_percent') {
+                if (!$record.PSObject.Properties[$field]) { continue }
+                $value = $record.$field
+                if ($value -isnot [int] -and $value -isnot [long] -and $value -isnot [double] -and $value -isnot [decimal]) { throw "$Path $field must be a number" }
+                if ($value -lt 0 -or $value -gt 100 -or [math]::Abs($value * 10 - [math]::Round($value * 10)) -gt 1e-9) {
+                    throw "$Path $field must be from 0 to 100 in steps of 0.1"
+                }
+            }
+            if ($record.PSObject.Properties['bosses']) {
+                $bosses = $record.bosses
+                if ($bosses -isnot [array] -or $bosses.Count -lt 1 -or $bosses.Count -gt 64 -or
+                    @($bosses | Sort-Object -Unique -CaseSensitive).Count -ne $bosses.Count) { throw "$Path bosses needs 1 to 64 different names" }
+                foreach ($name in $bosses) { Assert-Text $name 48 '^[ -~]+$' "$Path bosses" }
+            }
+            if ($record.PSObject.Properties['shop_price']) { Assert-Whole $record.shop_price 1 100000 "$Path shop_price" }
             Assert-Whole $record.chest_percent 0 100 "$Path chest_percent"
             Assert-Whole $record.min_floor 0 100 "$Path min_floor"
         }
@@ -260,6 +283,8 @@ function Assert-RuleContent([string]$Key, [string]$Path, [string]$Id, [string[]]
     $record = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($Key -ceq 'items/potion_duplication') {
         $required = @('version','id','potency_percent','potency_percent_per_skill'); $optional = @()
+    } elseif ($Key -ceq 'dungeons/floor_rules') {
+        $required = @('version','id','no_minotaur_floors','baron_ends_classic_run'); $optional = @()
     } elseif ($Key -ceq 'progression/tinkering') {
         $required = @('version','id','learn_rate_percent','novice_chance_percent'); $optional = @()
     } else {
@@ -273,6 +298,12 @@ function Assert-RuleContent([string]$Key, [string]$Path, [string]$Id, [string[]]
     if ($Key -ceq 'items/potion_duplication') {
         Assert-Whole $record.potency_percent 1 100 "$Path potency_percent"
         Assert-Whole $record.potency_percent_per_skill 0 100 "$Path potency_percent_per_skill"
+    } elseif ($Key -ceq 'dungeons/floor_rules') {
+        $floors = $record.no_minotaur_floors
+        if ($floors -isnot [array] -or $floors.Count -gt 100 -or $record.baron_ends_classic_run -isnot [bool]) {
+            throw "$Path needs a list of floors and a true or false baron_ends_classic_run"
+        }
+        foreach ($floor in $floors) { Assert-Whole $floor 0 100 "$Path floor" }
     } elseif ($Key -ceq 'progression/tinkering') {
         Assert-Whole $record.learn_rate_percent 100 1000 "$Path learn_rate_percent"
         Assert-Whole $record.novice_chance_percent 0 100 "$Path novice_chance_percent"
@@ -393,8 +424,8 @@ $manifest = Read-ContentObject "$root/content.json" @('id','version','base_game'
 if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or
     $manifest.base_game -isnot [string] -or $manifest.base_game -cne '5.0.2' -or
     $manifest.version -isnot [string] -or $manifest.version -cnotmatch '^\d+\.\d+\.\d+(-poc\.\d+)?$' -or
-    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 11 -or
-    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 9 -or
+    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 12 -or
+    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 10 -or
     $manifest.enabled -isnot [bool]) { throw 'Incompatible game content manifest.' }
 $payload = Join-Path $root 'game/data/gameplaymodifiers.json'
 if ($files -cnotcontains 'game/data/gameplaymodifiers.json') { throw 'Missing gameplaymodifiers.json' }
@@ -452,6 +483,7 @@ if ($CheckSchemas) {
     }
 }
 $addedItems = @($files -cmatch '^definitions/equipment/' | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) })
+$addedSetCount = @($files -cmatch '^definitions/sets/').Count
 $addedSpellNames = @($files -cmatch '^definitions/spells/' | Where-Object {
     (Get-Content -LiteralPath (Join-Path $root $_) -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties['base']
 } | ForEach-Object { "spell_$([IO.Path]::GetFileNameWithoutExtension($_))" })
@@ -476,7 +508,7 @@ foreach ($file in $files) {
                 }
             }
         }
-    } elseif ($category -ceq 'spells' -or $key -cin 'items/potion_duplication','progression/tinkering') {
+    } elseif ($category -ceq 'spells' -or $key -cin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules') {
         Assert-RuleContent $key $entry.FullName $id $spellNames
         continue
     } elseif (!$isSetting -and $category -cnotin 'classes','equipment','sets','loot') {
@@ -537,7 +569,7 @@ $usedData = @([regex]::Matches($lua, 'content\.get\s*\(?\s*["'']([^"'']+)["'']')
     $reference = $_.Groups[1].Value
     if ($definitions.Keys -ccontains $reference) { $definitions[$reference] } else { $reference }
 })
-$unbound = @($definitions.Keys | Where-Object { $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(classes|equipment|sets|loot|spells)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
+$unbound = @($definitions.Keys | Where-Object { $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(classes|equipment|sets|loot|spells)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
 $unbound += @($patches | Where-Object { $_ -cnotin $usedData })
 if ($unbound.Count) { Write-Warning "Registered data with no gameplay consumer: $($unbound -join ', ')" }
 if (($config.version -isnot [int] -and $config.version -isnot [long]) -or $config.version -ne 1) {

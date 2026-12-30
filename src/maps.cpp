@@ -29,6 +29,7 @@
 #include "menu.hpp"
 #include "ui/MainMenu.hpp"
 #include "content/Scenery.hpp"
+#include "content/ContentManager.hpp"
 
 int startfloor = 0;
 BaronyRNG map_rng;
@@ -1335,6 +1336,12 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 	}
 
 	if ( !strncmp(map.filename, "fortress", 8) )
+	{
+		minotaurlevel = false;
+	}
+
+	// Applied after the roll above, so the rest of generation draws the same numbers on every peer.
+	if ( !secretlevel && Overhaul::package().noMinotaurFloors.count(currentlevel) )
 	{
 		minotaurlevel = false;
 	}

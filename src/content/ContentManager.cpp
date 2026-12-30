@@ -632,8 +632,55 @@ bool loadItems(Package& result, const rapidjson::Value& lock, std::string& error
 	{
 		LootTable next;
 		next.id = id;
-		if ( !checkMembers(doc, { "chest_percent", "min_floor", "items" }, {}, error)
-			|| !readItemList(doc["items"], slots, next.items, error) ) { return false; }
+		if ( !checkMembers(doc, { "chest_percent", "min_floor" },
+			{ "items", "set_pieces", "monster_percent", "boss_percent", "bosses", "shop_price" }, error) )
+		{
+			return false;
+		}
+		if ( doc.HasMember("set_pieces") )
+		{
+			if ( !doc["set_pieces"].IsBool() || !doc["set_pieces"].GetBool() || doc.HasMember("items") )
+			{
+				error = "set_pieces must be true and replaces items";
+				return false;
+			}
+			std::set<int> pieces;
+			for ( const auto& owner : result.sets ) { pieces.insert(owner.pieces.begin(), owner.pieces.end()); }
+			if ( pieces.empty() ) { error = "set_pieces needs at least one set"; return false; }
+			next.items.assign(pieces.begin(), pieces.end());
+		}
+		else if ( !doc.HasMember("items") ) { error = "needs items or set_pieces"; return false; }
+		else if ( !readItemList(doc["items"], slots, next.items, error) ) { return false; }
+		for ( const char* key : { "monster_percent", "boss_percent" } )
+		{
+			if ( !doc.HasMember(key) ) { continue; }
+			const double permille = doc[key].IsNumber() ? doc[key].GetDouble() * 10 : -1;
+			if ( permille < 0 || permille > 1000 || permille != static_cast<int>(permille) )
+			{
+				error = std::string(key) + " must be from 0 to 100 in steps of 0.1";
+				return false;
+			}
+			(key[0] == 'm' ? next.monsterPermille : next.bossPermille) = static_cast<int>(permille);
+		}
+		if ( doc.HasMember("bosses") )
+		{
+			const auto& list = doc["bosses"];
+			if ( !list.IsArray() || list.Empty() || list.Size() > 64 ) { error = "bosses needs 1 to 64 names"; return false; }
+			for ( const auto& entry : list.GetArray() )
+			{
+				std::string name;
+				if ( !readText(entry, name, 48, false) || !next.bosses.insert(name).second )
+				{
+					error = "bosses holds an invalid or repeated name";
+					return false;
+				}
+			}
+		}
+		if ( doc.HasMember("shop_price") )
+		{
+			if ( !wholeNumber(doc["shop_price"], 1, 100000) ) { error = "shop_price must be from 1 to 100000"; return false; }
+			next.shopPrice = doc["shop_price"].GetInt();
+		}
 		if ( !wholeNumber(doc["chest_percent"], 0, 100) || !wholeNumber(doc["min_floor"], 0, 100) )
 		{
 			error = "chest_percent and min_floor must be from 0 to 100";
@@ -692,6 +739,24 @@ bool readOwner(const rapidjson::Document& doc, const std::string& id, Package& r
 	return true;
 }
 
+bool readFloorRules(const rapidjson::Document& doc, Package& result, std::string& error)
+{
+	if ( !checkMembers(doc, { "no_minotaur_floors", "baron_ends_classic_run" }, {}, error) ) { return false; }
+	const auto& floors = doc["no_minotaur_floors"];
+	if ( !floors.IsArray() || floors.Size() > 100 || !doc["baron_ends_classic_run"].IsBool() )
+	{
+		error = "floor_rules needs a list of floors and a true or false baron_ends_classic_run";
+		return false;
+	}
+	for ( const auto& floor : floors.GetArray() )
+	{
+		if ( !wholeNumber(floor, 0, 100) ) { error = "floors must be from 0 to 100"; return false; }
+		result.noMinotaurFloors.insert(floor.GetInt());
+	}
+	result.baronEndsClassicRun = doc["baron_ends_classic_run"].GetBool();
+	return true;
+}
+
 bool readDefinition(const std::string& path, const std::string& category, const std::string& id,
 	Package& result, std::string& error)
 {
@@ -728,6 +793,10 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 		fields.integer("potency_percent", result.duplicatePotency, 1, 100);
 		fields.integer("potency_percent_per_skill", result.duplicatePotencyPerSkill, 0, 100);
 		ok = fields.complete();
+	}
+	else if ( key == "dungeons/floor_rules" )
+	{
+		ok = readFloorRules(doc, result, error);
 	}
 	else if ( key == "progression/tinkering" )
 	{
@@ -853,11 +922,11 @@ bool readPackage(Package& result, std::string& error)
 		|| !manifest.HasMember("id") || manifest["id"] != "barony-overhaul"
 		|| !manifest.HasMember("version") || !manifest["version"].IsString() || !manifest["version"].GetStringLength()
 		|| !manifest.HasMember("base_game") || manifest["base_game"] != "5.0.2"
-		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 11
-		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 9
+		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 12
+		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 10
 		|| !manifest.HasMember("enabled") || !manifest["enabled"].IsBool() || !manifest["enabled"].GetBool() )
 	{
-		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 11, API 9)";
+		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 12, API 10)";
 		return false;
 	}
 	rapidjson::Document globals;
