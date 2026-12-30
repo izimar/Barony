@@ -99,6 +99,17 @@ void readArt(Reader& traps, const char* key, TrapArt& art, int reach, std::strin
 	reader.integer("last_plate", art.lastPlate, art.firstPlate, reach);
 	reader.done();
 }
+
+void readArt(Reader& links, const char* key, Links::Art& art, std::string& error)
+{
+	const auto* v = links.find(key, false);
+	if ( !v ) { return; }
+	Reader reader(*v, std::string("kit.links.") + key, error);
+	reader.model("model", art.model);
+	reader.integer("height", art.height, -1000, 1000);
+	reader.number("out", art.out, 0, 336);
+	reader.done();
+}
 }
 
 bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
@@ -131,6 +142,68 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 		}
 	}
 	root.integer("min_sides", kit.minSides, 0, static_cast<int>(kit.sides.size()), false);
+	root.integer("sides_per_path", kit.sidesPerPath, 1, 2, false);
+	root.flag("outer_ends", kit.outerEnds);
+	if ( const auto* list = root.array("guests", false, 3) )
+	{
+		for ( const auto& item : list->GetArray() )
+		{
+			Guest guest;
+			Reader reader(item, "kit.guests", error);
+			reader.name("kind", guest.kind);
+			reader.name("role", guest.role);
+			reader.flag("rim", guest.rim);
+			reader.done();
+			if ( guest.kind != "secret" && guest.kind != "shop" && guest.kind != "treasure" ) { reader.fail("kind must be secret, shop or treasure"); }
+			for ( const auto& other : kit.guests )
+			{
+				if ( other.kind == guest.kind || other.role == guest.role ) { reader.fail("kind and role can each be used once"); }
+			}
+			kit.guests.push_back(guest);
+		}
+	}
+	if ( const auto* v = root.find("mix", false) )
+	{
+		Reader reader(*v, "kit.mix", error);
+		reader.integer("least", kit.mix.least, 0, 32);
+		reader.integer("most", kit.mix.most, std::max(1, kit.mix.least), 32);
+		int most = 0;
+		if ( const auto* list = reader.array("roles", true, 16) )
+		{
+			for ( const auto& item : list->GetArray() )
+			{
+				Mix::Role role;
+				Reader entry(item, "kit.mix.roles", error);
+				entry.name("role", role.role);
+				entry.integer("weight", role.weight, 1, 100, false);
+				entry.integer("most", role.most, 1, 32, false);
+				entry.done();
+				for ( const auto& other : kit.mix.roles ) { if ( other.role == role.role ) { entry.fail("role " + role.role + " is used twice"); } }
+				most += role.most;
+				kit.mix.roles.push_back(role);
+			}
+		}
+		if ( most < kit.mix.most ) { reader.fail("roles allow fewer pieces than most"); }
+		reader.done();
+	}
+	if ( const auto* v = root.find("links", false) )
+	{
+		Reader reader(*v, "kit.links", error);
+		if ( const auto* list = reader.array("roles", true, 16) )
+		{
+			for ( const auto& role : list->GetArray() )
+			{
+				if ( !Reader::isName(role) ) { reader.fail("roles must hold role names"); break; }
+				kit.links.roles.push_back(role.GetString());
+			}
+		}
+		reader.integer("first_row", kit.links.firstRow, 1, std::max(1, kit.cell - 2));
+		reader.integer("last_row", kit.links.lastRow, kit.links.firstRow, std::max(1, kit.cell - 2));
+		reader.integer("shortest", kit.links.shortest, 0, 100, false);
+		readArt(reader, "open", kit.links.open, error);
+		readArt(reader, "closed", kit.links.closed, error);
+		reader.done();
+	}
 	if ( const auto* list = root.array("rare_sides", false, 16) )
 	{
 		for ( const auto& item : list->GetArray() )
@@ -156,8 +229,9 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 			Reader reader(item, "kit.pieces", error);
 			reader.name("id", piece.id);
 			reader.name("role", piece.role);
-			reader.name("open", open);
+			reader.name("open", open, piece.role != "fill");
 			reader.flag("lit", piece.lit);
+			reader.integer("weight", piece.weight, 1, 100, false);
 			reader.done();
 			if ( !error.empty() ) { break; }
 			for ( const char side : open )
@@ -167,7 +241,8 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 				piece.open |= 1 << bit;
 			}
 			if ( !ids.insert(piece.id).second ) { reader.fail("id " + piece.id + " is used twice"); }
-			if ( piece.role != "path" && piece.open != 1 ) { reader.fail(piece.id + " must open to e only"); }
+			if ( piece.role == "fill" ) { if ( piece.open ) { reader.fail(piece.id + " fills an unused place, so it cannot open"); } }
+			else if ( piece.role != "path" && piece.open != 1 ) { reader.fail(piece.id + " must open to e only"); }
 			for ( int turn = 0; turn < 4; ++turn ) { shapes[piece.role].insert(turned(piece.open, turn)); }
 			kit.pieces.push_back(piece);
 		}
@@ -201,6 +276,9 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 	std::vector<std::string> needed = kit.sides;
 	needed.insert(needed.end(), { "start", "exit" });
 	for ( const auto& rare : kit.rareSides ) { needed.push_back(rare.role); }
+	for ( const auto& guest : kit.guests ) { needed.push_back(guest.role); }
+	for ( const auto& role : kit.mix.roles ) { needed.push_back(role.role); }
+	for ( const auto& role : kit.links.roles ) { needed.push_back(role); }
 	for ( const auto& role : needed )
 	{
 		if ( error.empty() && !shapes.count(role) ) { root.fail("pieces has no " + role); }
@@ -209,6 +287,17 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 	for ( const int mask : { 5, 3, 7 } )
 	{
 		if ( error.empty() && !shapes["path"].count(mask) ) { root.fail("pieces needs path shapes ew, es and ewn"); }
+	}
+	if ( error.empty() && kit.sidesPerPath > 1 && !shapes["path"].count(15) ) { root.fail("pieces needs path shape ewsn when sides_per_path is 2"); }
+	for ( const auto& guest : kit.guests )
+	{
+		// The generator fills the piece, so nothing else may use it.
+		const auto same = [&](const Mix::Role& role) { return role.role == guest.role; };
+		if ( error.empty() && (guest.role == "path" || guest.role == "start" || guest.role == "exit" || guest.role == "door" || guest.role == "fill"
+			|| std::count(kit.sides.begin(), kit.sides.end(), guest.role) || std::any_of(kit.mix.roles.begin(), kit.mix.roles.end(), same)) )
+		{
+			root.fail("guests needs roles of their own");
+		}
 	}
 	if ( const auto* list = root.array("props", false, 16) )
 	{
@@ -248,7 +337,9 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 	{
 		std::mt19937 rng(seed);
 		Plan layout;
-		if ( !plan(kit, 0, [&](int count) { return static_cast<int>(rng() % count); }, layout) ) { root.fail("has no possible layout; change route_min, route_max, bends or min_sides"); }
+		Needs all;
+		for ( const auto& guest : kit.guests ) { all.guests.push_back(guest.kind); }
+		if ( !plan(kit, all, [&](int count) { return static_cast<int>(rng() % count); }, layout) ) { root.fail("has no possible layout; change route_min, route_max, bends, min_sides or mix"); }
 	}
 	return error.empty();
 }
@@ -261,9 +352,30 @@ template<typename T> void shuffle(std::vector<T>& list, const Pick& pick)
 	for ( int i = static_cast<int>(list.size()) - 1; i > 0; --i ) { std::swap(list[i], list[pick(i + 1)]); }
 }
 
-// One attempt. Failures are common and cheap, so the caller tries again.
-bool attempt(const Kit& kit, int doors, const Pick& pick, Plan& result)
+bool contains(const std::vector<std::string>& list, const std::string& value) { return std::find(list.begin(), list.end(), value) != list.end(); }
+
+// Pieces crossed on the shortest way from the start to the exit.
+int distance(const Plan& plan, bool links)
 {
+	std::vector<int> steps(plan.cells.size(), 0), queue;
+	for ( size_t n = 0; n < plan.cells.size(); ++n ) { if ( plan.cells[n].role == "start" ) { queue.push_back(static_cast<int>(n)); steps[n] = 1; } }
+	for ( size_t n = 0; n < queue.size(); ++n )
+	{
+		const Cell& cell = plan.cells[queue[n]];
+		if ( cell.role == "exit" ) { return steps[queue[n]]; }
+		for ( int d = 0; d < 4; ++d )
+		{
+			const int to = queue[n] + dx[d] + dy[d] * plan.columns;
+			if ( ((cell.mask | (links ? cell.links : 0)) >> d & 1) && !steps[to] ) { steps[to] = steps[queue[n]] + 1; queue.push_back(to); }
+		}
+	}
+	return 0;
+}
+
+// One attempt. Failures are common and cheap, so the caller tries again.
+bool attempt(const Kit& kit, const Needs& needs, const Pick& pick, Plan& result)
+{
+	const int doors = needs.doors;
 	Plan plan;
 	plan.columns = kit.columns;
 	plan.rows = kit.rows;
@@ -293,6 +405,7 @@ bool attempt(const Kit& kit, int doors, const Pick& pick, Plan& result)
 		}
 		here = next[pick(static_cast<int>(next.size()))];
 	}
+	if ( kit.outerEnds && (route[1].second != 1 || route[route.size() - 2].second != kit.rows - 2) ) { return false; }
 	int bends = 0;
 	for ( size_t n = 0; n < route.size(); ++n )
 	{
@@ -307,7 +420,7 @@ bool attempt(const Kit& kit, int doors, const Pick& pick, Plan& result)
 	}
 	if ( bends < kit.bends ) { return false; }
 
-	// Side pieces hang off the route, at most one for each piece of it. Doors go first because they need the rim.
+	// Side pieces hang off the route. Doors go first because they need the rim.
 	std::vector<Spot> spots;
 	for ( int y = 0; y < plan.rows; ++y )
 	{
@@ -320,24 +433,25 @@ bool attempt(const Kit& kit, int doors, const Pick& pick, Plan& result)
 		}
 	}
 	shuffle(spots, pick);
-	std::set<std::pair<int, int>> used;
+	std::map<std::pair<int, int>, int> used;
 	std::vector<Spot> placed;
 	const auto attach = [&](const Spot& spot, const std::string& role)
 	{
 		const std::pair<int, int> host(spot.x + dx[spot.dir], spot.y + dy[spot.dir]);
 		Cell& cell = plan.at(spot.x, spot.y);
-		if ( !cell.role.empty() || used.count(host) ) { return false; }
+		if ( !cell.role.empty() || used[host] >= kit.sidesPerPath ) { return false; }
 		cell.role = role;
 		cell.mask = 1 << spot.dir;
 		plan.at(host.first, host.second).mask |= 1 << (spot.dir + 2) % 4;
-		used.insert(host);
+		++used[host];
 		return true;
 	};
+	const auto onRim = [&](const Spot& spot) { return !plan.inside(spot.x - dx[spot.dir], spot.y - dy[spot.dir]); };
 	for ( const auto& spot : spots )
 	{
 		const int out = (spot.dir + 2) % 4;
 		if ( static_cast<int>(placed.size()) == doors ) { break; }
-		if ( plan.inside(spot.x + dx[out], spot.y + dy[out]) ) { continue; }
+		if ( !onRim(spot) ) { continue; }
 		// Rooms on the same side need space between them.
 		bool crowded = false;
 		for ( const auto& other : placed )
@@ -349,6 +463,13 @@ bool attempt(const Kit& kit, int doors, const Pick& pick, Plan& result)
 		placed.push_back(spot);
 	}
 	if ( static_cast<int>(placed.size()) < doors ) { return false; }
+	for ( const auto& kind : needs.guests )
+	{
+		const Guest* guest = kit.guest(kind);
+		const auto spot = guest ? std::find_if(spots.begin(), spots.end(), [&](const Spot& one) { return (!guest->rim || onRim(one)) && attach(one, guest->role); }) : spots.end();
+		if ( spot == spots.end() ) { return false; }
+		plan.at(spot->x, spot->y).guest = kind;
+	}
 	auto roles = kit.sides;
 	for ( const auto& rare : kit.rareSides )
 	{
@@ -365,6 +486,46 @@ bool attempt(const Kit& kit, int doors, const Pick& pick, Plan& result)
 	}
 	// A floor that gives up space for doors may give up as many side pieces.
 	if ( sides < kit.minSides - doors ) { return false; }
+	if ( !kit.mix.roles.empty() )
+	{
+		const int count = kit.mix.least + pick(kit.mix.most - kit.mix.least + 1);
+		std::vector<int> left;
+		for ( const auto& role : kit.mix.roles ) { left.push_back(role.most); }
+		int mixed = 0;
+		for ( const auto& spot : spots )
+		{
+			int weight = 0;
+			for ( size_t n = 0; n < left.size(); ++n ) { weight += left[n] ? kit.mix.roles[n].weight : 0; }
+			if ( mixed == count || !weight ) { break; }
+			int at = pick(weight);
+			size_t n = 0;
+			for ( ; !left[n] || at >= kit.mix.roles[n].weight; ++n ) { at -= left[n] ? kit.mix.roles[n].weight : 0; }
+			if ( attach(spot, kit.mix.roles[n].role) ) { --left[n]; ++mixed; }
+		}
+		if ( mixed < kit.mix.least - doors ) { return false; }
+	}
+
+	for ( int y = 0; y < plan.rows; ++y )
+	{
+		for ( int x = 0; x < plan.columns; ++x )
+		{
+			for ( int d = 0; d < 2; ++d )
+			{
+				if ( !plan.inside(x + dx[d], y + dy[d]) ) { continue; }
+				Cell& cell = plan.at(x, y);
+				Cell& next = plan.at(x + dx[d], y + dy[d]);
+				// The walkway crosses the sides, not the front or back.
+				if ( !contains(kit.links.roles, cell.role) || !contains(kit.links.roles, next.role) || cell.mask != next.mask || (cell.mask & (5 << d)) ) { continue; }
+				cell.links |= 1 << d;
+				next.links |= 4 << d;
+			}
+		}
+	}
+	if ( kit.links.shortest && distance(plan, true) * 100 < distance(plan, false) * kit.links.shortest ) { return false; }
+	if ( std::any_of(kit.pieces.begin(), kit.pieces.end(), [](const Piece& piece) { return piece.role == "fill"; }) )
+	{
+		for ( auto& cell : plan.cells ) { if ( cell.role.empty() ) { cell.role = "fill"; } }
+	}
 
 	for ( auto& cell : plan.cells ) { cell.light = std::find(kit.litRoles.begin(), kit.litRoles.end(), cell.role) != kit.litRoles.end(); }
 	int dark = 0;
@@ -394,6 +555,7 @@ bool attempt(const Kit& kit, int doors, const Pick& pick, Plan& result)
 				Cell& cell = plan.at(old.rows - 1 - y, x);
 				cell = old.at(x, y);
 				cell.mask = turned(cell.mask, 1);
+				cell.links = turned(cell.links, 1);
 				if ( cell.out >= 0 ) { cell.out = (cell.out + 1) % 4; }
 			}
 		}
@@ -403,29 +565,32 @@ bool attempt(const Kit& kit, int doors, const Pick& pick, Plan& result)
 	{
 		if ( cell.role.empty() ) { continue; }
 		std::vector<std::pair<int, int>> fits;
+		int weight = 0;
 		for ( size_t n = 0; n < kit.pieces.size(); ++n )
 		{
 			for ( int turn = 0; turn < 4; ++turn )
 			{
-				if ( kit.pieces[n].role == cell.role && turned(kit.pieces[n].open, turn) == cell.mask ) { fits.push_back({ static_cast<int>(n), turn }); }
+				if ( kit.pieces[n].role == cell.role && turned(kit.pieces[n].open, turn) == cell.mask ) { fits.push_back({ static_cast<int>(n), turn }); weight += kit.pieces[n].weight; }
 			}
 		}
 		if ( fits.empty() ) { return false; }
-		const auto fit = fits[pick(static_cast<int>(fits.size()))];
-		cell.piece = fit.first;
-		cell.turn = fit.second;
+		int at = pick(weight);
+		size_t n = 0;
+		while ( at >= kit.pieces[fits[n].first].weight ) { at -= kit.pieces[fits[n++].first].weight; }
+		cell.piece = fits[n].first;
+		cell.turn = fits[n].second;
 	}
 	result = std::move(plan);
 	return true;
 }
 }
 
-bool plan(const Kit& kit, int doors, const Pick& pick, Plan& result)
+bool plan(const Kit& kit, const Needs& needs, const Pick& pick, Plan& result)
 {
-	if ( doors && std::none_of(kit.pieces.begin(), kit.pieces.end(), [](const Piece& piece) { return piece.role == "door"; }) ) { return false; }
+	if ( needs.doors && std::none_of(kit.pieces.begin(), kit.pieces.end(), [](const Piece& piece) { return piece.role == "door"; }) ) { return false; }
 	for ( int n = 0; n < 20000; ++n )
 	{
-		if ( attempt(kit, doors, pick, result) ) { return true; }
+		if ( attempt(kit, needs, pick, result) ) { return true; }
 	}
 	return false;
 }

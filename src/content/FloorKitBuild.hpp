@@ -19,9 +19,14 @@ public:
 	const char* treasureSet() const { return kit.rooms.c_str(); }
 	// Plans the floor and adds its two rooms to the list: a blank start room, which the generator
 	// leaves empty, and the whole kit as one room.
-	bool assemble(list_t& rooms, int doors, const Pick& pick);
-	// Chooses where a room goes. Rooms from outside the kit are attached to a free door.
-	bool place(map_t& room, bool first, const bool* open, int& x, int& y);
+	bool assemble(list_t& rooms, Needs needs, const Pick& pick);
+	// True when the kit draws this kind of native room itself: secret, shop or treasure.
+	bool hosts(const std::string& kind) const { return kit.guest(kind) != nullptr; }
+	// Chooses where a room goes. Rooms from outside the kit are attached to a free door. A room that the
+	// kit draws itself gets the contents of the kit's own map.
+	bool place(map_t& room, const std::string& kind, bool first, const bool* open, int& x, int& y);
+	// The kit is copied over the rooms it holds. Their objects have to stay.
+	bool keeps(const map_t& copied, int x, int y) const;
 	// Native rooms have gaps in the ceiling that would show the sky. Call once their contents are chosen.
 	void closeCeilings();
 	// Carries each piece's own settings into the level. Call once every room is in place.
@@ -45,23 +50,27 @@ private:
 	struct Door { int x, y, out; bool used; };
 	struct Area { int x, y, width, height; };
 	struct Rules { int x, y; bool traps, monsters, loot; };
+	struct Hosted { std::string kind, map; int x, y; bool placed; };
 	const Kit& kit;
 	const std::string id;
 	Plan layout;
 	map_t* room = nullptr; // owned by the generator's room list
 	std::vector<Door> doorways;
 	std::vector<Area> guests; // native rooms attached so far
+	std::vector<Hosted> hosted; // native rooms the kit draws itself
+	std::vector<std::pair<int, int>> walkways; // tiles opened between joined pieces
 	std::vector<Rules> pieceRules; // pieces whose maps switch random contents off
 	std::vector<int> steps; // walking distance from the start, -1 for walls
 	int originX = 0, originY = 0;
 	bool kitPlaced = false;
 	bool scanned = false;
-	std::vector<bool> taken;
+	std::vector<bool> taken, noTrap;
 	std::vector<std::pair<int, int>> lights;
 
 	Floor(const std::string& id, const Kit& kit) : kit(kit), id(id) {}
 	const TrapArt& art(bool arrow) const { return arrow ? kit.traps.arrow : kit.traps.boulder; }
 	bool copyPiece(const Cell& cell, int cellX, int cellY, const Pick& pick);
+	bool link();
 	void furnish(const Pick& pick);
 	void scan();
 };

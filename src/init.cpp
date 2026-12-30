@@ -85,7 +85,7 @@ bool mountBaseDataFolders() {
         addedItemLooks[i] = static_cast<ItemType>(base < 0 ? firstAddedItem + i : base);
     }
     if (!package.root.empty()) {
-        printlog("[Content] Mounted %s (schema 14, API 12, files=%zu, definitions=%zu, Lua scripts=%zu, native abilities=%zu)",
+        printlog("[Content] Mounted %s (schema 15, API 13, files=%zu, definitions=%zu, Lua scripts=%zu, native abilities=%zu)",
             package.root.c_str(), package.files.size(), package.definitions.size(), package.scripts.size(),
             package.nativeAbilities.size());
     }
