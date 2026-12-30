@@ -1,5 +1,12 @@
 # Engine integration changelog
 
+## 0.9.0 · Unreleased
+
+- Floor kits can draw the secret exit, shop and treasure room as pieces of their own with `guests`, and such a floor may have both a secret exit and a treasure room.
+- Added `mix`, `links`, `sides_per_path`, `outer_ends`, piece `weight` and the `fill` role to floor kits, for larger floors with varied buildings and walkways between neighbors. See [floor kits](FLOOR_KITS.md).
+- Floor kit traps no longer hang on tile 246, which only looks open, or on walls with a blank marker.
+- Pair schema 15 with engine API 13. Lobby protocol 15 keeps builds that generate different floors apart. Kits without the new settings make the same floors as before.
+
 ## 0.8.2 · Unreleased
 
 - Floor kit traps are only placed where all their plates work, not where the lane runs into a piece with traps switched off or, for boulders, a pit. Another wall is tried instead. Floors without either are unchanged. Lobby protocol 14 keeps builds that place traps differently apart.

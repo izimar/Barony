@@ -18,7 +18,9 @@ constexpr int playerStart = 1;
 constexpr int chest = 21;
 constexpr int decoration = 127;
 constexpr int lightSource = 131;
+constexpr int noDigging = 216;
 constexpr int solidTile = 20;
+constexpr int clearTile = 246; // blocks the way, but not sight or light
 constexpr int border = 2; // tiles the generator keeps free at the map's edge
 
 int& tile(map_t& level, int x, int y, int z) { return level.tiles[z + y * MAPLAYERS + x * MAPLAYERS * level.height]; }
@@ -47,11 +49,25 @@ map_t* newRoom(list_t& rooms, int width, int height, const char* name)
 	return room;
 }
 
-void addMarker(map_t& level, int x, int y)
+void addMarker(map_t& level, int x, int y, int sprite = blankMarker)
 {
-	Entity* entity = newEntity(blankMarker, 1, level.entities, nullptr);
+	Entity* entity = newEntity(sprite, 1, level.entities, nullptr);
 	entity->x = x * 16;
 	entity->y = y * 16;
+}
+
+void addScenery(map_t& level, int model, int height, int turn, double x, double y)
+{
+	Entity* entity = newEntity(decoration, 1, level.entities, nullptr);
+	setSpriteAttributes(entity, nullptr, nullptr);
+	const int tileX = Floor::tileOf(x - 8), tileY = Floor::tileOf(y - 8);
+	entity->x = tileX * 16;
+	entity->y = tileY * 16;
+	entity->floorDecorationModel = model;
+	entity->floorDecorationRotation = turn * 2;
+	entity->floorDecorationHeightOffset = height;
+	entity->floorDecorationXOffset = static_cast<Sint32>(std::lround((x - 8 - tileX * 16) * 4));
+	entity->floorDecorationYOffset = static_cast<Sint32>(std::lround((y - 8 - tileY * 16) * 4));
 }
 }
 
@@ -91,7 +107,8 @@ bool Floor::copyPiece(const Cell& cell, int cellX, int cellY, const Pick& pick)
 				for ( int z = 0; z < MAPLAYERS; ++z ) { tile(*room, left + x, top + y, z) = tile(source, x, y, z); }
 			}
 		}
-		for ( node_t* node = source.entities->first; node; node = node->next )
+		if ( !cell.guest.empty() ) { hosted.push_back({ cell.guest, name, left, top, false }); }
+		for ( node_t* node = source.entities->first; node && cell.guest.empty(); node = node->next )
 		{
 			auto* from = static_cast<Entity*>(node->element);
 			bool kept = true;
@@ -121,7 +138,66 @@ bool Floor::copyPiece(const Cell& cell, int cellX, int cellY, const Pick& pick)
 	return ok;
 }
 
-bool Floor::assemble(list_t& rooms, int doors, const Pick& pick)
+// Opens the sides of joined pieces. The maps leave those rows open up to the tile before the edge.
+bool Floor::link()
+{
+	const auto& links = kit.links;
+	if ( links.roles.empty() ) { return true; }
+	const int middle = kit.cell / 2;
+	for ( int y = 0; y < layout.rows; ++y )
+	{
+		for ( int x = 0; x < layout.columns; ++x )
+		{
+			const Cell& cell = layout.at(x, y);
+			if ( std::find(links.roles.begin(), links.roles.end(), cell.role) == links.roles.end() ) { continue; }
+			int front = 0;
+			while ( !(cell.mask >> front & 1) ) { ++front; }
+			const int left = x * kit.cell, top = y * kit.cell;
+			const double along = (links.firstRow + links.lastRow) / 2. - middle;
+			for ( const int side : { (front + 1) % 4, (front + 3) % 4 } )
+			{
+				const bool joined = cell.links >> side & 1;
+				const auto& art = joined ? links.open : links.closed;
+				const double out = joined ? kit.cell * 8. : art.out;
+				// A walkway belongs to both pieces, so only one of them draws it.
+				if ( art.model && (!joined || side < 2) )
+				{
+					addScenery(*room, art.model, art.height, joined ? front : (side + 3) % 4, (left + middle + .5 + dx[front] * along) * 16 + dx[side] * out,
+						(top + middle + .5 + dy[front] * along) * 16 + dy[side] * out);
+				}
+				for ( int row = links.firstRow; row <= links.lastRow && joined; ++row )
+				{
+					const int a = left + middle + dx[front] * (row - middle) + dx[side] * middle, b = top + middle + dy[front] * (row - middle) + dy[side] * middle;
+					if ( tile(*room, a - dx[side], b - dy[side], OBSTACLELAYER) )
+					{
+						printlog("error: floor kit '%s' cannot join piece '%s' on its side.\n", id.c_str(), kit.pieces[cell.piece].id.c_str());
+						return false;
+					}
+					tile(*room, a, b, OBSTACLELAYER) = 0;
+					walkways.push_back({ a, b });
+				}
+			}
+		}
+	}
+	const auto onWalkway = [&](int a, int b) { return std::find(walkways.begin(), walkways.end(), std::make_pair(a, b)) != walkways.end(); };
+	for ( node_t *node = room->entities->first, *next = nullptr; node; node = next )
+	{
+		next = node->next;
+		const auto* entity = static_cast<Entity*>(node->element);
+		if ( entity->sprite == noDigging && onWalkway(tileOf(entity->x), tileOf(entity->y)) ) { list_RemoveNode(node); }
+	}
+	for ( const auto& at : walkways )
+	{
+		for ( int d = 0; d < 4; ++d )
+		{
+			const int a = at.first + dx[d], b = at.second + dy[d];
+			if ( a >= 0 && b >= 0 && a < static_cast<int>(room->width) && b < static_cast<int>(room->height) && tile(*room, a, b, OBSTACLELAYER) ) { addMarker(*room, a, b, noDigging); }
+		}
+	}
+	return true;
+}
+
+bool Floor::assemble(list_t& rooms, Needs needs, const Pick& pick)
 {
 	if ( static_cast<int>(map.width) < kit.levelWidth() || static_cast<int>(map.height) < kit.levelHeight() )
 	{
@@ -129,10 +205,11 @@ bool Floor::assemble(list_t& rooms, int doors, const Pick& pick)
 		return false;
 	}
 	// A floor that cannot fit every doorway is still playable without the rooms behind them.
-	int fitted = doors;
-	while ( !plan(kit, fitted, pick, layout) )
+	while ( !plan(kit, needs, pick, layout) )
 	{
-		if ( fitted-- == 0 )
+		if ( needs.doors ) { --needs.doors; }
+		else if ( !needs.guests.empty() ) { needs.guests.pop_back(); }
+		else
 		{
 			printlog("error: floor kit '%s' has no possible layout.", id.c_str());
 			return false;
@@ -160,10 +237,11 @@ bool Floor::assemble(list_t& rooms, int doors, const Pick& pick)
 			if ( !layout.at(x, y).role.empty() && !copyPiece(layout.at(x, y), x, y, pick) ) { return false; }
 		}
 	}
+	if ( !link() ) { return false; }
 	furnish(pick);
 	std::string shape;
-	for ( const auto& cell : layout.cells ) { shape += cell.role.empty() ? '.' : static_cast<char>('a' + cell.piece); }
-	printlog("floor kit '%s' planned %s with %d doors.", id.c_str(), shape.c_str(), fitted);
+	for ( const auto& cell : layout.cells ) { shape += cell.role.empty() || cell.role == "fill" ? '.' : static_cast<char>((cell.piece < 26 ? 'a' : 'A' - 26) + cell.piece); }
+	printlog("floor kit '%s' planned %s with %d doors and %d rooms of its own.", id.c_str(), shape.c_str(), needs.doors, static_cast<int>(hosted.size()));
 	return true;
 }
 
@@ -191,6 +269,11 @@ void Floor::furnish(const Pick& pick)
 			const int to = x + dx[d] + (y + dy[d]) * width;
 			if ( open(x + dx[d], y + dy[d]) && steps[to] < 0 ) { steps[to] = steps[queue[n]] + 1; queue.push_back(to); }
 		}
+	}
+
+	for ( const auto& own : hosted ) // the generator fills these
+	{
+		for ( int at = 0; at < kit.cell * kit.cell; ++at ) { full[own.x + at % kit.cell + (own.y + at / kit.cell) * width] = true; }
 	}
 
 	// Props stand in corners, where they cannot close a passage.
@@ -263,7 +346,17 @@ void Floor::settle(Entity& entity) const
 	}
 }
 
-bool Floor::place(map_t& guest, bool first, const bool* open, int& x, int& y)
+bool Floor::keeps(const map_t& copied, int x, int y) const
+{
+	if ( &copied != room ) { return false; }
+	return std::any_of(hosted.begin(), hosted.end(), [&](const Hosted& own)
+	{
+		const int a = x - originX - own.x, b = y - originY - own.y;
+		return own.placed && a >= 0 && b >= 0 && a < kit.cell && b < kit.cell;
+	});
+}
+
+bool Floor::place(map_t& guest, const std::string& kind, bool first, const bool* open, int& x, int& y)
 {
 	const int width = map.width, height = map.height;
 	if ( first )
@@ -279,6 +372,25 @@ bool Floor::place(map_t& guest, bool first, const bool* open, int& x, int& y)
 		x = originX;
 		y = originY;
 		kitPlaced = true;
+		return true;
+	}
+
+	if ( hosts(kind) )
+	{
+		const auto own = std::find_if(hosted.begin(), hosted.end(), [&](const Hosted& one) { return one.kind == kind && !one.placed; });
+		list_t loaded = {};
+		if ( own == hosted.end() || !loadSubRoomData(physfsFormatMapName(own->map.c_str()), &loaded) ) { return false; }
+		map_t& source = *static_cast<map_t*>(static_cast<list_t*>(loaded.first->element)->first->element);
+		std::swap(guest.tiles, source.tiles);
+		std::swap(guest.width, source.width);
+		std::swap(guest.height, source.height);
+		std::swap(guest.entities, source.entities);
+		std::swap(guest.creatures, source.creatures);
+		std::memcpy(guest.flags, source.flags, sizeof(guest.flags));
+		list_FreeAll(&loaded);
+		own->placed = true;
+		x = originX + own->x;
+		y = originY + own->y;
 		return true;
 	}
 
@@ -348,6 +460,14 @@ void Floor::closeCeilings()
 
 void Floor::applyPieces()
 {
+	// The rooms the kit holds bring their own objects, which do not know about the walkways.
+	for ( node_t *node = map.entities->first, *next = nullptr; node; node = next )
+	{
+		next = node->next;
+		const auto* entity = static_cast<Entity*>(node->element);
+		const std::pair<int, int> at(tileOf(entity->x) - originX, tileOf(entity->y) - originY);
+		if ( entity->sprite == noDigging && std::find(walkways.begin(), walkways.end(), at) != walkways.end() ) { list_RemoveNode(node); }
+	}
 	for ( const auto& own : pieceRules )
 	{
 		for ( int x = originX + own.x; x < originX + own.x + kit.cell; ++x )
@@ -367,12 +487,14 @@ void Floor::scan()
 {
 	scanned = true;
 	taken.assign(map.width * map.height, false);
+	noTrap.assign(map.width * map.height, false);
 	lights.clear();
 	for ( node_t* node = map.entities->first; node; node = node->next )
 	{
 		const auto* entity = static_cast<Entity*>(node->element);
 		const int x = tileOf(entity->x), y = tileOf(entity->y);
 		if ( x < 0 || y < 0 || x >= static_cast<int>(map.width) || y >= static_cast<int>(map.height) ) { continue; }
+		if ( entity->sprite == blankMarker ) { noTrap[x + y * map.width] = true; }
 		if ( entity->sprite != blankMarker && entity->sprite != decoration ) { taken[x + y * map.width] = true; }
 		if ( entity->sprite == lightSource ) { lights.push_back({ x, y }); }
 	}
@@ -390,6 +512,8 @@ bool Floor::trapFits(int x, int y, int side)
 		{
 			const int a = x + dx[side] * ahead - dy[side] * across, b = y + dy[side] * ahead + dx[side] * across;
 			if ( !inRoom(a, b) || (tile(map, a, b, OBSTACLELAYER) != 0) != (ahead == 0) ) { return false; }
+			// Nothing hangs on a drop that only looks open, or on a wall that a piece keeps clear.
+			if ( !ahead && (tile(map, a, b, OBSTACLELAYER) == clearTile || noTrap[a + b * map.width]) ) { return false; }
 			if ( layout.at((a - originX) / kit.cell, (b - originY) / kit.cell).role != "path" ) { return false; }
 			if ( ahead && (taken[a + b * map.width] || steps[a - originX + (b - originY) * width] <= kit.quiet) ) { return false; }
 		}

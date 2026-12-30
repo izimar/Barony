@@ -18,8 +18,9 @@ constexpr int dy[] = { 0, 1, 0, -1 };
 struct Piece
 {
 	std::string id;    // maps/<kit>/<id>_<turn>.lmp, one file for each quarter turn it is used in
-	std::string role;  // start, exit, path, door or a side role named by the kit
+	std::string role;  // start, exit, path, door, fill or a side role named by the kit
 	int open = 0;      // openings before turning
+	int weight = 1;    // how often it is picked among the pieces that fit
 	bool lit = false;  // also has <id>_<turn>_lit.lmp for stretches that need a light
 };
 
@@ -65,12 +66,43 @@ struct Chance
 	int percent = 0; // of those objects
 };
 
+// A native room that is drawn as one of the kit's own side pieces instead of being attached to a door.
+struct Guest
+{
+	std::string kind; // secret, shop or treasure
+	std::string role;
+	bool rim = false; // only on the grid's edge, with its back to the outside
+};
+
+// Side pieces drawn from a weighted bag, so a floor can have two of one kind and none of another.
+struct Mix
+{
+	struct Role { std::string role; int weight = 1; int most = 1; };
+	int least = 0, most = 0;
+	std::vector<Role> roles;
+};
+
+// Side pieces that stand next to each other and face the same way are joined by a walkway.
+struct Links
+{
+	struct Art { int model = 0; int height = 0; double out = 0; }; // out is measured from the middle of the piece
+	std::vector<std::string> roles;
+	int firstRow = 0, lastRow = 0; // tiles from the back of the piece
+	int shortest = 0; // percent of the way to the exit that must remain
+	Art open, closed; // the walkway, and the edge of a side without one
+};
+
 struct Kit
 {
 	int columns = 0, rows = 0, cell = 0;
 	int routeMin = 0, routeMax = 0, bends = 0;
 	std::vector<std::string> sides; // side pieces in order of importance
 	int minSides = 0;
+	int sidesPerPath = 1; // side pieces one path piece can lead to
+	bool outerEnds = false; // the start and exit have their backs to the outside
+	std::vector<Guest> guests;
+	Mix mix;
+	Links links;
 	std::vector<RareSide> rareSides;
 	std::vector<Chance> chances;
 	std::vector<std::string> litRoles; // pieces besides the path whose maps always hold a light
@@ -86,6 +118,11 @@ struct Kit
 	// Smallest level the kit fits in, with the generator's own margin and the blank start tile.
 	int levelWidth() const { return columns * cell + 3; }
 	int levelHeight() const { return rows * cell + 2; }
+	const Guest* guest(const std::string& kind) const
+	{
+		for ( const auto& one : guests ) { if ( one.kind == kind ) { return &one; } }
+		return nullptr;
+	}
 };
 
 struct Cell
@@ -95,6 +132,8 @@ struct Cell
 	int piece = -1;
 	int turn = 0;
 	int out = -1; // doors: the side a native room is attached to
+	int links = 0; // sides joined to a neighbor by a walkway
+	std::string guest; // kind of native room this piece holds
 	bool light = false;
 };
 
@@ -125,8 +164,14 @@ template<typename Open> bool isCorner(const Open& open, int x, int y)
 
 inline int turned(int mask, int turns) { return (mask << turns | mask >> (4 - turns)) & 15; }
 
+// Native rooms the generator wants on this floor.
+struct Needs
+{
+	int doors = 0; // rooms attached outside the grid, by side pieces on the rim
+	std::vector<std::string> guests; // kinds that the kit draws itself, most important first
+};
+
 bool read(const rapidjson::Value& value, Kit& kit, std::string& error);
-// Doors are side pieces on the rim that lead to a shop or another native room.
-bool plan(const Kit& kit, int doors, const Pick& pick, Plan& result);
+bool plan(const Kit& kit, const Needs& needs, const Pick& pick, Plan& result);
 }
 }

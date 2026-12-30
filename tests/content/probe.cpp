@@ -71,7 +71,7 @@ std::string checkFloorKits()
 			{
 				std::mt19937 rng(seed);
 				kits::Plan plan;
-				if ( !kits::plan(kit, doors, [&](int count) { return static_cast<int>(rng() % count); }, plan) ) { return "no plan"; }
+				if ( !kits::plan(kit, { doors, {} }, [&](int count) { return static_cast<int>(rng() % count); }, plan) ) { return "no plan"; }
 				int caches = 0;
 				int starts = 0, exits = 0, rims = 0, used = 0, reached = 0, first = -1;
 				for ( int n = 0; n < 16; ++n )
@@ -118,6 +118,118 @@ std::string checkFloorKits()
 		if ( doors == 0 && (rare < 900 || rare > 1100) ) { return "rare side on " + std::to_string(rare / 2) + " of 2000 floors"; }
 		std::cout << "floor kit, " << doors << " doors: " << shapes.size() << " different floors from 2000 seeds\n";
 	}
+	return "";
+}
+
+// The same for a kit that draws native rooms itself, mixes its side pieces and joins neighbors.
+std::string checkMixedKits()
+{
+	namespace kits = Overhaul::FloorKit;
+	const std::string text = R"({"columns":6,"rows":6,"cell":9,"route_min":14,"route_max":20,"bends":6,"outer_ends":true,"sides_per_path":2,
+		"guests":[{"kind":"secret","role":"shaft","rim":true},{"kind":"treasure","role":"vault"}],
+		"mix":{"least":6,"most":9,"roles":[{"role":"house","weight":3,"most":5},{"role":"tower","most":4}]},
+		"links":{"roles":["house","vault"],"first_row":6,"last_row":7,"shortest":75,"open":{"model":30000,"height":-7,"out":72},"closed":{"model":30001,"height":20,"out":54}},
+		"pieces":[{"id":"a","role":"path","open":"ew","weight":3},{"id":"b","role":"path","open":"es"},{"id":"c","role":"path","open":"ewn"},
+		{"id":"d","role":"path","open":"eswn"},{"id":"e","role":"path","open":"ew"},{"id":"f","role":"start","open":"e"},{"id":"g","role":"exit","open":"e"},
+		{"id":"h","role":"shaft","open":"e"},{"id":"i","role":"vault","open":"e"},{"id":"j","role":"house","open":"e"},{"id":"k","role":"tower","open":"e"},
+		{"id":"l","role":"fill"}]})";
+	const auto parse = [](const std::string& json, kits::Kit& kit)
+	{
+		rapidjson::Document doc;
+		std::string error;
+		if ( doc.Parse(json.c_str()).HasParseError() ) { return std::string("bad test JSON"); }
+		kits::read(doc, kit, error);
+		return error;
+	};
+	kits::Kit kit;
+	std::string error = parse(text, kit);
+	if ( !error.empty() || !kit.guest("secret") || !kit.guest("secret")->rim || kit.guest("shop") || kit.mix.roles.size() != 2 || kit.links.closed.model != 30001 || kit.pieces[0].weight != 3 ) { return "read mixed: " + error; }
+	const char* const edits[][3] = { { "\"kind\":\"treasure\"", "\"kind\":\"cellar\"", "kind must be" }, { "\"kind\":\"treasure\"", "\"kind\":\"secret\"", "used once" },
+		{ "\"role\":\"vault\"}]", "\"role\":\"house\"}]", "roles of their own" }, { "\"most\":4", "\"most\":2", "allow fewer" }, { "\"role\":\"tower\",\"most\"", "\"role\":\"house\",\"most\"", "used twice" },
+		{ "\"roles\":[\"house\",\"vault\"]", "\"roles\":[\"hut\"]", "no hut" }, { "\"last_row\":7", "\"last_row\":8", "last_row" }, { "\"model\":30001", "\"model\":5", "model" },
+		{ "\"open\":\"eswn\"", "\"open\":\"esn\"", "ewsn" }, { "\"role\":\"fill\"", "\"role\":\"fill\",\"open\":\"e\"", "cannot open" }, { "\"weight\":3},{\"id\":\"b\"", "\"weight\":0},{\"id\":\"b\"", "weight" } };
+	for ( const auto& edit : edits )
+	{
+		std::string changed = text;
+		const size_t at = changed.find(edit[0]);
+		if ( at == std::string::npos ) { return std::string("nothing to edit: ") + edit[0]; }
+		changed.replace(at, std::string(edit[0]).size(), edit[1]);
+		kits::Kit broken;
+		error = parse(changed, broken);
+		if ( error.find(edit[2]) == std::string::npos ) { return std::string("expected ") + edit[2] + ", got " + error; }
+	}
+	const auto length = [](const kits::Plan& plan, int first, bool links)
+	{
+		std::vector<int> steps(plan.cells.size(), 0), queue{ first };
+		steps[first] = 1;
+		int reached = 0, exit = 0;
+		for ( ; reached < static_cast<int>(queue.size()); ++reached )
+		{
+			const int here = queue[reached];
+			if ( plan.cells[here].role == "exit" ) { exit = steps[here]; }
+			for ( int d = 0; d < 4; ++d )
+			{
+				const int to = here + kits::dx[d] + plan.columns * kits::dy[d];
+				if ( (plan.cells[here].mask | (links ? plan.cells[here].links : 0)) >> d & 1 && !steps[to] ) { steps[to] = steps[here] + 1; queue.push_back(to); }
+			}
+		}
+		return std::make_pair(exit, reached);
+	};
+	const std::vector<std::vector<std::string>> wanted{ {}, { "secret" }, { "secret", "treasure" } };
+	std::set<std::string> shapes, mixes;
+	int joined = 0, common = 0, rare = 0;
+	for ( unsigned seed = 0; seed < 1500; ++seed )
+	{
+		const auto& guests = wanted[seed % wanted.size()];
+		std::string shape, again;
+		for ( std::string* key : { &shape, &again } )
+		{
+			std::mt19937 rng(seed);
+			kits::Plan plan;
+			if ( !kits::plan(kit, { 0, guests }, [&](int count) { return static_cast<int>(rng() % count); }, plan) ) { return "no mixed plan"; }
+			int first = -1, used = 0, houses = 0, towers = 0;
+			std::vector<std::string> found;
+			for ( int n = 0; n < 36; ++n )
+			{
+				const auto& cell = plan.cells[n];
+				*key += std::to_string(cell.piece) + std::to_string(cell.turn) + std::to_string(cell.links) + '.';
+				if ( cell.role.empty() ) { return "an unused place was not filled"; }
+				if ( cell.role == "fill" ) { if ( cell.mask || cell.links ) { return "filler with openings"; } continue; }
+				++used;
+				int front = 0;
+				while ( !(cell.mask >> front & 1) ) { ++front; }
+				const bool outside = !plan.inside(n % 6 - kits::dx[front], n / 6 - kits::dy[front]);
+				if ( (cell.role == "start" || cell.role == "exit" || cell.role == "shaft") && !outside ) { return cell.role + " does not back onto the edge"; }
+				if ( cell.role == "start" ) { first = n; }
+				houses += cell.role == "house";
+				towers += cell.role == "tower";
+				if ( !cell.guest.empty() ) { found.push_back(cell.guest); }
+				const auto* guest = cell.guest.empty() ? nullptr : kit.guest(cell.guest);
+				if ( guest ? guest->role != cell.role : cell.role == "shaft" || cell.role == "vault" ) { return "guest in the wrong piece"; }
+				if ( cell.role == "path" && kit.pieces[cell.piece].open == 5 ) { ++(cell.piece == 0 ? common : rare); }
+				for ( int d = 0; d < 4; ++d )
+				{
+					if ( !(cell.links >> d & 1) ) { continue; }
+					const int x = n % 6 + kits::dx[d], y = n / 6 + kits::dy[d];
+					if ( !plan.inside(x, y) || !(plan.at(x, y).links >> (d + 2) % 4 & 1) || plan.at(x, y).mask != cell.mask || (cell.mask >> d & 1) || (cell.mask >> (d + 2) % 4 & 1)
+						|| (cell.role != "house" && cell.role != "vault") ) { return "walkway between the wrong pieces"; }
+					++joined;
+				}
+			}
+			std::sort(found.begin(), found.end());
+			if ( found != guests ) { return "guests missing or not asked for"; }
+			if ( houses + towers < 6 || houses + towers > 9 || houses > 5 || towers > 4 ) { return "mix outside its limits"; }
+			mixes.insert(std::to_string(houses) + std::to_string(towers));
+			const auto plain = length(plan, first, false), linked = length(plan, first, true);
+			if ( plain.second != used || !plain.first ) { return "unreachable cells in a mixed plan"; }
+			if ( linked.first * 100 < plain.first * 75 ) { return "walkways shorten the route too much"; }
+		}
+		if ( shape != again ) { return "seed gave two mixed floors"; }
+		shapes.insert(shape);
+	}
+	if ( !joined || mixes.size() < 6 ) { return "no variety in mixed floors"; }
+	if ( common < rare * 2.7 || common > rare * 3.3 ) { return "weight 3 gave " + std::to_string(common) + " to " + std::to_string(rare); }
+	std::cout << "floor kit, mixed: " << shapes.size() << " different floors from 1500 seeds, " << mixes.size() << " mixes\n";
 	return "";
 }
 
@@ -261,7 +373,8 @@ int main(int argc, char** argv)
 	if ( (argc != 2 && argc != 3 && argc != 4 && argc != 5 && argc != 8 && argc != 7) || !PHYSFS_init(argv[0]) ) { return 2; }
 	if ( argc == 3 && std::string(argv[2]) == "--floor-kits" )
 	{
-		const std::string problem = checkFloorKits();
+		std::string problem = checkFloorKits();
+		if ( problem.empty() ) { problem = checkMixedKits(); }
 		std::cout << (problem.empty() ? "floor kits ok" : problem) << "\n";
 		return problem.empty() ? 0 : 11;
 	}

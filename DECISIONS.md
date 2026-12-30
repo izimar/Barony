@@ -1,5 +1,9 @@
 # Architecture decisions
 
+## 2026-12-30 · Native rooms drawn by a kit
+
+Schema 15 and engine API 13 let a floor kit replace the map of a secret exit, shop or treasure room with a piece of its own. The generator still decides whether the room appears and fills it, so its odds and later balance changes apply. Side pieces can come from a weighted mix, and neighbors that face the same way can be joined.
+
 ## 2026-12-29 · Floors assembled from pieces
 
 Schema 14 and engine API 12 add floor kits. A definition under `dungeons` whose id matches a level set makes the engine assemble that floor from separate piece maps at run time. The kit supplies the walls and scenery. Monsters, loot, trap odds, shops, secret exits and treasure rooms stay with the native generator, so later balance changes and host settings still apply. A kit only filters where a native trap may stand and adds its scenery. Layouts draw from the shared map seed, so all peers build the same floor. Level sets without a kit are untouched.

@@ -1736,7 +1736,8 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 			doTreasureRoom = true;
 		}
 		
-		if ( !secretlevelexit && doTreasureRoom )
+		// a floor kit with a treasure room of its own has space for both
+		if ( doTreasureRoom && (!secretlevelexit || (floorKit && floorKit->hosts("treasure"))) )
 		{
 			std::vector<unsigned int> treasureChances;
 			bool found = false;
@@ -1836,8 +1837,18 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 
 	if ( floorKit )
 	{
-		const int doors = (secretlevelexit ? 1 : 0) + (shoplevel ? 1 : 0) + (treasureRoomLevel ? 1 : 0) + (specialMapRooms.count > 0 ? 1 : 0);
-		if ( !floorKit->assemble(mapList, doors, [](int count) { return map_rng.rand() % count; }) )
+		Overhaul::FloorKit::Needs needs;
+		const auto need = [&](bool wanted, const char* kind)
+		{
+			if ( !wanted ) { return; }
+			if ( floorKit->hosts(kind) ) { needs.guests.push_back(kind); }
+			else { ++needs.doors; }
+		};
+		need(secretlevelexit, "secret");
+		need(shoplevel, "shop");
+		need(treasureRoomLevel, "treasure");
+		need(specialMapRooms.count > 0, "");
+		if ( !floorKit->assemble(mapList, needs, [](int count) { return map_rng.rand() % count; }) )
 		{
 			numlevels = 0;
 		}
@@ -2119,7 +2130,13 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 			int kitY = 0;
 			if ( floorKit )
 			{
-				numpossiblelocations = floorKit->place(*tempMap, c == 0, possiblelocations, kitX, kitY) ? 1 : 0;
+				const bool isTreasure = treasureRoomLevel && c == (secretlevelexit ? 3 : 1);
+				const std::string kind = c == 1 && secretlevelexit ? "secret" : c == 2 && shoplevel ? "shop" : isTreasure ? "treasure" : "";
+				numpossiblelocations = floorKit->place(*tempMap, kind, c == 0, possiblelocations, kitX, kitY) ? 1 : 0;
+				if ( floorKit->hosts(kind) )
+				{
+					doorNode = nullptr; // these belong to the native map it replaces
+				}
 			}
 
 			// in case no locations are available, remove this room from the selection
@@ -2641,7 +2658,7 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 						}
 
 						// remove any existing entities in this region too
-						for ( node = map.entities->first; node != nullptr; node = nextnode )
+						for ( node = floorKit && floorKit->keeps(*tempMap, x0, y0) ? nullptr : map.entities->first; node != nullptr; node = nextnode )
 						{
 							nextnode = node->next;
 							Entity* entity = (Entity*)node->element;
