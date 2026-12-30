@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -31,10 +32,7 @@ void initRat(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 29;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = 29;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, RAT);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

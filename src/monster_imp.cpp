@@ -11,6 +11,7 @@
 
 #include "content/Rig.hpp"
 #include "content/Bodies.hpp"
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -33,10 +34,7 @@ void initImp(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 198;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 201;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, CREATURE_IMP);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

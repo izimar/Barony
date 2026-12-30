@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -35,10 +36,7 @@ void initRevenantSkull(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, REVENANT_SKULL);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
@@ -99,10 +97,7 @@ void initAdorcisedWeapon(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, MONSTER_ADORCISED_WEAPON);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
@@ -180,10 +175,7 @@ void initFlameElemental(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, FLAME_ELEMENTAL);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
@@ -1232,10 +1224,7 @@ void initHologram(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, HOLOGRAM);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
@@ -1490,10 +1479,7 @@ void initEarthElemental(Entity* my, Stat* myStats)
 	my->flags[PASSABLE] = true;
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 797;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = 800;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, EARTH_ELEMENTAL);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )

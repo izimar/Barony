@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Bodies.hpp"
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -37,20 +38,7 @@ void initSpider(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-	    if (arachnophobia_filter)
-	    {
-		    MONSTER_SPOTSND = 502;
-		    MONSTER_SPOTVAR = 3;
-		    MONSTER_IDLESND = 506;
-		    MONSTER_IDLEVAR = 4;
-	    }
-	    else
-	    {
-		    MONSTER_SPOTSND = 229;
-		    MONSTER_SPOTVAR = 3;
-		    MONSTER_IDLESND = 232;
-		    MONSTER_IDLEVAR = 4;
-	    }
+		Overhaul::applySounds(*my, myStats, SPIDER, arachnophobia_filter ? "arachnophobia" : nullptr);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

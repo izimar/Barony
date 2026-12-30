@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "content/Motion.hpp"
@@ -42,10 +43,7 @@ void initGoatman(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 335;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 332;
-		MONSTER_IDLEVAR = 2;
+		Overhaul::applySounds(*my, myStats, GOATMAN);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )

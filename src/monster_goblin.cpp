@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "content/Motion.hpp"
@@ -37,10 +38,7 @@ void initGoblin(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 60;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 98;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, GOBLIN);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

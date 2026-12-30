@@ -1033,6 +1033,21 @@ bool speciesStat(const std::string& name)
 	return std::find(std::begin(speciesStatNames), std::end(speciesStatNames), name) != std::end(speciesStatNames);
 }
 
+// Spotting and idle sound numbers, with optional named variants of them.
+bool validSounds(const rapidjson::Value& value, bool variants)
+{
+	if ( !value.IsObject() ) { return false; }
+	for ( auto member = value.MemberBegin(); member != value.MemberEnd(); ++member )
+	{
+		const std::string key = member->name.GetString();
+		const bool ok = key == "spot" || key == "idle" ? wholeNumber(member->value, -1, 100000)
+			: key == "spot_count" || key == "idle_count" ? wholeNumber(member->value, 1, 100)
+			: variants && validSounds(member->value, false);
+		if ( !ok ) { return false; }
+	}
+	return true;
+}
+
 bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& error)
 {
 	for ( const auto& member : record.GetObject() )
@@ -1058,6 +1073,7 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		}
 		else if ( inRoll ) {} // a roll only changes numbers
 		else if ( key == "version" || key == "id" || key == "sprites" ) { ok = true; }
+		else if ( key == "sounds" ) { ok = validSounds(value, true); }
 		else if ( key == "sight" ) { ok = wholeNumber(value, 0, 4096); }
 		else if ( key == "blood" )
 		{

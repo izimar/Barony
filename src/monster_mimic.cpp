@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Bodies.hpp"
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -35,10 +36,7 @@ void initMimic(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 619;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, MIMIC);
 	}
 
 	my->monsterSpecialState = MIMIC_INERT;
@@ -104,10 +102,7 @@ void initMiniMimic(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 619;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, MINIMIMIC);
 	}
 
 	my->monsterSpecialState = MIMIC_INERT;

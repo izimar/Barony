@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "content/Motion.hpp"
@@ -35,10 +36,7 @@ void initIncubus(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 282;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 276;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, INCUBUS);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Rig.hpp"
 #include "content/Bodies.hpp"
@@ -34,10 +35,7 @@ void initCrystalgolem(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 273;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 266;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, CRYSTALGOLEM);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

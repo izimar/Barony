@@ -17,5 +17,6 @@
   "random_gold": 0,
   "sight": 128,
   "blood": "red",
-  "damage_taken": {"sword": 1, "mace": 1, "axe": 1, "polearm": 1, "ranged": 1, "magic": 1, "unarmed": 0.5}
+  "damage_taken": {"sword": 1, "mace": 1, "axe": 1, "polearm": 1, "ranged": 1, "magic": 1, "unarmed": 0.5},
+  "sounds": {"spot": 666, "spot_count": 1, "idle": 667, "idle_count": 3}
 }

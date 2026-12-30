@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -34,10 +35,7 @@ void initBugbear(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 679;
-		MONSTER_SPOTVAR = 2;
-		MONSTER_IDLESND = 673;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, BUGBEAR);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

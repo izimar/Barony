@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -34,10 +35,7 @@ void initInsectoid(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 291;
-		MONSTER_SPOTVAR = 4;
-		MONSTER_IDLESND = 285;
-		MONSTER_IDLEVAR = 2;
+		Overhaul::applySounds(*my, myStats, INSECTOID);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

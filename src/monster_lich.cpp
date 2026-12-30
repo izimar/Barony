@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Rig.hpp"
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -39,10 +40,7 @@ void initLich(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 120;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, LICH);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

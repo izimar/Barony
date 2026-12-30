@@ -1,4 +1,5 @@
 #pragma once
+class Entity;
 class Stat;
 
 // The stock species' starting numbers: definitions/species/*.json, compiled in. A content
@@ -27,4 +28,8 @@ void applySpecies(Stat& stats, int sprite);
 
 // Fills gibtype, damagetables and sightranges. Call again when the content package changes.
 void loadSpeciesTables();
+
+// Sets a monster's spotting and idle sounds. variant names an object in the record's "sounds"
+// whose members override the others.
+void applySounds(Entity& monster, Stat* stats, int type, const char* variant = nullptr);
 }

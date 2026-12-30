@@ -11,6 +11,7 @@
 
 #include "content/Rig.hpp"
 #include "content/Bodies.hpp"
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -34,10 +35,7 @@ void initCockatrice(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 385;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 382;
-		MONSTER_IDLEVAR = 2;
+		Overhaul::applySounds(*my, myStats, COCKATRICE);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

@@ -19,5 +19,6 @@
   "hunger": 900,
   "sight": 96,
   "blood": "green",
-  "damage_taken": {"sword": 1, "mace": 1.1, "axe": 1, "polearm": 1.2, "ranged": 1.1, "magic": 1, "unarmed": 1.1}
+  "damage_taken": {"sword": 1, "mace": 1.1, "axe": 1, "polearm": 1.2, "ranged": 1.1, "magic": 1, "unarmed": 1.1},
+  "sounds": {"spot": 229, "spot_count": 3, "idle": 232, "idle_count": 4, "arachnophobia": {"spot": 502, "idle": 506}}
 }

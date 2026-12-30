@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Rig.hpp"
 #include "content/Bodies.hpp"
@@ -38,10 +39,7 @@ void initGhoul(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 142;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 146;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, GHOUL);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

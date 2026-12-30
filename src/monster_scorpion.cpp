@@ -11,6 +11,7 @@
 
 #include "content/Rig.hpp"
 #include "content/Bodies.hpp"
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -34,10 +35,7 @@ void initScorpion(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 101;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, SCORPION);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

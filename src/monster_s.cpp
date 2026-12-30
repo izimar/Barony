@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -44,10 +45,7 @@ void initMonsterS(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 853;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 850;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, SALAMANDER);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )

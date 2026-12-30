@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -57,18 +58,7 @@ void initGnome(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 220;
-		MONSTER_SPOTVAR = 5;
-		if ( gnome_type.find("gnome2") != std::string::npos )
-		{
-			MONSTER_IDLESND = 683;
-			MONSTER_SPOTSND = 693;
-		}
-		else
-		{
-			MONSTER_IDLESND = 217;
-		}
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, GNOME, gnome_type.find("gnome2") != std::string::npos ? "gnome2" : nullptr);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
@@ -159,14 +149,12 @@ void initGnome(Entity* my, Stat* myStats)
 			if ( myStats->getAttribute("gnome_type").find("gnome2F") != std::string::npos )
 			{
 				myStats->sex = sex_t::FEMALE;
-				MONSTER_IDLESND = 683;
-				MONSTER_SPOTSND = 693;
+				Overhaul::applySounds(*my, myStats, GNOME, "gnome2");
 			}
 			else if ( myStats->getAttribute("gnome_type").find("gnome2") != std::string::npos )
 			{
 				myStats->sex = sex_t::MALE;
-				MONSTER_IDLESND = 683;
-				MONSTER_SPOTSND = 693;
+				Overhaul::applySounds(*my, myStats, GNOME, "gnome2");
 			}
 
 			GnomeVariant gnomeVariant = GNOME_DEFAULT;

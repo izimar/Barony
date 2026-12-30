@@ -35,5 +35,6 @@
   "skill_mysticism": 60,
   "sight": 256,
   "blood": "red",
-  "damage_taken": {"sword": 0.9, "mace": 1, "axe": 1.1, "polearm": 1.1, "ranged": 1.1, "magic": 1.4, "unarmed": 1}
+  "damage_taken": {"sword": 0.9, "mace": 1, "axe": 1.1, "polearm": 1.1, "ranged": 1.1, "magic": 1.4, "unarmed": 1},
+  "sounds": {"spot": 335, "spot_count": 3, "idle": 332, "idle_count": 2}
 }

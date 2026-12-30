@@ -10,6 +10,7 @@ See LICENSE for details.
 -------------------------------------------------------------------------------*/
 
 #include <string>
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -43,10 +44,7 @@ void initShadow(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 318;
-		MONSTER_SPOTVAR = 2;
-		MONSTER_IDLESND = 313;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, SHADOW);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

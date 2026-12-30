@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Bodies.hpp"
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -38,10 +39,7 @@ void initSentryBot(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 456;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, SENTRYBOT);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
@@ -113,10 +111,7 @@ void initGyroBot(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, GYROBOT);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
@@ -1379,10 +1374,7 @@ void initDummyBot(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = 456;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, DUMMYBOT);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

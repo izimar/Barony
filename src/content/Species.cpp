@@ -1,6 +1,7 @@
 #include "../main.hpp"
 #include "../game.hpp"
 #include "../stat.hpp"
+#include "../entity.hpp"
 #include "../monster.hpp"
 #include "../prng.hpp"
 #include "Species.hpp"
@@ -202,6 +203,29 @@ void loadSpeciesTables()
 		const auto content = package().definitions.find("species/" + id);
 		if ( content != package().definitions.end() ) { applyTables(type, *parse(content->second)); }
 	}
+}
+
+void applySounds(Entity& my, Stat* stats, int type, const char* variant)
+{
+	if ( type < 0 || type >= NUMMONSTERS ) { return; }
+	const std::string id = monstertypename[type];
+	const auto builtin = builtins().records.find(id);
+	if ( builtin == builtins().records.end() ) { return; }
+	Record replaced;
+	const auto content = package().definitions.find("species/" + id);
+	if ( content != package().definitions.end() ) { replaced = parse(content->second); }
+	// A replacement need not repeat these.
+	const rapidjson::Value& record = replaced && replaced->HasMember("sounds") ? *replaced : *builtin->second;
+	if ( !record.HasMember("sounds") ) { return; }
+	const auto apply = [&](const rapidjson::Value& sounds)
+	{
+		if ( sounds.HasMember("spot") ) { my.skill[11] = sounds["spot"].GetInt(); }       // MONSTER_SPOTSND
+		if ( sounds.HasMember("spot_count") ) { my.skill[12] = sounds["spot_count"].GetInt(); }
+		if ( sounds.HasMember("idle") ) { my.skill[19] = sounds["idle"].GetInt(); }       // MONSTER_IDLESND
+		if ( stats && sounds.HasMember("idle_count") ) { stats->monster_idlevar = sounds["idle_count"].GetInt(); }
+	};
+	apply(record["sounds"]);
+	if ( variant && record["sounds"].HasMember(variant) ) { apply(record["sounds"][variant]); }
 }
 
 void applySpecies(Stat& stats, int sprite)

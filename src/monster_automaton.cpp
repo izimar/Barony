@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -35,10 +36,7 @@ void initAutomaton(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 263;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 257;
-		MONSTER_IDLEVAR = 2;
+		Overhaul::applySounds(*my, myStats, AUTOMATON);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

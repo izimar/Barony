@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -35,10 +36,7 @@ void initBat(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 666;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = 667;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, BAT_SMALL);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )

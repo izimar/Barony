@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Bodies.hpp"
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -38,10 +39,7 @@ void initMoth(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, MOTH_SMALL);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )

@@ -9,6 +9,7 @@ See LICENSE for details.
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "content/Motion.hpp"
@@ -37,10 +38,7 @@ void initVampire(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 329;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 322;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, VAMPIRE);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

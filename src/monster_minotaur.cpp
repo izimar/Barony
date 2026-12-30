@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Rig.hpp"
 #include "content/Bodies.hpp"
@@ -36,10 +37,7 @@ void initMinotaur(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 107;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 110;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, MINOTAUR);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

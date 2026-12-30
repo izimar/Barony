@@ -18,5 +18,6 @@
   "hunger": 900,
   "sight": 80,
   "blood": "slime",
-  "damage_taken": {"sword": 1.4, "mace": 0.5, "axe": 1.3, "polearm": 0.7, "ranged": 0.5, "magic": 1.3, "unarmed": 0.5}
+  "damage_taken": {"sword": 1.4, "mace": 0.5, "axe": 1.3, "polearm": 0.7, "ranged": 0.5, "magic": 1.3, "unarmed": 0.5},
+  "sounds": {"spot": 68, "spot_count": 1, "idle": -1, "idle_count": 1}
 }

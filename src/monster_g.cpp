@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "content/Motion.hpp"
@@ -49,10 +50,7 @@ void initMonsterG(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 736;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 730;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, GREMLIN);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{

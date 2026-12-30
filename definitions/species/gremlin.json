@@ -36,5 +36,6 @@
   "slot_inv_3_chance": 33,
   "sight": 256,
   "blood": "red",
-  "damage_taken": {"sword": 1.3, "mace": 0.9, "axe": 1.1, "polearm": 0.8, "ranged": 0.9, "magic": 0.8, "unarmed": 0.9}
+  "damage_taken": {"sword": 1.3, "mace": 0.9, "axe": 1.1, "polearm": 0.8, "ranged": 0.9, "magic": 0.8, "unarmed": 0.9},
+  "sounds": {"spot": 736, "spot_count": 3, "idle": 730, "idle_count": 3}
 }

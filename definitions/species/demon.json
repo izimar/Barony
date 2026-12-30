@@ -21,5 +21,6 @@
   "slot_inv_1_chance": 50,
   "sight": 256,
   "blood": "red",
-  "damage_taken": {"sword": 0.9, "mace": 0.8, "axe": 1, "polearm": 0.8, "ranged": 0.9, "magic": 1.1, "unarmed": 0.8}
+  "damage_taken": {"sword": 0.9, "mace": 0.8, "axe": 1, "polearm": 0.8, "ranged": 0.9, "magic": 1.1, "unarmed": 0.8},
+  "sounds": {"spot": 210, "spot_count": 3, "idle": 214, "idle_count": 3}
 }

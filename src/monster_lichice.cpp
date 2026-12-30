@@ -9,6 +9,7 @@ See LICENSE for details.
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -42,10 +43,7 @@ void initLichIce(Entity* my, Stat* myStats)
 	if ( multiplayer != CLIENT )
 	{
 	    my->monsterLichBattleState = LICH_BATTLE_IMMOBILE;
-		MONSTER_SPOTSND = 377;
-		MONSTER_SPOTVAR = 4;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, LICH_ICE);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
