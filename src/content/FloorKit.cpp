@@ -2,6 +2,7 @@
 
 #include "Scenery.hpp"
 #include <algorithm>
+#include <random>
 #include <set>
 
 namespace Overhaul {
@@ -242,6 +243,13 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 		reader.done();
 	}
 	root.done();
+	// Settings that are fine one by one can still leave no room for each other.
+	for ( unsigned seed = 0; seed < 8 && error.empty(); ++seed )
+	{
+		std::mt19937 rng(seed);
+		Plan layout;
+		if ( !plan(kit, 0, [&](int count) { return static_cast<int>(rng() % count); }, layout) ) { root.fail("has no possible layout; change route_min, route_max, bends or min_sides"); }
+	}
 	return error.empty();
 }
 

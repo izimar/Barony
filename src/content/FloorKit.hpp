@@ -83,6 +83,9 @@ struct Kit
 	std::vector<Piece> pieces;
 	std::vector<Prop> props;
 	Traps traps;
+	// Smallest level the kit fits in, with the generator's own margin and the blank start tile.
+	int levelWidth() const { return columns * cell + 3; }
+	int levelHeight() const { return rows * cell + 2; }
 };
 
 struct Cell
@@ -106,6 +109,19 @@ struct Plan
 
 // Returns a number from 0 to below its argument. Every peer must use the same seeded source.
 using Pick = std::function<int(int)>;
+
+// A corner has walls on two sides that meet, and the tile between its open sides is open too. An
+// object there can always be walked around, unlike one in a passage a single tile wide.
+template<typename Open> bool isCorner(const Open& open, int x, int y)
+{
+	for ( int d = 0; d < 4; ++d )
+	{
+		const int e = (d + 1) % 4, back = (d + 2) % 4, side = (d + 3) % 4;
+		if ( open(x + dx[d], y + dy[d]) && open(x + dx[e], y + dy[e]) && !open(x + dx[back], y + dy[back])
+			&& !open(x + dx[side], y + dy[side]) && open(x + dx[d] + dx[e], y + dy[d] + dy[e]) ) { return true; }
+	}
+	return false;
+}
 
 inline int turned(int mask, int turns) { return (mask << turns | mask >> (4 - turns)) & 15; }
 

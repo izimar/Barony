@@ -24,9 +24,13 @@ public:
 	bool place(map_t& room, bool first, const bool* open, int& x, int& y);
 	// Native rooms have gaps in the ceiling that would show the sky. Call once their contents are chosen.
 	void closeCeilings();
+	// Carries each piece's own settings into the level. Call once every room is in place.
+	void applyPieces();
 
-	// Moves an object clear of scenery that stands in front of the walls beside it. It stays on its tile.
+	// Moves an object clear of scenery that stands in front of the walls beside it. It can cross the
+	// tile's edge, so find its tile with tileOf.
 	void settle(Entity& entity) const;
+	static int tileOf(double position) { return static_cast<int>(position + 8) / 16; }
 
 	// Traps. A side is the direction from the wall tile to the floor, as in the generator.
 	bool trapFits(int x, int y, int side);
@@ -38,12 +42,14 @@ public:
 private:
 	struct Door { int x, y, out; bool used; };
 	struct Area { int x, y, width, height; };
+	struct Rules { int x, y; bool traps, monsters, loot; };
 	const Kit& kit;
 	const std::string id;
 	Plan layout;
 	map_t* room = nullptr; // owned by the generator's room list
 	std::vector<Door> doorways;
 	std::vector<Area> guests; // native rooms attached so far
+	std::vector<Rules> pieceRules; // pieces whose maps switch random contents off
 	std::vector<int> steps; // walking distance from the start, -1 for walls
 	int originX = 0, originY = 0;
 	bool kitPlaced = false;

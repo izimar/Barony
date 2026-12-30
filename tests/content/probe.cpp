@@ -46,6 +46,20 @@ std::string checkFloorKits()
 		error = parse(changed, broken);
 		if ( error.find(edit[2]) == std::string::npos ) { return std::string("expected ") + edit[2] + ", got " + error; }
 	}
+	// Four side pieces cannot fit beside a route that fills the grid.
+	std::string crowded = text;
+	for ( const auto& edit : { std::make_pair("\"route_min\":8", "\"route_min\":14"), std::make_pair("\"route_max\":11", "\"route_max\":16") } )
+	{
+		crowded.replace(crowded.find(edit.first), std::string(edit.first).size(), edit.second);
+	}
+	kits::Kit full;
+	if ( parse(crowded, full).find("no possible layout") == std::string::npos ) { return "accepted a kit without a layout"; }
+	// Props may stand in the corner of a room but not in a passage one tile wide, its bend or a dead end.
+	const std::vector<std::string> plan{ "#########", "#...#...#", "#...#.#.#", "#.....#.#", "#########" };
+	const auto open = [&](int x, int y) { return plan[y][x] == '.'; };
+	std::string corners;
+	for ( int y = 1; y < 4; ++y ) { for ( int x = 1; x < 8; ++x ) { if ( open(x, y) && kits::isCorner(open, x, y) ) { corners += std::to_string(x) + std::to_string(y) + ' '; } } }
+	if ( corners != "11 31 13 " ) { return "corners: " + corners; }
 	for ( int doors = 0; doors <= 3; ++doors )
 	{
 		std::set<std::string> shapes;
