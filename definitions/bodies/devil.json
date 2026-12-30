@@ -7,5 +7,166 @@
     {"model": 306, "tint": true, "pivot": 3},
     {"model": 307, "tint": true, "pivot": 4},
     {"model": 308, "tint": true, "pivot": 5}
-  ]
+  ],
+  "rig": {
+    "hidden": 5,
+    "clock_runs": true,
+    "groups": {
+      "timing": [
+        {"if": {"all": [{"attack_time": {"min": 91}}, {"not": {"attack": "attack4"}}]}, "then": [{"set": {"attack": 0}}]},
+        {"if": {"weapon_yaw_above": 0.25}, "then": [{"set": {"weapon_yaw": 0, "attack": 0}}, {"set": {"attack_time": 0}}]},
+        {
+          "if": {"attack_from": 5},
+          "then": [
+            {
+              "if": {"attack_time": {"is": 0}},
+              "then": [{"set": {"weapon_yaw": -0.3333333333333333}}],
+              "else": [{"add": {"weapon_yaw": 0.006366197723675814}}]
+            }
+          ]
+        }
+      ]
+    },
+    "parts": [
+      {
+        "name": "head",
+        "keeps_yaw": true,
+        "steps": [
+          {"if": {"any": [{"age_below": 60}, {"attack": "attack4"}]}, "then": [{"face_body": true}]},
+          {"do": "timing"},
+          {"move": [0, 0, -16]},
+          {
+            "watch_player": {"ease": 8, "range": 0.5},
+            "else": [
+              {
+                "if": {"attack_time": {"is": 0}},
+                "then": [{"face_body": true}],
+                "else": [
+                  {
+                    "if": {"attack": "melee1"},
+                    "then": [{"approach": {"channel": "yaw", "by": 0.1, "to": 0.16666666666666666, "from_body": true}}],
+                    "else": [
+                      {
+                        "if": {"attack": "melee2"},
+                        "then": [{"approach": {"channel": "yaw", "by": -0.1, "to": -0.16666666666666666, "from_body": true}}]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "if": {"attack": "attack4"},
+            "then": [{"approach": {"channel": "pitch", "by": -0.1, "to": -0.16666666666666666}}],
+            "else": [{"approach": {"channel": "pitch", "by": 0.1, "to": 0}}]
+          }
+        ]
+      },
+      {
+        "name": "right_arm",
+        "steps": [
+          {"if": {"attack": "none"}, "then": [{"set": {"pitch": 0}}]},
+          {
+            "if": {"attack": ["melee1", "melee3"]},
+            "then": [
+              {
+                "if": {"attack_time": {"max": 29}},
+                "then": [{"approach": {"channel": "pitch", "by": -0.1, "to": -0.5}}],
+                "else": [
+                  {
+                    "if": {"attack_time": {"min": 41}},
+                    "then": [
+                      {
+                        "if": {"pitch": {"below": 0}},
+                        "then": [{"approach": {"channel": "pitch", "by": 0.4, "to": 0}, "then": [{"sound": {"id": 181, "volume": 64, "everywhere": true}}]}]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "else": [
+              {
+                "if": {"attack": "attack4"},
+                "then": [{"approach": {"channel": "pitch", "by": -0.1, "to": -0.8}}],
+                "else": [{"if": {"attack": "attack5"}, "then": [{"set": {"pitch": -0.4}}], "else": [{"set": {"pitch": 0}}]}]
+              }
+            ]
+          },
+          {"do": "timing"},
+          {"move": [0, 0, -8]},
+          {"if": {"attack": ["melee1", "melee3", "attack4"]}, "then": [{"add": {"yaw": 0.25}}]},
+          {"if": {"attack": "attack5"}, "then": [{"weapon_turn": 1}]}
+        ]
+      },
+      {
+        "name": "right_hand",
+        "steps": [
+          {"if": {"attack": "none"}, "then": [{"set": {"pitch": 0}}]},
+          {"do": "timing"},
+          {
+            "if": {"all": [{"not": {"armbent": true}}, {"not": {"attack": ["melee1", "melee3"]}}]},
+            "then": [{"pivot": 3}, {"copy_pitch": "right_arm"}],
+            "else": [{"pivot": 3}, {"add": {"focal_x": -18, "focal_z": -16}}, {"copy_pitch": "right_arm"}, {"add": {"pitch": -0.5}}]
+          },
+          {"move": [0, 0, -8]},
+          {"if": {"attack": ["melee1", "melee3", "attack4"]}, "then": [{"add": {"yaw": 0.25}}]},
+          {"if": {"attack": "attack5"}, "then": [{"weapon_turn": 1}]}
+        ]
+      },
+      {
+        "name": "left_arm",
+        "steps": [
+          {"if": {"attack": "none"}, "then": [{"set": {"pitch": 0}}]},
+          {
+            "if": {"attack": ["melee2", "melee3"]},
+            "then": [
+              {
+                "if": {"attack_time": {"max": 29}},
+                "then": [{"approach": {"channel": "pitch", "by": -0.1, "to": -0.5}}],
+                "else": [
+                  {
+                    "if": {"attack_time": {"min": 41}},
+                    "then": [
+                      {
+                        "if": {"pitch": {"below": 0}},
+                        "then": [{"approach": {"channel": "pitch", "by": 0.4, "to": 0}, "then": [{"sound": {"id": 181, "volume": 64, "everywhere": true}}]}]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "else": [
+              {
+                "if": {"attack": "attack4"},
+                "then": [{"approach": {"channel": "pitch", "by": -0.1, "to": -0.8}}],
+                "else": [{"if": {"attack": "attack6"}, "then": [{"set": {"pitch": -0.4}}], "else": [{"set": {"pitch": 0}}]}]
+              }
+            ]
+          },
+          {"do": "timing"},
+          {"move": [0, 0, -8]},
+          {"if": {"attack": ["melee2", "melee3", "attack4"]}, "then": [{"add": {"yaw": -0.25}}]},
+          {"if": {"attack": "attack6"}, "then": [{"weapon_turn": -1}]}
+        ]
+      },
+      {
+        "name": "left_hand",
+        "steps": [
+          {"if": {"attack": "none"}, "then": [{"set": {"pitch": 0}}]},
+          {"do": "timing"},
+          {
+            "if": {"all": [{"not": {"armbent": true}}, {"not": {"attack": ["melee2", "melee3"]}}]},
+            "then": [{"pivot": 5}, {"copy_pitch": "left_arm"}],
+            "else": [{"pivot": 5}, {"add": {"focal_x": -18, "focal_z": -16}}, {"copy_pitch": "left_arm"}, {"add": {"pitch": -0.5}}]
+          },
+          {"move": [0, 0, -8]},
+          {"if": {"attack": ["melee2", "melee3", "attack4"]}, "then": [{"add": {"yaw": -0.25}}]},
+          {"if": {"attack": "attack6"}, "then": [{"weapon_turn": -1}]}
+        ]
+      }
+    ]
+  }
 }

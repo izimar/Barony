@@ -4,6 +4,7 @@
 #include "../stat.hpp"
 #include "../entity.hpp"
 #include "../monster.hpp"
+#include "../collision.hpp"
 #include "../magic/magic.hpp"
 #include "../engine/audio/sound.hpp"
 #include "Bodies.hpp"
@@ -22,7 +23,7 @@ int poseNumber(int name)
 	// In the order of rigPoseNames.
 	static const int numbers[] = { 0, MONSTER_POSE_MELEE_WINDUP1, 1, MONSTER_POSE_MELEE_WINDUP2, 2,
 		MONSTER_POSE_MELEE_WINDUP3, 3, MONSTER_POSE_GOLEM_SMASH, MONSTER_POSE_MAGIC_WINDUP2,
-		MONSTER_POSE_COCKATRICE_DOUBLEATTACK };
+		MONSTER_POSE_COCKATRICE_DOUBLEATTACK, 4, 5, 6 };
 	static_assert(sizeof(numbers) / sizeof(numbers[0]) == sizeof(rigPoseNames) / sizeof(rigPoseNames[0]),
 		"one number per pose name");
 	return numbers[name];
@@ -35,6 +36,7 @@ struct Tick
 {
 	Entity& body;
 	Stat* stats;
+	const Rig& rig;
 	double dist;
 	int species;
 	std::vector<Entity*> parts;
@@ -75,6 +77,10 @@ struct Tick
 				return condition.strict ? other->pitch > condition.low && other->pitch < condition.high : within(other->pitch);
 			}
 			case RigCondition::BODY_OVERSHOOT: return body.monsterAnimationLimbOvershoot == static_cast<int>(condition.low);
+			case RigCondition::ATTACK_FROM: return body.monsterAttack >= condition.low;
+			case RigCondition::AGE: return body.ticks < condition.low;
+			case RigCondition::WEAPON_YAW: return body.monsterWeaponYaw > condition.low;
+			case RigCondition::ARMBENT: return body.monsterArmbended != 0;
 			case RigCondition::LIFTED: return stats && stats->getEffectActive(EFF_LIFT);
 			case RigCondition::DIST: return dist > condition.low;
 			case RigCondition::PHASE: return limb.skill[0] == static_cast<int>(condition.low);
@@ -104,6 +110,10 @@ struct Tick
 			case RigChannel::ATTACK: whole(body.monsterAttack); break;
 			case RigChannel::BODY_OVERSHOOT: whole(body.monsterAnimationLimbOvershoot); break;
 			case RigChannel::Z_AT_MOST: limb.z = std::min(limb.z, v); break;
+			case RigChannel::FOCAL_X: real(limb.focalx); break;
+			case RigChannel::FOCAL_Y: real(limb.focaly); break;
+			case RigChannel::FOCAL_Z: real(limb.focalz); break;
+			case RigChannel::ATTACK_TIME: whole(body.monsterAttackTime); break;
 		}
 	}
 
@@ -161,6 +171,40 @@ struct Tick
 				animate.backTo, ANIMATE_DIR_POSITIVE) == ANIMATE_OVERSHOOT_TO_ENDPOINT;
 		}
 		return limbAnimateToLimit(&moved, axis, animate.rate, animate.to, animate.shake != 0.0, animate.shake) != 0;
+	}
+
+	// Turns a head toward a player while the creature is not attacking. False if it may not.
+	bool watchPlayer(Entity& limb, double ease, double range)
+	{
+		const Entity* player = nullptr;
+		for ( node_t* node = map.creatures->first; node != nullptr; node = node->next )
+		{
+			Entity* const creature = static_cast<Entity*>(node->element);
+			if ( creature->behavior == &actPlayer && entityDist(&body, creature) < 5000 ) { player = creature; }
+		}
+		if ( !player || body.monsterAttack ) { return false; }
+		const double tangent = atan2(player->y - limb.y, player->x - limb.x);
+		const auto wrap = [](double angle)
+		{
+			while ( angle >= PI ) { angle -= PI * 2; }
+			while ( angle < -PI ) { angle += PI * 2; }
+			return angle;
+		};
+		limb.yaw -= wrap(limb.yaw - tangent) / ease;
+		const double behind = wrap(body.yaw - tangent);
+		if ( behind > range ) { limb.yaw = body.yaw - range; }
+		else if ( behind < -range ) { limb.yaw = body.yaw + range; }
+		return true;
+	}
+
+	bool approach(Entity& limb, const RigStep& step)
+	{
+		const RigValue& target = step.values[0];
+		double& angle = target.channel == RigChannel::PITCH ? limb.pitch : target.channel == RigChannel::ROLL ? limb.roll
+			: target.channel == RigChannel::YAW ? limb.yaw : body.monsterWeaponYaw;
+		const double to = step.fromBody ? body.yaw + target.value : target.value;
+		angle = step.value[0] > 0 ? std::min<double>(angle + step.value[0], to) : std::max<double>(angle + step.value[0], to);
+		return angle == to;
 	}
 
 	void apply(Entity& limb, const std::vector<RigStep>& steps)
@@ -246,9 +290,17 @@ struct Tick
 					limb.yaw += v[0] < 0 ? -turn : turn;
 					break;
 				}
+				case RigStep::FACE_BODY: limb.yaw = body.yaw; break;
+				case RigStep::APPROACH: if ( approach(limb, step) ) { apply(limb, step.then); } break;
+				case RigStep::WATCH_PLAYER: if ( !watchPlayer(limb, v[0], v[1]) ) { apply(limb, step.otherwise); } break;
+				case RigStep::DO: apply(limb, rig.groups[step.number].second); break;
 				case RigStep::SOUND:
-					playSoundEntityLocal(&body, step.number ? step.number : body.skill[11] /* MONSTER_SPOTSND */, step.extra);
+				{
+					const int sound = step.number ? step.number : body.skill[11]; // MONSTER_SPOTSND
+					if ( step.everywhere ) { playSound(sound, step.extra); }
+					else { playSoundEntityLocal(&body, sound, step.extra); }
 					break;
+				}
 				case RigStep::PARTICLES: createParticleDot(&body); break;
 				case RigStep::PARALYZE:
 					if ( multiplayer != CLIENT && stats )
@@ -326,7 +378,7 @@ void run(Entity* my, Stat* stats, double dist, int species)
 		my->y += rig->shift * sin(my->yaw);
 	}
 
-	Tick tick{ *my, stats, dist, species, {} };
+	Tick tick{ *my, stats, *rig, dist, species, {} };
 	int bodypart = 0;
 	for ( node_t* node = my->children.first; node != nullptr; node = node->next, ++bodypart )
 	{
@@ -341,8 +393,8 @@ void run(Entity* my, Stat* stats, double dist, int species)
 		limb->x = my->x;
 		limb->y = my->y;
 		limb->z = my->z;
-		limb->yaw = my->yaw;
 		const size_t index = bodypart - firstLimb;
+		if ( index >= rig->parts.size() || !rig->parts[index].keepsYaw ) { limb->yaw = my->yaw; }
 		if ( index < rig->parts.size() ) { tick.apply(*limb, rig->parts[index].steps); }
 	}
 
