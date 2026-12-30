@@ -3,7 +3,6 @@
 name: Linux-CI_fmod_steam
 
 # The upstream build needs licensed SDKs and repository secrets.
-# Ordinary pull requests use the open-source engine build in team.yml.
 on:
   workflow_dispatch:
 permissions:

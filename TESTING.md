@@ -26,4 +26,4 @@ Run from the engine development worktree. Use the private PR to record both revi
 
 ## GitHub rollout
 
-The public workflow checks scripts, a silent Linux game build and synthetic native tests. The upstream SDK builds are manual because they need private credentials. The private workflow checks the paired approved engine and content. Keep private links, digests and build records in the private review. Require passing checks and a second reviewer where the repository plan supports it. Block force pushes and deletion of stable branches. Enable squash merges and retire merged topic branches after verification.
+There is no automatic CI; run the checks above locally. The upstream SDK builds are manual because they need private credentials. Keep private links, digests and build records in the private review. Block force pushes and deletion of stable branches. Enable squash merges and retire merged topic branches after verification.
