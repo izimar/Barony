@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "content/Rig.hpp"
 #include "content/Bodies.hpp"
@@ -77,56 +78,8 @@ void initCrystalgolem(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-				case 4:
-				case 3:
-					if ( rng.rand() % 10 == 0 ) // 10% for gemstone, rock to obsidian.
-					{
-						newItem(static_cast<ItemType>(GEM_ROCK + rng.rand() % 17), static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, &myStats->inventory);
-					}
-				case 2:
-					if ( rng.rand() % 20 == 0 ) // 5% for secondary armor/weapon.
-					{
-						if ( rng.rand() % 2 == 0 ) // 50% armor
-						{
-							newItem(static_cast<ItemType>(CRYSTAL_BREASTPIECE + rng.rand() % 5), static_cast<Status>(DECREPIT + rng.rand() % 4), -2 + rng.rand() % 5, 1, rng.rand(), false, &myStats->inventory);
-						}
-						else // 50% weapon
-						{
-							if ( rng.rand() % 5 == 0 ) // 1 in 5 is shuriken, 1-3 count.
-							{
-								newItem(static_cast<ItemType>(CRYSTAL_SHURIKEN), EXCELLENT, -2 + rng.rand() % 5, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-							}
-							else // pick 1 of 4 normal weapons.
-							{
-								newItem(static_cast<ItemType>(CRYSTAL_SWORD + rng.rand() % 4), static_cast<Status>(DECREPIT + rng.rand() % 4), -2 + rng.rand() % 5, 1, rng.rand(), false, &myStats->inventory);
-							}
-						}
-					}
-				case 1:
-					if ( rng.rand() % 2 == 0 ) // 50% armor
-					{
-						newItem(static_cast<ItemType>(CRYSTAL_BREASTPIECE + rng.rand() % 5), static_cast<Status>(DECREPIT + rng.rand() % 4), -2 + rng.rand() % 5, 1, rng.rand(), false, &myStats->inventory);
-					}
-					else // 50% weapon
-					{
-						if ( rng.rand() % 5 == 0 ) // 1 in 5 is shuriken, 1-3 count.
-						{
-							newItem(static_cast<ItemType>(CRYSTAL_SHURIKEN), EXCELLENT, -2 + rng.rand() % 5, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-						}
-						else // pick 1 of 4 normal weapons.
-						{
-							newItem(static_cast<ItemType>(CRYSTAL_SWORD + rng.rand() % 4), static_cast<Status>(DECREPIT + rng.rand() % 4), -2 + rng.rand() % 5, 1, rng.rand(), false, &myStats->inventory);
-						}
-					}
-					break;
-				default:
-					break;
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_crystalgolem.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 

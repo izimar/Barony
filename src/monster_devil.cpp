@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "content/Rig.hpp"
 #include "content/Bodies.hpp"
@@ -65,6 +66,8 @@ void initDevil(Entity* my, Stat* myStats)
 		}
 
 		my->setHardcoreStats(*myStats);
+
+		Overhaul::GameScripts::monsterSpawn(*my, *myStats, countDefaultItems(myStats));
 	}
 
 	// head

@@ -12,6 +12,7 @@
 #include "content/Rig.hpp"
 #include "content/Bodies.hpp"
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -135,60 +136,8 @@ void initScarab(Entity* my, Stat* myStats)
 					++playerCount;
 				}
 			}
-
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-				case 4:
-				case 3:
-				case 2:
-				case 1:
-					if ( rng.rand() % 2 || playerCount > 1 )
-					{
-						if ( rng.rand() % 3 > 0 )
-						{
-							newItem(FOOD_TOMALLEY, static_cast<Status>(DECREPIT + rng.rand() % 4), 0, 1, rng.rand(), false, &myStats->inventory);
-						}
-						else
-						{
-							ItemType gem = GEM_GLASS;
-							switch( rng.rand() % 7 )
-							{
-								case 0:
-									gem = GEM_OPAL;
-									break;
-								case 1:
-									gem = GEM_JADE;
-									break;
-								case 2:
-									gem = GEM_AMETHYST;
-									break;
-								case 3:
-									gem = GEM_FLUORITE;
-									break;
-								case 4:
-									gem = GEM_JETSTONE;
-									break;
-								case 5:
-									gem = GEM_OBSIDIAN;
-									break;
-								default:
-									gem = GEM_GLASS;
-									break;
-							}
-							newItem(gem, static_cast<Status>(DECREPIT + rng.rand()%2), (rng.rand()%4 == 0), 1, rng.rand(), false, &myStats->inventory);
-						}
-						if ( playerCount > 2 )
-						{
-							newItem(FOOD_TOMALLEY, static_cast<Status>(DECREPIT + rng.rand() % 4), 0, 1 + rng.rand() % 2, rng.rand(), false, &myStats->inventory);
-						}
-					}
-					break;
-				default:
-					break;
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_scarab.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems, { { "playerCount", playerCount } });
 		}
 	}
 

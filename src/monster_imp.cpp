@@ -12,6 +12,7 @@
 #include "content/Rig.hpp"
 #include "content/Bodies.hpp"
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -79,29 +80,8 @@ void initImp(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-				case 4:
-				case 3:
-				case 2:
-				case 1:
-					if ( rng.rand() % 4 == 0 )
-					{
-						newItem(static_cast<ItemType>(SPELLBOOK_FORCEBOLT + rng.rand() % 21), static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
-					}
-					break;
-				default:
-					break;
-			}
-
-			//give weapon
-			if ( myStats->weapon == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1 )
-			{
-				myStats->weapon = newItem(SPELLBOOK_FIREBALL, EXCELLENT, 0, 1, 0, false, nullptr);
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_imp.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 

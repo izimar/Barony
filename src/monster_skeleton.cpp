@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "content/Motion.hpp"
@@ -304,98 +305,8 @@ void initSkeleton(Entity* my, Stat* myStats)
 
 				my->setHardcoreStats(*myStats);
 
-				// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-				switch ( defaultItems )
-				{
-					case 6:
-					case 5:
-					case 4:
-					case 3:
-					case 2:
-					case 1:
-						break;
-					default:
-						break;
-				}
-
-				//give weapon
-				if ( myStats->weapon == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1 )
-				{
-					switch ( rng.rand() % 10 )
-					{
-						case 0:
-						case 1:
-						case 2:
-						case 3:
-							myStats->weapon = newItem(SHORTBOW, WORN, -1 + rng.rand() % 2, 1, rng.rand(), false, nullptr);
-							break;
-						case 4:
-						case 5:
-						case 6:
-						case 7:
-							myStats->weapon = newItem(CROSSBOW, WORN, -1 + rng.rand() % 2, 1, rng.rand(), false, nullptr);
-							break;
-						case 8:
-						case 9:
-							myStats->weapon = newItem(MAGICSTAFF_COLD, EXCELLENT, -1 + rng.rand() % 2, 1, rng.rand(), false, nullptr);
-							break;
-					}
-				}
-
-				//give helmet
-				if ( myStats->helmet == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_HELM] == 1 )
-				{
-					switch ( rng.rand() % 10 )
-					{
-						case 0:
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-							break;
-						case 5:
-							myStats->helmet = newItem(LEATHER_HELM, DECREPIT, -1 + rng.rand() % 2, 1, rng.rand(), false, nullptr);
-							break;
-						case 6:
-						case 7:
-						case 8:
-						case 9:
-							myStats->helmet = newItem(IRON_HELM, DECREPIT, -1 + rng.rand() % 2, 1, rng.rand(), false, nullptr);
-							break;
-					}
-				}
-
-				//give shield
-				if ( myStats->shield == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_SHIELD] == 1 )
-				{
-					if ( myStats->weapon && isRangedWeapon(*myStats->weapon) )
-					{
-						my->monsterGenerateQuiverItem(myStats);
-					}
-					else
-					{
-						switch ( rng.rand() % 10 )
-						{
-							case 0:
-							case 1:
-							case 2:
-							case 3:
-							case 4:
-							case 5:
-								break;
-							case 6:
-							case 7:
-								myStats->shield = newItem(WOODEN_SHIELD, DECREPIT, -1 + rng.rand() % 2, 1, rng.rand(), false, nullptr);
-								break;
-							case 8:
-								myStats->shield = newItem(BRONZE_SHIELD, DECREPIT, -1 + rng.rand() % 2, 1, rng.rand(), false, nullptr);
-								break;
-							case 9:
-								myStats->shield = newItem(IRON_SHIELD, DECREPIT, -1 + rng.rand() % 2, 1, rng.rand(), false, nullptr);
-								break;
-						}
-					}
-				}
+				// The rolled gear and drops are in lua/builtin/spawn_skeleton.lua.
+				Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 			}
 		}
 	}

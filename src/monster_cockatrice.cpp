@@ -12,6 +12,7 @@
 #include "content/Rig.hpp"
 #include "content/Bodies.hpp"
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -74,73 +75,8 @@ void initCockatrice(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			// always give special spell to cockatrice, undroppable.
-			newItem(SPELLBOOK_STONEBLOOD, DECREPIT, 0, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, &myStats->inventory);
-			// variables for potion drops below.
-			int minValue = 70;
-			int maxValue = 80;
-			int numRolls = 1; // 0-2 extra rolls
-			if ( rng.rand() % 2 == 0 ) // 50% chance
-			{
-				++numRolls;
-				if ( rng.rand() % 2 == 0 ) // 25% chance, including the previous roll
-				{
-					++numRolls;
-				}
-			}
-
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-					// TODO: cockatrice head.
-				case 4:
-					if ( rng.rand() % 20 == 0 ) // 5% drop stoneblood spellbook
-					{
-						newItem(static_cast<ItemType>(SPELLBOOK_STONEBLOOD), static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
-					}
-				case 3:
-					if ( rng.rand() % 5 == 0 ) // 20% for gemstone, luckstone to obsidian. qty 1-2.
-					{
-						if ( rng.rand() % 3 == 0 )
-						{
-							newItem(ENCHANTED_FEATHER, WORN, 0, 1, (2 * (ENCHANTED_FEATHER_MAX_DURABILITY - 1)) / 4, false, &myStats->inventory);
-						}
-						else
-						{
-							newItem(static_cast<ItemType>(GEM_LUCK + rng.rand() % 16), static_cast<Status>(EXCELLENT), 0, 1 + rng.rand() % 2, rng.rand(), false, &myStats->inventory);
-						}
-					}
-				case 2:
-					if ( rng.rand() % 10 < 3 ) // 30% drop stoneblood magicstaff
-					{
-						newItem(static_cast<ItemType>(MAGICSTAFF_STONEBLOOD), static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
-					}
-				case 1:
-					for ( int i = 0; i < numRolls; ++i )
-					{
-						if ( rng.rand() % 3 == 0 ) // 33% chance to choose high value item
-						{
-							minValue = 100;
-							maxValue = 100;
-						}
-						ItemType itemType = itemTypeWithinGoldValue(Category::POTION, minValue, maxValue, rng);
-						newItem(itemType, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
-						// reset values for next loop.
-						minValue = 70;
-						maxValue = 80;
-					}
-					break;
-				default:
-					break;
-			}
-
-			//give weapon
-			if ( myStats->weapon == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1 )
-			{
-				//TODO: normal spell?
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_cockatrice.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 

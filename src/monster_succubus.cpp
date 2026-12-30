@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "content/Motion.hpp"
@@ -106,33 +107,8 @@ void initSuccubus(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			newItem(SPELLBOOK_CHARM_MONSTER, DECREPIT, 0, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, &myStats->inventory);
-
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-				case 4:
-				case 3:
-				case 2:
-				case 1:
-					if ( myStats->getAttribute("special_npc") == "lilith" && rng.rand() % 4 > 0 )
-					{
-						newItem(MAGICSTAFF_CHARM, EXCELLENT, -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory); // 75% chance
-					}
-					else if ( rng.rand() % 10 == 0 )
-					{
-						newItem(MAGICSTAFF_CHARM, static_cast<Status>(DECREPIT + rng.rand() % 2), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory); // 10% chance
-					}
-					else if ( rng.rand() % 10 == 0 )
-					{
-						newItem(MASK_MASQUERADE, WORN, -2 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
-					}
-					break;
-				default:
-					break;
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_succubus.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 

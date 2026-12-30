@@ -52,6 +52,7 @@ const EventType eventTypes[] = {
 	{ "spell_hit", { "class", "spell" } },
 	{ "monster_attack", { "monster", "variant" } },
 	{ "monster_think", { "monster", "variant" } },
+	{ "monster_spawn", { "monster", "variant" } },
 };
 
 struct Handler
@@ -315,6 +316,275 @@ int unitMethod(lua_State* L)
 		return luaL_error(L, "amount must be from 0 to %d", amountLimit);
 	}
 	(state.world->*Apply)(id, static_cast<int>(amount));
+	return 0;
+}
+
+int checkSlot(lua_State* L, int index)
+{
+	const char* const name = luaL_checkstring(L, index);
+	for ( int i = 0; i < static_cast<int>(sizeof(slotNames) / sizeof(slotNames[0])); ++i )
+	{
+		if ( !std::strcmp(name, slotNames[i]) ) { return i; }
+	}
+	return luaL_error(L, "unknown slot %s", name);
+}
+
+SlotState readSlot(lua_State* L, State& state)
+{
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	SlotState slot;
+	state.world->slot(id, checkSlot(L, 2), slot);
+	return slot;
+}
+
+int equipped(lua_State* L)
+{
+	lua_pushboolean(L, readSlot(L, self(L)).filled);
+	return 1;
+}
+
+int slotEnabled(lua_State* L)
+{
+	lua_pushboolean(L, readSlot(L, self(L)).enabled);
+	return 1;
+}
+
+// unit:slot_open(slot): empty, and the map lets a spawn roll fill it.
+int slotOpen(lua_State* L)
+{
+	const SlotState slot = readSlot(L, self(L));
+	lua_pushboolean(L, !slot.filled && slot.enabled);
+	return 1;
+}
+
+// unit:holds(slot, kind): "ranged", "melee" or an item category.
+int holds(lua_State* L)
+{
+	const SlotState slot = readSlot(L, self(L));
+	const char* const kind = luaL_checkstring(L, 3);
+	lua_pushboolean(L, slot.filled && (!std::strcmp(kind, "ranged") ? slot.ranged
+		: !std::strcmp(kind, "melee") ? slot.melee : !std::strcmp(kind, slot.category)));
+	return 1;
+}
+
+lua_Integer field(lua_State* L, int table, const char* name, lua_Integer otherwise, lua_Integer low, lua_Integer high)
+{
+	lua_getfield(L, table, name);
+	lua_Integer value = otherwise;
+	if ( !lua_isnil(L, -1) )
+	{
+		int whole = 0;
+		value = lua_tointegerx(L, -1, &whole);
+		if ( !whole || value < low || value > high ) { luaL_error(L, "invalid item %s", name); }
+	}
+	lua_pop(L, 1);
+	return value;
+}
+
+// { item = name, status, beatitude, count, look, identified, droppable }
+ItemSpec readItem(lua_State* L, int table)
+{
+	luaL_checktype(L, table, LUA_TTABLE);
+	ItemSpec spec;
+	lua_getfield(L, table, "item");
+	if ( lua_type(L, -1) != LUA_TSTRING ) { luaL_error(L, "an item needs a name"); }
+	spec.item = lua_tostring(L, -1); // stays referenced by the table
+	lua_pop(L, 1);
+	spec.status = static_cast<int>(field(L, table, "status", 3, 0, 4));
+	spec.beatitude = static_cast<int>(field(L, table, "beatitude", 0, -100, 100));
+	spec.count = static_cast<int>(field(L, table, "count", 1, 0, 1000));
+	lua_getfield(L, table, "look");
+	spec.undroppable = lua_type(L, -1) == LUA_TSTRING && !std::strcmp(lua_tostring(L, -1), "undroppable");
+	lua_pop(L, 1);
+	if ( !spec.undroppable ) { spec.look = static_cast<uint32_t>(field(L, table, "look", 0, 0, 0xFFFFFFFFll)); }
+	lua_getfield(L, table, "droppable");
+	if ( !lua_isnil(L, -1) ) { spec.droppable = lua_toboolean(L, -1) != 0 ? 1 : 0; }
+	lua_pop(L, 1);
+	lua_getfield(L, table, "identified");
+	spec.identified = lua_toboolean(L, -1) != 0;
+	lua_pop(L, 1);
+	return spec;
+}
+
+int giveTo(lua_State* L, int slot, int table)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const ItemSpec spec = readItem(L, table);
+	if ( !state.world->giveItem(id, slot, spec) ) { return luaL_error(L, "cannot give item %s", spec.item); }
+	return 0;
+}
+
+int equip(lua_State* L) { return giveTo(L, checkSlot(L, 2), 3); }
+int give(lua_State* L) { return giveTo(L, -1, 2); }
+
+int setDroppable(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	state.world->setDroppable(id, checkSlot(L, 2), lua_toboolean(L, 3) != 0);
+	return 0;
+}
+
+int hasRangedWeapon(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	lua_pushboolean(L, state.world->hasRangedWeapon(id));
+	return 1;
+}
+
+int giveQuiver(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	state.world->giveQuiver(id, lua_toboolean(L, 2) != 0);
+	return 0;
+}
+
+int randomLook(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	checkUnit(L, state, 1, unused);
+	lua_pushinteger(L, state.world->randomLook());
+	return 1;
+}
+
+int pushItemName(lua_State* L, const char* name)
+{
+	if ( !name ) { return luaL_error(L, "no such item"); }
+	lua_pushstring(L, name);
+	return 1;
+}
+
+int itemAfter(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	checkUnit(L, state, 1, unused);
+	const char* const name = luaL_checkstring(L, 2);
+	const lua_Integer offset = luaL_checkinteger(L, 3);
+	return pushItemName(L, state.world->itemAfter(name, static_cast<int>(offset)));
+}
+
+int levelItem(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* const category = luaL_checkstring(L, 2);
+	const int low = static_cast<int>(luaL_checkinteger(L, 3));
+	const int high = static_cast<int>(luaL_checkinteger(L, 4));
+	return pushItemName(L, state.world->levelItem(id, category, low, high));
+}
+
+int itemWithinValue(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* const category = luaL_checkstring(L, 2);
+	const int low = static_cast<int>(luaL_checkinteger(L, 3));
+	const int high = static_cast<int>(luaL_checkinteger(L, 4));
+	return pushItemName(L, state.world->itemWithinValue(id, category, low, high));
+}
+
+int bookLook(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	checkUnit(L, state, 1, unused);
+	const char* const title = luaL_checkstring(L, 2);
+	lua_pushinteger(L, state.world->bookLook(title));
+	return 1;
+}
+
+int hasLeader(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	lua_pushboolean(L, state.world->hasLeader(id));
+	return 1;
+}
+
+void pushUnit(lua_State* L, uint32_t id);
+
+int pushUnitOrNil(lua_State* L, uint32_t id)
+{
+	if ( id ) { pushUnit(L, id); }
+	else { lua_pushnil(L); }
+	return 1;
+}
+
+int leader(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	return pushUnitOrNil(L, state.world->leader(id));
+}
+
+// unit:summon_follower(monster, partner): a new monster beside this one, following it.
+int summonFollower(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* const kind = luaL_checkstring(L, 2);
+	const bool mutual = lua_toboolean(L, 3) != 0;
+	return pushUnitOrNil(L, state.world->summonFollower(id, kind, mutual));
+}
+
+int attribute(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* const name = luaL_checkstring(L, 2);
+	lua_pushstring(L, state.world->attribute(id, name));
+	return 1;
+}
+
+int setAttribute(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* const name = luaL_checkstring(L, 2);
+	state.world->setAttribute(id, name, luaL_checkstring(L, 3));
+	return 0;
+}
+
+int getStat(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* const name = luaL_checkstring(L, 2);
+	int value = 0;
+	if ( !state.world->stat(id, name, value) ) { return luaL_error(L, "unknown stat %s", name); }
+	lua_pushinteger(L, value);
+	return 1;
+}
+
+int setStat(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* const name = luaL_checkstring(L, 2);
+	const lua_Integer value = luaL_checkinteger(L, 3);
+	if ( value < -1000000 || value > 1000000 || !state.world->setStat(id, name, static_cast<int>(value)) )
+	{
+		return luaL_error(L, "cannot set stat %s", name);
+	}
 	return 0;
 }
 
@@ -744,6 +1014,27 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "held") ) { pushFunction(L, state, held); }
 	else if ( !std::strcmp(key, "unequip") ) { pushFunction(L, state, unequip); }
 	else if ( !std::strcmp(key, "has_effect") ) { pushFunction(L, state, hasEffect); }
+	else if ( !std::strcmp(key, "equipped") ) { pushFunction(L, state, equipped); }
+	else if ( !std::strcmp(key, "slot_enabled") ) { pushFunction(L, state, slotEnabled); }
+	else if ( !std::strcmp(key, "slot_open") ) { pushFunction(L, state, slotOpen); }
+	else if ( !std::strcmp(key, "holds") ) { pushFunction(L, state, holds); }
+	else if ( !std::strcmp(key, "equip") ) { pushFunction(L, state, equip); }
+	else if ( !std::strcmp(key, "set_droppable") ) { pushFunction(L, state, setDroppable); }
+	else if ( !std::strcmp(key, "give") ) { pushFunction(L, state, give); }
+	else if ( !std::strcmp(key, "has_ranged_weapon") ) { pushFunction(L, state, hasRangedWeapon); }
+	else if ( !std::strcmp(key, "give_quiver") ) { pushFunction(L, state, giveQuiver); }
+	else if ( !std::strcmp(key, "random_look") ) { pushFunction(L, state, randomLook); }
+	else if ( !std::strcmp(key, "item_after") ) { pushFunction(L, state, itemAfter); }
+	else if ( !std::strcmp(key, "level_item") ) { pushFunction(L, state, levelItem); }
+	else if ( !std::strcmp(key, "item_within_value") ) { pushFunction(L, state, itemWithinValue); }
+	else if ( !std::strcmp(key, "book_look") ) { pushFunction(L, state, bookLook); }
+	else if ( !std::strcmp(key, "has_leader") ) { pushFunction(L, state, hasLeader); }
+	else if ( !std::strcmp(key, "leader") ) { pushFunction(L, state, leader); }
+	else if ( !std::strcmp(key, "summon_follower") ) { pushFunction(L, state, summonFollower); }
+	else if ( !std::strcmp(key, "attribute") ) { pushFunction(L, state, attribute); }
+	else if ( !std::strcmp(key, "set_attribute") ) { pushFunction(L, state, setAttribute); }
+	else if ( !std::strcmp(key, "stat") ) { pushFunction(L, state, getStat); }
+	else if ( !std::strcmp(key, "set_stat") ) { pushFunction(L, state, setStat); }
 	else if ( !std::strcmp(key, "damage") ) { pushFunction(L, state, damage); }
 	else if ( !std::strcmp(key, "heal") ) { pushFunction(L, state, unitMethod<&World::heal>); }
 	else if ( !std::strcmp(key, "restore_mp") ) { pushFunction(L, state, unitMethod<&World::restoreMp>); }
@@ -929,6 +1220,22 @@ int dispatch(lua_State* L)
 			lua_setfield(L, -2, "attack");
 		}
 	}
+	if ( call.event.name == "monster_spawn" )
+	{
+		setText(L, "monster", call.event.monster);
+		setText(L, "variant", call.event.variant);
+		lua_pushinteger(L, call.event.floor);
+		lua_setfield(L, -2, "floor");
+		lua_pushinteger(L, call.event.defaultItems);
+		lua_setfield(L, -2, "default_items");
+		lua_createtable(L, 0, static_cast<int>(call.event.traits.size()));
+		for ( const auto& trait : call.event.traits )
+		{
+			lua_pushinteger(L, trait.second);
+			lua_setfield(L, -2, trait.first.c_str());
+		}
+		lua_setfield(L, -2, "traits");
+	}
 	if ( call.event.name == "equipment_changed" )
 	{
 		lua_createtable(L, 0, 2);
@@ -1084,9 +1391,11 @@ bool Session::load(const Package& source, World* world, std::string& error)
 		if ( error.find(name) == std::string::npos ) { error = name + " " + error; }
 		return false;
 	};
-	// The engine's own behavior first, then the package in path order.
+	// The engine's own behavior first, then the package in path order. A package script at
+	// lua/builtin/<name> replaces the engine's script of that name.
 	for ( const auto& script : builtinScripts )
 	{
+		if ( source.scripts.count(std::string("lua/") + script.first) ) { continue; }
 		if ( !run(script.first, script.second) ) { return false; }
 	}
 	for ( const auto& script : source.scripts )
@@ -1181,6 +1490,8 @@ void Session::cancelActions()
 void Session::fire(Event& event)
 {
 	if ( !state || !state->world ) { return; }
+	const bool spawning = event.name == "monster_spawn";
+	if ( spawning ) { state->world->beginSpawn(event.unit); }
 	for ( auto& handler : state->handlers )
 	{
 		if ( !matches(handler, event) ) { continue; }
@@ -1201,6 +1512,7 @@ void Session::fire(Event& event)
 		const std::string message = handler.id + " disabled: " + error;
 		state->world->log(message.c_str());
 	}
+	if ( spawning ) { state->world->endSpawn(); }
 }
 }
 }

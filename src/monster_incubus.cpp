@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "content/Motion.hpp"
@@ -128,139 +129,8 @@ void initIncubus(Entity* my, Stat* myStats)
 
 				my->setHardcoreStats(*myStats);
 
-				// always give special spell to incubus, undroppable.
-				newItem(SPELLBOOK_STEAL_WEAPON, DECREPIT, 0, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, &myStats->inventory);
-				newItem(SPELLBOOK_CHARM_MONSTER, DECREPIT, 0, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, &myStats->inventory);
-
-				if ( myStats->getAttribute("special_npc") == "johann" )
-				{
-					//newItem(POTION_CONFUSION, SERVICABLE, 0, 10 + rng.rand() % 3, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, &myStats->inventory);
-					//newItem(POTION_THUNDERSTORM, SERVICABLE, 0, 10 + rng.rand() % 3, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, &myStats->inventory);
-				}
-				else
-				{
-					if ( rng.rand() % 4 == 0 ) // 1 in 4
-					{
-						newItem(POTION_CONFUSION, SERVICABLE, 0, 0 + rng.rand() % 3, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, &myStats->inventory);
-					}
-					else // 3 in 4
-					{
-						newItem(POTION_BOOZE, SERVICABLE, 0, 1 + rng.rand() % 3, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, &myStats->inventory);
-					}
-				}
-
-
-				// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-				switch ( defaultItems )
-				{
-					case 6:
-					case 5:
-					case 4:
-					case 3:
-						if ( rng.rand() % 2 == 0 && !lesserMonster ) // 1 in 2
-						{
-							newItem(MAGICSTAFF_COLD, SERVICABLE, 0, 1, rng.rand(), false, &myStats->inventory);
-						}
-					case 2:
-						if ( rng.rand() % 5 == 0 ) // 1 in 5
-						{
-							if ( rng.rand() % 2 == 0 )
-							{
-								newItem(MASK_MASQUERADE, WORN, -2 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
-							}
-							else
-							{
-								newItem(POTION_CONFUSION, SERVICABLE, 0, 1 + rng.rand() % 2, rng.rand(), false, &myStats->inventory);
-							}
-						}
-					case 1:
-						if ( rng.rand() % 3 == 0 ) // 1 in 3
-						{
-							newItem(POTION_BOOZE, SERVICABLE, 0, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-						}
-						break;
-					default:
-						break;
-				}
-
-				//give weapon
-				if ( lesserMonster )
-				{
-					if ( myStats->weapon == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1 )
-					{
-						switch ( rng.rand() % 10 )
-						{
-							case 0:
-							case 1:
-								myStats->weapon = newItem(CROSSBOW, static_cast<Status>(WORN + rng.rand() % 2), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-								break;
-							case 2:
-							case 3:
-							case 4:
-							case 5:
-							case 6:
-							case 7:
-							case 8:
-								myStats->weapon = newItem(STEEL_HALBERD, static_cast<Status>(WORN + rng.rand() % 2), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-								break;
-							case 9:
-								myStats->weapon = newItem(MAGICSTAFF_COLD, static_cast<Status>(WORN + rng.rand() % 2), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-								break;
-						}
-					}
-				}
-				else if ( myStats->weapon == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1 )
-				{
-					switch ( rng.rand() % 10 )
-					{
-						case 0:
-						case 1:
-						case 2:
-						case 3:
-							myStats->weapon = newItem(CRYSTAL_SPEAR, static_cast<Status>(WORN + rng.rand() % 2), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-							break;
-						case 4:
-						case 5:
-						case 6:
-							myStats->weapon = newItem(CROSSBOW, static_cast<Status>(WORN + rng.rand() % 2), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-							break;
-						case 7:
-						case 8:
-							myStats->weapon = newItem(STEEL_HALBERD, static_cast<Status>(WORN + rng.rand() % 2), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-							break;
-						case 9:
-							myStats->weapon = newItem(MAGICSTAFF_COLD, static_cast<Status>(WORN + rng.rand() % 2), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-							break;
-					}
-				}
-
-				// give shield
-				if ( myStats->shield == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_SHIELD] == 1 )
-				{
-					if ( myStats->weapon && isRangedWeapon(*myStats->weapon) )
-					{
-						my->monsterGenerateQuiverItem(myStats);
-					}
-					else
-					{
-						switch ( rng.rand() % 10 )
-						{
-							case 0:
-							case 1:
-							case 2:
-							case 3:
-							case 4:
-							case 5:
-							case 6:
-							case 7:
-								break;
-							case 8:
-							case 9:
-								myStats->shield = newItem(MIRROR_SHIELD, static_cast<Status>(WORN + rng.rand() % 2), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-								break;
-						}
-					}
-				}
+				// The rolled gear and drops are in lua/builtin/spawn_incubus.lua.
+				Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems, { { "lesserMonster", lesserMonster } });
 			}
 		}
 	}

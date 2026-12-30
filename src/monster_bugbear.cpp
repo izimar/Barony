@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -68,100 +69,8 @@ void initBugbear(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-				case 4:
-				case 3:
-				case 2:
-				case 1:
-					break;
-				default:
-					break;
-			}
-
-			bool hasAlly = false;
-			if ( myStats->leader_uid == 0 && !my->flags[USERFLAG2] && rng.rand() % 5 == 0 )
-			{
-				Entity* entity = summonMonster(BUGBEAR, my->x, my->y);
-				if ( entity )
-				{
-					hasAlly = true;
-					entity->parent = my->getUID();
-					if ( Stat* followerStats = entity->getStats() )
-					{
-						followerStats->leader_uid = entity->parent;
-					}
-					my->parent = entity->getUID(); // so I know my ally
-					entity->seedEntityRNG(rng.getU32());
-				}
-			}
-
-			if ( myStats->weapon == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1 )
-			{
-				if ( myStats->leader_uid != 0 ) // minion
-				{
-					if ( Entity* leader = uidToEntity(myStats->leader_uid) )
-					{
-						if ( leader->hasRangedWeapon() || rng.rand() % 2 == 0 )
-						{
-							if ( rng.rand() % 2 == 0 )
-							{
-								myStats->weapon = newItem(STEEL_SWORD, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-							}
-							else
-							{
-								myStats->weapon = newItem(STEEL_AXE, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-							}
-						}
-						else
-						{
-							myStats->weapon = newItem(HEAVY_CROSSBOW, static_cast<Status>(rng.rand() % 2 + WORN), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-						}
-					}
-				}
-				else
-				{
-					if ( rng.rand() % 4 == 0 && !hasAlly )
-					{
-						myStats->weapon = newItem(HEAVY_CROSSBOW, static_cast<Status>(rng.rand() % 2 + WORN), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-					}
-					else
-					{
-						if ( rng.rand() % 2 == 0 )
-						{
-							myStats->weapon = newItem(STEEL_SWORD, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-						}
-						else
-						{
-							myStats->weapon = newItem(STEEL_AXE, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-						}
-					}
-				}
-			}
-
-			if ( myStats->shield == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_SHIELD] == 1 )
-			{
-				if ( myStats->leader_uid != 0 ) // minion
-				{
-					if ( Entity* leader = uidToEntity(myStats->leader_uid) )
-					{
-						if ( !leader->hasRangedWeapon() && rng.rand() % 4 == 0 )
-						{
-							myStats->shield = newItem(STEEL_SHIELD, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-						}
-					}
-				}
-				else
-				{
-					if ( (hasAlly && rng.rand() % 4 == 0) || (!hasAlly && rng.rand() % 3 > 0) )
-					{
-						myStats->shield = newItem(STEEL_SHIELD, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-					}
-				}
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_bugbear.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems, { { "noFollowers", my->flags[USERFLAG2] } });
 		}
 	}
 

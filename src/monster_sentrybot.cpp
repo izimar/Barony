@@ -11,6 +11,7 @@
 
 #include "content/Bodies.hpp"
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -72,21 +73,8 @@ void initSentryBot(Entity* my, Stat* myStats)
 
 			//my->setHardcoreStats(*myStats);
 
-			if ( myStats->weapon == nullptr && my->sprite == 872/*&& myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1*/ )
-			{
-				myStats->weapon = newItem(CROSSBOW, EXCELLENT, 0, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-			}
-			else if ( myStats->weapon == nullptr && my->sprite == 885/*&& myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1*/ )
-			{
-				if ( myStats->LVL >= 15 )
-				{
-					myStats->weapon = newItem(SPELLBOOK_MAGICMISSILE, EXCELLENT, 0, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-				}
-				else
-				{
-					myStats->weapon = newItem(SPELLBOOK_FORCEBOLT, EXCELLENT, 0, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-				}
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_sentrybot.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems, { { "sprite", my->sprite } });
 		}
 	}
 
@@ -146,6 +134,8 @@ void initGyroBot(Entity* my, Stat* myStats)
 			int defaultItems = countDefaultItems(myStats);
 
 			//my->setHardcoreStats(*myStats);
+
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
@@ -1406,6 +1396,8 @@ void initDummyBot(Entity* my, Stat* myStats)
 			int defaultItems = countDefaultItems(myStats);
 
 			//my->setHardcoreStats(*myStats);
+
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 

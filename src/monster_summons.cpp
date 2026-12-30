@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -70,16 +71,8 @@ void initRevenantSkull(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			if ( myStats->getAttribute("revenant_skull") != "" )
-			{
-				myStats->HP = 80 + std::max(0, (myStats->LVL - 5)) * 4;
-				myStats->MAXHP = myStats->HP;
-				myStats->OLDHP = myStats->HP;
-				myStats->STR = 10 + std::max(0, (myStats->LVL - 5)) / 3;
-				myStats->DEX = 3 + std::max(0, (myStats->LVL - 5)) / 3;
-				myStats->CON = 5 + std::max(0, (myStats->LVL - 5)) / 4;
-				myStats->PER = 8 + std::max(0, (myStats->LVL - 5)) / 3;
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_revenant_skull.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
@@ -131,33 +124,8 @@ void initAdorcisedWeapon(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			if ( myStats->weapon == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1 )
-			{
-				int pick = rng.rand() % 8;
-				switch ( pick )
-				{
-				case 0:
-				case 1:
-					myStats->weapon = newItem(IRON_SWORD, static_cast<Status>(DECREPIT + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-					break;
-				case 2:
-				case 3:
-					myStats->weapon = newItem(IRON_SPEAR, static_cast<Status>(DECREPIT + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-					break;
-				case 4:
-				case 5:
-					myStats->weapon = newItem(IRON_MACE, static_cast<Status>(DECREPIT + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-					break;
-				case 6:
-				case 7:
-					myStats->weapon = newItem(IRON_AXE, static_cast<Status>(DECREPIT + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-					break;
-				case 8:
-				case 9:
-					myStats->weapon = newItem(MAGICSTAFF_FIRE, static_cast<Status>(DECREPIT + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-					break;
-				}
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_monster_adorcised_weapon.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
@@ -208,6 +176,8 @@ void initFlameElemental(Entity* my, Stat* myStats)
 			int defaultItems = countDefaultItems(myStats);
 
 			my->setHardcoreStats(*myStats);
+
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
@@ -1257,6 +1227,8 @@ void initHologram(Entity* my, Stat* myStats)
 			int defaultItems = countDefaultItems(myStats);
 
 			my->setHardcoreStats(*myStats);
+
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
@@ -1513,22 +1485,12 @@ void initEarthElemental(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			if ( myStats->getAttribute("SUMMONED_CREATURE") == "1" )
-			{
-				// min 5, max 20
-				myStats->HP = 40 + std::max(0, (myStats->LVL - 5)) * 5; //40 - 115
-				myStats->MAXHP = myStats->HP;
-				myStats->OLDHP = myStats->HP;
-				myStats->STR = 5 + std::max(0, (myStats->LVL - 5)) * 1; //5-35
-				myStats->DEX = myStats->LVL / 5; // 1-5
-				myStats->CON = 5 + myStats->LVL; // 10-25
-				myStats->PER = 5 + myStats->LVL / 4; // 6-10
-
-				if ( Entity* leader = my->monsterAllyGetPlayerLeader() )
+			// The rolled gear and drops are in lua/builtin/spawn_earth_elemental.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
+			if ( Entity* leader = my->monsterAllyGetPlayerLeader() )
 				{
 					serverUpdateAllyStat(leader->skill[2], my->getUID(), myStats->LVL, myStats->HP, myStats->MAXHP, myStats->type);
 				}
-			}
 		}
 	}
 

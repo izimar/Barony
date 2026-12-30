@@ -11,6 +11,7 @@
 
 #include "content/Bodies.hpp"
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -121,21 +122,8 @@ void initSpider(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			newItem(SPELLBOOK_SPRAY_WEB, DECREPIT, 0, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, &myStats->inventory);
-
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-				case 4:
-				case 3:
-				case 2:
-				case 1:
-					break;
-				default:
-					break;
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_spider.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 

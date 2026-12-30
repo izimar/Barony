@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
 #include "game.hpp"
@@ -166,142 +167,8 @@ void initAutomaton(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-				case 4:
-				case 3:
-				case 2:
-				case 1:
-					break;
-				default:
-					break;
-			}
-
-			//give weapon
-			if ( myStats->weapon == NULL && myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1 )
-			{
-				if ( greaterMonster )
-				{
-					switch ( rng.rand() % 4 )
-					{
-						case 0:
-							myStats->weapon = newItem(MAGICSTAFF_LIGHTNING, EXCELLENT, -1 + rng.rand() % 2, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, NULL);
-							break;
-						case 1:
-							myStats->weapon = newItem(CRYSTAL_SPEAR, EXCELLENT, -1 + rng.rand() % 2, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, NULL);
-							break;
-						case 2:
-							myStats->weapon = newItem(SHORTBOW, EXCELLENT, -1 + rng.rand() % 2, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, NULL);
-							break;
-						case 3:
-							myStats->weapon = newItem(CROSSBOW, EXCELLENT, -1 + rng.rand() % 2, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, NULL);
-							break;
-						default:
-							break;
-					}
-				}
-			}
-
-			//give helmet
-			if ( myStats->helmet == NULL && myStats->EDITOR_ITEMS[ITEM_SLOT_HELM] == 1 )
-			{
-				switch ( rng.rand() % 10 )
-				{
-					case 0:
-					case 1:
-					case 2:
-					case 3:
-					case 4:
-						break;
-					case 5:
-						//myStats->helmet = newItem(LEATHER_HELM, DECREPIT, -1 + rng.rand() % 2, 1, 0, false, NULL);
-						break;
-					case 6:
-					case 7:
-					case 8:
-					case 9:
-						//myStats->helmet = newItem(IRON_HELM, DECREPIT, -1 + rng.rand() % 2, 1, 0, false, NULL);
-						break;
-				}
-			}
-
-			//give shield
-			if ( myStats->shield == NULL && myStats->EDITOR_ITEMS[ITEM_SLOT_SHIELD] == 1 )
-			{
-				if ( myStats->weapon && isRangedWeapon(*myStats->weapon) )
-				{
-					my->monsterGenerateQuiverItem(myStats);
-				}
-				else
-				{
-					if ( greaterMonster )
-					{
-						switch ( rng.rand() % 4 )
-						{
-							case 0:
-								myStats->shield = newItem(CRYSTAL_SHIELD, EXCELLENT, -1 + rng.rand() % 2, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, NULL);
-								break;
-							case 1:
-								myStats->shield = newItem(STEEL_SHIELD_RESISTANCE, EXCELLENT, -1 + rng.rand() % 2, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, NULL);
-								break;
-							case 2:
-								myStats->shield = newItem(STEEL_SHIELD, EXCELLENT, -1 + rng.rand() % 2, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, NULL);
-								break;
-							case 3:
-								myStats->shield = newItem(MIRROR_SHIELD, EXCELLENT, -1 + rng.rand() % 2, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, NULL);
-								break;
-							default:
-								break;
-						}
-					}
-				}
-			}
-
-			//give boots
-			if ( myStats->shoes == NULL && myStats->EDITOR_ITEMS[ITEM_SLOT_BOOTS] == 1 )
-			{
-				if ( greaterMonster )
-				{
-					switch ( rng.rand() % 4 )
-					{
-						case 0:
-						case 1:
-						case 2:
-						case 3:
-							myStats->shoes = newItem(STEEL_BOOTS_LEVITATION, EXCELLENT, -1 + rng.rand() % 2, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, NULL);
-							break;
-						default:
-							break;
-					}
-				}
-			}
-
-			//give cloak
-			if ( myStats->cloak == NULL && myStats->EDITOR_ITEMS[ITEM_SLOT_CLOAK] == 1 )
-			{
-				if ( greaterMonster )
-				{
-					switch ( rng.rand() % 4 )
-					{
-						case 0:
-							myStats->cloak = newItem(CLOAK_MAGICREFLECTION, EXCELLENT, -1 + rng.rand() % 2, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, NULL);
-							break;
-						case 1:
-							myStats->cloak = newItem(CLOAK_PROTECTION, EXCELLENT, -1 + rng.rand() % 2, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, NULL);
-							break;
-						case 2:
-							myStats->cloak = newItem(CLOAK, EXCELLENT, -1 + rng.rand() % 2, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, NULL);
-							break;
-						case 3:
-							break;
-						default:
-							break;
-					}
-				}
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_automaton.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems, { { "greaterMonster", greaterMonster } });
 		}
 	}
 

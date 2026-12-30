@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace Overhaul
 {
@@ -15,6 +17,26 @@ struct UnitState
 	const char* classId = ""; // class name without the class_ prefix, static storage; empty for monsters
 	double x = 0, y = 0;      // in tiles
 	const char* monster = ""; // species name, static storage; empty for players
+};
+
+// An item a script asks for by internal name.
+struct ItemSpec
+{
+	const char* item = "";
+	int status = 3, beatitude = 0, count = 1;
+	uint32_t look = 0;
+	bool undroppable = false; // a look no player can drop
+	bool identified = false;
+	int droppable = -1; // -1 leaves the item as it is made
+};
+
+// What a unit has in a slot.
+struct SlotState
+{
+	bool filled = false;
+	bool enabled = false; // the map's editor settings let spawn rolls fill it
+	const char* category = ""; // static storage
+	bool ranged = false, melee = false;
 };
 
 // What scripts can reach in the game. Scripts hold unit ids, never pointers.
@@ -51,6 +73,27 @@ public:
 	virtual void setCooldown(uint32_t id, int ticks) = 0;
 	virtual int enemiesWithin(uint32_t id, double tiles) = 0; // around a monster
 	virtual void log(const char* message) = 0;
+
+	// Spawning and gear. These have defaults so that a world without them still works.
+	virtual void beginSpawn(uint32_t) {} // random() now follows this monster's own generator
+	virtual void endSpawn() {}
+	virtual void slot(uint32_t, int, SlotState&) {} // by slotNames
+	virtual bool hasRangedWeapon(uint32_t) { return false; }
+	virtual bool giveItem(uint32_t, int, const ItemSpec&) { return false; } // slot -1: the inventory
+	virtual void giveQuiver(uint32_t, bool) {} // true: a lesser monster's
+	virtual void setDroppable(uint32_t, int, bool) {} // whether what is in a slot can drop
+	virtual uint32_t randomLook() { return 0; }
+	virtual const char* itemAfter(const char*, int) { return nullptr; } // the item listed that many places on
+	virtual const char* levelItem(uint32_t, const char*, int, int) { return nullptr; } // one fit for those floors
+	virtual const char* attribute(uint32_t, const char*) { return ""; }
+	virtual void setAttribute(uint32_t, const char*, const char*) {}
+	virtual const char* itemWithinValue(uint32_t, const char*, int, int) { return nullptr; } // of a category, by gold value
+	virtual uint32_t bookLook(const char*) { return 0; } // the look that makes a readable book this title
+	virtual bool hasLeader(uint32_t) { return false; }
+	virtual uint32_t leader(uint32_t) { return 0; } // 0 when the leader cannot be found
+	virtual uint32_t summonFollower(uint32_t, const char*, bool) { return 0; } // mutual: the two are partners
+	virtual bool stat(uint32_t, const char*, int&) { return false; }
+	virtual bool setStat(uint32_t, const char*, int) { return false; }
 };
 
 struct Event
@@ -80,6 +123,8 @@ struct Event
 	bool armed = false;   // monster_attack: holding anything
 	bool spellbook = false; // monster_attack and monster_think: holding a spellbook
 	std::string attack;   // monster_attack: handlers may set "slam" or "swing"; empty leaves it to the game
+	int defaultItems = 0; // monster_spawn: item slots the map left to chance
+	std::vector<std::pair<std::string, int>> traits; // monster_spawn: what the engine decided before it
 };
 
 constexpr const char* slotNames[] = { "weapon", "offhand", "mask", "helmet", "gloves", "boots",

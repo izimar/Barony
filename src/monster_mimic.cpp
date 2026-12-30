@@ -11,6 +11,7 @@
 
 #include "content/Bodies.hpp"
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -81,6 +82,8 @@ void initMimic(Entity* my, Stat* myStats)
 			{
 				my->setEffect(EFF_MIMIC_LOCKED, true, -1, false);
 			}
+
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
@@ -147,6 +150,8 @@ void initMiniMimic(Entity* my, Stat* myStats)
 			{
 				my->setEffect(EFF_MIMIC_LOCKED, true, -1, false);
 			}
+
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 

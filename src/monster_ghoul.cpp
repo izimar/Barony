@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "content/Rig.hpp"
 #include "content/Bodies.hpp"
@@ -155,31 +156,8 @@ void initGhoul(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-				case 4:
-				case 3:
-					if ( rng.rand() % 20 == 0 )
-					{
-						newItem(POTION_WATER, SERVICABLE, 2, 1, rng.rand(), false, &myStats->inventory);
-					}
-				case 2:
-					if ( rng.rand() % 10 == 0 )
-					{
-						newItem(itemLevelCurve(TOOL, 0, currentlevel, rng), DECREPIT, 1, 1, rng.rand(), false, &myStats->inventory);
-					}
-				case 1:
-					if ( rng.rand() % 4 == 0 )
-					{
-						newItem(FOOD_MEAT, DECREPIT, -1, 1, rng.rand(), false, &myStats->inventory);
-					}
-					break;
-				default:
-					break;
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_ghoul.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 

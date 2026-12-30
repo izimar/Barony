@@ -11,6 +11,7 @@
 
 #include "content/Bodies.hpp"
 #include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -74,18 +75,8 @@ void initMoth(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			if ( myStats->getAttribute("special_npc") == "fire sprite" )
-			{
-				// min 1, max 10
-				myStats->HP = myStats->LVL * 10; //10-100
-				myStats->MAXHP = myStats->HP;
-				myStats->OLDHP = myStats->HP;
-				myStats->STR = myStats->LVL - 6; //-5-5
-				myStats->DEX = myStats->LVL; // 1-10
-				myStats->INT = myStats->LVL; // 1-10
-				myStats->CON = myStats->LVL; // 1-10
-				myStats->PER = 3 + myStats->LVL; // 3-13
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_moth.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 

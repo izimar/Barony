@@ -1,5 +1,8 @@
 #pragma once
 
+#include <initializer_list>
+#include <utility>
+
 struct list_t;
 class BaronyRNG;
 
@@ -44,6 +47,10 @@ bool monsterAttack(Entity& monster, Stat& stat, double distance, bool& slam, boo
 // The host's monster is choosing a weapon. True if a script action has its hands, so the
 // stock choice must not run.
 bool monsterThink(Entity& monster, Stat& stat, double distance);
+
+// Fires monster_spawn: the gear and drops rolled after a monster's numbers are set.
+void monsterSpawn(Entity& monster, Stat& stat, int defaultItems,
+	std::initializer_list<std::pair<const char*, int>> traits = {});
 // Ends every monster action, putting held items back. Before saving or leaving a floor.
 void cancelActions();
 // The one place attacks take health from their target: runs before_damage for a player

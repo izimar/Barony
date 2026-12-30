@@ -6,6 +6,8 @@
 #include "../items.hpp"
 #include "../player.hpp"
 #include "../prng.hpp"
+#include "../book.hpp"
+#include "../monster.hpp"
 #include "../magic/magic.hpp"
 #include "GameScripts.hpp"
 #include "Enemies.hpp"
@@ -74,6 +76,10 @@ int piecesWorn(const Item* const (&worn)[wornSlots], const SetDefinition& set)
 	}));
 }
 
+// By Category number.
+const char* const categoryNames[] = { "weapon", "armor", "amulet", "potion", "scroll", "magicstaff", "ring",
+	"spellbook", "gem", "thrown", "tool", "food", "book", "spell", "tome" };
+
 class GameWorld : public Scripting::World
 {
 	struct Unit
@@ -110,7 +116,189 @@ class GameWorld : public Scripting::World
 		return (id & playerSlot) ? Unit{} : find(id);
 	}
 
+	BaronyRNG* spawnRng = nullptr; // the spawning monster's own generator
+
+	static Item** slotOf(Stat& stats, int slot)
+	{
+		Item** const slots[] = { &stats.weapon, &stats.shield, &stats.mask, &stats.helmet, &stats.gloves,
+			&stats.shoes, &stats.breastplate, &stats.cloak, &stats.amulet, &stats.ring };
+		return slot >= 0 && slot < static_cast<int>(sizeof(slots) / sizeof(slots[0])) ? slots[slot] : nullptr;
+	}
+
+	static Sint32* statField(Stat& stats, const char* name)
+	{
+		const std::pair<const char*, Sint32*> fields[] = { { "str", &stats.STR }, { "dex", &stats.DEX },
+			{ "con", &stats.CON }, { "int", &stats.INT }, { "per", &stats.PER }, { "chr", &stats.CHR },
+			{ "hp", &stats.HP }, { "max_hp", &stats.MAXHP }, { "old_hp", &stats.OLDHP }, { "mp", &stats.MP },
+			{ "max_mp", &stats.MAXMP }, { "lvl", &stats.LVL }, { "gold", &stats.GOLD }, { "exp", &stats.EXP },
+			{ "random_gold", &stats.RANDOM_GOLD } };
+		for ( const auto& field : fields )
+		{
+			if ( !std::strcmp(field.first, name) ) { return field.second; }
+		}
+		return nullptr;
+	}
+
 public:
+	void beginSpawn(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		spawnRng = found.entity && found.entity->entity_rng ? found.entity->entity_rng : nullptr;
+	}
+	void endSpawn() override { spawnRng = nullptr; }
+
+	void slot(uint32_t id, int slot, Scripting::SlotState& out) override
+	{
+		const Unit found = find(id);
+		Item** const held = found.stats ? slotOf(*found.stats, slot) : nullptr;
+		if ( !held ) { return; }
+		const int editor[] = { ITEM_SLOT_WEAPON, ITEM_SLOT_SHIELD, ITEM_SLOT_MASK, ITEM_SLOT_HELM, ITEM_SLOT_GLOVES,
+			ITEM_SLOT_BOOTS, ITEM_SLOT_ARMOR, ITEM_SLOT_CLOAK, ITEM_SLOT_AMULET, ITEM_SLOT_RING };
+		out.enabled = found.stats->EDITOR_ITEMS[editor[slot]] == 1;
+		const Item* const item = *held;
+		if ( !item ) { return; }
+		out.filled = true;
+		const int category = itemCategory(item);
+		if ( category >= 0 && category < static_cast<int>(sizeof(categoryNames) / sizeof(categoryNames[0])) )
+		{
+			out.category = categoryNames[category];
+		}
+		out.ranged = isRangedWeapon(*item);
+		out.melee = isMeleeWeapon(*item);
+	}
+
+	void setDroppable(uint32_t id, int slot, bool value) override
+	{
+		const Unit found = find(id);
+		Item** const held = found.stats ? slotOf(*found.stats, slot) : nullptr;
+		if ( held && *held ) { (*held)->isDroppable = value; }
+	}
+
+	bool hasRangedWeapon(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		return found.entity && found.entity->hasRangedWeapon();
+	}
+
+	bool giveItem(uint32_t id, int slot, const Scripting::ItemSpec& spec) override
+	{
+		const Unit found = find(id);
+		const int type = itemTypeByName(spec.item);
+		Item** const held = found.stats && slot >= 0 ? slotOf(*found.stats, slot) : nullptr;
+		if ( !found.stats || type < 0 || (slot >= 0 && !held) ) { return false; }
+		Item* const item = newItem(static_cast<ItemType>(type), static_cast<Status>(spec.status), spec.beatitude,
+			spec.count, spec.undroppable ? MONSTER_ITEM_UNDROPPABLE_APPEARANCE : spec.look, spec.identified,
+			held ? nullptr : &found.stats->inventory);
+		if ( item && spec.droppable >= 0 ) { item->isDroppable = spec.droppable != 0; }
+		if ( held ) { *held = item; }
+		return true;
+	}
+
+	void giveQuiver(uint32_t id, bool lesser) override
+	{
+		const Unit found = monster(id);
+		if ( found.entity ) { found.entity->monsterGenerateQuiverItem(found.stats, lesser); }
+	}
+
+	uint32_t randomLook() override { return spawnRng ? spawnRng->rand() : local_rng.rand(); }
+
+	const char* itemAfter(const char* name, int offset) override
+	{
+		const int type = itemTypeByName(name);
+		if ( type < 0 || type + offset < 0 || type + offset >= NUMITEMS ) { return nullptr; }
+		return itemNameStrings[type + offset + 2];
+	}
+
+	const char* levelItem(uint32_t, const char* name, int low, int high) override
+	{
+		for ( int category = 0; category < static_cast<int>(sizeof(categoryNames) / sizeof(categoryNames[0])); ++category )
+		{
+			if ( std::strcmp(categoryNames[category], name) ) { continue; }
+			const int type = itemLevelCurve(static_cast<Category>(category), low, high, spawnRng ? *spawnRng : local_rng);
+			return type >= 0 && type < NUMITEMS ? itemNameStrings[type + 2] : nullptr;
+		}
+		return nullptr;
+	}
+
+	const char* itemWithinValue(uint32_t, const char* name, int low, int high) override
+	{
+		for ( int category = 0; category < static_cast<int>(sizeof(categoryNames) / sizeof(categoryNames[0])); ++category )
+		{
+			if ( std::strcmp(categoryNames[category], name) ) { continue; }
+			const int type = itemTypeWithinGoldValue(category, low, high, spawnRng ? *spawnRng : local_rng);
+			return type >= 0 && type < NUMITEMS ? itemNameStrings[type + 2] : nullptr;
+		}
+		return nullptr;
+	}
+
+	uint32_t bookLook(const char* title) override { return getBook(title); }
+
+	bool hasLeader(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		return found.stats && found.stats->leader_uid != 0;
+	}
+
+	uint32_t leader(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		Entity* const other = found.stats && found.stats->leader_uid ? uidToEntity(found.stats->leader_uid) : nullptr;
+		if ( !other ) { return 0; }
+		if ( other->behavior == &actPlayer ) { return playerSlot | other->skill[2]; }
+		return other->behavior == &actMonster ? other->getUID() : 0;
+	}
+
+	uint32_t summonFollower(uint32_t id, const char* kind, bool mutual) override
+	{
+		const Unit found = monster(id);
+		if ( !found.entity ) { return 0; }
+		for ( int type = 0; type < NUMMONSTERS; ++type )
+		{
+			if ( std::strcmp(monstertypename[type], kind) ) { continue; }
+			Entity* const entity = summonMonster(static_cast<Monster>(type), found.entity->x, found.entity->y);
+			if ( !entity ) { return 0; }
+			entity->parent = found.entity->getUID();
+			if ( Stat* const follower = entity->getStats() ) { follower->leader_uid = entity->parent; }
+			if ( mutual ) { found.entity->parent = entity->getUID(); }
+			entity->seedEntityRNG(spawnRng ? spawnRng->getU32() : local_rng.getU32());
+			return entity->getUID();
+		}
+		return 0;
+	}
+
+	const char* attribute(uint32_t id, const char* name) override
+	{
+		const Unit found = find(id);
+		if ( !found.stats ) { return ""; }
+		static std::string value;
+		value = found.stats->getAttribute(name);
+		return value.c_str();
+	}
+
+	void setAttribute(uint32_t id, const char* name, const char* value) override
+	{
+		const Unit found = find(id);
+		if ( found.stats ) { found.stats->setAttribute(name, value); }
+	}
+
+	bool stat(uint32_t id, const char* name, int& value) override
+	{
+		const Unit found = find(id);
+		Sint32* const field = found.stats ? statField(*found.stats, name) : nullptr;
+		if ( !field ) { return false; }
+		value = *field;
+		return true;
+	}
+
+	bool setStat(uint32_t id, const char* name, int value) override
+	{
+		const Unit found = find(id);
+		Sint32* const field = found.stats ? statField(*found.stats, name) : nullptr;
+		if ( !field ) { return false; }
+		*field = value;
+		return true;
+	}
+
 	bool unit(uint32_t id, Scripting::UnitState& out) override
 	{
 		const Unit found = find(id);
@@ -278,7 +466,7 @@ public:
 		found.entity->modHP(-amount);
 	}
 
-	int random(int count) override { return count > 0 ? local_rng.rand() % count : 0; }
+	int random(int count) override { return count > 0 ? (spawnRng ? spawnRng->rand() : local_rng.rand()) % count : 0; }
 
 	int enemiesWithin(uint32_t id, double tiles) override
 	{
@@ -643,6 +831,17 @@ bool monsterAttack(Entity& monster, Stat& stat, double distance, bool& slam, boo
 	slam = stat.type == CRYSTALGOLEM && event.attack == "slam";
 	skip = session.takeSkipAttack();
 	return session.acting(id);
+}
+
+void monsterSpawn(Entity& monster, Stat& stat, int defaultItems,
+	std::initializer_list<std::pair<const char*, int>> traits)
+{
+	if ( !ready() ) { return; }
+	Scripting::Event event = monsterEvent("monster_spawn", monster, stat, 0.0);
+	event.floor = currentlevel;
+	event.defaultItems = defaultItems;
+	event.traits.assign(traits.begin(), traits.end());
+	session.fire(event);
 }
 
 bool monsterThink(Entity& monster, Stat& stat, double distance)
