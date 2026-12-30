@@ -149,13 +149,31 @@ bool readLimbs(const rapidjson::Value& value, std::vector<LimbSpec>& limbs, std:
 	{
 		const rapidjson::Value& entry = value[i];
 		if ( !entry.IsObject() || !entry.HasMember("model") || !entry.HasMember("pivot") ) { return false; }
+		int repeat = 1;
 		LimbSpec limb;
 		for ( auto member = entry.MemberBegin(); member != entry.MemberEnd(); ++member )
 		{
 			const std::string key = member->name.GetString();
 			const rapidjson::Value& field = member->value;
 			bool ok = false;
-			if ( key == "model" ) { ok = model(field, limb.model); }
+			if ( key == "model" && field.IsObject() )
+			{
+				ok = field.MemberCount() == 1 && field.HasMember("head_plus") && field["head_plus"].IsInt()
+					&& field["head_plus"].GetInt() >= 0 && field["head_plus"].GetInt() < 16;
+				if ( ok ) { limb.headPlus = field["head_plus"].GetInt(); }
+			}
+			else if ( key == "model" ) { ok = model(field, limb.model); }
+			else if ( key == "variants" && field.IsObject() && field.MemberCount() <= 16 )
+			{
+				ok = true;
+				for ( auto other = field.MemberBegin(); ok && other != field.MemberEnd(); ++other )
+				{
+					const std::string name = other->name.GetString();
+					std::pair<int, int> pair;
+					ok = name.size() == 1 && name[0] > '0' && name[0] <= '9' && model(other->value, pair.second);
+					if ( ok ) { pair.first = name[0] - '0'; limb.variants.push_back(pair); }
+				}
+			}
 			else if ( key == "heads" && field.IsArray() && field.Size() <= 16 )
 			{
 				ok = true;
@@ -173,7 +191,13 @@ bool readLimbs(const rapidjson::Value& value, std::vector<LimbSpec>& limbs, std:
 					limb.heads.push_back(std::move(other));
 				}
 			}
-			else if ( key == "pivot" ) { ok = field.IsInt() && field.GetInt() >= 0 && field.GetInt() < 20; if ( ok ) { limb.pivot = field.GetInt(); } }
+			else if ( key == "pivot" ) { ok = field.IsInt() && field.GetInt() >= -1 && field.GetInt() < 30; if ( ok ) { limb.pivot = field.GetInt(); } }
+			else if ( key == "size" && field.IsArray() )
+			{
+				ok = field.Size() == 2 && field[0].IsInt() && field[1].IsInt() && field[0].GetInt() > 0 && field[0].GetInt() <= 16
+					&& field[1].GetInt() > 0 && field[1].GetInt() <= 16;
+				if ( ok ) { limb.size = field[0].GetInt(); limb.sizeY = field[1].GetInt(); }
+			}
 			else if ( key == "size" ) { ok = field.IsInt() && field.GetInt() > 0 && field.GetInt() <= 16; if ( ok ) { limb.size = field.GetInt(); } }
 			else if ( key == "scale" && field.IsArray() && field.Size() == 3 )
 			{
@@ -187,9 +211,42 @@ bool readLimbs(const rapidjson::Value& value, std::vector<LimbSpec>& limbs, std:
 			else if ( key == "gear" ) { ok = field.IsTrue(); limb.gear = ok; }
 			else if ( key == "hidden" ) { ok = field.IsTrue(); limb.hidden = ok; }
 			else if ( key == "face_body" ) { ok = field.IsTrue(); limb.faceBody = ok; }
+			else if ( key == "pivot_add" && field.IsArray() && field.Size() == 3 )
+			{
+				ok = numberIn(field[0], 64, limb.pivotAdd[0]) && numberIn(field[1], 64, limb.pivotAdd[1])
+					&& numberIn(field[2], 64, limb.pivotAdd[2]);
+			}
+			else if ( key == "mirror_pivot" ) { ok = field.IsTrue(); limb.mirrorPivot = ok; }
+			else if ( key == "height_pivot" ) { ok = field.IsTrue(); limb.heightPivot = ok; }
+			else if ( key == "hidden_with_body" ) { ok = field.IsTrue(); limb.hiddenWithBody = ok; }
+			else if ( key == "solid" ) { ok = field.IsTrue(); limb.solidDither = ok; }
+			else if ( key == "light" ) { ok = numberIn(field, 4, limb.light); }
+			else if ( key == "count" ) { ok = field.IsInt() && field.GetInt() > 0 && field.GetInt() <= 32; if ( ok ) { repeat = field.GetInt(); } }
+			else if ( key == "not_heads" && field.IsArray() && field.Size() <= 16 )
+			{
+				ok = true;
+				for ( rapidjson::SizeType n = 0; ok && n < field.Size(); ++n )
+				{
+					int number = 0;
+					ok = model(field[n], number);
+					limb.unlessHead.push_back(number);
+				}
+			}
+			else if ( key == "values" && field.IsObject() && field.MemberCount() <= 16 )
+			{
+				ok = true;
+				for ( auto other = field.MemberBegin(); ok && other != field.MemberEnd(); ++other )
+				{
+					const std::string name = other->name.GetString();
+					std::pair<int, double> pair;
+					ok = name.size() == 1 && name[0] >= '0' && name[0] <= '9' && numberIn(other->value, 1000, pair.second);
+					if ( ok ) { pair.first = name[0] - '0'; limb.values.push_back(pair); }
+				}
+			}
 			if ( !ok ) { return false; }
 		}
-		limbs.push_back(std::move(limb));
+		for ( int copy = 0; copy < repeat; ++copy ) { limbs.push_back(limb); }
+		if ( limbs.size() > 64 ) { return false; }
 	}
 	error.clear();
 	return true;

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "id": "scarab",
+  "limbs": [
+    {"model": 483, "size": [5, 11], "tint": true, "pivot": 1, "pivot_add": [0, 2, 0], "heads": [{"head": [1078], "model": 1077}]},
+    {"model": 484, "size": [5, 11], "tint": true, "pivot": 2, "pivot_add": [0, -2, 0], "heads": [{"head": [1078], "model": 1076}]}
+  ]
+}

@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Bodies.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -123,23 +124,8 @@ void initScorpion(Entity* my, Stat* myStats)
 		}
 	}
 
-	// tail
-	Entity* entity = newEntity(my->sprite == 1080 ? 1082 : 197, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->focalz = -models[entity->sprite]->sizez / 4 + .5;
-	entity->focalx = .75;
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->behavior = &actScorpionTail;
-	entity->parent = my->getUID();
-	node_t* node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, SCORPION, actScorpionTail);
 }
 
 void scorpionDie(Entity* my)

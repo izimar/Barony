@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "crab",
+  "limbs": [
+    {"model": 998, "tint": true, "pivot": 1},
+    {"model": 998, "tint": true, "pivot": 2},
+    {"model": 999, "tint": true, "pivot": 3, "values": {"2": 0.0}},
+    {"model": 1000, "tint": true, "pivot": 4},
+    {"model": 999, "tint": true, "pivot": 3, "values": {"2": 0.125}},
+    {"model": 1000, "tint": true, "pivot": 4},
+    {"model": 999, "tint": true, "pivot": 3, "values": {"2": 0.25}},
+    {"model": 1000, "tint": true, "pivot": 4},
+    {"model": 999, "tint": true, "pivot": 3, "values": {"2": 0.375}},
+    {"model": 1000, "tint": true, "pivot": 4},
+    {"model": 999, "tint": true, "pivot": 3, "values": {"2": 0.5}},
+    {"model": 1000, "tint": true, "pivot": 4},
+    {"model": 999, "tint": true, "pivot": 3, "values": {"2": 0.625}},
+    {"model": 1000, "tint": true, "pivot": 4},
+    {"model": 999, "tint": true, "pivot": 3, "values": {"2": 0.75}},
+    {"model": 1000, "tint": true, "pivot": 4},
+    {"model": 999, "tint": true, "pivot": 3, "values": {"2": 0.875}},
+    {"model": 1000, "tint": true, "pivot": 4}
+  ]
+}

@@ -241,10 +241,10 @@ struct Reader
 				&& field.HasMember("pivot") && field.HasMember("side") && field.HasMember("down") )
 			{
 				step.kind = RigStep::MOVE_BY_PIVOT;
-				ok = integer(field["pivot"], 0, 19, step.number) && number(field["side"], 10, step.value[1])
+				ok = integer(field["pivot"], 0, 29, step.number) && number(field["side"], 10, step.value[1])
 					&& number(field["down"], 1000, step.value[2]);
 			}
-			else if ( key == "pivot" ) { step.kind = RigStep::PIVOT; ok = integer(field, 0, 19, step.number); }
+			else if ( key == "pivot" ) { step.kind = RigStep::PIVOT; ok = integer(field, 0, 29, step.number); }
 			else if ( key == "twist" ) { step.kind = RigStep::TWIST; ok = number(field, 10, step.value[0]); }
 			else if ( key == "share_yaw" && field.IsArray() )
 			{

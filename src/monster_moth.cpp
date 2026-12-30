@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Bodies.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -90,103 +91,8 @@ void initMoth(Entity* my, Stat* myStats)
 		}
 	}
 
-	for ( int i = 0; i < 6; ++i )
-	{
-		if ( i >= 1 && my->sprite == 1822 )
-		{
-			continue;
-		}
-
-		// body
-		Entity* entity = newEntity(my->sprite, 1, map.entities, nullptr); //Limb entity.
-		entity->sizex = 2;
-		entity->sizey = 2;
-		entity->skill[2] = my->getUID();
-		entity->flags[PASSABLE] = true;
-		entity->flags[NOUPDATE] = true;
-		entity->flags[INVISIBLE] = true;
-		entity->yaw = my->yaw;
-		entity->z = 6;
-		entity->flags[USERFLAG2] = monsterChangesColorWhenAlly(myStats, my) ? my->flags[USERFLAG2] : false;
-		entity->focalx = limbs[MOTH_SMALL][1][0];
-		entity->focaly = limbs[MOTH_SMALL][1][1];
-		entity->focalz = limbs[MOTH_SMALL][1][2];
-		entity->behavior = &actMothLimb;
-
-		// animation offsets
-		entity->fskill[1] = (2 * PI) * i / 6.0; // flapping
-
-		if ( i == 1 || i == 3 )
-		{
-			entity->fskill[6] = i == 1 ? 1.0 : -1.0; // left/right
-		}
-		else if ( i == 0 || i == 2 )
-		{
-			entity->fskill[7] = i == 2 ? 1.0 : -1.0; // up/down
-		}
-		else if ( i == 4 )
-		{
-			entity->fskill[8] = -3.0; // circling
-			entity->fskill[7] = 2.0; // up/down
-		}
-		else if ( i == 5 )
-		{
-			entity->fskill[8] = 3.0; // circling
-			entity->fskill[7] = -2.0; // up/down
-			entity->fskill[9] = PI; // current circling
-		}
-
-		entity->parent = my->getUID();
-		node = list_AddNodeLast(&my->children);
-		node->element = entity;
-		node->deconstructor = &emptyDeconstructor;
-		node->size = sizeof(Entity*);
-		my->bodyparts.push_back(entity);
-
-		// wingleft
-		entity = newEntity(my->sprite + 1, 1, map.entities, nullptr); //Limb entity.
-		entity->sizex = 2;
-		entity->sizey = 2;
-		entity->skill[2] = my->getUID();
-		entity->flags[PASSABLE] = true;
-		entity->flags[NOUPDATE] = true;
-		entity->flags[INVISIBLE] = true;
-		entity->yaw = my->yaw;
-		entity->z = 6;
-		entity->flags[USERFLAG2] = monsterChangesColorWhenAlly(myStats, my) ? my->flags[USERFLAG2] : false;
-		entity->focalx = limbs[MOTH_SMALL][3][0];
-		entity->focaly = limbs[MOTH_SMALL][3][1];
-		entity->focalz = limbs[MOTH_SMALL][3][2];
-		entity->behavior = &actMothLimb;
-		entity->parent = my->getUID();
-		node = list_AddNodeLast(&my->children);
-		node->element = entity;
-		node->deconstructor = &emptyDeconstructor;
-		node->size = sizeof(Entity*);
-		my->bodyparts.push_back(entity);
-
-		// wingright
-		entity = newEntity(my->sprite + 2, 1, map.entities, nullptr); //Limb entity.
-		entity->sizex = 2;
-		entity->sizey = 2;
-		entity->skill[2] = my->getUID();
-		entity->flags[PASSABLE] = true;
-		entity->flags[NOUPDATE] = true;
-		entity->flags[INVISIBLE] = true;
-		entity->yaw = my->yaw;
-		entity->z = 6;
-		entity->flags[USERFLAG2] = monsterChangesColorWhenAlly(myStats, my) ? my->flags[USERFLAG2] : false;
-		entity->focalx = limbs[MOTH_SMALL][4][0];
-		entity->focaly = limbs[MOTH_SMALL][4][1];
-		entity->focalz = limbs[MOTH_SMALL][4][2];
-		entity->behavior = &actMothLimb;
-		entity->parent = my->getUID();
-		node = list_AddNodeLast(&my->children);
-		node->element = entity;
-		node->deconstructor = &emptyDeconstructor;
-		node->size = sizeof(Entity*);
-		my->bodyparts.push_back(entity);
-	}
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, MOTH_SMALL, actMothLimb);
 }
 
 void actMothLimb(Entity* my)

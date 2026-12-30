@@ -85,26 +85,8 @@ void initRevenantSkull(Entity* my, Stat* myStats)
 		}
 	}
 
-	// body
-	Entity* entity = newEntity(1796, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[REVENANT_SKULL][1][0];
-	entity->focaly = limbs[REVENANT_SKULL][1][1];
-	entity->focalz = limbs[REVENANT_SKULL][1][2];
-	entity->behavior = &actRevenantSkullLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, REVENANT_SKULL, actRevenantSkullLimb);
 }
 
 void initAdorcisedWeapon(Entity* my, Stat* myStats)
@@ -184,26 +166,8 @@ void initAdorcisedWeapon(Entity* my, Stat* myStats)
 		}
 	}
 
-	// body
-	Entity* entity = newEntity(15, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MONSTER_ADORCISED_WEAPON][1][0];
-	entity->focaly = limbs[MONSTER_ADORCISED_WEAPON][1][1];
-	entity->focalz = limbs[MONSTER_ADORCISED_WEAPON][1][2];
-	entity->behavior = &actAdorcisedWeaponLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, MONSTER_ADORCISED_WEAPON, actAdorcisedWeaponLimb);
 }
 
 void initFlameElemental(Entity* my, Stat* myStats)
@@ -255,27 +219,8 @@ void initFlameElemental(Entity* my, Stat* myStats)
 		}
 	}
 
-	// body
-	Entity* entity = newEntity(1804, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[FLAME_ELEMENTAL][1][0];
-	entity->focaly = limbs[FLAME_ELEMENTAL][1][1];
-	entity->focalz = limbs[FLAME_ELEMENTAL][1][2];
-	entity->behavior = &actFlameElementalLimb;
-	entity->parent = my->getUID();
-	entity->lightBonus = vec4_t{ 0.25, 0.25, 0.25, 0.0 };
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, FLAME_ELEMENTAL, actFlameElementalLimb);
 }
 
 void actRevenantSkullLimb(Entity* my)
@@ -1326,31 +1271,8 @@ void initHologram(Entity* my, Stat* myStats)
 		}
 	}
 
-	// body
-	for ( int i = 0; i < 30; ++i )
-	{
-		Entity* entity = newEntity(-1, 1, map.entities, nullptr); //Limb entity.
-		entity->sizex = 2;
-		entity->sizey = 2;
-		entity->skill[2] = my->getUID();
-		entity->flags[PASSABLE] = true;
-		entity->flags[NOUPDATE] = true;
-		entity->flags[INVISIBLE] = true;
-		entity->flags[INVISIBLE_DITHER] = false;
-		entity->yaw = my->yaw;
-		entity->z = 6;
-		entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-		entity->focalx = 0.0;
-		entity->focaly = 0.0;
-		entity->focalz = 0.0;
-		entity->behavior = &actHologramLimb;
-		entity->parent = my->getUID();
-		node = list_AddNodeLast(&my->children);
-		node->element = entity;
-		node->deconstructor = &emptyDeconstructor;
-		node->size = sizeof(Entity*);
-		my->bodyparts.push_back(entity);
-	}
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, HOLOGRAM, actHologramLimb);
 
 	my->mistformGLRender = 2.0;
 }

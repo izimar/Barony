@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Bodies.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -200,43 +201,8 @@ void initScarab(Entity* my, Stat* myStats)
 		}
 	}
 
-	// right wing
-	Entity* entity = newEntity(my->sprite == 1078 ? 1077 : 483, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 5;
-	entity->sizey = 11;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[SCARAB][1][0]; // 0
-	entity->focaly = limbs[SCARAB][1][1] + 2; // 0
-	entity->focalz = limbs[SCARAB][1][2]; // 0
-	entity->behavior = &actScarabLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left wing
-	entity = newEntity(my->sprite == 1078 ? 1076 : 484, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 5;
-	entity->sizey = 11;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[SCARAB][2][0]; // 0
-	entity->focaly = limbs[SCARAB][2][1] - 2; // 0
-	entity->focalz = limbs[SCARAB][2][2]; // 0
-	entity->behavior = &actScarabLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, SCARAB, actScarabLimb);
 }
 
 void scarabAnimate(Entity* my, Stat* myStats, double dist)

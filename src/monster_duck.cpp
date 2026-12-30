@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Bodies.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -102,162 +103,17 @@ void initDuck(Entity* my, Stat* myStats)
 		}
 	}
 
-	// body
-	Entity* entity = newEntity(appearance == 3 ? 2308 : 2226 + appearance * 6, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DUCK_SMALL][1][0];
-	entity->focaly = limbs[DUCK_SMALL][1][1];
-	entity->focalz = limbs[DUCK_SMALL][1][2];
-	entity->behavior = &actDuckLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, DUCK_SMALL, actDuckLimb, appearance);
 	if ( spiritDuck )
 	{
-		entity->skill[2] = my->skill[2];
-		entity->behavior = my->behavior;
-		entity->flags[GENIUS] = true;
+		for ( Entity* limb : my->bodyparts )
+		{
+			limb->skill[2] = my->skill[2];
+			limb->behavior = my->behavior;
+			limb->flags[GENIUS] = true;
+		}
 	}
-	my->bodyparts.push_back(entity);
-
-	// body sit
-	entity = newEntity(appearance == 3 ? 2307 : 2225 + appearance * 6, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DUCK_SMALL][2][0];
-	entity->focaly = limbs[DUCK_SMALL][2][1];
-	entity->focalz = limbs[DUCK_SMALL][2][2];
-	entity->behavior = &actDuckLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	if ( spiritDuck )
-	{
-		entity->skill[2] = my->skill[2];
-		entity->behavior = my->behavior;
-		entity->flags[GENIUS] = true;
-	}
-	my->bodyparts.push_back(entity);
-
-	// wingleft
-	entity = newEntity(appearance == 3 ? 2309 : 2227 + appearance * 6, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DUCK_SMALL][3][0];
-	entity->focaly = limbs[DUCK_SMALL][3][1];
-	entity->focalz = limbs[DUCK_SMALL][3][2];
-	entity->behavior = &actDuckLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	if ( spiritDuck )
-	{
-		entity->skill[2] = my->skill[2];
-		entity->behavior = my->behavior;
-		entity->flags[GENIUS] = true;
-	}
-	my->bodyparts.push_back(entity);
-
-	// wingright
-	entity = newEntity(appearance == 3 ? 2310 : 2228 + appearance * 6, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DUCK_SMALL][4][0];
-	entity->focaly = limbs[DUCK_SMALL][4][1];
-	entity->focalz = limbs[DUCK_SMALL][4][2];
-	entity->behavior = &actDuckLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	if ( spiritDuck )
-	{
-		entity->skill[2] = my->skill[2];
-		entity->behavior = my->behavior;
-		entity->flags[GENIUS] = true;
-	}
-	my->bodyparts.push_back(entity);
-
-	// leg left
-	entity = newEntity(2229, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DUCK_SMALL][20][0];
-	entity->focaly = limbs[DUCK_SMALL][20][1];
-	entity->focalz = limbs[DUCK_SMALL][20][2];
-	entity->behavior = &actDuckLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	if ( spiritDuck )
-	{
-		entity->skill[2] = my->skill[2];
-		entity->behavior = my->behavior;
-		entity->flags[GENIUS] = true;
-	}
-	my->bodyparts.push_back(entity);
-
-	// leg right
-	entity = newEntity(2230, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DUCK_SMALL][22][0];
-	entity->focaly = limbs[DUCK_SMALL][22][1];
-	entity->focalz = limbs[DUCK_SMALL][22][2];
-	entity->behavior = &actDuckLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	if ( spiritDuck )
-	{
-		entity->skill[2] = my->skill[2];
-		entity->behavior = my->behavior;
-		entity->flags[GENIUS] = true;
-	}
-	my->bodyparts.push_back(entity);
 }
 
 void actDuckLimb(Entity* my)

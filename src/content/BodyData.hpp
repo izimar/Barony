@@ -46,8 +46,13 @@ struct LimbSpec
 	struct ByHead { std::vector<int> head; int model = 0; };
 	int model = 0;              // stock model, -1 for none until something is held or worn
 	std::vector<ByHead> heads;  // other models for particular head models
-	int pivot = 0;              // index into the species' limbs.txt offsets
-	int size = 4;               // collision half-width
+	int headPlus = -1;          // instead of model: the body's own model plus this
+	std::vector<std::pair<int, int>> variants; // other models for a species' numbered looks
+	int pivot = 0;              // index into the species' limbs.txt offsets, -1 for none
+	double pivotAdd[3] = { 0.0, 0.0, 0.0 };
+	bool mirrorPivot = false;   // take the offsets' sideways value the other way
+	bool heightPivot = false;   // hang the model from its top: a quarter of its height, plus pivotAdd
+	int size = 4, sizeY = 0;    // collision half-width, and depth if different
 	double scale[3] = { 1.0, 1.0, 1.0 };
 	double pitch = 0.0;
 	double z = 0.0;
@@ -56,6 +61,12 @@ struct LimbSpec
 	bool gear = false;          // keeps its own colors
 	bool hidden = false;
 	bool faceBody = false;      // starts with the body's facing
+	bool hiddenWithBody = false;
+	bool solidDither = false;   // does not fade in and out with distance
+	double light = 0.0;         // extra brightness
+	int count = 1;              // this many alike
+	std::vector<int> unlessHead; // body models that go without this limb
+	std::vector<std::pair<int, double>> values; // starting values of the limb's counters
 };
 
 bool readLimbs(const rapidjson::Value& value, std::vector<LimbSpec>& limbs, std::string& error);

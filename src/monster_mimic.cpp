@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Bodies.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -85,46 +86,8 @@ void initMimic(Entity* my, Stat* myStats)
 		}
 	}
 
-	// trunk
-	Entity* entity = newEntity(1247, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MIMIC][1][0];
-	entity->focaly = limbs[MIMIC][1][1];
-	entity->focalz = limbs[MIMIC][1][2];
-	entity->behavior = &actMimicLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// lid
-	entity = newEntity(1248, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MIMIC][2][0];
-	entity->focaly = limbs[MIMIC][2][1];
-	entity->focalz = limbs[MIMIC][2][2];
-	entity->behavior = &actMimicLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, MIMIC, actMimicLimb);
 
 	if ( multiplayer == CLIENT || MONSTER_INIT )
 	{
@@ -192,46 +155,8 @@ void initMiniMimic(Entity* my, Stat* myStats)
 		}
 	}
 
-	// trunk
-	Entity* entity = newEntity(1794, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MINIMIMIC][1][0];
-	entity->focaly = limbs[MINIMIMIC][1][1];
-	entity->focalz = limbs[MINIMIMIC][1][2];
-	entity->behavior = &actMiniMimicLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// lid
-	entity = newEntity(1795, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MINIMIMIC][2][0];
-	entity->focaly = limbs[MINIMIMIC][2][1];
-	entity->focalz = limbs[MINIMIMIC][2][2];
-	entity->behavior = &actMiniMimicLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, MINIMIMIC, actMiniMimicLimb);
 
 	if ( multiplayer == CLIENT || MONSTER_INIT )
 	{

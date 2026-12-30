@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "duck_small",
+  "limbs": [
+    {"model": 2226, "size": 2, "z": 6, "face_body": true, "pivot": 1, "variants": {"1": 2232, "2": 2238, "3": 2308}},
+    {"model": 2225, "size": 2, "face_body": true, "pivot": 2, "variants": {"1": 2231, "2": 2237, "3": 2307}},
+    {"model": 2227, "size": 2, "face_body": true, "pivot": 3, "variants": {"1": 2233, "2": 2239, "3": 2309}},
+    {"model": 2228, "size": 2, "face_body": true, "pivot": 4, "variants": {"1": 2234, "2": 2240, "3": 2310}},
+    {"model": 2229, "size": 2, "face_body": true, "pivot": 20},
+    {"model": 2230, "size": 2, "face_body": true, "pivot": 22}
+  ]
+}

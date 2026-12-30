@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Bodies.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -150,128 +151,8 @@ void initSpider(Entity* my, Stat* myStats)
 		}
 	}
 
-	int model;
-
-	// right pedipalp
-	model = arachnophobia_filter ? 998 : (my->sprite == 1118 ? 1119 : 268);
-	Entity* entity = newEntity(model, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	if (arachnophobia_filter)
-	{
-	    entity->focalx = limbs[CRAB][1][0];
-	    entity->focaly = limbs[CRAB][1][1];
-	    entity->focalz = limbs[CRAB][1][2];
-	}
-	else
-	{
-	    entity->focalx = limbs[SPIDER][1][0]; // 1
-	    entity->focaly = limbs[SPIDER][1][1]; // 0
-	    entity->focalz = limbs[SPIDER][1][2]; // 1
-	}
-	entity->behavior = &actSpiderLimb;
-	entity->parent = my->getUID();
-	node_t* node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left pedipalp
-	model = arachnophobia_filter ? 998 : (my->sprite == 1118 ? 1119 : 268);
-	entity = newEntity(model, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	if (arachnophobia_filter)
-	{
-	    entity->focalx = limbs[CRAB][2][0];
-	    entity->focaly = limbs[CRAB][2][1];
-	    entity->focalz = limbs[CRAB][2][2];
-	}
-	else
-	{
-	    entity->focalx = limbs[SPIDER][2][0]; // 1
-	    entity->focaly = limbs[SPIDER][2][1]; // 0
-	    entity->focalz = limbs[SPIDER][2][2]; // 1
-	}
-	entity->behavior = &actSpiderLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// eight legs :)
-	for ( c = 0; c < 8; c++ )
-	{
-		// "thigh"
-	    model = arachnophobia_filter ? 999 : (my->sprite == 1118 ? 1121 : 269);
-		entity = newEntity(model, 1, map.entities, nullptr); //Limb entity.
-		entity->sizex = 4;
-		entity->sizey = 4;
-		entity->skill[2] = my->getUID();
-		entity->fskill[2] = (c / 8.f);
-		entity->flags[PASSABLE] = true;
-		entity->flags[NOUPDATE] = true;
-		entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	    if (arachnophobia_filter)
-	    {
-	        entity->focalx = limbs[CRAB][3][0];
-	        entity->focaly = limbs[CRAB][3][1];
-	        entity->focalz = limbs[CRAB][3][2];
-	    }
-	    else
-	    {
-	        entity->focalx = limbs[SPIDER][3][0]; // 1
-	        entity->focaly = limbs[SPIDER][3][1]; // 0
-	        entity->focalz = limbs[SPIDER][3][2]; // -1
-	    }
-		entity->behavior = &actSpiderLimb;
-		entity->parent = my->getUID();
-		node = list_AddNodeLast(&my->children);
-		node->element = entity;
-		node->deconstructor = &emptyDeconstructor;
-		node->size = sizeof(Entity*);
-	    my->bodyparts.push_back(entity);
-
-		// "shin"
-	    model = arachnophobia_filter ? 1000 : (my->sprite == 1118 ? 1120 : 270);
-		entity = newEntity(model, 1, map.entities, nullptr); //Limb entity.
-		entity->sizex = 4;
-		entity->sizey = 4;
-		entity->skill[2] = my->getUID();
-		entity->flags[PASSABLE] = true;
-		entity->flags[NOUPDATE] = true;
-		entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	    if (arachnophobia_filter)
-	    {
-	        entity->focalx = limbs[CRAB][4][0];
-	        entity->focaly = limbs[CRAB][4][1];
-	        entity->focalz = limbs[CRAB][4][2];
-	    }
-	    else
-	    {
-	        entity->focalx = limbs[SPIDER][4][0]; // 3
-	        entity->focaly = limbs[SPIDER][4][1]; // 0
-	        entity->focalz = limbs[SPIDER][4][2]; // 0
-	    }
-		entity->behavior = &actSpiderLimb;
-		entity->parent = my->getUID();
-		node = list_AddNodeLast(&my->children);
-		node->element = entity;
-		node->deconstructor = &emptyDeconstructor;
-		node->size = sizeof(Entity*);
-	    my->bodyparts.push_back(entity);
-	}
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, arachnophobia_filter ? CRAB : SPIDER, actSpiderLimb);
 }
 
 void spiderDie(Entity* my)

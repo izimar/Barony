@@ -169,7 +169,7 @@ struct Mounting
 };
 }
 
-void create(Entity& body, Stat* stats, int species, void (*behavior)(Entity*))
+void create(Entity& body, Stat* stats, int species, void (*behavior)(Entity*), int variant)
 {
 	if ( species < 0 || species >= NUMMONSTERS ) { return; }
 	const auto builtin = builtins().find(monstertypename[species]);
@@ -184,6 +184,7 @@ void create(Entity& body, Stat* stats, int species, void (*behavior)(Entity*))
 	}
 	for ( const LimbSpec& spec : *specs )
 	{
+		if ( std::find(spec.unlessHead.begin(), spec.unlessHead.end(), body.sprite) != spec.unlessHead.end() ) { continue; }
 		int model = spec.model;
 		for ( const auto& other : spec.heads )
 		{
@@ -193,9 +194,14 @@ void create(Entity& body, Stat* stats, int species, void (*behavior)(Entity*))
 				break;
 			}
 		}
+		for ( const auto& other : spec.variants )
+		{
+			if ( other.first == variant ) { model = other.second; }
+		}
+		if ( spec.headPlus >= 0 ) { model = body.sprite + spec.headPlus; }
 		Entity* limb = newEntity(model, 1, map.entities, nullptr);
 		limb->sizex = spec.size;
-		limb->sizey = spec.size;
+		limb->sizey = spec.sizeY ? spec.sizeY : spec.size;
 		limb->skill[2] = body.getUID();
 		limb->scalex = spec.scale[0];
 		limb->scaley = spec.scale[1];
@@ -204,7 +210,10 @@ void create(Entity& body, Stat* stats, int species, void (*behavior)(Entity*))
 		limb->z = spec.z;
 		limb->flags[PASSABLE] = true;
 		limb->flags[NOUPDATE] = true;
-		limb->flags[INVISIBLE] = spec.hidden;
+		limb->flags[INVISIBLE] = spec.hiddenWithBody ? body.flags[INVISIBLE] : spec.hidden;
+		if ( spec.solidDither ) { limb->flags[INVISIBLE_DITHER] = false; }
+		if ( spec.light != 0.0 ) { limb->lightBonus = vec4_t{ static_cast<GLfloat>(spec.light), static_cast<GLfloat>(spec.light), static_cast<GLfloat>(spec.light), 0.f }; }
+		for ( const auto& value : spec.values ) { limb->fskill[value.first] = value.second; }
 		if ( spec.tint || spec.tintIfSpecies )
 		{
 			limb->flags[USERFLAG2] = !spec.tintIfSpecies || monsterChangesColorWhenAlly(stats, &body)
@@ -212,9 +221,18 @@ void create(Entity& body, Stat* stats, int species, void (*behavior)(Entity*))
 		}
 		if ( spec.gear ) { limb->noColorChangeAllyLimb = 1.0; }
 		if ( spec.faceBody ) { limb->yaw = body.yaw; }
-		limb->focalx = limbs[species][spec.pivot][0];
-		limb->focaly = limbs[species][spec.pivot][1];
-		limb->focalz = limbs[species][spec.pivot][2];
+		if ( spec.pivot >= 0 )
+		{
+			limb->focalx = limbs[species][spec.pivot][0];
+			limb->focaly = spec.mirrorPivot ? -limbs[species][spec.pivot][1] : limbs[species][spec.pivot][1];
+			limb->focalz = limbs[species][spec.pivot][2];
+		}
+		limb->focalx += spec.pivotAdd[0];
+		limb->focaly += spec.pivotAdd[1];
+		limb->focalz += spec.pivotAdd[2];
+#ifndef EDITOR
+		if ( spec.heightPivot && model >= 0 ) { limb->focalz += -(models[model]->sizez / 4); }
+#endif
 		limb->behavior = behavior;
 		limb->parent = body.getUID();
 		node_t* node = list_AddNodeLast(&body.children);

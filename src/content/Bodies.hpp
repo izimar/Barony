@@ -11,8 +11,9 @@ struct Rig;
 
 namespace Bodies
 {
-// Gives a creature its limbs as the species' body describes.
-void create(Entity& body, Stat* stats, int species, void (*behavior)(Entity*));
+// Gives a creature its limbs as the species' body describes. variant picks among a species'
+// numbered looks, 0 being the usual one.
+void create(Entity& body, Stat* stats, int species, void (*behavior)(Entity*), int variant = 0);
 // How the species' limbs move, or null.
 const Motion* motion(int species);
 // The same for creatures not dressed like humanoids, or null.

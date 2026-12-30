@@ -1073,7 +1073,8 @@ bool loadBodies(Package& result, std::string& error)
 		const std::string species = entry.first.substr(7);
 		rapidjson::Document doc;
 		doc.Parse(entry.second.c_str());
-		if ( !speciesNames.count(species) ) { error = entry.first + " needs a stock species name"; return false; }
+		// crab is the spider's body under the arachnophobia filter.
+		if ( !speciesNames.count(species) && species != "crab" ) { error = entry.first + " needs a stock species name"; return false; }
 		const unsigned parts = doc.HasMember("mounts") + doc.HasMember("limbs") + doc.HasMember("motion") + doc.HasMember("rig");
 		if ( !parts || doc.MemberCount() != 2 + parts ) { error = entry.first + " needs mounts, limbs, motion or rig"; return false; }
 		if ( (doc.HasMember("mounts") && !readMounts(doc["mounts"], result.mounts[species], error))

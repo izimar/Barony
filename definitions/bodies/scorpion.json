@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "id": "scorpion",
+  "limbs": [
+    {"model": 197, "tint": true, "pivot": -1, "heads": [{"head": [1080], "model": 1082}], "pivot_add": [0.75, 0, 0.5], "height_pivot": true}
+  ]
+}

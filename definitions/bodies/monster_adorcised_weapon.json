@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "id": "monster_adorcised_weapon",
+  "limbs": [
+    {"model": 15, "size": 2, "z": 6, "tint": true, "face_body": true, "pivot": 1}
+  ]
+}
