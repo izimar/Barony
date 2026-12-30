@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 
-// The slot order follows content/MonsterSkins.hpp. Reference slabs are read-only.
+// The slot order is the one the enemy definitions in Barony-Content use. Reference slabs are read-only.
 class SkinCatalog {
     static readonly int[] starts={0,7,14,20,26,32,38,44,56,68};
     static readonly int[] references={

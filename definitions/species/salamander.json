@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "salamander",
+  "sprites": [206],
+  "sex": "random",
+  "appearance": "random",
+  "clear_inventory": true,
+  "hp": 150,
+  "random_hp": 0,
+  "random_maxhp": 0,
+  "mp": 30,
+  "str": 10,
+  "dex": 6,
+  "con": 8,
+  "int": -4,
+  "per": 5,
+  "chr": -1,
+  "exp": 0,
+  "lvl": 16,
+  "gold": 0,
+  "hunger": 900
+}

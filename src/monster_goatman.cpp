@@ -1495,125 +1495,12 @@ void Entity::goatmanChooseWeapon(const Entity* target, double dist)
 		return;
 	}
 
-	int specialRoll = -1;
-	bool usePotionSpecial = false;
-
-	/*
-	 * For the goatman's special:
-	 * * If specialRoll == 0, want to use a booze or healing potion (prioritize healing potion if damaged enough).
-	 * * If no have potion, try to use THROWN in melee.
-	 * * If in melee, if potion is not a healing potion, check if have any THROWN and then 50% chance to use those instead.
-	 */
-
-	node_t* hasPotion = nullptr;
-	bool isHealingPotion = false;
-
-	if ( monsterSpecialTimer == 0 && (ticks % 10 == 0) && monsterAttack == 0 )
-	{
-		//messagePlayer(clientnum, "Cooldown done!");
-		specialRoll = local_rng.rand()%10;
-
-		if ( specialRoll == 0 )
-		{
-			if ( myStats->HP <= myStats->MAXHP / 3 * 2 )
-			{
-				//Try to get a health potion.
-				hasPotion = itemNodeInInventory(myStats, POTION_EXTRAHEALING, static_cast<Category>(-1));
-				if ( !hasPotion )
-				{
-					hasPotion = itemNodeInInventory(myStats, POTION_HEALING, static_cast<Category>(-1));
-					if ( hasPotion )
-					{
-						//Equip and chuck it now.
-						bool swapped = swapMonsterWeaponWithInventoryItem(this, myStats, hasPotion, false, false);
-						if ( !swapped )
-						{
-							//printlog("Error in Entity::goatmanChooseWeapon(): failed to swap healing potion into hand!");
-							//Don't return, want to try equipping either a potion of booze, or one of the other weapon routes (e.h. a THROWN special if in melee or just an axe if worst comes to worst).
-						}
-						else
-						{
-							monsterSpecialState = GOATMAN_POTION;
-							//monsterHitTime = 2 * HITRATE;
-							return;
-						}
-					}
-				}
-				else
-				{
-					//Equip and chuck it now.
-					bool swapped = swapMonsterWeaponWithInventoryItem(this, myStats, hasPotion, false, false);
-					if ( !swapped )
-					{
-						//printlog("Error in Entity::goatmanChooseWeapon(): failed to swap healing potion into hand!");
-						//Don't return, want to try equipping either a potion of booze, or one of the other weapon routes (e.h. a THROWN special if in melee or just an axe if worst comes to worst).
-					}
-					else
-					{
-						monsterSpecialState = GOATMAN_POTION;
-						//monsterHitTime = 2 * HITRATE;
-						return;
-					}
-				}
-			}
-
-			if ( !hasPotion )
-			{
-				//Couldn't find a healing potion? Try for a potion of booze.
-				hasPotion = itemNodeInInventory(myStats, POTION_BOOZE, static_cast<Category>(-1));
-				if ( hasPotion )
-				{
-					//Equip and chuck it now.
-					bool swapped = swapMonsterWeaponWithInventoryItem(this, myStats, hasPotion, false, false);
-					if ( !swapped )
-					{
-						//printlog("Error in Entity::goatmanChooseWeapon(): failed to swap healing potion into hand!");
-						//Don't return, want to try equipping either a potion of booze, or one of the other weapon routes (e.h. a THROWN special if in melee or just an axe if worst comes to worst).
-					}
-					else
-					{
-						monsterSpecialState = GOATMAN_POTION;
-						//monsterHitTime = 2 * HITRATE;
-						return;
-					}
-				}
-			}
-		}
-	}
+	// Drinking and throwing are in lua/builtin/goatman.lua.
 
 	bool inMeleeRange = monsterInMeleeRange(target, dist);
 
 	if ( inMeleeRange )
 	{
-		if ( monsterSpecialTimer == 0 && (ticks % 10 == 0) && monsterAttack == 0 && specialRoll == 0 )
-		{
-			bool tryChakram = true;
-			if ( hasPotion && local_rng.rand()%10 )
-			{
-				tryChakram = false;
-			}
-
-			if ( tryChakram )
-			{
-				//Grab a chakram instead.
-				node_t* thrownNode = itemNodeInInventory(myStats, -1, THROWN);
-				if ( thrownNode )
-				{
-					bool swapped = swapMonsterWeaponWithInventoryItem(this, myStats, thrownNode, false, false);
-					if ( !swapped )
-					{
-						//printlog("Error in Entity::goatmanChooseWeapon(): failed to swap THROWN into hand! Cursed? (%d)", myStats->weapon->beatitude);
-						//Don't return, make sure holding a melee weapon at least.
-					}
-					else
-					{
-						monsterSpecialState = GOATMAN_THROW;
-						return;
-					}
-				}
-			}
-		}
-
 		//Switch to a melee weapon if not already wielding one. Unless monster special state is overriding the AI.
 		if ( !myStats->weapon || !isMeleeWeapon(*myStats->weapon) )
 		{
@@ -1644,43 +1531,10 @@ void Entity::goatmanChooseWeapon(const Entity* target, double dist)
 		}
 	}
 
-	//if ( hasPotion )
-	//{
-	//	//Try to equip the potion first. If fails, then equip normal ranged.
-	//	bool swapped = swapMonsterWeaponWithInventoryItem(this, myStats, hasPotion, false, false);
-	//	if ( !swapped )
-	//	{
-	//		printlog("Error in Entity::goatmanChooseWeapon(): failed to swap non-healing potion into hand! (non-melee block) Cursed? (%d)", myStats->weapon->beatitude);
-	//	}
-	//	else
-	//	{
-	//		monsterSpecialState = GOATMAN_POTION;
-	//		return;
-	//	}
-	//}
-
 	//Switch to a thrown weapon or a ranged weapon. Potions are reserved as a special attack.
 	if ( !myStats->weapon || isMeleeWeapon(*myStats->weapon) )
 	{
-		//First search the inventory for a THROWN weapon.
-		node_t *weaponNode = nullptr;
-		if ( monsterSpecialTimer == 0 && (ticks % 10 == 0) && monsterAttack == 0 && local_rng.rand() % 10 == 0 )
-		{
-			weaponNode = itemNodeInInventory(myStats, -1, THROWN);
-			if ( weaponNode )
-			{
-				if ( swapMonsterWeaponWithInventoryItem(this, myStats, weaponNode, false, false) )
-				{
-					monsterSpecialState = GOATMAN_THROW;
-					return;
-				}
-			}
-		}
-		if ( !weaponNode )
-		{
-			//If couldn't find any, search the inventory for a ranged weapon.
-			weaponNode = getRangedWeaponItemNodeInInventory(myStats, true);
-		}
+		node_t* weaponNode = getRangedWeaponItemNodeInInventory(myStats, true);
 
 		bool swapped = swapMonsterWeaponWithInventoryItem(this, myStats, weaponNode, false, false);
 		return;

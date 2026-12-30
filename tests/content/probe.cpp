@@ -2,7 +2,6 @@
 #include "content/Scripts.hpp"
 #include <physfs.h>
 #include "content/LobbyCompatibility.hpp"
-#include "content/MonsterSkins.hpp"
 #include "content/Scenery.hpp"
 #include <algorithm>
 #include <cmath>
@@ -69,6 +68,16 @@ struct FakeWorld : Overhaul::Scripting::World
 		hands[hand].clear();
 		return true;
 	}
+	// A monster acting: what it holds, how often it put it back, and its cooldown.
+	bool able = true, hasBook = true;
+	int holding = 0, released = 0, wait = 0;
+	bool canAct(uint32_t) override { return able; }
+	bool hold(uint32_t, const char*) override { holding += hasBook; return hasBook; }
+	void release(uint32_t) override { ++released; }
+	int cooldown(uint32_t) override { return wait; }
+	void setCooldown(uint32_t, int ticks) override { wait = ticks; }
+	int crowd = 0;
+	int enemiesWithin(uint32_t, double) override { return crowd; }
 	void log(const char* message) override { std::cout << "log " << message << '\n'; }
 };
 
@@ -116,12 +125,6 @@ int main(int argc, char** argv)
 {
 	if ( !modifiersWork() ) { return 11; }
 	using namespace Overhaul::Lobby;
-	namespace skins = Overhaul::MonsterSkins;
-	if ( skins::frame(1066) != skins::rat + 5 || skins::frame(1073) != skins::rat + 12
-		|| skins::frame(1117) != skins::slime + 11 || skins::frame(1397) != skins::skeleton - 1
-		|| skins::frame(1103) != skins::skeleton || skins::frame(1095) != skins::shadow
-		|| skins::radius(skins::frame(131)) != 5 || skins::radius(skins::frame(210)) != 6
-		|| skins::radius(skins::frame(180)) != 0 ) { return 8; }
 	namespace scenery = Overhaul::Scenery;
 	if ( scenery::resolve(scenery::lit) != 0 ) { return 10; } // nothing loaded
 	scenery::models().first = 100;
@@ -141,7 +144,7 @@ int main(int argc, char** argv)
 		|| matches(packet, joinSize, "v5.0.2", "") ) { return 6; }
 	packet[protocolOffset]++;
 	if ( matches(packet, joinSize, "v5.0.2", digest) ) { return 7; }
-	if ( (argc != 2 && argc != 3 && argc != 8 && argc != 7) || !PHYSFS_init(argv[0]) ) { return 2; }
+	if ( (argc != 2 && argc != 3 && argc != 4 && argc != 5 && argc != 8 && argc != 7) || !PHYSFS_init(argv[0]) ) { return 2; }
 	std::string error;
 	const std::string root(argv[1]);
 	const bool mounted = Overhaul::mount(root, error, knownItem);
@@ -244,6 +247,61 @@ int main(int argc, char** argv)
 				<< bonus.total(Overhaul::MOD_MAX_HP) << ',' << bonus.total(Overhaul::MOD_MAX_MP) << ' ';
 		}
 		std::cout << "cancel " << loss.cancel << '\n';
+	}
+	// --timers <ticks>: fires one update event, then advances script time.
+	else if ( argc == 4 && std::string(argv[2]) == "--timers" )
+	{
+		namespace scripting = Overhaul::Scripting;
+		FakeWorld world;
+		scripting::Session session;
+		if ( !session.load(pkg, &world, error) )
+		{
+			std::cout << error << '\n';
+			result = 8;
+		}
+		scripting::Event update;
+		update.name = "update";
+		update.unit = 1;
+		update.ticks = 5;
+		session.fire(update);
+		for ( int i = 0, count = std::atoi(argv[3]); i < count; ++i ) { session.tick(); }
+		std::cout << "hp " << world.hp << " mp " << world.mp << '\n';
+	}
+	// --monster <species> <steps>: a ready attack by a hurt, unarmed monster 1 tile from its
+	// target, then steps: a = another attack is ready, t = 100 ticks pass, x = it cannot act,
+	// s = the engine cancels, as before a save.
+	else if ( argc == 5 && std::string(argv[2]) == "--monster" )
+	{
+		namespace scripting = Overhaul::Scripting;
+		FakeWorld world;
+		world.roll = 0;
+		scripting::Session session;
+		if ( !session.load(pkg, &world, error) )
+		{
+			std::cout << error << '\n';
+			result = 8;
+		}
+		scripting::Event attack;
+		const std::string species(argv[3]); // "species" or "species:variant"
+		const auto colon = species.find(':');
+		attack.name = species == "goatman" ? "monster_think" : "monster_attack";
+		attack.unit = 1;
+		attack.monster = species.substr(0, colon);
+		if ( colon != std::string::npos ) { attack.variant = species.substr(colon + 1); }
+		attack.distance = 1;
+		session.fire(attack);
+		int skipped = 0;
+		for ( const char step : std::string(argv[4]) )
+		{
+			if ( step == 'a' ) { session.attackReady(1); skipped += session.takeSkipAttack(); }
+			if ( step == 't' ) { for ( int i = 0; i < 100; ++i ) { session.tick(); } }
+			if ( step == 'x' ) { world.able = false; session.tick(); }
+			if ( step == 's' ) { session.cancelActions(); }
+		}
+		std::cout << "held " << world.holding << " released " << world.released << " acting "
+			<< session.acting(1) << " cooldown " << world.wait
+			<< (attack.attack.empty() ? "" : " attack ") << attack.attack
+			<< (skipped ? " skipped" : "") << '\n';
 	}
 	// --events <worn item id or -> <spell> <target unit> <updates of 5 ticks>
 	// A blocked hit of 100 on unit 1, then the spell landing from unit 1 and the time passing.

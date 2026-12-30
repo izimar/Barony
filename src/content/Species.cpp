@@ -1,0 +1,186 @@
+#include "../main.hpp"
+#include "../game.hpp"
+#include "../stat.hpp"
+#include "../monster.hpp"
+#include "../prng.hpp"
+#include "Species.hpp"
+#include "ContentManager.hpp"
+#include "BuiltinSpecies.inc"
+#include <rapidjson/document.h>
+#include <cstring>
+#include <map>
+#include <memory>
+#include <string>
+
+namespace Overhaul
+{
+namespace
+{
+using Record = std::unique_ptr<rapidjson::Document>;
+
+struct Builtins
+{
+	std::map<std::string, Record> records;
+	std::map<int, std::string> sprites;
+};
+
+Record parse(const std::string& text)
+{
+	Record doc(new rapidjson::Document);
+	doc->Parse(text.c_str());
+	return doc;
+}
+
+const Builtins& builtins()
+{
+	static const Builtins loaded = []
+	{
+		Builtins result;
+		for ( const auto& file : builtinSpecies )
+		{
+			Record doc = parse(file.second);
+			if ( doc->HasParseError() || !doc->IsObject() )
+			{
+				printlog("[Content] built-in species %s is not valid JSON", file.first);
+				continue;
+			}
+			for ( const auto& sprite : (*doc)["sprites"].GetArray() )
+			{
+				result.sprites[sprite.GetInt()] = file.first;
+			}
+			result.records[file.first] = std::move(doc);
+		}
+		return result;
+	}();
+	return loaded;
+}
+
+Sint32* field(Stat& stats, const char* name)
+{
+	Sint32* const fields[] = { &stats.HP, &stats.MAXHP, &stats.OLDHP, &stats.MP, &stats.MAXMP,
+		&stats.STR, &stats.DEX, &stats.CON, &stats.INT, &stats.PER, &stats.CHR, &stats.EXP, &stats.LVL,
+		&stats.GOLD, &stats.HUNGER, &stats.RANDOM_STR, &stats.RANDOM_DEX, &stats.RANDOM_CON,
+		&stats.RANDOM_INT, &stats.RANDOM_PER, &stats.RANDOM_CHR, &stats.RANDOM_LVL, &stats.RANDOM_GOLD,
+		&stats.RANDOM_HP, &stats.RANDOM_MAXHP, &stats.RANDOM_MP, &stats.RANDOM_MAXMP };
+	static_assert(sizeof(fields) / sizeof(fields[0])
+		== sizeof(speciesStatNames) / sizeof(speciesStatNames[0]), "one field per stat name");
+	for ( size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); ++i )
+	{
+		if ( !strcmp(name, speciesStatNames[i]) ) { return fields[i]; }
+	}
+	return nullptr;
+}
+
+template<size_t N>
+int indexOf(const char* const (&names)[N], const std::string& name)
+{
+	for ( size_t i = 0; i < N; ++i )
+	{
+		if ( name == names[i] ) { return static_cast<int>(i); }
+	}
+	return -1;
+}
+
+// Members apply in file order, so random rolls happen in the order they are written.
+void applyMembers(Stat& stats, const rapidjson::Value& record)
+{
+	// MemberBegin, because Windows headers rename GetObject in the editor build.
+	for ( auto member = record.MemberBegin(); member != record.MemberEnd(); ++member )
+	{
+		const std::string key = member->name.GetString();
+		const rapidjson::Value& value = member->value;
+		if ( Sint32* const target = field(stats, key.c_str()) )
+		{
+			// A name instead of a number copies that stat.
+			*target = value.IsString() ? *field(stats, value.GetString()) : value.GetInt();
+			// hp and mp fill their companions unless the record says otherwise.
+			if ( key == "hp" )
+			{
+				if ( !record.HasMember("oldhp") ) { stats.OLDHP = stats.HP; }
+				if ( value.IsInt() && !record.HasMember("maxhp") ) { stats.MAXHP = stats.HP; }
+			}
+			else if ( key == "mp" && value.IsInt() && !record.HasMember("maxmp") )
+			{
+				stats.MAXMP = stats.MP;
+			}
+		}
+		else if ( key == "sex" )
+		{
+			stats.sex = !strcmp(value.GetString(), "male") ? MALE
+				: !strcmp(value.GetString(), "female") ? FEMALE
+				: static_cast<sex_t>(local_rng.rand() % 2);
+		}
+		else if ( key == "appearance" )
+		{
+			stats.stat_appearance = value.IsInt() ? value.GetInt()
+				: value.IsString() ? local_rng.rand() : local_rng.rand() % value["below"].GetInt();
+		}
+		else if ( key == "name" )
+		{
+			snprintf(stats.name, sizeof(stats.name), "%s", value.GetString());
+		}
+		else if ( key == "clear_inventory" ) { stats.inventory.first = stats.inventory.last = nullptr; }
+		else if ( key == "clear_followers" ) { stats.FOLLOWERS.first = stats.FOLLOWERS.last = nullptr; }
+		else if ( key == "levitating" )
+		{
+			stats.setEffectActive(EFF_LEVITATING, 1);
+			stats.EFFECTS_TIMERS[EFF_LEVITATING] = 0;
+		}
+		else if ( key == "tinkering_status" ) { stats.monsterTinkeringStatus = DECREPIT; }
+		else if ( key == "roll" )
+		{
+			const bool under = static_cast<int>(local_rng.rand() % value["sides"].GetInt()) < value["under"].GetInt();
+			applyMembers(stats, value[under ? "then" : "else"]);
+		}
+		else if ( key.compare(0, 6, "skill_") == 0 )
+		{
+			const int skill = indexOf(speciesSkillNames, key.substr(6));
+			if ( skill >= 0 ) { stats.setProficiency(skill, value.GetInt()); }
+		}
+		else if ( key.compare(0, 5, "slot_") == 0 )
+		{
+			std::string slot = key.substr(5);
+			int offset = 0;
+			if ( slot.size() > 7 && slot.compare(slot.size() - 7, 7, "_chance") == 0 )
+			{
+				slot.resize(slot.size() - 7);
+				offset = ITEM_CHANCE;
+			}
+			const int index = indexOf(speciesSlotNames, slot);
+			if ( index >= 0 ) { stats.EDITOR_ITEMS[index * ITEM_SLOT_NUMPROPERTIES + offset] = value.GetInt(); }
+		}
+	}
+}
+}
+
+void applySpecies(Stat& stats, int sprite)
+{
+	std::string id;
+	if ( sprite >= 1000 && sprite - 1000 < NUMMONSTERS )
+	{
+		id = monstertypename[sprite - 1000];
+	}
+	else
+	{
+		const auto found = builtins().sprites.find(sprite);
+		if ( found == builtins().sprites.end() ) { return; }
+		id = found->second;
+	}
+	const auto builtin = builtins().records.find(id);
+	if ( builtin == builtins().records.end() ) { return; }
+
+	Record replaced;
+	const auto content = package().definitions.find("species/" + id);
+	if ( content != package().definitions.end() ) { replaced = parse(content->second); }
+	const rapidjson::Value& record = replaced ? *replaced : *builtin->second;
+
+	if ( !record.HasMember("keep_type") )
+	{
+		for ( int i = 0; i < NUMMONSTERS; ++i )
+		{
+			if ( id == monstertypename[i] ) { stats.type = static_cast<Monster>(i); break; }
+		}
+	}
+	applyMembers(stats, record);
+}
+}

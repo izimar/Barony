@@ -14,6 +14,7 @@ struct UnitState
 	int hp = 0, maxHp = 0, mp = 0, maxMp = 0;
 	const char* classId = ""; // class name without the class_ prefix, static storage; empty for monsters
 	double x = 0, y = 0;      // in tiles
+	const char* monster = ""; // species name, static storage; empty for players
 };
 
 // What scripts can reach in the game. Scripts hold unit ids, never pointers.
@@ -42,6 +43,13 @@ public:
 	// Magic damage from a script, after the target's resistance. A lethal hit credits the source.
 	virtual void damage(uint32_t id, int amount, uint32_t source) = 0;
 	virtual int random(int count) = 0; // 0 to count - 1
+	// Monster actions. canAct is false once a monster is gone or in no state to carry one on.
+	virtual bool canAct(uint32_t id) = 0;
+	virtual bool hold(uint32_t id, const char* category) = 0; // false if it has none
+	virtual void release(uint32_t id) = 0; // puts back what hold() replaced
+	virtual int cooldown(uint32_t id) = 0; // ticks left before the next special
+	virtual void setCooldown(uint32_t id, int ticks) = 0;
+	virtual int enemiesWithin(uint32_t id, double tiles) = 0; // around a monster
 	virtual void log(const char* message) = 0;
 };
 
@@ -65,6 +73,13 @@ struct Event
 	int amount = 0;       // before_damage: handlers may change this
 	uint32_t target = 0;  // spell_hit
 	int power = 100;      // spell_hit: the caster's spell power as a percentage
+	std::string monster;  // monster_attack and monster_think: species name
+	std::string variant;  // and the content enemy it is, empty for a stock one
+	double distance = 0;  // monster_attack: tiles to the target
+	bool ranged = false;  // monster_attack: holding a ranged weapon other than a spellbook
+	bool armed = false;   // monster_attack: holding anything
+	bool spellbook = false; // monster_attack and monster_think: holding a spellbook
+	std::string attack;   // monster_attack: handlers may set "slam" or "swing"; empty leaves it to the game
 };
 
 constexpr const char* slotNames[] = { "weapon", "offhand", "mask", "helmet", "gloves", "boots",
@@ -86,6 +101,14 @@ public:
 	bool loaded() const;
 	// Runs matching handlers. A failing handler is logged and disabled until the next load.
 	void fire(Event& event);
+	// Moves script time forward one game tick and runs the timers that are due.
+	void tick();
+	// Monster actions. One per unit; it ends when its function returns, fails, is cancelled or
+	// waits too long, and whatever it held is put back.
+	bool acting(uint32_t unit) const;
+	void attackReady(uint32_t unit); // resumes an action waiting for an attack
+	void cancelActions();
+	bool takeSkipAttack(); // true once if an action asked to skip the ready attack
 
 	struct State;
 private:

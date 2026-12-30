@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "demon",
+  "sprites": [75],
+  "sex": "random",
+  "appearance": "random",
+  "clear_inventory": true,
+  "hp": 120,
+  "mp": 200,
+  "str": 30,
+  "dex": 10,
+  "con": 10,
+  "int": 5,
+  "per": 50,
+  "chr": -4,
+  "exp": 0,
+  "lvl": 20,
+  "gold": 0,
+  "hunger": 900,
+  "slot_inv_1": 1,
+  "slot_inv_1_chance": 50
+}

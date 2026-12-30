@@ -63,7 +63,7 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
                 continue
             }
             # Settings, classes and items have fixed fields, so they take no sample data.
-            if ($relative -cmatch '^definitions/(abilities|classes|equipment|sets|loot|spells)(/|$)') { continue }
+            if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|loot|species|spells)(/|$)') { continue }
             $ext = 'json'
             $record = [ordered]@{id=$id;version=1}
             $text = switch ($tree) {
@@ -119,15 +119,36 @@ try {
     Set-Content $globalPath '{"version":1,"global_xp_award_percent":175}' -Encoding ascii
     Assert-Probe $root 1 'unexpected property'
     Set-Content $globalPath $globals -Encoding ascii
-    $skins = "$root/game/models/monster_skins"
-    [void][IO.Directory]::CreateDirectory($skins)
-    [IO.File]::WriteAllBytes("$skins/1.vox",[byte[]](0))
-    Assert-Probe $root 1 'monster_skins/0.vox'
-    New-SyntheticSkins $skins
-    [IO.File]::WriteAllBytes("$skins/67.vox",[byte[]](0))
-    Assert-Probe $root 1 'monster_skins/67.vox'
-    New-SyntheticSkins $skins
-    Assert-Probe $root 0 'monster_skins/67.vox' '--files'
+    # Enemy variants: a base species with its own numbers, gear and models.
+    $enemies = "$root/definitions/enemies"
+    $art = "$root/game/models/enemies"
+    New-Item -ItemType Directory -Path $enemies,$art -Force | Out-Null
+    New-SyntheticSkins $art 1
+    $enemy = '{"version":1,"id":"test_brute","base":"goblin","name":"test brute","radius":5,"spawn":{"percent":10,"min_floor":2},"stats":{"hp":90,"str":8},"equipment":{"weapon":"iron_axe"},"inventory":["potion_booze"],"models":{"180":"game/models/enemies/0.vox","181":"game/models/enemies/1.vox"}}'
+    Set-Content "$enemies/test_brute.json" $enemy -Encoding ascii
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    foreach ($bad in @(@('"base":"goblin"','"base":"gobbo"','base needs'), @('iron_axe','iron_axxe','invalid equipment'),
+        @('potion_booze','potion_bozo','invalid inventory'), @('"hp":90','"hp":"90"','invalid stats'),
+        @('enemies/1.vox','enemies/9.vox','missing or invalid model'), @('"radius":5','"radius":50','invalid radius'),
+        @('"percent":10','"percent":101','invalid spawn'), @('"radius":5','"size":5','invalid size'),
+        @('"radius":5','"parts":{}','invalid parts'))) {
+        Set-Content "$enemies/test_brute.json" $enemy.Replace($bad[0],$bad[1]) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Remove-Item "$enemies/test_brute.json","$art/0.vox","$art/1.vox"
+    # A replacement for a stock species' numbers.
+    $speciesDir = "$root/definitions/species"
+    [void][IO.Directory]::CreateDirectory($speciesDir)
+    $rat = '{"version":1,"id":"rat","sex":"random","hp":40,"random_hp":"random_maxhp","skill_sword":20,"slot_weapon_chance":50,"roll":{"sides":3,"under":1,"then":{"gold":10},"else":{"gold":0}}}'
+    Set-Content "$speciesDir/rat.json" $rat -Encoding ascii
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    foreach ($bad in @(@('"hp":40','"hp":"forty"','invalid hp'), @('skill_sword','skill_swords','invalid skill_swords'),
+        @('slot_weapon_chance','slot_tail_chance','invalid slot_tail_chance'), @('"sides":3','"sides":0','invalid roll'),
+        @('{"gold":10}','{"sex":"male"}','invalid sex'), @('"sex":"random"','"size":1','invalid size'))) {
+        Set-Content "$speciesDir/rat.json" $rat.Replace($bad[0],$bad[1]) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Remove-Item "$speciesDir/rat.json"
     $scenery = "$root/game/models/scenery"
     [void][IO.Directory]::CreateDirectory($scenery)
     New-SyntheticSkins $scenery 2
@@ -271,6 +292,69 @@ on("update", function(e) e.unit:set_modifier("guard", { phys_resist = 20 }, 100)
 '@ -Encoding ascii
     $result = & $Probe $root '--events' - spell_test 200 3
     if ("$result" -cne 'amount 10 hp 0 mp -3 harm 5 resist 20') { throw "New events: $result" }
+    # Timers: a timeout runs once, an interval repeats until it clears itself, a cleared
+    # timeout never runs and a failing callback is stopped without affecting the others.
+    Set-Content $worn @'
+on("update", function(e)
+  local unit, count, repeating = e.unit, 0, nil
+  set_timeout(3, function() unit:heal(100) end)
+  repeating = set_interval(2, function()
+    count = count + 1
+    unit:restore_mp(1)
+    if count == 3 then clear_interval(repeating) end
+  end)
+  clear_timeout(set_timeout(1, function() unit:heal(7) end))
+  set_interval(1, function() error("boom") end)
+  clear_timeout(nil)
+end)
+'@ -Encoding ascii
+    foreach ($case in @(@(2,'hp 0 mp 1'), @(3,'hp 100 mp 1'), @(20,'hp 100 mp 3'))) {
+        $result = @(& $Probe $root '--timers' $case[0])
+        if ($result[-1] -cne $case[1] -or @($result -match 'timer stopped.*boom').Count -ne 1) { throw "Timers after $($case[0]) ticks: $result" }
+    }
+    Set-Content $worn 'set_timeout(1, function() end)' -Encoding ascii
+    Assert-Probe $root 1 'timers can only be started from a handler'
+    # The built-in kobold special: it borrows a spellbook and puts it back after the next
+    # attack, or when it cannot act, waits too long or the engine cancels.
+    Set-Content $worn '' -Encoding ascii
+    foreach ($case in @(@('-','held 1 released 0 acting 1 cooldown 250'), @('a','held 1 released 1 acting 0 cooldown 250'),
+        @('x','held 1 released 1 acting 0 cooldown 250'), @('t','held 1 released 1 acting 0 cooldown 250'),
+        @('saa','held 1 released 1 acting 0 cooldown 250'))) {
+        $result = & $Probe $root '--monster' kobold $case[0]
+        if ("$result" -cne $case[1]) { throw "Kobold special, step $($case[0]): $result" }
+    }
+    Set-Content $worn 'on("monster_attack", { variant = "test_brute" }, function(e) e.unit:set_cooldown(7) end)' -Encoding ascii
+    $result = & $Probe $root '--monster' 'goblin:test_brute' '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 7') { throw "Variant filter: $result" }
+    $result = & $Probe $root '--monster' goblin '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 0') { throw "Variant filter matched a stock goblin: $result" }
+    $result = & $Probe $root '--monster' 'kobold:test_shaman' '-'
+    if ("$result" -cne 'held 1 released 0 acting 1 cooldown 250') { throw "A variant lost its base special: $result" }
+    Set-Content $worn '' -Encoding ascii
+    $result = & $Probe $root '--monster' goblin '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 0') { throw "Kobold special ran for a goblin: $result" }
+    # Content runs before the built-in script. A failed action releases its item and the built-in takes over.
+    Set-Content $worn 'on("monster_attack", { monster = "kobold" }, function(e) e.unit:act(function(act) act:hold("spellbook"); error("boom") end) end)' -Encoding ascii
+    $result = @(& $Probe $root '--monster' kobold '-')
+    if ($result[0] -notmatch 'action stopped.*boom' -or $result[1] -cne 'held 2 released 1 acting 1 cooldown 250') { throw "Failing action: $result" }
+    # The built-in golem slam, and content deciding the attack before it.
+    Set-Content $worn '' -Encoding ascii
+    $result = & $Probe $root '--monster' crystalgolem '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 150 attack slam') { throw "Golem slam: $result" }
+    Set-Content $worn 'on("monster_attack", { monster = "crystalgolem" }, function(e) e.attack = "swing" end)' -Encoding ascii
+    $result = & $Probe $root '--monster' crystalgolem '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 0 attack swing') { throw "Golem override: $result" }
+    Set-Content $worn 'on("monster_attack", function(e) e.attack = "bite" end)' -Encoding ascii
+    $result = @(& $Probe $root '--monster' crystalgolem '-')
+    if ($result[0] -notmatch 'worn\.lua.*disabled' -or $result[-1] -notmatch 'attack slam$') { throw "Bad attack value: $result" }
+    # The built-in goatman special: hold, throw on the next attack, then skip one to re-arm.
+    Set-Content $worn '' -Encoding ascii
+    foreach ($case in @(@('-','held 1 released 0 acting 1 cooldown 0'), @('t','held 1 released 0 acting 1 cooldown 0'),
+        @('a','held 1 released 0 acting 1 cooldown 350'), @('aa','held 1 released 1 acting 0 cooldown 350 skipped'),
+        @('x','held 1 released 1 acting 0 cooldown 0'), @('at','held 1 released 1 acting 0 cooldown 350'))) {
+        $result = & $Probe $root '--monster' goatman $case[0]
+        if ("$result" -cne $case[1]) { throw "Goatman special, step $($case[0]): $result" }
+    }
     Remove-Item $worn,"$gear/test_ring.json","$gear/test_charm.json","$sets/pair.json","$loot/finds.json"
     Set-Content $lock $baseLock -Encoding ascii
     # Scripts: events, filters, data, the sandbox, limits and failure isolation.

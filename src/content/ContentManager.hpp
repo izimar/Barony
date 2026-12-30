@@ -109,6 +109,29 @@ struct LootTable
 	int shopPrice = 0;       // if set, shops stock one and these items cost this much
 };
 
+// The limb slots of a humanoid model set, for base species whose limbs change with equipment.
+constexpr const char* enemyPartNames[] = { "head", "torso", "right_leg", "left_leg", "right_arm",
+	"right_arm_bent", "left_arm", "left_arm_bent", "sword", "polearm", "hidden_blade", "hidden_blade_bent" };
+constexpr int enemyParts = sizeof(enemyPartNames) / sizeof(enemyPartNames[0]);
+
+// A new creature built on a stock species: its body, animation and behavior, with its own
+// numbers, gear and looks.
+struct EnemyDefinition
+{
+	std::string id;
+	std::string base;    // stock species name, such as "goblin"
+	std::string name;    // shown in game, empty to keep the base's
+	std::string special; // if set, replaces this named stock monster and no ordinary one
+	int spawnPercent = 0; // chance that a naturally spawned base monster is this instead
+	int minFloor = 0;
+	std::map<std::string, int> stats;
+	std::map<std::string, std::string> equipment; // slot to item
+	std::vector<std::string> inventory;
+	int radius = 0;                  // minimum collision half-width, 0 for the base's
+	std::map<int, int> models;       // stock model number to index in Package::enemyModels
+	std::vector<int> parts;          // by enemyPartNames, indices into enemyModels; empty if unused
+};
+
 // Read natively because clients show these or the engine draws with them.
 // Lua reads the same files for the behavior.
 struct RallySettings
@@ -137,6 +160,9 @@ struct Package
 	std::map<int, ClassDefinition> classes; // added classes by class number
 	std::map<int, ItemDefinition> items;    // added items by item number
 	std::vector<SetDefinition> sets;
+	std::vector<EnemyDefinition> enemies;  // by id; the position is the number sent to clients
+	std::vector<std::string> enemyModels;  // package paths of the models they use
+	std::set<std::string> enemyModelFiles; // the same, for lookup: these replace no stock model
 	std::vector<LootTable> loot;
 	std::vector<SpellDefinition> spells;
 	// Floor rules, from dungeons/floor_rules: main dungeon floors where no minotaur hunts, and

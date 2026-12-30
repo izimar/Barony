@@ -11,7 +11,7 @@ namespace Lobby
 // The game's display and save versions remain unchanged.
 constexpr int versionOffset = 48;
 constexpr int protocolOffset = 69;
-constexpr unsigned char protocol = 11;
+constexpr unsigned char protocol = 12;
 constexpr int digestBytes = 64;
 constexpr int joinSize = protocolOffset + 1 + digestBytes;
 

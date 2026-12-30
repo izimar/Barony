@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "gyrobot",
+  "sprites": [166],
+  "keep_type": true,
+  "hp": "maxhp",
+  "str": 0,
+  "dex": 5,
+  "con": 0,
+  "per": 0,
+  "chr": 0,
+  "exp": 0,
+  "lvl": 1,
+  "tinkering_status": "decrepit"
+}

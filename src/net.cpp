@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/Enemies.hpp"
 #include "content/ContentManager.hpp"
 #include "draw.hpp"
 #include "game.hpp"
@@ -2659,6 +2660,13 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 		}
 	}},
 	// script stat bonuses
+	{'ENMY', [](){
+		if ( net_packet->len == 10 )
+		{
+			Overhaul::Enemies::received(SDLNet_Read32(&net_packet->data[4]), SDLNet_Read16(&net_packet->data[8]));
+		}
+	}},
+
 	{'MODS', [](){
 		int player = 0;
 		Overhaul::ModifierValues values;

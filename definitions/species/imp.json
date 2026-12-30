@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "imp",
+  "sprites": [76],
+  "sex": "random",
+  "appearance": "random",
+  "clear_inventory": true,
+  "hp": 80,
+  "mp": 80,
+  "str": 20,
+  "dex": 7,
+  "con": 9,
+  "int": -2,
+  "per": 50,
+  "chr": -3,
+  "exp": 0,
+  "lvl": 14,
+  "roll": {"sides": 10, "under": 1, "then": {"gold": 20, "random_gold": 20}, "else": {"gold": 0, "random_gold": 0}},
+  "hunger": 900,
+  "slot_weapon": 1,
+  "slot_inv_1": 1,
+  "slot_inv_1_chance": 100
+}

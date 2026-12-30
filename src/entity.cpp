@@ -21363,19 +21363,7 @@ int Entity::getAttackPose() const
 		{
 			if ( myStats->type == GOATMAN )
 			{
-				/*if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_GOATMAN_DRINK )
-				{
-					pose = MONSTER_POSE_RANGED_WINDUP3;
-				}
-				else if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_GOATMAN_THROW )
-				{
-					pose = MONSTER_POSE_MELEE_WINDUP1;
-				}*/
-				if ( monsterSpecialState == GOATMAN_POTION )
-				{
-					pose = MONSTER_POSE_RANGED_WINDUP3;
-				}
-
+				pose = MONSTER_POSE_RANGED_WINDUP3; // drunk or thrown
 			}
 			else if ( myStats->type == GREMLIN )
 			{
@@ -21568,14 +21556,7 @@ int Entity::getAttackPose() const
 		}
 		else if ( myStats->type == CRYSTALGOLEM )
 		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_GOLEM )
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP3;
-			}
-			else
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2;
-			}
+			pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2; // the slam comes from a script
 		}
 		else if ( myStats->type == COCKATRICE )
 		{
@@ -28531,6 +28512,10 @@ int playerEntityMatchesUid(Uint32 uid)
 
 bool monsterNameIsGeneric(Stat& monsterStats)
 {
+	if ( !monsterStats.getAttribute("content_enemy").empty() )
+	{
+		return true; // a kind of creature, not an individual
+	}
 	if ( monsterStats.MISC_FLAGS[STAT_FLAG_MONSTER_NAME_GENERIC] == 1 )
 	{
 		return true;

@@ -72,8 +72,9 @@ Each `definitions/classes/<id>.json` adds a class in one of the slots 26 to 39: 
 Keep numeric IDs stable. Cook and Captain extend the original 26 classes at 26 and 27. Rally uses spell ID 225. Recheck packet widths, arrays and save fields for new IDs. Test direct-IP and platform lobbies and saved games before distributing. No automatic content distribution or save migration is implemented.
 
 
-## Optional monster models
+## Enemy definitions
 
-A package can supply the complete set of 68 numbered slab files under `game/models/monster_skins/`. See [the slot mapping](src/content/MonsterSkins.hpp). Each axis must be 1 to 64 cells. Incomplete sets and invalid sizes fail preflight. The package digest covers the binary files.
+A creature that is a stock species with its own numbers, gear and looks is an enemy definition, `definitions/enemies/**/<id>.json`, read by `src/content/ContentManager.cpp` and applied by `src/content/Enemies.cpp`. The host picks the variant when the monster initializes and repeats it to clients, which use it only for drawing and collision width. Its models are appended after the model list, outside the base model cache, and the package digest covers them.
 
-The runtime appends the set after the model list and regenerates those meshes separately from the base cache. The renderer selects a pose from the original sprite or humanoid limb. Network and save data retain the original sprite IDs. Monster initialization applies minimum collision half-widths of 5 for rats, skeletons and shadows and 6 for slimes when the set is active. The wider collision bounds require matching protocol 3 peers.
+Stock species' starting stats are `definitions/species/*.json`, compiled into the binary and applied by `src/content/Species.cpp`. A content package can replace a species' record.
+

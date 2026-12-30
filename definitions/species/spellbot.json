@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "spellbot",
+  "sprites": [164],
+  "hp": 50,
+  "mp": 50,
+  "skill_ranged": 80,
+  "str": 0,
+  "dex": 0,
+  "con": 0,
+  "per": 4,
+  "chr": 0,
+  "exp": 0,
+  "lvl": 3,
+  "tinkering_status": "decrepit"
+}

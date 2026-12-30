@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "scorpion",
+  "sprites": [78],
+  "sex": "random",
+  "appearance": "random",
+  "clear_inventory": true,
+  "hp": 70,
+  "mp": 10,
+  "str": 13,
+  "dex": 3,
+  "con": 4,
+  "int": -3,
+  "per": -3,
+  "chr": -4,
+  "exp": 0,
+  "lvl": 7,
+  "gold": 0,
+  "hunger": 900
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "succubus",
+  "sprites": [80],
+  "sex": "female",
+  "appearance": "random",
+  "hp": 60,
+  "mp": 40,
+  "str": 7,
+  "dex": 3,
+  "con": 3,
+  "int": 2,
+  "per": 2,
+  "chr": 5,
+  "exp": 0,
+  "lvl": 10,
+  "gold": 0,
+  "hunger": 900,
+  "skill_sorcery": 60,
+  "skill_leadership": 40,
+  "slot_inv_1": 1,
+  "slot_inv_1_chance": 10
+}

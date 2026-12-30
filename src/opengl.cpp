@@ -16,7 +16,8 @@
 #include "items.hpp"
 #include "monster.hpp"
 #include "game.hpp"
-#include "content/MonsterSkins.hpp"
+#include "content/Enemies.hpp"
+#include "content/ContentManager.hpp"
 #include "ui/Text.hpp"
 #include "ui/GameUI.hpp"
 #include "interface/interface.hpp"
@@ -1306,28 +1307,28 @@ void glEndCamera(view_t* camera, bool useHDR, map_t& map)
 }
 
 #ifndef EDITOR
-static int monsterSkinSlot(Entity* entity)
+// Which limb of a humanoid model set an entity shows, as an index into enemyPartNames, or -1.
+static int humanoidPart(Entity* entity, bool skeleton)
 {
-	namespace skins = Overhaul::MonsterSkins;
-	if ( entity->behavior == &actMonster ) { return skins::frame(entity->sprite); }
+	if ( entity->behavior == &actMonster ) { return 0; }
 	if ( entity->behavior == &actGib )
 	{
 		switch ( entity->sprite )
 		{
-			case 230: case 1106: return skins::skeleton + 1;
-			case 236: case 1105: return skins::skeleton + 2;
-			case 235: case 1104: return skins::skeleton + 3;
-			case 233: case 1101: return skins::skeleton + 4;
-			case 231: case 1099: return skins::skeleton + 6;
-			default: return skins::frame(entity->sprite);
+			case 230: case 1106: return 1;
+			case 236: case 1105: return 2;
+			case 235: case 1104: return 3;
+			case 233: case 1101: return 4;
+			case 231: case 1099: return 6;
+			case 229: case 1103: case 1107: return 0;
+			default: return -1;
 		}
 	}
 	if ( entity->behavior != &actSkeletonLimb && entity->behavior != &actShadowLimb ) { return -1; }
 
 	auto* owner = uidToEntity(entity->parent);
 	if ( !owner || owner->behavior != &actMonster || owner->bodyparts.size() < 7 ) { return -1; }
-	const int base = skins::frame(owner->sprite);
-	if ( base != skins::skeleton && base != skins::shadow ) { return -1; }
+	const int base = 0;
 
 	// bodyparts omits the two non-limb entries in children.
 	const auto& parts = owner->bodyparts;
@@ -1337,14 +1338,14 @@ static int monsterSkinSlot(Entity* entity)
 	if ( entity == parts[3] )
 	{
 		const bool bare = parts[5]->flags[INVISIBLE];
-		const bool relaxed = owner->monsterArmbended || (bare && (base == skins::shadow
+		const bool relaxed = owner->monsterArmbended || (bare && (!skeleton
 			? owner->monsterState == MONSTER_STATE_WAIT : owner->monsterAttack == 0));
 		return base + (bare ? 10 : 4) + (relaxed ? 0 : 1);
 	}
 	if ( entity == parts[4] )
 	{
 		const bool relaxed = parts[6]->flags[INVISIBLE]
-			&& (base == skins::skeleton || owner->monsterState == MONSTER_STATE_WAIT);
+			&& (skeleton || owner->monsterState == MONSTER_STATE_WAIT);
 		return base + (relaxed ? 6 : 7);
 	}
 	if ( entity == parts[5] )
@@ -1357,6 +1358,19 @@ static int monsterSkinSlot(Entity* entity)
 		}
 	}
 	return -1;
+}
+static int enemyModel(Entity* entity)
+{
+	const Uint32 uid = entity->behavior == &actMonster ? entity->getUID() : entity->parent;
+	const auto* enemy = Overhaul::Enemies::of(uid);
+	if ( !enemy ) { return -1; }
+	if ( !enemy->parts.empty() )
+	{
+		const int part = humanoidPart(entity, enemy->base == "skeleton");
+		if ( part >= 0 ) { return Overhaul::Enemies::firstModel() + enemy->parts[part]; }
+	}
+	const auto model = enemy->models.find(entity->sprite);
+	return model == enemy->models.end() ? -1 : Overhaul::Enemies::firstModel() + model->second;
 }
 #endif
 
@@ -1371,10 +1385,9 @@ void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
 #ifndef EDITOR
 	static ConsoleVariable<int> cvar_forceModel("/forcemodel", -1, "force all voxel models to use a specific index");
 	modelindex = *cvar_forceModel;
-	if ( modelindex < 0 && Overhaul::MonsterSkins::firstModel() >= 0 )
+	if ( modelindex < 0 && Overhaul::Enemies::firstModel() >= 0 )
 	{
-		const int slot = monsterSkinSlot(entity);
-		if ( slot >= 0 ) { modelindex = Overhaul::MonsterSkins::firstModel() + slot; }
+		modelindex = enemyModel(entity);
 	}
 #endif
 	if (modelindex < 0) {

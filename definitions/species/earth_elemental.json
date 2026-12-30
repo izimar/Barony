@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "earth_elemental",
+  "sprites": [],
+  "appearance": "random",
+  "clear_inventory": true,
+  "hp": 120,
+  "random_maxhp": 20,
+  "random_hp": 20,
+  "maxmp": 1000,
+  "mp": 0,
+  "str": 25,
+  "dex": 3,
+  "con": 15,
+  "int": -3,
+  "per": 5,
+  "chr": 0,
+  "exp": 0,
+  "lvl": 15,
+  "gold": 0,
+  "random_gold": 0
+}
