@@ -3661,6 +3661,14 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 				{
 					continue; // the kit has no scenery for this one
 				}
+				if ( !floorKit->platesWork(x, y, side, arrowtrapspawn) )
+				{
+					// try another wall without giving up a trap
+					possiblelocations[y + x * map.height] = false;
+					--numpossiblelocations;
+					--c;
+					continue;
+				}
 				firstPlate = floorKit->firstPlate(arrowtrapspawn);
 				lastPlate = floorKit->lastPlate(arrowtrapspawn);
 				floorKit->dressTrap(x, y, side, arrowtrapspawn);

@@ -1,5 +1,9 @@
 # Engine integration changelog
 
+## 0.8.2 · Unreleased
+
+- Floor kit traps are only placed where all their plates work, not where the lane runs into a piece with traps switched off or, for boulders, a pit. Another wall is tried instead. Floors without either are unchanged. Lobby protocol 14 keeps builds that place traps differently apart.
+
 ## 0.8.1 · Unreleased
 
 - Fixed floor kits: props no longer stand in passages one tile wide, treasure keys go into the chest they belong to, chests and other props are placed again on floors whose walls have no-dig markers, and a trap over a pit no longer gets the wrong scenery.

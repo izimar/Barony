@@ -41,7 +41,7 @@ All choices use the map seed. Every peer needs the same package.
 
 Roles are `start`, `exit`, `path`, `door` and any names used in `sides` or `rare_sides`. Route pieces need the shapes `ew`, `es` and `ewn` in some direction. All other pieces open to `e` only.
 
-`traps.width` and `traps.reach` give the clear floor a trap needs, and `traps.light` its largest distance from a visible light. Leave `light` out to allow traps in the dark, as in the original game. With few lights, setting it makes each light give a trap away. `boulder` and `arrow` each hold `model`, `out` (distance from the middle of the wall tile), `height`, `first_plate` and `last_plate`. The generator skips a trap whose kind is left out, including the arrow traps it makes over a pit. Models are scenery references, heights are quarter units and trap models face south. The kit never adds traps of its own.
+`traps.width` and `traps.reach` give the clear floor a trap needs, and `traps.light` its largest distance from a visible light. Leave `light` out to allow traps in the dark, as in the original game. With few lights, setting it makes each light give a trap away. `boulder` and `arrow` each hold `model`, `out` (distance from the middle of the wall tile), `height`, `first_plate` and `last_plate`. The generator skips a trap whose kind is left out, including the arrow traps it makes over a pit. It also skips a trap whose plates would reach into a piece with traps switched off, and a boulder whose plates would reach a pit. Models are scenery references, heights are quarter units and trap models face south. The kit never adds traps of its own.
 
 ## Piece maps
 
