@@ -181,6 +181,7 @@ struct Reader
 			else if ( key == "volume" ) { ok = integer(field, 1, 255, swing.volume); }
 			else if ( key == "sound_every_tick" && field.IsBool() ) { ok = true; swing.soundEveryTick = field.GetBool(); }
 			else if ( key == "sound_speed" ) { ok = number(field, 10, swing.soundSpeed); }
+			else if ( key == "steady" && field.IsBool() ) { ok = true; swing.steady = field.GetBool(); }
 			if ( !ok ) { return false; }
 		}
 		return swing.limit > 0.0 && swing.speed > 0.0;
@@ -288,6 +289,8 @@ struct Reader
 				const bool spot = field["id"].IsString() && std::string(field["id"].GetString()) == "spot";
 				ok = (spot || integer(field["id"], 1, 100000, step.number)) && integer(field["volume"], 1, 255, step.extra);
 			}
+			else if ( key == "cycle" ) { step.kind = RigStep::CYCLE; ok = number(field, 6, step.value[0]); }
+			else if ( key == "flap" ) { step.kind = RigStep::FLAP; ok = number(field, 2, step.value[0]); step.value[0] *= pi; }
 			else if ( key == "weapon_turn" ) { step.kind = RigStep::WEAPON_TURN; ok = number(field, 10, step.value[0]); }
 			else if ( key == "particles" && field.IsBool() ) { step.kind = RigStep::PARTICLES; ok = true; }
 			else if ( key == "paralyze" ) { step.kind = RigStep::PARALYZE; ok = integer(field, 1, 1000, step.number); }
@@ -343,6 +346,8 @@ bool readRig(const rapidjson::Value& value, Rig& rig, std::string& error)
 		else if ( key == "stand_z" ) { ok = rig.hasStandZ = Reader::number(field, 100, rig.standZ); }
 		else if ( key == "asleep_z" ) { ok = rig.hasAsleepZ = Reader::number(field, 100, rig.asleepZ); }
 		else if ( key == "min_z" ) { ok = rig.hasMinZ = Reader::number(field, 100, rig.minZ); }
+		else if ( key == "asleep_pitch" ) { ok = rig.hasAsleepPitch = Reader::number(field, 2, rig.asleepPitch); rig.asleepPitch *= pi; }
+		else if ( key == "flies" && field.IsBool() ) { ok = true; rig.flies = field.GetBool(); }
 		else if ( key == "shift" ) { ok = Reader::number(field, 100, rig.shift); }
 		else if ( key == "hidden" ) { ok = Reader::integer(field, 0, 32, rig.hidden); }
 		else if ( key == "clock_runs" && field.IsBool() ) { ok = true; rig.clockRuns = field.GetBool(); }

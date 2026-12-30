@@ -827,6 +827,22 @@ bool readAdjust(const rapidjson::Value& value, ModelAdjust& adjust)
 	return true;
 }
 
+// A limb by its number in the species' list, a humanoid limb's name, or "body".
+bool readLimbName(const rapidjson::Value& value, int& limb)
+{
+	static const char* const names[] = { "torso", "right_leg", "left_leg", "right_arm", "left_arm", "weapon",
+		"shield", "cloak", "helmet", "mask" };
+	if ( value.IsInt() ) { limb = value.GetInt(); return limb >= 0 && limb < 64; }
+	if ( !value.IsString() ) { return false; }
+	const std::string name = value.GetString();
+	if ( name == "body" ) { limb = -1; return true; }
+	for ( int i = 0; i < static_cast<int>(sizeof(names) / sizeof(names[0])); ++i )
+	{
+		if ( name == names[i] ) { limb = i; return true; }
+	}
+	return false;
+}
+
 bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& enemy, std::string& error)
 {
 	static const std::set<std::string> statNames = {
@@ -949,6 +965,44 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 				ok = (name == "speed" || name == "swing") && step->value.IsNumber()
 					&& step->value.GetDouble() >= 0.1 && step->value.GetDouble() <= 4.0;
 				if ( ok ) { (name == "speed" ? enemy.walkSpeed : enemy.walkSwing) = step->value.GetDouble(); }
+			}
+		}
+		else if ( key == "remove" )
+		{
+			ok = value.IsArray() && value.Size() <= 64;
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i )
+			{
+				int limb = 0;
+				ok = readLimbName(value[i], limb);
+				if ( ok ) { enemy.removed.insert(limb); }
+			}
+		}
+		else if ( key == "attach" )
+		{
+			ok = value.IsArray() && value.Size() <= 16;
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i )
+			{
+				const auto& entry = value[i];
+				ok = entry.IsObject() && entry.HasMember("to") && entry.HasMember("model");
+				if ( !ok ) { break; }
+				EnemyAttachment attachment;
+				rapidjson::Document fit;
+				fit.SetObject();
+				for ( const auto& member : entry.GetObject() )
+				{
+					const std::string name = member.name.GetString();
+					if ( name == "to" ) { ok = ok && readLimbName(member.value, attachment.limb); }
+					else if ( name == "offset" || name == "scale" )
+					{
+						fit.AddMember(rapidjson::Value(name.c_str(), fit.GetAllocator()),
+							rapidjson::Value(member.value, fit.GetAllocator()), fit.GetAllocator());
+					}
+					else if ( name != "model" ) { ok = false; }
+				}
+				if ( ok && fit.MemberCount() ) { ok = readAdjust(fit, attachment.fit); }
+				if ( !ok ) { break; }
+				if ( !enemyModel(result, entry["model"], attachment.model, error) ) { return false; }
+				enemy.attachments.push_back(attachment);
 			}
 		}
 		else if ( key == "mounts" )

@@ -1391,12 +1391,46 @@ static int enemyModel(Entity* entity)
 	const auto model = enemy->models.find(entity->sprite);
 	return model == enemy->models.end() ? -1 : Overhaul::Enemies::firstModel() + model->second;
 }
+
+// Which of its owner's limbs an entity is, -1 for a monster itself, -2 for anything else.
+static int limbNumber(Entity* entity)
+{
+	if ( entity->behavior == &actMonster ) { return -1; }
+	const Entity* const owner = uidToEntity(entity->parent);
+	if ( !owner || owner->behavior != &actMonster ) { return -2; }
+	for ( size_t i = 0; i < owner->bodyparts.size(); ++i )
+	{
+		if ( owner->bodyparts[i] == entity ) { return static_cast<int>(i); }
+	}
+	return -2;
+}
 #endif
 
+static void glDrawVoxelModel(view_t* camera, Entity* entity, int mode, const Overhaul::EnemyAttachment* attachment);
+
+// Draws an entity, leaving out the limbs a variant goes without and adding what it wears.
 void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
 	if (!camera || !entity) {
 		return;
 	}
+#ifndef EDITOR
+	const auto* enemy = Overhaul::Enemies::firstModel() < 0 ? nullptr
+		: Overhaul::Enemies::of(entity->behavior == &actMonster ? entity->getUID() : entity->parent);
+	if ( enemy && (!enemy->removed.empty() || !enemy->attachments.empty()) )
+	{
+		const int limb = limbNumber(entity);
+		if ( !enemy->removed.count(limb) ) { glDrawVoxelModel(camera, entity, mode, nullptr); }
+		for ( const auto& attachment : enemy->attachments )
+		{
+			if ( attachment.limb == limb ) { glDrawVoxelModel(camera, entity, mode, &attachment); }
+		}
+		return;
+	}
+#endif
+	glDrawVoxelModel(camera, entity, mode, nullptr);
+}
+
+static void glDrawVoxelModel(view_t* camera, Entity* entity, int mode, const Overhaul::EnemyAttachment* attachment) {
 
 	// select model
     voxel_t* model = nullptr;
@@ -1407,6 +1441,10 @@ void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
 	if ( modelindex < 0 && Overhaul::Enemies::firstModel() >= 0 )
 	{
 		modelindex = enemyModel(entity);
+	}
+	if ( attachment )
+	{
+		modelindex = Overhaul::Enemies::firstModel() + attachment->model;
 	}
 #endif
 	if (modelindex < 0) {
@@ -1524,7 +1562,8 @@ void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
     const Overhaul::ModelAdjust unfitted;
     const Overhaul::ModelAdjust* adjust = &unfitted;
 #ifndef EDITOR
-    if ( const auto* fitted = enemyAdjust(entity) ) { adjust = fitted; }
+    if ( attachment ) { adjust = &attachment->fit; }
+    else if ( const auto* fitted = enemyAdjust(entity) ) { adjust = fitted; }
 #endif
     v = vec4((entity->focalx + adjust->offset[0]) * 2.f, -(entity->focalz + adjust->offset[2]) * 2.f,
         (entity->focaly + adjust->offset[1]) * 2.f, 0.f);

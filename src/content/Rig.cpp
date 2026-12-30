@@ -108,10 +108,10 @@ struct Tick
 	void swing(Entity& limb, const RigSwing& swing)
 	{
 		const Entity* const lead = at(swing.lead);
-		if ( dist > 0.1 )
+		if ( swing.steady || dist > 0.1 )
 		{
 			const bool back = lead ? !lead->skill[0] : limb.skill[0] != 0;
-			const double step = dist * swing.speed * swing.scale;
+			const double step = (swing.steady ? 1.0 : dist) * swing.speed * swing.scale;
 			limb.pitch += back ? -step : step;
 			if ( back ? limb.pitch < -swing.limit : limb.pitch > swing.limit )
 			{
@@ -208,6 +208,16 @@ struct Tick
 					if ( multiplayer != CLIENT ) { body.attack(poseNumber(step.number), step.extra, nullptr); }
 					break;
 				case RigStep::WEAPON_TURN: limb.yaw += v[0] * body.monsterWeaponYaw; break;
+				case RigStep::CYCLE: // advances the limb's own cycle
+					limb.fskill[1] += v[0];
+					if ( limb.fskill[1] >= PI * 2 ) { limb.fskill[1] -= PI * 2; }
+					break;
+				case RigStep::FLAP: // turns out and back with that cycle, to the side of the sign
+				{
+					const double turn = cos(limb.fskill[1]) * fabs(v[0]) + fabs(v[0]);
+					limb.yaw += v[0] < 0 ? -turn : turn;
+					break;
+				}
 				case RigStep::SOUND:
 					playSoundEntityLocal(&body, step.number ? step.number : body.skill[11] /* MONSTER_SPOTSND */, step.extra);
 					break;
@@ -260,6 +270,7 @@ void run(Entity* my, Stat* stats, double dist, int species)
 	if ( multiplayer != CLIENT )
 	{
 		hide(my, rig->hidden, stats->getEffectActive(EFF_INVISIBLE));
+		if ( rig->hasAsleepPitch ) { my->pitch = stats->getEffectActive(EFF_ASLEEP) ? rig->asleepPitch : 0; }
 		if ( rig->hasMinZ )
 		{
 			if ( my->z <= rig->minZ )
@@ -272,6 +283,11 @@ void run(Entity* my, Stat* stats, double dist, int species)
 		{
 			my->z = rig->hasAsleepZ && stats->getEffectActive(EFF_ASLEEP) ? rig->asleepZ : rig->standZ;
 			my->creatureHandleLiftZ();
+		}
+		if ( rig->flies )
+		{
+			stats->setEffectActive(EFF_LEVITATING, 1);
+			stats->EFFECTS_TIMERS[EFF_LEVITATING] = 0;
 		}
 	}
 

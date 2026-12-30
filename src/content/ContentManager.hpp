@@ -126,6 +126,14 @@ struct ModelAdjust
 	float scale[3] = { 1.f, 1.f, 1.f };
 };
 
+// An extra model a variant wears on one of its limbs, drawn moving with it.
+struct EnemyAttachment
+{
+	int limb = -1;   // position in the species' limbs, -1 for the body itself
+	int model = 0;   // index in Package::enemyModels
+	ModelAdjust fit; // from the limb's pivot
+};
+
 struct EnemyDefinition
 {
 	std::string id;
@@ -144,6 +152,8 @@ struct EnemyDefinition
 	double walkSpeed = 1.0, walkSwing = 1.0;   // multiples of the base's
 	Poses poses;                     // attack poses that replace the base's
 	Mounts mounts;                   // limb attachments that replace the base's
+	std::set<int> removed;           // limbs it goes without, numbered as EnemyAttachment::limb
+	std::vector<EnemyAttachment> attachments;
 };
 
 // Read natively because clients show these or the engine draws with them.

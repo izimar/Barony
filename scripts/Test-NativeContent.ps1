@@ -131,10 +131,15 @@ try {
         @('potion_booze','potion_bozo','invalid inventory'), @('"hp":90','"hp":"90"','invalid stats'),
         @('enemies/1.vox','enemies/9.vox','missing or invalid model'), @('"radius":5','"radius":50','invalid radius'),
         @('"percent":10','"percent":101','invalid spawn'), @('"radius":5','"size":5','invalid size'),
-        @('"radius":5','"parts":{}','invalid parts'))) {
+        @('"radius":5','"parts":{}','invalid parts'),
+        @('"radius":5','"remove":["tail"]','invalid remove'), @('"radius":5','"attach":[{"to":"torso"}]','invalid attach'),
+        @('"radius":5','"attach":[{"to":"torso","model":"game/models/enemies/0.vox","spin":1}]','invalid attach'))) {
         Set-Content "$enemies/test_brute.json" $enemy.Replace($bad[0],$bad[1]) -Encoding ascii
         Assert-Probe $root 1 $bad[2]
     }
+    $dressed = $enemy.Replace('"radius":5','"remove":["left_arm",9],"attach":[{"to":"body","model":"game/models/enemies/0.vox"},{"to":"torso","model":"game/models/enemies/1.vox","offset":[0,0,-3],"scale":[1,1,1.5]}]')
+    Set-Content "$enemies/test_brute.json" $dressed -Encoding ascii
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
     Remove-Item "$enemies/test_brute.json","$art/0.vox","$art/1.vox"
     # Poses, walking and part fitting, on an enemy and as replacements for the stock ones.
     $animDir = "$root/definitions/animations"

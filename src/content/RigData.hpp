@@ -34,6 +34,7 @@ struct RigSwing
 {
 	double limit = 0.0;     // radians either way
 	double speed = 0.0;     // radians per unit of distance walked
+	bool steady = false;    // swings at speed radians a tick, moving or not
 	double scale = 1.0;     // slows both the swing and the settling
 	int lead = -1;          // limb whose phase this one opposes, -1 to keep its own
 	bool mark = false;      // with a lead: record the phase on this limb as it turns
@@ -56,7 +57,7 @@ struct RigAnimate
 struct RigStep
 {
 	enum Kind { IF, SET, ADD, MOVE, MOVE_BY_PIVOT, PIVOT, TWIST, SHARE_YAW, SWING, ANIMATE, FOLLOW, MATCH,
-		ATTACK, WEAPON_TURN, SOUND, PARTICLES, PARALYZE, UNPARALYZE, TICK };
+		ATTACK, WEAPON_TURN, CYCLE, FLAP, SOUND, PARTICLES, PARALYZE, UNPARALYZE, TICK };
 	Kind kind = IF;
 	RigCondition condition;
 	std::vector<RigStep> then, otherwise; // ANIMATE: then runs once it arrives
@@ -71,6 +72,9 @@ struct RigStep
 struct Rig
 {
 	double standZ = 0.0, asleepZ = 0.0, minZ = 0.0, shift = 0.0;
+	double asleepPitch = 0.0;  // with hasAsleepPitch: the body's tilt asleep, level otherwise
+	bool hasAsleepPitch = false;
+	bool flies = false;        // is always levitating
 	bool hasStandZ = false, hasAsleepZ = false, hasMinZ = false;
 	int hidden = 0;            // how many limbs vanish with an invisible body
 	bool clockRuns = false;    // the attack clock runs during every attack
