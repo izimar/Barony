@@ -1359,6 +1359,25 @@ static int humanoidPart(Entity* entity, bool skeleton)
 	}
 	return -1;
 }
+// The offset and scale an enemy definition gives the part an entity shows, else null.
+static const Overhaul::ModelAdjust* enemyAdjust(Entity* entity)
+{
+	const Uint32 uid = entity->behavior == &actMonster ? entity->getUID() : entity->parent;
+	const auto* enemy = Overhaul::Enemies::of(uid);
+	if ( !enemy || enemy->adjust.empty() ) { return nullptr; }
+	if ( !enemy->parts.empty() || enemy->base == "skeleton" || enemy->base == "shadow" )
+	{
+		const int part = humanoidPart(entity, enemy->base == "skeleton");
+		if ( part >= 0 )
+		{
+			const auto found = enemy->adjust.find(Overhaul::enemyPartNames[part]);
+			if ( found != enemy->adjust.end() ) { return &found->second; }
+		}
+	}
+	const auto found = enemy->adjust.find(std::to_string(entity->sprite));
+	return found == enemy->adjust.end() ? nullptr : &found->second;
+}
+
 static int enemyModel(Entity* entity)
 {
 	const Uint32 uid = entity->behavior == &actMonster ? entity->getUID() : entity->parent;
@@ -1502,9 +1521,16 @@ void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
         (void)rotate_mat(&m, &t, rotx, &i.x); t = m; // roll
     }
 
-    v = vec4(entity->focalx * 2.f, -entity->focalz * 2.f, entity->focaly * 2.f, 0.f);
+    const Overhaul::ModelAdjust unfitted;
+    const Overhaul::ModelAdjust* adjust = &unfitted;
+#ifndef EDITOR
+    if ( const auto* fitted = enemyAdjust(entity) ) { adjust = fitted; }
+#endif
+    v = vec4((entity->focalx + adjust->offset[0]) * 2.f, -(entity->focalz + adjust->offset[2]) * 2.f,
+        (entity->focaly + adjust->offset[1]) * 2.f, 0.f);
     (void)translate_mat(&m, &t, &v); t = m;
-    v = vec4(entity->scalex, entity->scaley, entity->scalez, 0.f);
+    v = vec4(entity->scalex * adjust->scale[0], entity->scaley * adjust->scale[1],
+        entity->scalez * adjust->scale[2], 0.f);
     (void)scale_mat(&m, &t, &v); t = m;
     GL_CHECK_ERR(glUniformMatrix4fv(shader.uniform("uModel"), 1, false, (float*)&m)); // model matrix
     

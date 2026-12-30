@@ -78,3 +78,5 @@ A creature that is a stock species with its own numbers, gear and looks is an en
 
 Stock species' starting stats are `definitions/species/*.json`, compiled into the binary and applied by `src/content/Species.cpp`. A content package can replace a species' record.
 
+The humanoid weapon arm's attack poses are `definitions/animations/humanoid.json`, compiled in and played by `src/content/Animations.cpp`. Content and enemy definitions can replace single poses. Other limb motion is still per-species C++.
+

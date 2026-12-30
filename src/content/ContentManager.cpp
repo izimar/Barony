@@ -803,6 +803,30 @@ bool knownItemName(const std::string& item)
 	return !itemCheck || itemCheck(item) || (addedItems && addedItems->count("equipment/" + item));
 }
 
+bool triple(const rapidjson::Value& value, float low, float high, float (&out)[3])
+{
+	if ( !value.IsArray() || value.Size() != 3 ) { return false; }
+	for ( int i = 0; i < 3; ++i )
+	{
+		if ( !value[i].IsNumber() || value[i].GetFloat() < low || value[i].GetFloat() > high ) { return false; }
+		out[i] = value[i].GetFloat();
+	}
+	return true;
+}
+
+bool readAdjust(const rapidjson::Value& value, ModelAdjust& adjust)
+{
+	if ( !value.IsObject() ) { return false; }
+	for ( auto member = value.MemberBegin(); member != value.MemberEnd(); ++member )
+	{
+		const std::string key = member->name.GetString();
+		if ( key == "offset" && triple(member->value, -32.f, 32.f, adjust.offset) ) {}
+		else if ( key == "scale" && triple(member->value, 0.1f, 8.f, adjust.scale) ) {}
+		else { return false; }
+	}
+	return true;
+}
+
 bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& enemy, std::string& error)
 {
 	static const std::set<std::string> statNames = {
@@ -904,6 +928,34 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 				enemy.parts.push_back(index);
 			}
 		}
+		else if ( key == "adjust" )
+		{
+			ok = value.IsObject();
+			for ( auto part = ok ? value.MemberBegin() : value.MemberEnd(); ok && part != value.MemberEnd(); ++part )
+			{
+				const std::string name = part->name.GetString();
+				const int number = std::atoi(name.c_str());
+				ok = ((number > 0 && std::to_string(number) == name)
+					|| std::find(std::begin(enemyPartNames), std::end(enemyPartNames), name) != std::end(enemyPartNames))
+					&& readAdjust(part->value, enemy.adjust[name]);
+			}
+		}
+		else if ( key == "walk" )
+		{
+			ok = value.IsObject();
+			for ( auto step = ok ? value.MemberBegin() : value.MemberEnd(); ok && step != value.MemberEnd(); ++step )
+			{
+				const std::string name = step->name.GetString();
+				ok = (name == "speed" || name == "swing") && step->value.IsNumber()
+					&& step->value.GetDouble() >= 0.1 && step->value.GetDouble() <= 4.0;
+				if ( ok ) { (name == "speed" ? enemy.walkSpeed : enemy.walkSwing) = step->value.GetDouble(); }
+			}
+		}
+		else if ( key == "poses" )
+		{
+			if ( !readPoses(value, enemy.poses, error) ) { return false; }
+			ok = true;
+		}
 		else { ok = false; }
 		if ( !ok ) { error = "invalid " + key; return false; }
 	}
@@ -992,6 +1044,21 @@ bool loadSpecies(const Package& result, std::string& error)
 	return true;
 }
 
+// Replacements for the stock attack poses.
+bool loadAnimations(Package& result, std::string& error)
+{
+	for ( const auto& entry : result.definitions )
+	{
+		if ( entry.first.compare(0, 11, "animations/") ) { continue; }
+		rapidjson::Document doc;
+		doc.Parse(entry.second.c_str());
+		if ( entry.first != "animations/humanoid" ) { error = entry.first + ": the only animation set is humanoid"; return false; }
+		if ( doc.MemberCount() != 3 || !doc.HasMember("poses") ) { error = entry.first + " needs poses"; return false; }
+		if ( !readPoses(doc["poses"], result.poses, error) ) { error = entry.first + " " + error; return false; }
+	}
+	return true;
+}
+
 bool loadEnemies(Package& result, std::string& error)
 {
 	// definitions is sorted by category/id, so every peer numbers them alike.
@@ -1029,7 +1096,7 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 	bool ok = true;
 	if ( category == "classes" || category == "equipment" || category == "sets" || category == "loot"
 		|| category == "spells" || category == "enemies"
-		|| category == "species" )
+		|| category == "species" || category == "animations" )
 	{
 		// read once every file is known
 	}
@@ -1196,7 +1263,8 @@ bool readPackage(Package& result, std::string& error)
 	rapidjson::Document lock;
 	if ( !readLock(result, lock, error) || !loadSpells(result, lock, error) || !loadItems(result, lock, error)
 		|| !loadClasses(result, lock, error) ) { return false; }
-	if ( !loadEnemies(result, error) || !loadSpecies(result, error) ) { return false; }
+	if ( !loadEnemies(result, error) || !loadSpecies(result, error)
+		|| !loadAnimations(result, error) ) { return false; }
 	const std::string scenery = "game/models/scenery/";
 	int count = 0;
 	for ( auto file = result.files.lower_bound(scenery); file != result.files.end()

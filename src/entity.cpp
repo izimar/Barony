@@ -10,6 +10,9 @@ See LICENSE for details.
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/Animations.hpp"
+#include "content/Enemies.hpp"
+#include "content/ContentManager.hpp"
 #include "content/GameScripts.hpp"
 #include "content/ContentManager.hpp"
 #include "content/ClassNames.hpp"
@@ -21681,545 +21684,30 @@ monsterArmbended = 0;
 monsterAttack = 0;
 }*/
 
+// The motions are in definitions/animations/.
 void Entity::handleWeaponArmAttack(Entity* weaponarm)
 {
 	if ( weaponarm == nullptr )
 	{
 		return;
 	}
-
-	Entity* rightbody = nullptr;
-	// set rightbody to left leg.
-	node_t* rightbodyNode = list_Node(&this->children, LIMB_HUMANOID_LEFTLEG);
-	if ( rightbodyNode )
+	// The left leg, which the arm falls back in step with.
+	node_t* legNode = list_Node(&this->children, LIMB_HUMANOID_LEFTLEG);
+	if ( legNode )
 	{
-		rightbody = (Entity*)rightbodyNode->element;
+		Overhaul::Animations::weaponArm(*this, *weaponarm, *static_cast<Entity*>(legNode->element));
 	}
-	else
-	{
-		return;
-	}
-
-	// vertical chop windup
-	if ( monsterAttack == MONSTER_POSE_MELEE_WINDUP1 )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			weaponarm->pitch = 0;
-			this->monsterArmbended = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->roll = 0;
-			weaponarm->skill[1] = 0;
-		}
-
-		limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.25, 5 * PI / 4, false, 0.0);
-
-		if ( monsterAttackTime >= ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				this->attack(1, 0, nullptr);
-			}
-		}
-	}
-	// vertical chop attack
-	else if ( monsterAttack == 1 )
-	{
-		if ( weaponarm->pitch >= 3 * PI / 2 )
-		{
-			this->monsterArmbended = 1;
-		}
-
-		if ( weaponarm->skill[1] == 0 )
-		{
-			// chop forwards
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.4, PI / 3, false, 0.0) )
-			{
-				weaponarm->skill[1] = 1;
-			}
-		}
-		else if ( weaponarm->skill[1] >= 1 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.25, 7 * PI / 4, false, 0.0) )
-			{
-				weaponarm->skill[0] = rightbody->skill[0];
-				this->monsterWeaponYaw = 0;
-				weaponarm->pitch = rightbody->pitch;
-				weaponarm->roll = 0;
-				this->monsterArmbended = 0;
-				monsterAttack = 0;
-				//returnWeaponarmToNeutral(weaponarm, rightbody);
-			}
-		}
-	}
-	// horizontal chop windup
-	else if ( monsterAttack == MONSTER_POSE_MELEE_WINDUP2 )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			weaponarm->pitch = PI / 4;
-			weaponarm->roll = 0;
-			this->monsterArmbended = 1;
-			weaponarm->skill[1] = 0;
-			this->monsterWeaponYaw = 6 * PI / 4;
-		}
-
-		limbAnimateToLimit(weaponarm, ANIMATE_ROLL, -0.2, 3 * PI / 2, false, 0.0);
-		limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.2, 0, false, 0.0);
-
-
-		if ( monsterAttackTime >= ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				this->attack(2, 0, nullptr);
-			}
-		}
-	}
-	// horizontal chop attack
-	else if ( monsterAttack == 2 )
-	{
-		if ( weaponarm->skill[1] == 0 )
-		{
-			// swing
-			// this->weaponyaw is OK to change for clients, as server doesn't update it for them.
-			if ( limbAnimateToLimit(this, ANIMATE_WEAPON_YAW, 0.3, 2 * PI / 8, false, 0.0) )
-			{
-				weaponarm->skill[1] = 1;
-			}
-		}
-		else if ( weaponarm->skill[1] >= 1 )
-		{
-			// post-swing return to normal weapon yaw
-			if ( limbAnimateToLimit(this, ANIMATE_WEAPON_YAW, -0.5, 0, false, 0.0) )
-			{
-				// restore pitch and roll after yaw is set
-				if ( limbAnimateToLimit(weaponarm, ANIMATE_ROLL, 0.4, 0, false, 0.0)
-					&& limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.4, 7 * PI / 4, false, 0.0) )
-				{
-					weaponarm->skill[0] = rightbody->skill[0];
-					this->monsterWeaponYaw = 0;
-					weaponarm->pitch = rightbody->pitch;
-					weaponarm->roll = 0;
-					this->monsterArmbended = 0;
-					monsterAttack = 0;
-				}
-			}
-		}
-	}
-	// stab windup
-	else if ( monsterAttack == MONSTER_POSE_MELEE_WINDUP3 )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			this->monsterArmbended = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->roll = 0;
-			weaponarm->pitch = 0;
-			weaponarm->skill[1] = 0;
-		}
-
-		limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.5, 2 * PI / 3, false, 0.0);
-
-		if ( monsterAttackTime >= ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				this->attack(3, 0, nullptr);
-			}
-		}
-	}
-	// stab attack - refer to weapon limb code for additional animation
-	else if ( monsterAttack == 3 )
-	{
-		if ( weaponarm->skill[1] == 0 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.3, 0, false, 0.0) )
-			{
-				weaponarm->skill[1] = 1;
-			}
-		}
-		else if ( weaponarm->skill[1] == 1 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.3, 2 * PI / 3, false, 0.0) )
-			{
-				weaponarm->skill[1] = 2;
-			}
-		}
-		else if ( weaponarm->skill[1] >= 2 )
-		{
-			// return to neutral
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.2, 0, false, 0.0) )
-			{
-				weaponarm->skill[0] = rightbody->skill[0];
-				this->monsterWeaponYaw = 0;
-				weaponarm->pitch = rightbody->pitch;
-				weaponarm->roll = 0;
-				this->monsterArmbended = 0;
-				monsterAttack = 0;
-			}
-		}
-	}
-	// ranged weapons
-	else if ( monsterAttack == MONSTER_POSE_RANGED_WINDUP1 )
-	{
-		// crossbow
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			this->monsterArmbended = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->roll = 0;
-			weaponarm->skill[1] = 0;
-		}
-
-		// draw the crossbow level... slowly
-		if ( weaponarm->pitch > PI || weaponarm->pitch < 0 )
-		{
-			limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.1, 0, false, 0.0);
-		}
-		else
-		{
-			limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.1, 0, false, 0.0);
-		}
-
-		if ( monsterAttackTime >= ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				this->attack(MONSTER_POSE_RANGED_SHOOT1, 0, nullptr);
-			}
-		}
-	}
-	// shoot crossbow
-	else if ( monsterAttack == MONSTER_POSE_RANGED_SHOOT1 )
-	{
-		// recoil upwards
-		if ( weaponarm->skill[1] == 0 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.2, 15 * PI / 8, false, 0.0) )
-			{
-				weaponarm->skill[1] = 1;
-			}
-		}
-		// recoil downwards
-		else if ( weaponarm->skill[1] == 1 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.1, PI / 3, false, 0.0) )
-			{
-				weaponarm->skill[1] = 2;
-			}
-		}
-		else if ( weaponarm->skill[1] >= 2 )
-		{
-			// limbAngleWithinRange cuts off animation early so it doesn't snap too far back to position.
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.2, 0, false, 0.0) || limbAngleWithinRange(weaponarm->pitch, -0.2, rightbody->pitch) )
-			{
-				weaponarm->skill[0] = rightbody->skill[0];
-				this->monsterWeaponYaw = 0;
-				//if ( this->hasRangedWeapon() && this->monsterState == MONSTER_STATE_ATTACK )
-				//{
-				//	// don't move ranged weapons so far if ready to attack
-				//	weaponarm->pitch = rightbody->pitch * 0.25;
-				//}
-				//else
-				//{
-				//	weaponarm->pitch = rightbody->pitch;
-				//}
-				weaponarm->roll = 0;
-				this->monsterArmbended = 0;
-				monsterAttack = 0;
-			}
-		}
-	}
-	// shortbow/sling
-	else if ( monsterAttack == MONSTER_POSE_RANGED_WINDUP2 )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			this->monsterArmbended = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->roll = 0;
-			weaponarm->skill[1] = 0;
-		}
-
-		// draw the weapon level... slowly and shake
-		if ( weaponarm->pitch > PI || weaponarm->pitch < 0 )
-		{
-			limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.1, 0, true, 0.1);
-		}
-		else
-		{
-			limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.1, 0, true, 0.1);
-		}
-
-		if ( monsterAttackTime >= ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				this->attack(MONSTER_POSE_RANGED_SHOOT2, 0, nullptr);
-			}
-		}
-	}
-	// shoot shortbow/sling
-	else if ( monsterAttack == MONSTER_POSE_RANGED_SHOOT2 )
-	{
-		// recoil upwards
-		if ( weaponarm->skill[1] == 0 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.2, 14 * PI / 8, false, 0.0) )
-			{
-				weaponarm->skill[1] = 1;
-			}
-		}
-		// recoil downwards
-		else if ( weaponarm->skill[1] == 1 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.1, 1 * PI / 3, false, 0.0) )
-			{
-				weaponarm->skill[1] = 2;
-			}
-		}
-		else if ( weaponarm->skill[1] >= 2 )
-		{
-			// limbAngleWithinRange cuts off animation early so it doesn't snap too far back to position.
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.2, 0, false, 0.0) || limbAngleWithinRange(weaponarm->pitch, -0.2, rightbody->pitch) )
-			{
-				weaponarm->skill[0] = rightbody->skill[0];
-				this->monsterWeaponYaw = 0;
-				weaponarm->pitch = rightbody->pitch;
-				weaponarm->roll = 0;
-				this->monsterArmbended = 0;
-				monsterAttack = 0;
-				// play draw arrow sound
-				playSoundEntityLocal(this, 246, 16);
-			}
-		}
-	}
-	else if ( monsterAttack == MONSTER_POSE_MAGIC_WINDUP1 )
-	{
-		// magic wiggle hands
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			this->monsterArmbended = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->roll = 0;
-			weaponarm->pitch = 0;
-			weaponarm->yaw = this->yaw;
-			weaponarm->skill[1] = 0;
-			// casting particles
-			createParticleDot(this);
-			// play casting sound
-			playSoundEntityLocal(this, 170, 32);
-		}
-
-		double animationYawSetpoint = 0.f;
-		double animationYawEndpoint = 0.f;
-		double armSwingRate = 0.f;
-		double animationPitchSetpoint = 0.f;
-		double animationPitchEndpoint = 0.f;
-
-		switch ( this->monsterSpellAnimation )
-		{
-			case MONSTER_SPELLCAST_NONE:
-				break;
-			case MONSTER_SPELLCAST_SMALL_HUMANOID:
-				// smaller models so arms can wave in a larger radius and faster.
-				animationYawSetpoint = normaliseAngle2PI(this->yaw + 2 * PI / 8);
-				animationYawEndpoint = normaliseAngle2PI(this->yaw - 2 * PI / 8);
-				animationPitchSetpoint = 2 * PI / 8;
-				animationPitchEndpoint = 14 * PI / 8;
-				armSwingRate = 0.3;
-				if ( monsterAttackTime == 0 )
-				{
-					weaponarm->yaw = this->yaw - PI / 8;
-				}
-				break;
-			case MONSTER_SPELLCAST_HUMANOID:
-				animationYawSetpoint = normaliseAngle2PI(this->yaw + 1 * PI / 8);
-				animationYawEndpoint = normaliseAngle2PI(this->yaw - 1 * PI / 8);
-				animationPitchSetpoint = 1 * PI / 8;
-				animationPitchEndpoint = 15 * PI / 8;
-				armSwingRate = 0.15;
-				break;
-			default:
-				break;
-		}
-
-		if ( weaponarm->skill[1] == 0 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, armSwingRate, animationPitchSetpoint, false, 0.0) )
-			{
-				if ( limbAnimateToLimit(weaponarm, ANIMATE_YAW, armSwingRate, animationYawSetpoint, false, 0.0) )
-				{
-					weaponarm->skill[1] = 1;
-				}
-			}
-		}
-		else
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -armSwingRate, animationPitchEndpoint, false, 0.0) )
-			{
-				if ( limbAnimateToLimit(weaponarm, ANIMATE_YAW, -armSwingRate, animationYawEndpoint, false, 0.0) )
-				{
-					weaponarm->skill[1] = 0;
-				}
-			}
-		}
-
-		if ( monsterAttackTime >= 2 * ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				// swing the arm after we prepped the spell
-				this->attack(MONSTER_POSE_MAGIC_WINDUP2, 0, nullptr);
-			}
-		}
-	}
-	// swing arm to cast spell
-	else if ( monsterAttack == MONSTER_POSE_MAGIC_WINDUP2 )
-	{
-		if ( monsterAttackTime <= 1 )
-		{
-			// init rotations
-			weaponarm->pitch = 0;
-			this->monsterArmbended = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->roll = 0;
-			weaponarm->skill[1] = 0;
-		}
-
-		if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.3, 5 * PI / 4, false, 0.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				Stat* stats = this->getStats();
-				if ( stats && stats->type == SHADOW )
-				{
-					this->attack(MONSTER_POSE_MAGIC_CAST1, 0, nullptr);
-				}
-				else if ( stats && stats->type == DRYAD 
-					&& (monsterSpecialState >= MONSTER_D_SPECIAL_CAST1 && monsterSpecialState <= MONSTER_D_SPECIAL_CAST3) )
-				{
-					this->attack(MONSTER_POSE_MAGIC_WINDUP3, 0, nullptr);
-				}
-				else if ( stats && stats->type == MYCONID
-					&& (monsterSpecialState >= MONSTER_M_SPECIAL_CAST1 && monsterSpecialState <= MONSTER_M_SPECIAL_CAST3) )
-				{
-					this->attack(MONSTER_POSE_MAGIC_WINDUP3, 0, nullptr);
-				}
-				else if ( stats && stats->type == GREMLIN
-					&& monsterSpecialState == MONSTER_G_SPECIAL_CAST1 )
-				{
-					this->attack(MONSTER_POSE_MAGIC_WINDUP3, 0, nullptr);
-				}
-				else
-				{
-					this->attack(1, 0, nullptr);
-				}
-			}
-		}
-	}
-	else if ( monsterAttack == MONSTER_POSE_FLAIL_SWING_WINDUP )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			weaponarm->pitch = 0;
-			this->monsterArmbended = 1;
-			this->monsterWeaponYaw = 0.0;
-			weaponarm->roll = 0;
-			weaponarm->skill[1] = 0;
-			weaponarm->monsterAnimationLimbDirection = ANIMATE_DIR_NONE;
-		}
-
-		++monsterAttackTime; // manually increment counter
-
-		if ( weaponarm->skill[1] == 0 )
-		{
-			limbAnimateToLimit(this, ANIMATE_WEAPON_YAW, 0.15, PI / 4, false, 0.0);
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.15, 5 * PI / 4, true, 0.05) )
-			{
-				if ( monsterAttackTime >= TICKS_PER_SECOND )
-				{
-					weaponarm->skill[1] = 1;
-					weaponarm->monsterAnimationLimbDirection = ANIMATE_DIR_NONE;
-				}
-			}
-		}
-		else if ( weaponarm->skill[1] == 1 )
-		{
-			limbAnimateToLimit(this, ANIMATE_WEAPON_YAW, -0.15, 0.0, false, 0.0);
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.3, 7 * PI / 4, false, 0.0) )
-			{
-				if ( multiplayer != CLIENT )
-				{
-					monsterAttackTime = 0;
-					this->attack(MONSTER_POSE_FLAIL_SWING, 0, nullptr);
-				}
-			}
-		}
-	}
-	else if ( monsterAttack == MONSTER_POSE_FLAIL_SWING )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			this->monsterArmbended = 1;
-			this->monsterWeaponYaw = 0;
-			weaponarm->pitch = 13 * PI / 8;
-			weaponarm->roll = 0;
-			weaponarm->skill[1] = 0;
-		}
-
-		++monsterAttackTime; // manually increment counter
-		weaponarm->skill[1]++;
-
-		if ( multiplayer != CLIENT )
-		{
-			if ( monsterAttackTime >= 3 * TICKS_PER_SECOND )
-			{
-				this->attack(MONSTER_POSE_FLAIL_SWING_RETURN, 0, nullptr);
-			}
-			else if ( monsterAttackTime % 25 == 0 )
-			{
-				this->attack(MONSTER_POSE_FLAIL_SWING, 0, nullptr);
-			}
-		}
-	}
-	else if ( monsterAttack == MONSTER_POSE_FLAIL_SWING_RETURN )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			this->monsterArmbended = 1;
-			this->monsterWeaponYaw = 0;
-			weaponarm->pitch = 13 * PI / 8;
-			weaponarm->roll = 0;
-		}
-		if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.15, 7 * PI / 4, false, 0.0) )
-		{
-			weaponarm->skill[0] = rightbody->skill[0];
-			weaponarm->skill[1] = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->pitch = rightbody->pitch;
-			weaponarm->roll = 0;
-			this->monsterArmbended = 0;
-			monsterAttack = 0;
-		}
-		++monsterAttackTime; // manually increment counter
-	}
-
-	return;
 }
 
 void Entity::humanoidAnimateWalk(Entity* limb, node_t* bodypartNode, int bodypart, double walkSpeed, double dist, double distForFootstepSound)
 {
+	// An enemy definition may step faster or swing its limbs further.
+	double swing = PI / 4.0;
+	if ( const auto* enemy = Overhaul::Enemies::of(getUID()) )
+	{
+		walkSpeed *= enemy->walkSpeed;
+		swing *= enemy->walkSwing;
+	}
 	if ( bodypart == LIMB_HUMANOID_RIGHTLEG || bodypart == LIMB_HUMANOID_LEFTARM )
 	{
 		Entity* rightbody = nullptr;
@@ -22244,9 +21732,9 @@ void Entity::humanoidAnimateWalk(Entity* limb, node_t* bodypartNode, int bodypar
 				if ( !rightbody->skill[0] )
 				{
 					limb->pitch -= dist * walkSpeed;
-					if ( limb->pitch < -PI / 4.0 )
+					if ( limb->pitch < -swing )
 					{
-						limb->pitch = -PI / 4.0;
+						limb->pitch = -swing;
 						if ( bodypart == LIMB_HUMANOID_RIGHTLEG )
 						{
 							if ( dist > distForFootstepSound )
@@ -22275,9 +21763,9 @@ void Entity::humanoidAnimateWalk(Entity* limb, node_t* bodypartNode, int bodypar
 				else
 				{
 					limb->pitch += dist * walkSpeed;
-					if ( limb->pitch > PI / 4.0 )
+					if ( limb->pitch > swing )
 					{
-						limb->pitch = PI / 4.0;
+						limb->pitch = swing;
 						if ( bodypart == LIMB_HUMANOID_RIGHTLEG )
 						{
 							if ( dist > distForFootstepSound )
@@ -22342,19 +21830,19 @@ void Entity::humanoidAnimateWalk(Entity* limb, node_t* bodypartNode, int bodypar
 				if ( limb->skill[0] )
 				{
 					limb->pitch -= dist * walkSpeed * armMoveSpeed;
-					if ( limb->pitch < -PI * armMoveSpeed / 4.0 )
+					if ( limb->pitch < -swing * armMoveSpeed )
 					{
 						limb->skill[0] = 0;
-						limb->pitch = -PI * armMoveSpeed / 4.0;
+						limb->pitch = -swing * armMoveSpeed;
 					}
 				}
 				else
 				{
 					limb->pitch += dist * walkSpeed * armMoveSpeed;
-					if ( limb->pitch > PI * armMoveSpeed / 4.0 )
+					if ( limb->pitch > swing * armMoveSpeed )
 					{
 						limb->skill[0] = 1;
-						limb->pitch = PI * armMoveSpeed / 4.0;
+						limb->pitch = swing * armMoveSpeed;
 					}
 				}
 			}

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Modifiers.hpp"
+#include "AnimationData.hpp"
 #include <map>
 #include <set>
 #include <string>
@@ -116,6 +117,12 @@ constexpr int enemyParts = sizeof(enemyPartNames) / sizeof(enemyPartNames[0]);
 
 // A new creature built on a stock species: its body, animation and behavior, with its own
 // numbers, gear and looks.
+struct ModelAdjust
+{
+	float offset[3] = { 0.f, 0.f, 0.f }; // voxels, added to the part's pivot
+	float scale[3] = { 1.f, 1.f, 1.f };
+};
+
 struct EnemyDefinition
 {
 	std::string id;
@@ -130,6 +137,9 @@ struct EnemyDefinition
 	int radius = 0;                  // minimum collision half-width, 0 for the base's
 	std::map<int, int> models;       // stock model number to index in Package::enemyModels
 	std::vector<int> parts;          // by enemyPartNames, indices into enemyModels; empty if unused
+	std::map<std::string, ModelAdjust> adjust; // by stock model number or part name
+	double walkSpeed = 1.0, walkSwing = 1.0;   // multiples of the base's
+	Poses poses;                     // attack poses that replace the base's
 };
 
 // Read natively because clients show these or the engine draws with them.
@@ -163,6 +173,7 @@ struct Package
 	std::vector<EnemyDefinition> enemies;  // by id; the position is the number sent to clients
 	std::vector<std::string> enemyModels;  // package paths of the models they use
 	std::set<std::string> enemyModelFiles; // the same, for lookup: these replace no stock model
+	Poses poses; // definitions/animations: replacements for stock attack poses
 	std::vector<LootTable> loot;
 	std::vector<SpellDefinition> spells;
 	// Floor rules, from dungeons/floor_rules: main dungeon floors where no minotaur hunts, and

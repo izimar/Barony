@@ -63,7 +63,7 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
                 continue
             }
             # Settings, classes and items have fixed fields, so they take no sample data.
-            if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|loot|species|spells)(/|$)') { continue }
+            if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|animations|loot|species|spells)(/|$)') { continue }
             $ext = 'json'
             $record = [ordered]@{id=$id;version=1}
             $text = switch ($tree) {
@@ -136,6 +136,22 @@ try {
         Assert-Probe $root 1 $bad[2]
     }
     Remove-Item "$enemies/test_brute.json","$art/0.vox","$art/1.vox"
+    # Poses, walking and part fitting, on an enemy and as replacements for the stock ones.
+    $animDir = "$root/definitions/animations"
+    [void][IO.Directory]::CreateDirectory($animDir)
+    Copy-Item "$PSScriptRoot/../definitions/animations/humanoid.json" $animDir
+    $fitted = '{"version":1,"id":"test_fitted","base":"goblin","walk":{"speed":1.5,"swing":0.5},"adjust":{"183":{"offset":[0,0,-1],"scale":[1,1,1.25]}},"poses":{"melee1":{"phases":[{"moves":[{"channel":"pitch","rate":0.2,"to":0.5}],"then":"finish"}]}}}'
+    $speciesEnemies = "$root/definitions/enemies"
+    [void][IO.Directory]::CreateDirectory($speciesEnemies)
+    Set-Content "$speciesEnemies/test_fitted.json" $fitted -Encoding ascii
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    foreach ($bad in @(@('"speed":1.5','"speed":99','invalid walk'), @('"183"','"tail"','invalid adjust'),
+        @('[1,1,1.25]','[1,1]','invalid adjust'), @('"melee1"','"melee9"','invalid pose melee9'),
+        @('"channel":"pitch"','"channel":"tilt"','invalid pose melee1'), @('"then":"finish"','"then":"explode"','invalid pose melee1'))) {
+        Set-Content "$speciesEnemies/test_fitted.json" $fitted.Replace($bad[0],$bad[1]) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Remove-Item "$speciesEnemies/test_fitted.json","$animDir/humanoid.json"
     # A replacement for a stock species' numbers.
     $speciesDir = "$root/definitions/species"
     [void][IO.Directory]::CreateDirectory($speciesDir)
