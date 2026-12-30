@@ -2,8 +2,13 @@
 
 ## 0.5.0 · Unreleased
 
+- Added `monster_spawn_percent` to `dungeons/floor_rules`, which raises the number of randomly placed monsters without displacing loot.
+- Added [floor kits](FLOOR_KITS.md), which assemble a floor from separate piece maps at run time and attach native shops, secret exits and treasure rooms. Pair schema 6 with engine API 4.
+- Added `rare_sides` to floor kits, which swaps a side piece for a rarer one on a share of floors, such as a room behind a wall to dig out.
+- Added `lit_roles` and `chances` to floor kits, which choose the pieces that always hold a light and how often an object in a piece appears.
+- Kept kit chests, props and breakables clear of scenery walls with `wall_gap`, turned kit chests toward the room and closed hairline cracks in scenery models.
 - Separated class loadouts from class-owned ability settings. Moved Lua bindings into matching owner folders and grouped schemas by subject.
-- Added full path lookup, JSON patch inputs by reference, a VS Code path listing and native checks covering all runtime directories. Pair schema 5 with engine API 3. Lobby protocol 2 is unchanged.
+- Added full path lookup, JSON patch inputs by reference, a VS Code path listing and native checks covering all runtime directories. Lobby protocol 2 is unchanged.
 
 ## 0.4.0 · Unreleased
 

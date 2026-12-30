@@ -4189,6 +4189,7 @@ static void generateSceneryModel(const voxel_t& model, polymodel_t& mesh)
 	namespace scenery = Overhaul::Scenery;
 	const int size[3] = { model.sizex, model.sizey, model.sizez };
 	const int stride[3] = { model.sizey * model.sizez, model.sizez, 1 };
+	constexpr real_t overlap = .03;
 	std::vector<polytriangle_t> faces;
 	for ( int axis = 0; axis < 3; ++axis )
 	{
@@ -4220,8 +4221,10 @@ static void generateSceneryModel(const voxel_t& model, polymodel_t& mesh)
 						{
 							real_t position[3];
 							position[axis] = a + side;
-							position[u] = b + (i == 1 || i == 2 ? 1 : 0);
-							position[v] = i >= 2 ? c : begin;
+							// Faces of different lengths meet along an edge. A slight overlap keeps the
+							// background from showing through as single pixels.
+							position[u] = b + (i == 1 || i == 2 ? 1 + overlap : -overlap);
+							position[v] = i >= 2 ? c + overlap : begin - overlap;
 							corner[i].x = (position[0] - size[0] / 2.0) * scenery::scale;
 							corner[i].y = (position[1] - size[1] / 2.0) * scenery::scale;
 							corner[i].z = (position[2] - size[2] / 2.0) * scenery::scale;

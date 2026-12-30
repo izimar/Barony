@@ -1,0 +1,116 @@
+#pragma once
+
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+#include <rapidjson/document.h>
+
+// A floor kit builds a level from a grid of square map pieces that join through the middle of
+// their sides. The package describes the kit; this file reads it and plans layouts. It has no
+// engine dependencies, so the content probe can test it. FloorKitBuild.cpp turns a plan into a map.
+namespace Overhaul {
+namespace FloorKit {
+// Directions are east, south, west, north. An opening mask has one bit for each.
+constexpr int dx[] = { 1, 0, -1, 0 };
+constexpr int dy[] = { 0, 1, 0, -1 };
+
+struct Piece
+{
+	std::string id;    // maps/<kit>/<id>_<turn>.lmp, one file for each quarter turn it is used in
+	std::string role;  // start, exit, path, door or a side role named by the kit
+	int open = 0;      // openings before turning
+	bool lit = false;  // also has <id>_<turn>_lit.lmp for stretches that need a light
+};
+
+struct Prop
+{
+	int count = 0;
+	std::vector<int> sprites; // one is picked at random each time
+};
+
+// Scenery around a native trap. Distances are in map units from the middle of the trap's wall tile.
+struct TrapArt
+{
+	int model = 0; // a scenery reference, 0 when the kit has no art and so no such trap
+	double out = 0;
+	int height = 0; // quarter units above the floor
+	int firstPlate = 1;
+	int lastPlate = 1; // tiles from the wall
+};
+
+struct Traps
+{
+	int width = 3;  // straight wall needed, in tiles
+	int reach = 5;  // open floor needed in front of it
+	double light = 0; // farthest light source with a clear line, 0 to allow dark spots
+	int plateModel = 0;
+	int plateHeight = 0;
+	TrapArt boulder, arrow;
+};
+
+// A side piece that now and then takes the place of another, such as a room behind rock.
+struct RareSide
+{
+	std::string role;
+	std::string insteadOf;
+	int percent = 0; // of floors
+};
+
+// An object drawn into the pieces of a role that is only there some of the time.
+struct Chance
+{
+	std::string role;
+	int sprite = 0;
+	int percent = 0; // of those objects
+};
+
+struct Kit
+{
+	int columns = 0, rows = 0, cell = 0;
+	int routeMin = 0, routeMax = 0, bends = 0;
+	std::vector<std::string> sides; // side pieces in order of importance
+	int minSides = 0;
+	std::vector<RareSide> rareSides;
+	std::vector<Chance> chances;
+	std::vector<std::string> litRoles; // pieces besides the path whose maps always hold a light
+	int darkStretch = 0; // path pieces in a row before one is lit, 0 for never
+	int quiet = 0;       // steps from the start kept free of random contents and traps
+	int hall = 0;        // tiles with this much open floor on every side stay clear, 0 for off
+	std::string rooms;   // level set whose treasure rooms this floor uses
+	int wallGap = 0;     // units the scenery stands in front of its walls
+	int roomCeiling = 0; // ceiling tile for shops and other native rooms that have none
+	std::vector<Piece> pieces;
+	std::vector<Prop> props;
+	Traps traps;
+};
+
+struct Cell
+{
+	std::string role; // empty when unused
+	int mask = 0;
+	int piece = -1;
+	int turn = 0;
+	int out = -1; // doors: the side a native room is attached to
+	bool light = false;
+};
+
+struct Plan
+{
+	int columns = 0, rows = 0;
+	std::vector<Cell> cells;
+	Cell& at(int x, int y) { return cells[x + y * columns]; }
+	const Cell& at(int x, int y) const { return cells[x + y * columns]; }
+	bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < columns && y < rows; }
+};
+
+// Returns a number from 0 to below its argument. Every peer must use the same seeded source.
+using Pick = std::function<int(int)>;
+
+inline int turned(int mask, int turns) { return (mask << turns | mask >> (4 - turns)) & 15; }
+
+bool read(const rapidjson::Value& value, Kit& kit, std::string& error);
+// Doors are side pieces on the rim that lead to a shop or another native room.
+bool plan(const Kit& kit, int doors, const Pick& pick, Plan& result);
+}
+}

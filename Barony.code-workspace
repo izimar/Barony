@@ -42,6 +42,12 @@
       },
       {
         "fileMatch": [
+          "**/definitions/dungeons/floor_rules.json"
+        ],
+        "url": "./schemas/dungeons/floor_rules.schema.json"
+      },
+      {
+        "fileMatch": [
           "**/definitions/classes/captain.json"
         ],
         "url": "./schemas/classes/captain.schema.json"

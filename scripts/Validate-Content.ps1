@@ -133,8 +133,8 @@ $manifest = Read-ContentObject "$root/content.json" @('id','version','base_game'
 if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or
     $manifest.base_game -isnot [string] -or $manifest.base_game -cne '5.0.2' -or
     $manifest.version -isnot [string] -or $manifest.version -cnotmatch '^\d+\.\d+\.\d+(-poc\.\d+)?$' -or
-    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 5 -or
-    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 3 -or
+    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 6 -or
+    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 4 -or
     $manifest.enabled -isnot [bool]) { throw 'Incompatible game content manifest.' }
 $payload = Join-Path $root 'game/data/gameplaymodifiers.json'
 if ($files -cnotcontains 'game/data/gameplaymodifiers.json') { throw 'Missing gameplaymodifiers.json' }
@@ -340,7 +340,8 @@ foreach ($ability in $abilities.Values) {
         } else { throw "Missing ability data: $($ability.data)" }
     }
 }
-$unbound = @($definitions.Keys | Where-Object { $_ -cnotin $native -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
+$kits = @($definitions.Keys | Where-Object { $_ -cmatch '^dungeons/' -and (Get-Content (Join-Path $root $definitions[$_]) -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties['kit'] })
+$unbound = @($definitions.Keys | Where-Object { $_ -cnotin $native -and $_ -cnotin $kits -and $_ -cne 'dungeons/floor_rules' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
 $unbound += @($patches | Where-Object { $_ -cnotin $usedData })
 $unused = @($files | Where-Object { $_ -cmatch '^lua/' -and $_ -cnotin $usedScripts })
 if ($unbound.Count) { Write-Warning "Registered data with no gameplay consumer: $($unbound -join ', ')" }

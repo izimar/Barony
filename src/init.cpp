@@ -71,7 +71,7 @@ bool mountBaseDataFolders() {
     }
     const auto& package = Overhaul::package();
     if (!package.root.empty()) {
-        printlog("[Content] Mounted %s (schema 5, API 3, files=%zu, definitions=%zu, Lua scripts=%zu, abilities=%zu)",
+        printlog("[Content] Mounted %s (schema 6, API 4, files=%zu, definitions=%zu, Lua scripts=%zu, abilities=%zu)",
             package.root.c_str(), package.files.size(), package.definitions.size(), package.scripts.size(),
             package.abilities.size() + package.nativeAbilities.size());
     }

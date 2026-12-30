@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FloorKit.hpp"
 #include <map>
 #include <set>
 #include <string>
@@ -77,12 +78,14 @@ struct Package
 	std::map<std::string, std::string> definitions;
 	std::map<std::string, std::string> scripts;
 	std::map<std::string, Ability> abilities;
+	std::map<std::string, FloorKit::Kit> floorKits; // by level set
 	std::string root;
 	std::string digest = std::string(64, '0');
 	CaptainSettings captain;
 	CookSettings cook;
 	int mappingBase = 16;
 	int mappingBonus = 8;
+	int monsterSpawnPercent = 100; // randomly placed monsters, from dungeons/floor_rules
 };
 
 // Published only after the entire package validates. No disk reads during class selection.
