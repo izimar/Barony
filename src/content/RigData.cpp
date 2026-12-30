@@ -46,7 +46,7 @@ struct Reader
 			{ "x", RigChannel::X }, { "z", RigChannel::Z }, { "phase", RigChannel::PHASE },
 			{ "stage", RigChannel::STAGE }, { "overshoot", RigChannel::OVERSHOOT },
 			{ "weapon_yaw", RigChannel::WEAPON_YAW }, { "armbent", RigChannel::ARMBENT },
-			{ "attack", RigChannel::ATTACK }, { "body_overshoot", RigChannel::BODY_OVERSHOOT } };
+			{ "attack", RigChannel::ATTACK }, { "body_overshoot", RigChannel::BODY_OVERSHOOT }, { "z_at_most", RigChannel::Z_AT_MOST } };
 		for ( const auto& entry : names )
 		{
 			if ( name == entry.first ) { out = entry.second; return true; }
@@ -81,8 +81,11 @@ struct Reader
 		for ( const auto& member : value.GetObject() )
 		{
 			const std::string key = member.name.GetString();
+			if ( key == "of" && limb(member.value, condition.limb) ) { continue; }
 			if ( !number(member.value, limit, out) ) { return false; }
-			if ( key == "min" ) { condition.low = out * scale; }
+			if ( key == "above" ) { condition.low = out * scale; condition.strict = true; }
+			else if ( key == "below" ) { condition.high = out * scale; condition.strict = true; }
+			else if ( key == "min" ) { condition.low = out * scale; }
 			else if ( key == "max" ) { condition.high = out * scale; }
 			else if ( key == "is" ) { condition.low = condition.high = out * scale; }
 			else { return false; }
@@ -111,6 +114,11 @@ struct Reader
 			}
 			return true;
 		}
+		if ( key == "lifted" )
+		{
+			out.kind = RigCondition::LIFTED;
+			return (field.IsBool() && field.GetBool()) || fail(key);
+		}
 		if ( key == "host" || key == "asleep" || key == "overshooting" )
 		{
 			out.kind = key == "host" ? RigCondition::HOST
@@ -130,6 +138,7 @@ struct Reader
 		}
 		bool ok = false;
 		if ( key == "attack_time" ) { out.kind = RigCondition::ATTACK_TIME; ok = range(field, 100000, 1.0, out); }
+		else if ( key == "body_overshoot" ) { int n = 0; out.kind = RigCondition::BODY_OVERSHOOT; ok = integer(field, 0, 2, n); out.low = n; }
 		else if ( key == "windup" ) { out.kind = RigCondition::WINDUP; ok = number(field, 100, out.low); }
 		else if ( key == "pitch" ) { out.kind = RigCondition::PITCH; ok = range(field, 16, pi, out); }
 		else if ( key == "dist_above" ) { out.kind = RigCondition::DIST; ok = number(field, 100, out.low); }
@@ -198,7 +207,8 @@ struct Reader
 			bool ok = false;
 			if ( key == "channel" && field.IsString() )
 			{
-				ok = channel(field.GetString(), animate.channel) && isAngle(animate.channel);
+				ok = channel(field.GetString(), animate.channel)
+					&& (isAngle(animate.channel) || animate.channel == RigChannel::Z);
 			}
 			else if ( key == "rate" ) { ok = number(field, 10, animate.rate); }
 			else if ( key == "to" ) { ok = hasTo = number(field, 16, animate.to); animate.to *= pi; }
@@ -206,6 +216,7 @@ struct Reader
 			else if ( key == "shake" ) { ok = number(field, 10, animate.shake); }
 			else if ( key == "back_rate" ) { ok = number(field, 10, animate.backRate); animate.overshoot = true; }
 			else if ( key == "back_to" ) { ok = number(field, 16, animate.backTo); animate.backTo *= pi; }
+			else if ( key == "back_to_radians" ) { ok = number(field, 50, animate.backTo); }
 			else if ( key == "body" && field.IsBool() ) { ok = true; animate.body = field.GetBool(); }
 			if ( !ok ) { return false; }
 		}
@@ -289,6 +300,16 @@ struct Reader
 				const bool spot = field["id"].IsString() && std::string(field["id"].GetString()) == "spot";
 				ok = (spot || integer(field["id"], 1, 100000, step.number)) && integer(field["volume"], 1, 255, step.extra);
 			}
+			else if ( key == "copy_pitch" )
+			{
+				step.kind = RigStep::COPY_PITCH;
+				int index = 0;
+				ok = limb(field, index);
+				step.limbs.push_back(index);
+			}
+			else if ( key == "lift_z" && field.IsBool() ) { step.kind = RigStep::LIFT_Z; ok = true; }
+			else if ( key == "settle_hover" ) { step.kind = RigStep::SETTLE_HOVER; ok = number(field, 100, step.value[0]); }
+			else if ( key == "stun" ) { step.kind = RigStep::STUN; ok = integer(field, 1, 1000, step.number); }
 			else if ( key == "cycle" ) { step.kind = RigStep::CYCLE; ok = number(field, 6, step.value[0]); }
 			else if ( key == "flap" ) { step.kind = RigStep::FLAP; ok = number(field, 2, step.value[0]); step.value[0] *= pi; }
 			else if ( key == "weapon_turn" ) { step.kind = RigStep::WEAPON_TURN; ok = number(field, 10, step.value[0]); }

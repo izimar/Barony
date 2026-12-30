@@ -21,7 +21,8 @@ int poseNumber(int name)
 {
 	// In the order of rigPoseNames.
 	static const int numbers[] = { 0, MONSTER_POSE_MELEE_WINDUP1, 1, MONSTER_POSE_MELEE_WINDUP2, 2,
-		MONSTER_POSE_MELEE_WINDUP3, 3, MONSTER_POSE_GOLEM_SMASH };
+		MONSTER_POSE_MELEE_WINDUP3, 3, MONSTER_POSE_GOLEM_SMASH, MONSTER_POSE_MAGIC_WINDUP2,
+		MONSTER_POSE_COCKATRICE_DOUBLEATTACK };
 	static_assert(sizeof(numbers) / sizeof(numbers[0]) == sizeof(rigPoseNames) / sizeof(rigPoseNames[0]),
 		"one number per pose name");
 	return numbers[name];
@@ -67,7 +68,14 @@ struct Tick
 			case RigCondition::WINDUP:
 				return body.monsterAttackTime >= condition.low * ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0);
 			case RigCondition::BODY_Z: return within(body.z);
-			case RigCondition::PITCH: return within(limb.pitch);
+			case RigCondition::PITCH:
+			{
+				const Entity* const other = condition.limb < 0 ? &limb : at(condition.limb);
+				if ( !other ) { return false; }
+				return condition.strict ? other->pitch > condition.low && other->pitch < condition.high : within(other->pitch);
+			}
+			case RigCondition::BODY_OVERSHOOT: return body.monsterAnimationLimbOvershoot == static_cast<int>(condition.low);
+			case RigCondition::LIFTED: return stats && stats->getEffectActive(EFF_LIFT);
 			case RigCondition::DIST: return dist > condition.low;
 			case RigCondition::PHASE: return limb.skill[0] == static_cast<int>(condition.low);
 			case RigCondition::STAGE: return limb.skill[1] == static_cast<int>(condition.low);
@@ -95,6 +103,7 @@ struct Tick
 			case RigChannel::ARMBENT: whole(body.monsterArmbended); break;
 			case RigChannel::ATTACK: whole(body.monsterAttack); break;
 			case RigChannel::BODY_OVERSHOOT: whole(body.monsterAnimationLimbOvershoot); break;
+			case RigChannel::Z_AT_MOST: limb.z = std::min(limb.z, v); break;
 		}
 	}
 
@@ -144,7 +153,8 @@ struct Tick
 		Entity& moved = animate.body ? body : limb;
 		const int axis = animate.channel == RigChannel::ROLL ? ANIMATE_ROLL
 			: animate.channel == RigChannel::YAW ? ANIMATE_YAW
-			: animate.channel == RigChannel::WEAPON_YAW ? ANIMATE_WEAPON_YAW : ANIMATE_PITCH;
+			: animate.channel == RigChannel::WEAPON_YAW ? ANIMATE_WEAPON_YAW
+			: animate.channel == RigChannel::Z ? ANIMATE_Z : ANIMATE_PITCH;
 		if ( animate.overshoot )
 		{
 			return limbAnimateWithOvershoot(&moved, axis, animate.rate, animate.to, animate.backRate,
@@ -208,6 +218,24 @@ struct Tick
 					if ( multiplayer != CLIENT ) { body.attack(poseNumber(step.number), step.extra, nullptr); }
 					break;
 				case RigStep::WEAPON_TURN: limb.yaw += v[0] * body.monsterWeaponYaw; break;
+				case RigStep::COPY_PITCH:
+					if ( const Entity* other = at(step.limbs[0]) ) { limb.pitch = other->pitch; }
+					break;
+				case RigStep::LIFT_Z: limb.creatureHandleLiftZ(); break;
+				case RigStep::SETTLE_HOVER: // drops the floating height at once
+					if ( std::abs(limb.creatureHoverZ) > 0.01 )
+					{
+						limb.z = v[0];
+						limb.creatureHoverZ = 0.0;
+					}
+					break;
+				case RigStep::STUN:
+					if ( multiplayer != CLIENT && stats )
+					{
+						stats->setEffectActive(EFF_STUNNED, 1);
+						stats->EFFECTS_TIMERS[EFF_STUNNED] = step.number;
+					}
+					break;
 				case RigStep::CYCLE: // advances the limb's own cycle
 					limb.fskill[1] += v[0];
 					if ( limb.fskill[1] >= PI * 2 ) { limb.fskill[1] -= PI * 2; }

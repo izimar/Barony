@@ -8,20 +8,23 @@
 // read it.
 namespace Overhaul
 {
-enum class RigChannel { PITCH, ROLL, YAW, X, Z, PHASE, STAGE, OVERSHOOT, WEAPON_YAW, ARMBENT, ATTACK, BODY_OVERSHOOT };
+enum class RigChannel { PITCH, ROLL, YAW, X, Z, PHASE, STAGE, OVERSHOOT, WEAPON_YAW, ARMBENT, ATTACK, BODY_OVERSHOOT, Z_AT_MOST };
 
 struct RigCondition
 {
-	enum Kind { ALL, ANY, NOT, HOST, ASLEEP, ATTACK, ATTACK_TIME, WINDUP, BODY_Z, PITCH, DIST, PHASE, STAGE, OVERSHOOTING };
+	enum Kind { ALL, ANY, NOT, HOST, ASLEEP, ATTACK, ATTACK_TIME, WINDUP, BODY_Z, PITCH, DIST, PHASE, STAGE, OVERSHOOTING, BODY_OVERSHOOT, LIFTED };
 	Kind kind = ALL;
 	std::vector<RigCondition> of; // ALL, ANY, NOT
 	std::vector<int> values;      // ATTACK: poses as positions in rigPoseNames, -1 for any attack, 0 for none
 	double low = 0.0, high = 0.0; // inclusive, except DIST which is above low
+	bool strict = false;          // PITCH: excluding the ends
+	int limb = -1;                // PITCH: of this limb instead
 };
 
 // The attack poses a rig may name; position 0 is "none".
 constexpr const char* rigPoseNames[] = { "none", "melee_windup1", "melee1", "melee_windup2", "melee2",
-	"melee_windup3", "melee3", "golem_smash" };
+	"melee_windup3", "melee3", "golem_smash",
+	"magic_windup2", "cockatrice_double" };
 
 struct RigValue
 {
@@ -57,14 +60,14 @@ struct RigAnimate
 struct RigStep
 {
 	enum Kind { IF, SET, ADD, MOVE, MOVE_BY_PIVOT, PIVOT, TWIST, SHARE_YAW, SWING, ANIMATE, FOLLOW, MATCH,
-		ATTACK, WEAPON_TURN, CYCLE, FLAP, SOUND, PARTICLES, PARALYZE, UNPARALYZE, TICK };
+		ATTACK, COPY_PITCH, LIFT_Z, SETTLE_HOVER, STUN, WEAPON_TURN, CYCLE, FLAP, SOUND, PARTICLES, PARALYZE, UNPARALYZE, TICK };
 	Kind kind = IF;
 	RigCondition condition;
 	std::vector<RigStep> then, otherwise; // ANIMATE: then runs once it arrives
 	std::vector<RigValue> values;         // SET, ADD
 	std::vector<int> limbs;               // SHARE_YAW, FOLLOW, MATCH: limb positions
 	double value[3] = { 0.0, 0.0, 0.0 };  // MOVE, FOLLOW (pitch and roll factors), TWIST
-	int number = 0, extra = 0;            // PIVOT, ATTACK, SOUND (0 is the spotting sound), PARALYZE
+	int number = 0, extra = 0;            // PIVOT, ATTACK, SOUND (0 is the spotting sound), PARALYZE, STUN
 	RigSwing swing;
 	RigAnimate animate;
 };
