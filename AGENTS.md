@@ -1,6 +1,7 @@
 # Barony team instructions
 
 ## Start every task
+- This repository is edited by some users that don't have programming and gamed design knowledge. DO NOT plainly implement one-off solutions to requested behaviors unless there is a clear set of extension points already in place to do so. If a request seems like it needs more infrastructure work, suggest the user first consult Riktenx about a general implementation plan before proceeding.
 - Read TEAM.md and the root AGENTS.md files within your approved scope. Check the approved tools below and your access before using private files or GitHub data. If approval is unclear, work in the public repository only and report unavailable paired checks. Use the paired feature worktrees under `BaronyDev/source` in `Barony.code-workspace`. Keep the outer master and main clones clean. For a standalone checkout, use an isolated feature branch and state which paired checks are unavailable.
 - Check the current branch, base revision, staged and unstaged changes and untracked files in each affected repo. Check the issue, owner, other active branches and pull requests for overlap. Identify the expected result, files in scope and acceptance checks before editing.
 - Use one owner and a unique feature branch per task. Use the same branch name across repos for paired work. Coordinate shared files and IDs before editing. Never have two agents edit the same worktree concurrently.
