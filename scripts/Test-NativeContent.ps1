@@ -87,12 +87,13 @@ $classes = "$root/definitions/classes"
 $globalPath = "$root/game/data/gameplaymodifiers.json"
 New-Item -ItemType Directory -Path $classes,"$root/game/data" -Force | Out-Null
 try {
-    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":13,"requires_engine_api":11}'
+    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":14,"requires_engine_api":12}'
     $globals = '{"version":1}'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Set-Content $globalPath $globals -Encoding ascii
     Copy-Item "$fixtures/definitions/classes/captain.json","$fixtures/definitions/classes/cook.json" -Destination $classes
     Copy-Item "$fixtures/ids.lock.json" -Destination $root
+    Assert-Probe $root 0 'floor kits ok' '--floor-kits'
     Assert-Probe $root 0 '20 10 3 2 8 5' '--native-abilities'
     Copy-Item "$fixtures/definitions/abilities" -Destination "$root/definitions/abilities" -Recurse
     Assert-Probe $root 0 '34 34 34 34 34 51' '--native-abilities'
@@ -119,6 +120,24 @@ try {
     Set-Content $globalPath '{"version":1,"global_xp_award_percent":175}' -Encoding ascii
     Assert-Probe $root 1 'unexpected property'
     Set-Content $globalPath $globals -Encoding ascii
+    # Each floor kit piece needs its maps before the package is accepted.
+    $kits = "$root/definitions/dungeons"
+    $kitMaps = "$root/game/maps/cave"
+    [void][IO.Directory]::CreateDirectory($kits)
+    [void][IO.Directory]::CreateDirectory($kitMaps)
+    $kit = '{"version":1,"id":"cave","kit":{"columns":3,"rows":3,"cell":5,"route_min":3,"route_max":6,"pieces":[{"id":"straight","role":"path","open":"ew"},{"id":"bend","role":"path","open":"es"},{"id":"fork","role":"path","open":"esw","lit":true},{"id":"way_in","role":"start","open":"e"},{"id":"way_out","role":"exit","open":"e"}]}}'
+    Set-Content "$kits/cave.json" $kit -Encoding ascii
+    Assert-Probe $root 1 'Missing floor kit map game/maps/cave.lmp'
+    [IO.File]::WriteAllBytes("$root/game/maps/cave.lmp",[byte[]]@())
+    foreach ($piece in 'straight','bend','fork','way_in','way_out') {
+        foreach ($turn in 0..3) { [IO.File]::WriteAllBytes("$kitMaps/${piece}_$turn.lmp",[byte[]]@()) }
+    }
+    Assert-Probe $root 1 'cave/fork_0_lit.lmp'
+    foreach ($turn in 0..3) { [IO.File]::WriteAllBytes("$kitMaps/fork_${turn}_lit.lmp",[byte[]]@()) }
+    Assert-Probe $root 0 'cave/fork_3_lit.lmp' '--files'
+    Set-Content "$kits/cave.json" ($kit.Replace('"rows":3','"rows":3,"row":3')) -Encoding ascii
+    Assert-Probe $root 1 'cave.json kit has an unexpected property'
+    Remove-Item "$kits/cave.json","$root/game/maps" -Recurse
     # Enemy variants: a base species with its own numbers, gear and models.
     $enemies = "$root/definitions/enemies"
     $art = "$root/game/models/enemies"
@@ -164,7 +183,17 @@ try {
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping","scroll_magic_mapping_base_radius":0,"scroll_magic_mapping_radius_per_beatitude":4}' -Encoding ascii
     Assert-Probe $root 0 '^51 34 iron_spear 0 4$'
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping"}' -Encoding ascii
-    Set-Content "$root/content.json" ($manifest.Replace('api":11','api":12')) -Encoding ascii
+    New-Item -ItemType Directory -Path "$root/definitions/dungeons" -Force | Out-Null
+    $rules = "$root/definitions/dungeons/floor_rules.json"
+    Assert-Probe $root 0 '^100$' '--floor-rules'
+    Set-Content $rules '{"version":1,"id":"floor_rules","no_minotaur_floors":[],"baron_ends_classic_run":true,"monster_spawn_percent":120}' -Encoding ascii
+    Assert-Probe $root 0 '^120$' '--floor-rules'
+    foreach ($bad in '99','201','"120"') {
+        Set-Content $rules ('{"version":1,"id":"floor_rules","no_minotaur_floors":[],"baron_ends_classic_run":true,"monster_spawn_percent":' + $bad + '}') -Encoding ascii
+        Assert-Probe $root 1 'monster_spawn_percent'
+    }
+    Remove-Item $rules
+    Set-Content "$root/content.json" ($manifest.Replace('api":12','api":13')) -Encoding ascii
     Assert-Probe $root 1 'Incompatible'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     # An ability setting must name a defined class; its number stays reserved without one.

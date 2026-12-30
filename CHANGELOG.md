@@ -1,5 +1,13 @@
 # Engine integration changelog
 
+## 0.8.0 · Unreleased
+
+- Added `monster_spawn_percent` to `dungeons/floor_rules`, which raises the number of randomly placed monsters without displacing loot.
+- Added [floor kits](FLOOR_KITS.md), which assemble a floor from separate piece maps at run time and attach native shops, secret exits and treasure rooms. Pair schema 14 with engine API 12.
+- Added `rare_sides` to floor kits, which swaps a side piece for a rarer one on a share of floors, such as a room behind a wall to dig out.
+- Added `lit_roles` and `chances` to floor kits, which choose the pieces that always hold a light and how often an object in a piece appears.
+- Kept kit chests, props and breakables clear of scenery walls with `wall_gap`, turned kit chests toward the room and closed hairline cracks in scenery models.
+
 ## 0.7.0 · Unreleased
 
 - Added the content registry, starting with classes: definitions alone add a class, numbered by `ids.lock.json`. The compiled Captain and Cook entries and their fallback loadouts are removed. Pair schema 8 with engine API 6 and lobby protocol 6.

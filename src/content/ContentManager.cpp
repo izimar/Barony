@@ -746,7 +746,7 @@ bool readOwner(const rapidjson::Document& doc, const std::string& id, Package& r
 
 bool readFloorRules(const rapidjson::Document& doc, Package& result, std::string& error)
 {
-	if ( !checkMembers(doc, { "no_minotaur_floors", "baron_ends_classic_run" }, {}, error) ) { return false; }
+	if ( !checkMembers(doc, { "no_minotaur_floors", "baron_ends_classic_run" }, { "monster_spawn_percent" }, error) ) { return false; }
 	const auto& floors = doc["no_minotaur_floors"];
 	if ( !floors.IsArray() || floors.Size() > 100 || !doc["baron_ends_classic_run"].IsBool() )
 	{
@@ -759,6 +759,11 @@ bool readFloorRules(const rapidjson::Document& doc, Package& result, std::string
 		result.noMinotaurFloors.insert(floor.GetInt());
 	}
 	result.baronEndsClassicRun = doc["baron_ends_classic_run"].GetBool();
+	if ( doc.HasMember("monster_spawn_percent") )
+	{
+		if ( !wholeNumber(doc["monster_spawn_percent"], 100, 200) ) { error = "monster_spawn_percent must be from 100 to 200"; return false; }
+		result.monsterSpawnPercent = doc["monster_spawn_percent"].GetInt();
+	}
 	return true;
 }
 
@@ -1085,6 +1090,11 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 		ok = fields.complete();
 		result.nativeAbilities.insert(id);
 	}
+	else if ( category == "dungeons" && doc.HasMember("kit") )
+	{
+		ok = FloorKit::read(doc["kit"], result.floorKits[id], error);
+		if ( ok && doc.MemberCount() != 3 ) { error = "unexpected property beside kit"; ok = false; }
+	}
 	else if ( category == "abilities" )
 	{
 		error = "behavior belongs in lua/ as on(...); only rally, commanding_presence and double_strength are settings";
@@ -1175,11 +1185,11 @@ bool readPackage(Package& result, std::string& error)
 		|| !manifest.HasMember("id") || manifest["id"] != "barony-overhaul"
 		|| !manifest.HasMember("version") || !manifest["version"].IsString() || !manifest["version"].GetStringLength()
 		|| !manifest.HasMember("base_game") || manifest["base_game"] != "5.0.2"
-		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 13
-		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 11
+		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 14
+		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 12
 		|| !manifest.HasMember("enabled") || !manifest["enabled"].IsBool() || !manifest["enabled"].GetBool() )
 	{
-		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 13, API 11)";
+		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 14, API 12)";
 		return false;
 	}
 	rapidjson::Document globals;
@@ -1217,6 +1227,24 @@ bool readPackage(Package& result, std::string& error)
 		{
 			error = "Missing or invalid scenery " + file;
 			return false;
+		}
+	}
+	for ( const auto& kit : result.floorKits )
+	{
+		const std::string base = "game/maps/" + kit.first;
+		std::vector<std::string> maps{ base + ".lmp" };
+		for ( const auto& piece : kit.second.pieces )
+		{
+			for ( int turn = 0; turn < 4; ++turn )
+			{
+				const auto map = base + "/" + piece.id + "_" + std::to_string(turn);
+				maps.push_back(map + ".lmp");
+				if ( piece.lit ) { maps.push_back(map + "_lit.lmp"); }
+			}
+		}
+		for ( const auto& map : maps )
+		{
+			if ( !result.files.count(map) ) { error = "Missing floor kit map " + map; return false; }
 		}
 	}
 	Scripting::Session check;

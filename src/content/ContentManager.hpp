@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FloorKit.hpp"
 #include "Modifiers.hpp"
 #include <map>
 #include <set>
@@ -155,6 +156,7 @@ struct Package
 	// A definition is indexed by category/id, independent of organizational subfolders.
 	std::map<std::string, std::string> definitions;
 	std::map<std::string, std::string> scripts;
+	std::map<std::string, FloorKit::Kit> floorKits; // by level set
 	std::string root;
 	std::string digest = std::string(64, '0');
 	std::map<int, ClassDefinition> classes; // added classes by class number
@@ -182,6 +184,7 @@ struct Package
 	int doublePercent = 5;
 	int mappingBase = 16;
 	int mappingBonus = 8;
+	int monsterSpawnPercent = 100; // randomly placed monsters, from dungeons/floor_rules
 };
 
 // Published only after the entire package validates. No disk reads during class selection.
