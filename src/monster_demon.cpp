@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/Bodies.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -120,118 +121,8 @@ void initDemon(Entity* my, Stat* myStats)
 	}
 
 	// torso
-	Entity* entity = newEntity(my->sprite == 1008 ? 1014 : 264, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DEMON][1][0]; // 0
-	entity->focaly = limbs[DEMON][1][1]; // 0
-	entity->focalz = limbs[DEMON][1][2]; // 0
-	entity->behavior = &actDemonLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// right leg
-	entity = newEntity(my->sprite == 1008 ? 1013 : 263, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DEMON][2][0]; // 1
-	entity->focaly = limbs[DEMON][2][1]; // 0
-	entity->focalz = limbs[DEMON][2][2]; // 5
-	entity->behavior = &actDemonLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left leg
-	entity = newEntity(my->sprite == 1008 ? 1011 : 262, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DEMON][3][0]; // 1
-	entity->focaly = limbs[DEMON][3][1]; // 0
-	entity->focalz = limbs[DEMON][3][2]; // 5
-	entity->behavior = &actDemonLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// right arm
-	entity = newEntity(my->sprite == 1008 ? 1012 : 261, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DEMON][4][0]; // -.25
-	entity->focaly = limbs[DEMON][4][1]; // 0
-	entity->focalz = limbs[DEMON][4][2]; // 4
-	entity->behavior = &actDemonLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left arm
-	entity = newEntity(my->sprite == 1008 ? 1010 : 260, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DEMON][5][0]; // -.25
-	entity->focaly = limbs[DEMON][5][1]; // 0
-	entity->focalz = limbs[DEMON][5][2]; // 4
-	entity->behavior = &actDemonLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// jaw
-	entity = newEntity(my->sprite == 1008 ? 1009 : 259, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DEMON][6][0]; // 1.5
-	entity->focaly = limbs[DEMON][6][1]; // 0
-	entity->focalz = limbs[DEMON][6][2]; // 1
-	entity->behavior = &actDemonLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// Which limbs, and their stock models, are in definitions/bodies/demon.json.
+	Overhaul::Bodies::create(*my, myStats, DEMON, actDemonLimb);
 }
 
 void actDemonLimb(Entity* my)

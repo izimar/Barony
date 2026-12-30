@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "lichfire",
+  "limbs": [
+    {"model": 649, "tint": true, "pivot": 1},
+    {"model": 648, "tint": true, "pivot": 2},
+    {"model": 647, "face_body": true, "tint": true, "pivot": 3},
+    {"model": -1, "tint": true, "pivot": 4, "pitch": 0.25}
+  ]
+}

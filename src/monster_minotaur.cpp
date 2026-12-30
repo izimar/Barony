@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/Bodies.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -130,118 +131,8 @@ void initMinotaur(Entity* my, Stat* myStats)
 	}
 
 	// head
-	Entity* entity = newEntity(237, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MINOTAUR][1][0]; // 0
-	entity->focaly = limbs[MINOTAUR][1][1]; // 0
-	entity->focalz = limbs[MINOTAUR][1][2]; // 0
-	entity->behavior = &actMinotaurLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// chest
-	entity = newEntity(238, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MINOTAUR][2][0]; // 0
-	entity->focaly = limbs[MINOTAUR][2][1]; // 0
-	entity->focalz = limbs[MINOTAUR][2][2]; // 0
-	entity->behavior = &actMinotaurLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// right leg
-	entity = newEntity(243, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MINOTAUR][3][0]; // 1
-	entity->focaly = limbs[MINOTAUR][3][1]; // 0
-	entity->focalz = limbs[MINOTAUR][3][2]; // 5
-	entity->behavior = &actMinotaurLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left leg
-	entity = newEntity(242, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MINOTAUR][4][0]; // 1
-	entity->focaly = limbs[MINOTAUR][4][1]; // 0
-	entity->focalz = limbs[MINOTAUR][4][2]; // 5
-	entity->behavior = &actMinotaurLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// right arm
-	entity = newEntity(241, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MINOTAUR][5][0]; // 2.5
-	entity->focaly = limbs[MINOTAUR][5][1]; // 7
-	entity->focalz = limbs[MINOTAUR][5][2]; // 3.5
-	entity->behavior = &actMinotaurLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left arm
-	entity = newEntity(240, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MINOTAUR][6][0]; // 2.5
-	entity->focaly = limbs[MINOTAUR][6][1]; // -7
-	entity->focalz = limbs[MINOTAUR][6][2]; // 3.5
-	entity->behavior = &actMinotaurLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// Which limbs, and their stock models, are in definitions/bodies/minotaur.json.
+	Overhaul::Bodies::create(*my, myStats, MINOTAUR, actMinotaurLimb);
 }
 
 void actMinotaurLimb(Entity* my)

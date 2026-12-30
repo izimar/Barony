@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "lich",
+  "limbs": [
+    {"model": 276, "tint": true, "pivot": 1},
+    {"model": 275, "tint": true, "pivot": 2},
+    {"model": 277, "face_body": true, "tint": true, "pivot": 3}
+  ]
+}

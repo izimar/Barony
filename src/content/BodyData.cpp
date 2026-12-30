@@ -135,6 +135,66 @@ bool readSteps(const rapidjson::Value& value, std::vector<MountStep>& steps, int
 }
 }
 
+bool readLimbs(const rapidjson::Value& value, std::vector<LimbSpec>& limbs, std::string& error)
+{
+	error = "invalid limbs";
+	if ( !value.IsArray() || value.Empty() || value.Size() > 32 ) { return false; }
+	const auto model = [](const rapidjson::Value& field, int& out)
+	{
+		if ( !field.IsInt() || field.GetInt() < -1 || field.GetInt() > 100000 ) { return false; }
+		out = field.GetInt();
+		return true;
+	};
+	for ( rapidjson::SizeType i = 0; i < value.Size(); ++i )
+	{
+		const rapidjson::Value& entry = value[i];
+		if ( !entry.IsObject() || !entry.HasMember("model") || !entry.HasMember("pivot") ) { return false; }
+		LimbSpec limb;
+		for ( auto member = entry.MemberBegin(); member != entry.MemberEnd(); ++member )
+		{
+			const std::string key = member->name.GetString();
+			const rapidjson::Value& field = member->value;
+			bool ok = false;
+			if ( key == "model" ) { ok = model(field, limb.model); }
+			else if ( key == "heads" && field.IsArray() && field.Size() <= 16 )
+			{
+				ok = true;
+				for ( rapidjson::SizeType h = 0; ok && h < field.Size(); ++h )
+				{
+					LimbSpec::ByHead other;
+					ok = field[h].IsObject() && field[h].MemberCount() == 2 && field[h].HasMember("head")
+						&& field[h].HasMember("model") && field[h]["head"].IsArray() && model(field[h]["model"], other.model);
+					for ( rapidjson::SizeType n = 0; ok && n < field[h]["head"].Size(); ++n )
+					{
+						int number = 0;
+						ok = model(field[h]["head"][n], number);
+						other.head.push_back(number);
+					}
+					limb.heads.push_back(std::move(other));
+				}
+			}
+			else if ( key == "pivot" ) { ok = field.IsInt() && field.GetInt() >= 0 && field.GetInt() < 20; if ( ok ) { limb.pivot = field.GetInt(); } }
+			else if ( key == "size" ) { ok = field.IsInt() && field.GetInt() > 0 && field.GetInt() <= 16; if ( ok ) { limb.size = field.GetInt(); } }
+			else if ( key == "scale" && field.IsArray() && field.Size() == 3 )
+			{
+				ok = numberIn(field[0], 8, limb.scale[0]) && numberIn(field[1], 8, limb.scale[1])
+					&& numberIn(field[2], 8, limb.scale[2]);
+			}
+			else if ( key == "pitch" ) { ok = numberIn(field, 7, limb.pitch); }
+			else if ( key == "z" ) { ok = numberIn(field, 64, limb.z); }
+			else if ( key == "tint" && field.IsTrue() ) { ok = limb.tint = true; }
+			else if ( key == "tint" ) { ok = field.IsString() && std::string(field.GetString()) == "if_species_tints"; limb.tintIfSpecies = ok; }
+			else if ( key == "gear" ) { ok = field.IsTrue(); limb.gear = ok; }
+			else if ( key == "hidden" ) { ok = field.IsTrue(); limb.hidden = ok; }
+			else if ( key == "face_body" ) { ok = field.IsTrue(); limb.faceBody = ok; }
+			if ( !ok ) { return false; }
+		}
+		limbs.push_back(std::move(limb));
+	}
+	error.clear();
+	return true;
+}
+
 bool readMounts(const rapidjson::Value& value, Mounts& mounts, std::string& error)
 {
 	if ( !value.IsObject() ) { error = "mounts must be an object"; return false; }

@@ -177,6 +177,7 @@ struct Package
 	std::set<std::string> enemyModelFiles; // the same, for lookup: these replace no stock model
 	Poses poses; // definitions/animations: replacements for stock attack poses
 	std::map<std::string, Mounts> mounts; // definitions/bodies: by species
+	std::map<std::string, std::vector<LimbSpec>> limbs;
 	std::vector<LootTable> loot;
 	std::vector<SpellDefinition> spells;
 	// Floor rules, from dungeons/floor_rules: main dungeon floors where no minotaur hunts, and

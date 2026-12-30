@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "demon",
+  "limbs": [
+    {"model": 264, "heads": [{"head": [1008], "model": 1014}], "tint": true, "pivot": 1},
+    {"model": 263, "heads": [{"head": [1008], "model": 1013}], "tint": true, "pivot": 2},
+    {"model": 262, "heads": [{"head": [1008], "model": 1011}], "tint": true, "pivot": 3},
+    {"model": 261, "heads": [{"head": [1008], "model": 1012}], "tint": true, "pivot": 4},
+    {"model": 260, "heads": [{"head": [1008], "model": 1010}], "tint": true, "pivot": 5},
+    {"model": 259, "heads": [{"head": [1008], "model": 1009}], "tint": true, "pivot": 6}
+  ]
+}

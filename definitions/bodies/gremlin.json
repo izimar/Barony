@@ -1,6 +1,18 @@
 {
   "version": 1,
   "id": "gremlin",
+  "limbs": [
+    {"model": 1584, "heads": [{"head": [1569], "model": 1583}], "tint": true, "pivot": 1},
+    {"model": 1582, "heads": [{"head": [1569], "model": 1580}], "tint": true, "pivot": 2},
+    {"model": 1581, "heads": [{"head": [1569], "model": 1579}], "tint": true, "pivot": 3},
+    {"model": 1577, "heads": [{"head": [1569], "model": 1573}], "tint": true, "pivot": 4},
+    {"model": 1575, "heads": [{"head": [1569], "model": 1571}], "tint": true, "pivot": 5},
+    {"model": -1, "hidden": true, "tint": true, "gear": true, "pivot": 6, "pitch": 0.25},
+    {"model": -1, "hidden": true, "tint": true, "gear": true, "pivot": 7},
+    {"model": -1, "scale": [1.01, 1.01, 1.01], "hidden": true, "tint": true, "gear": true, "pivot": 8},
+    {"model": -1, "scale": [1.01, 1.01, 1.01], "tint": true, "gear": true, "pivot": 9},
+    {"model": -1, "tint": true, "gear": true, "pivot": 10}
+  ],
   "mounts": {
     "cloak": [
       {"move": [-1.25, 0, 0.75]},

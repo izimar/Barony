@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "lichice",
+  "limbs": [
+    {"model": 653, "tint": true, "pivot": 1},
+    {"model": 652, "tint": true, "pivot": 2},
+    {"model": 651, "face_body": true, "tint": true, "pivot": 3},
+    {"model": -1, "tint": true, "pivot": 4, "pitch": 0.25}
+  ]
+}

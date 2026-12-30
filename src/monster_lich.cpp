@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/Bodies.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -114,62 +115,8 @@ void initLich(Entity* my, Stat* myStats)
 	}
 
 	// right arm
-	Entity* entity = newEntity(276, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[LICH][1][0]; // 0
-	entity->focaly = limbs[LICH][1][1]; // 0
-	entity->focalz = limbs[LICH][1][2]; // 2
-	entity->behavior = &actLichLimb;
-	entity->parent = my->getUID();
-	node_t* node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left arm
-	entity = newEntity(275, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[LICH][2][0]; // 0
-	entity->focaly = limbs[LICH][2][1]; // 0
-	entity->focalz = limbs[LICH][2][2]; // 2
-	entity->behavior = &actLichLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// head
-	entity = newEntity(277, 1, map.entities, nullptr); //Limb entity.
-	entity->yaw = my->yaw;
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[LICH][3][0]; // 0
-	entity->focaly = limbs[LICH][3][1]; // 0
-	entity->focalz = limbs[LICH][3][2]; // -2
-	entity->behavior = &actLichLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// Which limbs, and their stock models, are in definitions/bodies/lich.json.
+	Overhaul::Bodies::create(*my, myStats, LICH, actLichLimb);
 }
 
 void lichDie(Entity* my)

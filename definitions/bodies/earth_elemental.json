@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "earth_elemental",
+  "limbs": [
+    {"model": 1872, "face_body": true, "z": 6.0, "tint": "if_species_tints", "pivot": 3, "size": 2},
+    {"model": 1873, "face_body": true, "z": 6.0, "tint": "if_species_tints", "pivot": 1, "size": 2},
+    {"model": 1875, "face_body": true, "z": 6.0, "tint": "if_species_tints", "pivot": 6, "size": 2},
+    {"model": 1875, "face_body": true, "z": 6.0, "tint": "if_species_tints", "pivot": 6, "size": 2},
+    {"model": 1874, "face_body": true, "z": 6.0, "tint": "if_species_tints", "pivot": 9, "size": 2},
+    {"model": 1874, "face_body": true, "z": 6.0, "tint": "if_species_tints", "pivot": 9, "size": 2},
+    {"model": 1874, "face_body": true, "z": 6.0, "tint": "if_species_tints", "pivot": 9, "size": 2}
+  ]
+}

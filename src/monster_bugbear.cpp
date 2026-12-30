@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/Bodies.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -167,140 +168,8 @@ void initBugbear(Entity* my, Stat* myStats)
 	}
 
 	// torso
-	Entity* entity = newEntity(1413, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BUGBEAR][1][0]; // 0
-	entity->focaly = limbs[BUGBEAR][1][1]; // 0
-	entity->focalz = limbs[BUGBEAR][1][2]; // 0
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// right leg
-	entity = newEntity(1419, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BUGBEAR][2][0]; // 1
-	entity->focaly = limbs[BUGBEAR][2][1]; // 0
-	entity->focalz = limbs[BUGBEAR][2][2]; // 2
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left leg
-	entity = newEntity(1418, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BUGBEAR][3][0]; // 1
-	entity->focaly = limbs[BUGBEAR][3][1]; // 0
-	entity->focalz = limbs[BUGBEAR][3][2]; // 2
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// right arm
-	entity = newEntity(1415, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BUGBEAR][4][0]; // -.25
-	entity->focaly = limbs[BUGBEAR][4][1]; // 0
-	entity->focalz = limbs[BUGBEAR][4][2]; // 3
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left arm
-	entity = newEntity(1414, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BUGBEAR][4][0]; // -.25
-	entity->focaly = limbs[BUGBEAR][4][1]; // 0
-	entity->focalz = limbs[BUGBEAR][4][2]; // 3
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// world weapon
-	entity = newEntity(-1, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->noColorChangeAllyLimb = 1.0;
-	entity->focalx = limbs[BUGBEAR][6][0];
-	entity->focaly = limbs[BUGBEAR][6][1];
-	entity->focalz = limbs[BUGBEAR][6][2];
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	entity->pitch = .25;
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// shield
-	entity = newEntity(-1, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->noColorChangeAllyLimb = 1.0;
-	entity->focalx = limbs[BUGBEAR][7][0];
-	entity->focaly = limbs[BUGBEAR][7][1];
-	entity->focalz = limbs[BUGBEAR][7][2];
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// Which limbs, and their stock models, are in definitions/bodies/bugbear.json.
+	Overhaul::Bodies::create(*my, myStats, BUGBEAR, actBugbearLimb);
 }
 
 void actBugbearLimb(Entity* my)

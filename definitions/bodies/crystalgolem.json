@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "crystalgolem",
+  "limbs": [
+    {"model": 476, "tint": true, "pivot": 1},
+    {"model": 480, "tint": true, "pivot": 2},
+    {"model": 479, "tint": true, "pivot": 3},
+    {"model": 478, "tint": true, "pivot": 4},
+    {"model": 477, "tint": true, "pivot": 5}
+  ]
+}

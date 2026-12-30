@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "ghoul",
+  "limbs": [
+    {"model": 247, "heads": [{"head": [1017], "model": 1020}], "tint": true, "pivot": 1},
+    {"model": 251, "heads": [{"head": [1017], "model": 1019}], "tint": true, "pivot": 2},
+    {"model": 250, "heads": [{"head": [1017], "model": 1018}], "tint": true, "pivot": 3},
+    {"model": 249, "heads": [{"head": [1017], "model": 1016}], "tint": true, "pivot": 4},
+    {"model": 248, "heads": [{"head": [1017], "model": 1015}], "tint": true, "pivot": 5}
+  ]
+}

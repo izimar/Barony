@@ -1074,8 +1074,14 @@ bool loadBodies(Package& result, std::string& error)
 		rapidjson::Document doc;
 		doc.Parse(entry.second.c_str());
 		if ( !speciesNames.count(species) ) { error = entry.first + " needs a stock species name"; return false; }
-		if ( doc.MemberCount() != 3 || !doc.HasMember("mounts") ) { error = entry.first + " needs mounts"; return false; }
-		if ( !readMounts(doc["mounts"], result.mounts[species], error) ) { error = entry.first + " " + error; return false; }
+		const unsigned parts = doc.HasMember("mounts") + doc.HasMember("limbs");
+		if ( !parts || doc.MemberCount() != 2 + parts ) { error = entry.first + " needs mounts or limbs"; return false; }
+		if ( (doc.HasMember("mounts") && !readMounts(doc["mounts"], result.mounts[species], error))
+			|| (doc.HasMember("limbs") && !readLimbs(doc["limbs"], result.limbs[species], error)) )
+		{
+			error = entry.first + " " + error;
+			return false;
+		}
 	}
 	return true;
 }

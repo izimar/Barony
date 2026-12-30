@@ -40,6 +40,26 @@ struct MountStep
 
 using Mounts = std::map<std::string, std::vector<MountStep>>; // by part name
 
+// A limb a creature is built from. Their order is the order the species' motion expects.
+struct LimbSpec
+{
+	struct ByHead { std::vector<int> head; int model = 0; };
+	int model = 0;              // stock model, -1 for none until something is held or worn
+	std::vector<ByHead> heads;  // other models for particular head models
+	int pivot = 0;              // index into the species' limbs.txt offsets
+	int size = 4;               // collision half-width
+	double scale[3] = { 1.0, 1.0, 1.0 };
+	double pitch = 0.0;
+	double z = 0.0;
+	bool tint = false;          // recolors with an allied creature
+	bool tintIfSpecies = false; // only if the species does
+	bool gear = false;          // keeps its own colors
+	bool hidden = false;
+	bool faceBody = false;      // starts with the body's facing
+};
+
+bool readLimbs(const rapidjson::Value& value, std::vector<LimbSpec>& limbs, std::string& error);
+
 // Adds or replaces the parts described by an object of part name to steps.
 bool readMounts(const rapidjson::Value& value, Mounts& mounts, std::string& error);
 }

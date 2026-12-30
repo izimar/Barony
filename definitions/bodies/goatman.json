@@ -1,6 +1,18 @@
 {
   "version": 1,
   "id": "goatman",
+  "limbs": [
+    {"model": 466, "heads": [{"head": [1025], "model": 1028}, {"head": [1029], "model": 1030}], "scale": [1.01, 1.01, 1.01], "tint": true, "pivot": 1},
+    {"model": 465, "heads": [{"head": [1025], "model": 1027}], "tint": true, "pivot": 2},
+    {"model": 464, "heads": [{"head": [1025], "model": 1026}], "tint": true, "pivot": 3},
+    {"model": 461, "heads": [{"head": [1025], "model": 1023}], "tint": true, "pivot": 4},
+    {"model": 459, "heads": [{"head": [1025], "model": 1021}], "tint": true, "pivot": 5},
+    {"model": -1, "tint": true, "gear": true, "pivot": 6, "pitch": 0.25},
+    {"model": -1, "tint": true, "gear": true, "pivot": 7},
+    {"model": -1, "tint": true, "gear": true, "pivot": 8},
+    {"model": -1, "scale": [1.01, 1.01, 1.01], "tint": true, "gear": true, "pivot": 9},
+    {"model": -1, "tint": true, "gear": true, "pivot": 10}
+  ],
   "mounts": {
     "torso": [
       {"move": [-0.25, 0, 2]},

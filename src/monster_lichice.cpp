@@ -10,6 +10,7 @@ See LICENSE for details.
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/Bodies.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -116,82 +117,8 @@ void initLichIce(Entity* my, Stat* myStats)
 	}
 
 	// right arm
-	Entity* entity = newEntity(653, 1, map.entities, nullptr);
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[LICH_ICE][1][0]; // 0
-	entity->focaly = limbs[LICH_ICE][1][1]; // 0
-	entity->focalz = limbs[LICH_ICE][1][2]; // 2
-	entity->behavior = &actLichIceLimb;
-	entity->parent = my->getUID();
-	node_t* node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left arm
-	entity = newEntity(652, 1, map.entities, nullptr);
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[LICH_ICE][2][0]; // 0
-	entity->focaly = limbs[LICH_ICE][2][1]; // 0
-	entity->focalz = limbs[LICH_ICE][2][2]; // 2
-	entity->behavior = &actLichIceLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// head
-	entity = newEntity(651, 1, map.entities, nullptr);
-	entity->yaw = my->yaw;
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[LICH_ICE][3][0]; // 0
-	entity->focaly = limbs[LICH_ICE][3][1]; // 0
-	entity->focalz = limbs[LICH_ICE][3][2]; // -2
-	entity->behavior = &actLichIceLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// world weapon
-	entity = newEntity(-1, 1, map.entities, nullptr);
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[LICH_ICE][4][0]; // 1.5
-	entity->focaly = limbs[LICH_ICE][4][1]; // 0
-	entity->focalz = limbs[LICH_ICE][4][2]; // -.5
-	entity->behavior = &actLichIceLimb;
-	entity->parent = my->getUID();
-	entity->pitch = .25;
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// Which limbs, and their stock models, are in definitions/bodies/lichice.json.
+	Overhaul::Bodies::create(*my, myStats, LICH_ICE, actLichIceLimb);
 }
 
 void lichIceDie(Entity* my)

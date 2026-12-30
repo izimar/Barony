@@ -1,6 +1,20 @@
 {
   "version": 1,
   "id": "insectoid",
+  "limbs": [
+    {"model": 458, "heads": [{"head": [1057], "model": 1060}], "scale": [1.01, 1.01, 1.01], "tint": true, "pivot": 1},
+    {"model": 457, "heads": [{"head": [1057], "model": 1059}], "tint": true, "pivot": 2},
+    {"model": 456, "heads": [{"head": [1057], "model": 1058}], "tint": true, "pivot": 3},
+    {"model": 453, "heads": [{"head": [1057], "model": 1055}], "tint": true, "pivot": 4},
+    {"model": 451, "heads": [{"head": [1057], "model": 1053}], "tint": true, "pivot": 5},
+    {"model": -1, "tint": true, "gear": true, "pivot": 6, "pitch": 0.25},
+    {"model": -1, "tint": true, "gear": true, "pivot": 7},
+    {"model": -1, "tint": true, "gear": true, "pivot": 8},
+    {"model": -1, "scale": [1.01, 1.01, 1.01], "tint": true, "gear": true, "pivot": 9},
+    {"model": -1, "tint": true, "gear": true, "pivot": 10},
+    {"model": -1, "tint": true, "pivot": 11, "size": 1},
+    {"model": -1, "tint": true, "pivot": 12, "size": 1}
+  ],
   "mounts": {
     "torso": [
       {"move": [-0.25, 0, 2]},

@@ -1,6 +1,13 @@
 {
   "version": 1,
   "id": "troll",
+  "limbs": [
+    {"model": 205, "heads": [{"head": [1132], "model": 1135}], "tint": true, "pivot": 1},
+    {"model": 209, "heads": [{"head": [1132], "model": 1134}], "tint": true, "pivot": 2},
+    {"model": 208, "heads": [{"head": [1132], "model": 1133}], "tint": true, "pivot": 3},
+    {"model": 207, "heads": [{"head": [1132], "model": 1131}], "tint": true, "pivot": 4},
+    {"model": 206, "heads": [{"head": [1132], "model": 1130}], "tint": true, "pivot": 5}
+  ],
   "mounts": {
     "torso": [
       {"move": [-0.5, 0, 2.25]}

@@ -10,6 +10,7 @@
 #include "ContentManager.hpp"
 #include "Enemies.hpp"
 #include "BuiltinBodies.inc"
+#include <algorithm>
 #include <cstring>
 
 namespace Overhaul
@@ -18,18 +19,26 @@ namespace Bodies
 {
 namespace
 {
-const std::map<std::string, Mounts>& builtins()
+struct Body
 {
-	static const std::map<std::string, Mounts> loaded = []
+	Mounts mounts;
+	std::vector<LimbSpec> limbs;
+};
+
+const std::map<std::string, Body>& builtins()
+{
+	static const std::map<std::string, Body> loaded = []
 	{
-		std::map<std::string, Mounts> result;
+		std::map<std::string, Body> result;
 		for ( const auto& file : builtinBodies )
 		{
 			rapidjson::Document doc;
 			doc.Parse(file.second);
 			std::string error;
-			if ( doc.HasParseError() || !doc.IsObject() || !doc.HasMember("mounts")
-				|| !readMounts(doc["mounts"], result[file.first], error) )
+			Body& body = result[file.first];
+			if ( doc.HasParseError() || !doc.IsObject()
+				|| (doc.HasMember("mounts") && !readMounts(doc["mounts"], body.mounts, error))
+				|| (doc.HasMember("limbs") && !readLimbs(doc["limbs"], body.limbs, error)) )
 			{
 				printlog("[Content] built-in body %s is invalid: %s", file.first, error.c_str());
 			}
@@ -57,8 +66,8 @@ const std::vector<MountStep>* find(const Entity& body, const std::string& specie
 	}
 	const auto builtin = builtins().find(species);
 	if ( builtin == builtins().end() ) { return nullptr; }
-	const auto steps = builtin->second.find(part);
-	return steps == builtin->second.end() ? nullptr : &steps->second;
+	const auto steps = builtin->second.mounts.find(part);
+	return steps == builtin->second.mounts.end() ? nullptr : &steps->second;
 }
 
 int modelNumber(const ModelRef& model)
@@ -151,6 +160,62 @@ struct Mounting
 		}
 	}
 };
+}
+
+void create(Entity& body, Stat* stats, int species, void (*behavior)(Entity*))
+{
+	if ( species < 0 || species >= NUMMONSTERS ) { return; }
+	const auto builtin = builtins().find(monstertypename[species]);
+	if ( builtin == builtins().end() ) { return; }
+	const std::vector<LimbSpec>* specs = &builtin->second.limbs;
+	const auto content = package().limbs.find(monstertypename[species]);
+	if ( content != package().limbs.end() )
+	{
+		// The species' motion code finds limbs by position, so a replacement keeps their number.
+		if ( content->second.size() == specs->size() ) { specs = &content->second; }
+		else { printlog("[Content] bodies/%s must list %d limbs", monstertypename[species], static_cast<int>(specs->size())); }
+	}
+	for ( const LimbSpec& spec : *specs )
+	{
+		int model = spec.model;
+		for ( const auto& other : spec.heads )
+		{
+			if ( std::find(other.head.begin(), other.head.end(), body.sprite) != other.head.end() )
+			{
+				model = other.model;
+				break;
+			}
+		}
+		Entity* limb = newEntity(model, 1, map.entities, nullptr);
+		limb->sizex = spec.size;
+		limb->sizey = spec.size;
+		limb->skill[2] = body.getUID();
+		limb->scalex = spec.scale[0];
+		limb->scaley = spec.scale[1];
+		limb->scalez = spec.scale[2];
+		limb->pitch = spec.pitch;
+		limb->z = spec.z;
+		limb->flags[PASSABLE] = true;
+		limb->flags[NOUPDATE] = true;
+		limb->flags[INVISIBLE] = spec.hidden;
+		if ( spec.tint || spec.tintIfSpecies )
+		{
+			limb->flags[USERFLAG2] = !spec.tintIfSpecies || monsterChangesColorWhenAlly(stats, &body)
+				? body.flags[USERFLAG2] : false;
+		}
+		if ( spec.gear ) { limb->noColorChangeAllyLimb = 1.0; }
+		if ( spec.faceBody ) { limb->yaw = body.yaw; }
+		limb->focalx = limbs[species][spec.pivot][0];
+		limb->focaly = limbs[species][spec.pivot][1];
+		limb->focalz = limbs[species][spec.pivot][2];
+		limb->behavior = behavior;
+		limb->parent = body.getUID();
+		node_t* node = list_AddNodeLast(&body.children);
+		node->element = limb;
+		node->deconstructor = &emptyDeconstructor;
+		node->size = sizeof(Entity*);
+		body.bodyparts.push_back(limb);
+	}
 }
 
 void mount(Entity& body, Entity& limb, int species, int part)
