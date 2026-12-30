@@ -88,6 +88,9 @@ bool immuneTo(int type, int effect);
 bool smiteWeak(int type);
 bool isBoss(int type);
 
+// The species a map editor sprite stands for, from the built-in records' "sprites"; 0 if none.
+int editorMonster(int sprite);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }

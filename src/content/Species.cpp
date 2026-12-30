@@ -371,6 +371,19 @@ bool immuneTo(int type, int effect)
 bool smiteWeak(int type) { return type >= 0 && type < NUMMONSTERS && weakToSmite[type]; }
 bool isBoss(int type) { return type >= 0 && type < NUMMONSTERS && bosses[type]; }
 
+int editorMonster(int sprite)
+{
+	const auto found = builtins().sprites.find(sprite);
+	if ( found != builtins().sprites.end() )
+	{
+		for ( int type = 0; type < NUMMONSTERS; ++type )
+		{
+			if ( found->second == monstertypename[type] ) { return type; }
+		}
+	}
+	return NOTHING;
+}
+
 #ifndef EDITOR
 void die(Entity& my, int type)
 {
