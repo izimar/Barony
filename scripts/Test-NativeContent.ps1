@@ -160,7 +160,9 @@ try {
     $goblin = Get-Content "$bodyDir/goblin.json" -Raw
     foreach ($bad in @(@('"right_leg"','"tail"','invalid mount tail'), @('"fit_torso": true','"fit_torso": 1','invalid mount torso'),
         @('"move": [','"shove": [','invalid mount'), @('"body_z"','"body_q"','invalid mount'),
-        @('"pivot": 1','"pivot": 99','invalid limbs'), @('"model": 183','"mesh": 183','invalid limbs'))) {
+        @('"pivot": 1','"pivot": 99','invalid limbs'), @('"model": 183','"mesh": 183','invalid limbs'),
+        @('"walk"','"stroll"','motion needs walk'), @('"speed"','"pace"','invalid motion walk'), @('"bend"','"band"','invalid motion part right_arm'),
+        @('"monocle": [','"monocle": [1, ','invalid motion monocle'))) {
         Set-Content "$bodyDir/goblin.json" $goblin.Replace($bad[0],$bad[1]) -Encoding ascii
         Assert-Probe $root 1 $bad[2]
     }

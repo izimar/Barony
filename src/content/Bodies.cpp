@@ -7,6 +7,7 @@
 #include "../mod_tools.hpp"
 #include "Bodies.hpp"
 #include "BodyData.hpp"
+#include "MotionData.hpp"
 #include "ContentManager.hpp"
 #include "Enemies.hpp"
 #include "BuiltinBodies.inc"
@@ -23,6 +24,8 @@ struct Body
 {
 	Mounts mounts;
 	std::vector<LimbSpec> limbs;
+	Motion motion;
+	bool moves = false;
 };
 
 const std::map<std::string, Body>& builtins()
@@ -38,7 +41,8 @@ const std::map<std::string, Body>& builtins()
 			Body& body = result[file.first];
 			if ( doc.HasParseError() || !doc.IsObject()
 				|| (doc.HasMember("mounts") && !readMounts(doc["mounts"], body.mounts, error))
-				|| (doc.HasMember("limbs") && !readLimbs(doc["limbs"], body.limbs, error)) )
+				|| (doc.HasMember("limbs") && !readLimbs(doc["limbs"], body.limbs, error))
+				|| (doc.HasMember("motion") && !(body.moves = readMotion(doc["motion"], body.motion, error))) )
 			{
 				printlog("[Content] built-in body %s is invalid: %s", file.first, error.c_str());
 			}
@@ -216,6 +220,15 @@ void create(Entity& body, Stat* stats, int species, void (*behavior)(Entity*))
 		node->size = sizeof(Entity*);
 		body.bodyparts.push_back(limb);
 	}
+}
+
+const Motion* motion(int species)
+{
+	if ( species < 0 || species >= NUMMONSTERS ) { return nullptr; }
+	const auto content = package().motions.find(monstertypename[species]);
+	if ( content != package().motions.end() ) { return &content->second; }
+	const auto builtin = builtins().find(monstertypename[species]);
+	return builtin == builtins().end() || !builtin->second.moves ? nullptr : &builtin->second.motion;
 }
 
 void mount(Entity& body, Entity& limb, int species, int part)

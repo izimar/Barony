@@ -1,0 +1,198 @@
+#include "MotionData.hpp"
+#include <cmath>
+
+namespace Overhaul
+{
+namespace
+{
+constexpr double pi = 3.14159265358979323846;
+
+bool number(const rapidjson::Value& value, double limit, double& out)
+{
+	if ( !value.IsNumber() || std::fabs(value.GetDouble()) > limit ) { return false; }
+	out = value.GetDouble();
+	return true;
+}
+
+bool numbers(const rapidjson::Value& value, double limit, double* out, unsigned count)
+{
+	if ( !value.IsArray() || value.Size() != count ) { return false; }
+	for ( unsigned i = 0; i < count; ++i )
+	{
+		if ( !number(value[i], limit, out[i]) ) { return false; }
+	}
+	return true;
+}
+
+bool modelNumber(const rapidjson::Value& value, int& out)
+{
+	if ( !value.IsInt() || value.GetInt() <= 0 || value.GetInt() > 100000 ) { return false; }
+	out = value.GetInt();
+	return true;
+}
+
+// A model number, {"default": n, "by_head": {"<head>": n}} or {"by_appearance": [[male, female], ...]}.
+bool readModel(const rapidjson::Value& value, LimbModel& model)
+{
+	if ( value.IsInt() ) { return modelNumber(value, model.number); }
+	if ( !value.IsObject() ) { return false; }
+	if ( value.HasMember("by_appearance") )
+	{
+		const rapidjson::Value& groups = value["by_appearance"];
+		if ( value.MemberCount() != 1 || !groups.IsArray() || groups.Empty() || groups.Size() > 8 ) { return false; }
+		for ( const auto& group : groups.GetArray() )
+		{
+			std::pair<int, int> pair;
+			if ( !group.IsArray() || group.Size() != 2 || !modelNumber(group[0], pair.first)
+				|| !modelNumber(group[1], pair.second) )
+			{
+				return false;
+			}
+			model.appearance.push_back(pair);
+		}
+		return true;
+	}
+	if ( value.MemberCount() != 2 || !value.HasMember("default") || !value.HasMember("by_head")
+		|| !modelNumber(value["default"], model.number) || !value["by_head"].IsObject() )
+	{
+		return false;
+	}
+	for ( const auto& entry : value["by_head"].GetObject() )
+	{
+		std::pair<int, int> pair;
+		try { pair.first = std::stoi(entry.name.GetString()); }
+		catch ( ... ) { return false; }
+		if ( pair.first <= 0 || !modelNumber(entry.value, pair.second) ) { return false; }
+		model.byHead.push_back(pair);
+	}
+	return true;
+}
+
+bool readPart(const rapidjson::Value& value, MotionPart& part, bool arm)
+{
+	if ( !value.IsObject() ) { return false; }
+	for ( const auto& member : value.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		const rapidjson::Value& field = member.value;
+		bool ok = false;
+		if ( key == "model" ) { ok = readModel(field, part.model); }
+		else if ( key == "wears" && field.IsBool() ) { ok = true; part.wears = field.GetBool(); }
+		else if ( key == "client_defaults" && field.IsArray() && field.Size() <= 16 )
+		{
+			ok = true;
+			for ( const auto& entry : field.GetArray() )
+			{
+				int model = 0;
+				ok = ok && modelNumber(entry, model);
+				part.clientDefaults.push_back(model);
+			}
+		}
+		else if ( arm && key == "bent" ) { ok = readModel(field, part.bent); }
+		else if ( arm && key == "bend" ) { ok = numbers(field, 16, part.bend, 3); }
+		else if ( arm && key == "relaxed" ) { ok = numbers(field, 16, part.relaxed, 3); }
+		else if ( arm && key == "relaxed_roll" && number(field, 2, part.roll) )
+		{
+			ok = part.hasRoll = true;
+			part.roll *= pi;
+		}
+		else if ( arm && key == "relaxed_roll_only_idle" && field.IsBool() ) { ok = true; part.rollOnlyIdle = field.GetBool(); }
+		else if ( arm && key == "relax_when" && field.IsString() )
+		{
+			const std::string when = field.GetString();
+			ok = true;
+			if ( when == "waiting" ) { part.relax = Relax::WAITING; }
+			else if ( when == "not_attacking" ) { part.relax = Relax::NOT_ATTACKING; }
+			else if ( when == "no_attack" ) { part.relax = Relax::NO_ATTACK; }
+			else if ( when == "empty" ) { part.relax = Relax::EMPTY; }
+			else { ok = false; }
+		}
+		if ( !ok ) { return false; }
+	}
+	return true;
+}
+}
+
+bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& error)
+{
+	error = "motion must be an object";
+	if ( !value.IsObject() ) { return false; }
+	for ( const char* required : { "walk", "stance", "parts" } )
+	{
+		if ( !value.HasMember(required) || !value[required].IsObject() )
+		{
+			error = std::string("motion needs ") + required;
+			return false;
+		}
+	}
+	for ( const auto& member : value.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		const rapidjson::Value& field = member.value;
+		error = "invalid motion " + key;
+		if ( key == "walk" )
+		{
+			for ( const auto& entry : field.GetObject() )
+			{
+				const std::string name = entry.name.GetString();
+				if ( !(name == "speed" ? number(entry.value, 4, motion.walkSpeed)
+					: name == "footstep" && number(entry.value, 4, motion.footstep)) )
+				{
+					return false;
+				}
+			}
+		}
+		else if ( key == "stance" )
+		{
+			for ( const auto& entry : field.GetObject() )
+			{
+				const std::string name = entry.name.GetString();
+				const rapidjson::Value& setting = entry.value;
+				bool ok = false;
+				if ( name == "asleep_z" ) { ok = number(setting, 16, motion.sleepZ); }
+				else if ( name == "asleep_pitch" && number(setting, 2, motion.sleepPitch) )
+				{
+					ok = motion.tiltsAsleep = true;
+					motion.sleepPitch *= pi;
+				}
+				else if ( name == "z" ) { ok = number(setting, 16, motion.standZ); }
+				else if ( name == "levitate" ) { ok = number(setting, 16, motion.levitate); }
+				else if ( name == "level" && setting.IsString() )
+				{
+					const std::string level = setting.GetString();
+					ok = true;
+					if ( level == "idle" ) { motion.level = Motion::LEVEL_IDLE; }
+					else if ( level == "always" ) { motion.level = Motion::LEVEL_ALWAYS; }
+					else if ( level == "never" ) { motion.level = Motion::LEVEL_NEVER; }
+					else { ok = false; }
+				}
+				if ( !ok ) { return false; }
+			}
+		}
+		else if ( key == "ring_hides_body" && field.IsBool() ) { motion.ringHidesBody = field.GetBool(); }
+		else if ( key == "monocle" )
+		{
+			if ( !numbers(field, 16, motion.monocle, 2) ) { return false; }
+		}
+		else if ( key == "parts" )
+		{
+			for ( const auto& entry : field.GetObject() )
+			{
+				const std::string name = entry.name.GetString();
+				MotionPart* const part = name == "torso" ? &motion.torso : name == "right_leg" ? &motion.rightLeg
+					: name == "left_leg" ? &motion.leftLeg : name == "right_arm" ? &motion.rightArm
+					: name == "left_arm" ? &motion.leftArm : nullptr;
+				const bool arm = part == &motion.rightArm || part == &motion.leftArm;
+				if ( !part || !readPart(entry.value, *part, arm) )
+				{
+					error = "invalid motion part " + name;
+					return false;
+				}
+			}
+		}
+		else { return false; }
+	}
+	error.clear();
+	return true;
+}
+}

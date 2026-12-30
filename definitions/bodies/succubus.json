@@ -35,5 +35,17 @@
       {"move": [-0.2, -2.5, 0.5]},
       {"if": {"body_z": [1.4, 1.6]}, "then": [{"pitch": 0}]}
     ]
+  },
+  "motion": {
+    "walk": {"speed": 0.25, "footstep": 0.1},
+    "stance": {"asleep_z": 1.5, "z": -1, "level": "never"},
+    "ring_hides_body": false,
+    "monocle": [-0.25, 0],
+    "parts": {
+      "right_leg": {"model": {"default": 195, "by_head": {"1126": 1128}}, "wears": true},
+      "left_leg": {"model": {"default": 194, "by_head": {"1126": 1127}}, "wears": true},
+      "right_arm": {"model": {"default": 193, "by_head": {"1126": 1124}}, "bent": {"default": 623, "by_head": {"1126": 1125}}, "relax_when": "no_attack", "relaxed": [-0.25, -0.25, 0], "relaxed_roll": -0.0625, "relaxed_roll_only_idle": true},
+      "left_arm": {"model": {"default": 192, "by_head": {"1126": 1122}}, "bent": {"default": 622, "by_head": {"1126": 1123}}, "relax_when": "empty", "relaxed": [-0.25, 0.25, 0], "relaxed_roll": 0.0625}
+    }
   }
 }

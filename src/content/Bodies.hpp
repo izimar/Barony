@@ -6,10 +6,14 @@ class Stat;
 // an enemy definition may replace part by part.
 namespace Overhaul
 {
+struct Motion;
+
 namespace Bodies
 {
 // Gives a creature its limbs as the species' body describes.
 void create(Entity& body, Stat* stats, int species, void (*behavior)(Entity*));
+// How the species' limbs move, or null.
+const Motion* motion(int species);
 // body is the creature or player, species its race, part a LIMB_HUMANOID_ number.
 void mount(Entity& body, Entity& limb, int species, int part);
 }

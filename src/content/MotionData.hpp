@@ -1,0 +1,57 @@
+#pragma once
+#include <rapidjson/document.h>
+#include <string>
+#include <utility>
+#include <vector>
+
+// How a humanoid's limbs move and what they show each tick, as data.
+// Free of game headers so the loader and its tests can read it.
+namespace Overhaul
+{
+// A limb's own model, which may depend on the head model or on the character's appearance.
+struct LimbModel
+{
+	int number = 0;                              // 0 for none
+	std::vector<std::pair<int, int>> byHead;     // head model to limb model
+	std::vector<std::pair<int, int>> appearance; // male and female, one pair per group of six
+};
+
+// When an arm with nothing in its hand hangs straight.
+enum class Relax
+{
+	WAITING,       // hand empty and the creature is waiting
+	NOT_ATTACKING, // hand empty and the creature is not in its attack state
+	NO_ATTACK,     // hand empty and no attack motion is playing
+	EMPTY          // hand empty
+};
+
+struct MotionPart
+{
+	LimbModel model;
+	LimbModel bent;     // arms: the model while bent. Without one it is the straight model + 2.
+	bool wears = false; // shows the breastplate (torso), boots (legs) or gloves (arms)
+	// A client keeps the last model the host sent, unless it is one of these.
+	std::vector<int> clientDefaults;
+	// Arms.
+	Relax relax = Relax::WAITING;
+	double bend[3] = { 0.0, 0.0, 0.0 };    // added to the pivot while bent
+	double relaxed[3] = { 0.0, 0.0, 0.0 }; // and while straight
+	bool hasRoll = false, rollOnlyIdle = false;
+	double roll = 0.0; // radians, while straight
+};
+
+struct Motion
+{
+	enum Level { LEVEL_IDLE, LEVEL_ALWAYS, LEVEL_NEVER }; // when the body stands level again
+
+	double walkSpeed = 0.0, footstep = 0.4;
+	double sleepZ = 0.0, sleepPitch = 0.0, standZ = 0.0, levitate = 0.0;
+	Level level = LEVEL_IDLE;
+	bool tiltsAsleep = false; // whether sleeping sets the pitch
+	bool ringHidesBody = true; // else only the invisibility effect hides the body itself
+	double monocle[2] = { 0.0, 0.0 }; // forward and down, added to the glasses' place
+	MotionPart torso, rightLeg, leftLeg, rightArm, leftArm;
+};
+
+bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& error);
+}
