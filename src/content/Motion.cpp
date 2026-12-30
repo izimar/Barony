@@ -321,6 +321,19 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 					}
 					if ( !part.clientDefaults.empty() ) { keepHostModel(my, entity, part, bodypart, myStats, hooks); }
 				}
+				if ( part.armoredWidth > 0.0 )
+				{
+					// A client only has the model to go by.
+					const bool armored = multiplayer != CLIENT
+						? myStats->breastplate != nullptr && itemModel(myStats->breastplate, motion->shortItems, my)
+						: entity->sprite != part.model.number && std::none_of(part.model.byHead.begin(), part.model.byHead.end(),
+							[&](const std::pair<int, int>& head) { return head.second == entity->sprite; });
+					if ( armored )
+					{
+						entity->scalex = part.armoredWidth;
+						entity->scaley = part.armoredWidth;
+					}
+				}
 				attach(my, entity, species, LIMB_HUMANOID_TORSO, *motion);
 				if ( part.scale > 0.0 )
 				{
@@ -529,6 +542,9 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 					entity->focaly = limbs[species][10][1] + motion->maskSide;
 					entity->focalz = limbs[species][10][2]; // .25
 				}
+				break;
+			default:
+				if ( hooks.extra ) { hooks.extra(*my, *entity, bodypart, dist); }
 				break;
 		}
 	}

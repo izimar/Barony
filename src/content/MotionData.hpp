@@ -33,6 +33,7 @@ struct MotionPart
 	bool wears = false; // shows the breastplate (torso), boots (legs) or gloves (arms)
 	bool everywhere = false; // clients set the model too, rather than waiting for the host
 	double scale = 0.0;      // torso: its size, 0 to leave it
+	double armoredWidth = 0.0; // torso: its width and depth under a breastplate, 0 to leave them
 	// A client keeps the last model the host sent, unless it is one of these.
 	std::vector<int> clientDefaults;
 	// Arms.

@@ -30,6 +30,8 @@ struct Hooks
 	void (*shield)(Entity& body, Entity& shield, Entity* arm) = nullptr;
 	// The model a client shows before the host has sent one.
 	void (*clientModel)(Entity& body, int part) = nullptr;
+	// Moves a limb after the humanoid ones, such as a wing.
+	void (*extra)(Entity& body, Entity& limb, int part, double dist) = nullptr;
 };
 
 // species is the Monster whose pivots, attachment points and motion are used.
