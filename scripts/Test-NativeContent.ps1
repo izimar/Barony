@@ -63,7 +63,7 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
                 continue
             }
             # Settings, classes and items have fixed fields, so they take no sample data.
-            if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|animations|loot|species|spells)(/|$)') { continue }
+            if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|animations|bodies|loot|species|spells)(/|$)') { continue }
             $ext = 'json'
             $record = [ordered]@{id=$id;version=1}
             $text = switch ($tree) {
@@ -152,6 +152,18 @@ try {
         Assert-Probe $root 1 $bad[2]
     }
     Remove-Item "$speciesEnemies/test_fitted.json","$animDir/humanoid.json"
+    # Replacements for where a species' limbs attach.
+    $bodyDir = "$root/definitions/bodies"
+    [void][IO.Directory]::CreateDirectory($bodyDir)
+    Copy-Item "$PSScriptRoot/../definitions/bodies/goblin.json","$PSScriptRoot/../definitions/bodies/dryad.json" $bodyDir
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    $goblin = Get-Content "$bodyDir/goblin.json" -Raw
+    foreach ($bad in @(@('"right_leg"','"tail"','invalid mount tail'), @('"fit_torso": true','"fit_torso": 1','invalid mount torso'),
+        @('"move": [','"shove": [','invalid mount'), @('"body_z"','"body_q"','invalid mount'))) {
+        Set-Content "$bodyDir/goblin.json" $goblin.Replace($bad[0],$bad[1]) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Remove-Item "$bodyDir/goblin.json","$bodyDir/dryad.json"
     # A replacement for a stock species' numbers.
     $speciesDir = "$root/definitions/species"
     [void][IO.Directory]::CreateDirectory($speciesDir)

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "gnome",
+  "mounts": {
+    "cloak": [
+      {"move": [-1.5, 0, -0.5]},
+      {"if": {"model": ["item:cloak_backpack"]}, "then": [{"move": [0, 0, -0.75]}]}
+    ],
+    "torso": [
+      {"move": [-0.25, 0, 1.25]},
+      {"if": {"model": [1431]}, "then": [{"pivot": [0.25, 0, 0]}], "else": [{"if": {"model": [296]}, "then": [{"pivot": [0.5, 0, 0]}]}]},
+      {"if": {"not": {"model": [1427, 1431, 296, 2215, 2216]}}, "then": [{"pivot": [0, 0, -0.25]}]},
+      {"if": {"model": [2216]}, "then": [{"pivot": [0.25, 0, 0]}]},
+      {"if": {"model": ["item:machinist_apron:short"]}, "then": [{"pivot": [0, 0, 0.5]}]},
+      {"scale_from_limbs": 11},
+      {"fit_torso": true}
+    ],
+    "right_leg": [
+      {"move": [0, 1.25, 2.25]},
+      {"if": {"model": [1469, 1470]}, "then": [{"pivot": [0.5, 0, 0]}]},
+      {"if": {"body_z": [3.9, 4.1]}, "then": [{"turn": 0.125}, {"pitch": -0.5}]}
+    ],
+    "left_leg": [
+      {"move": [0, -1.25, 2.25]},
+      {"if": {"model": [1469, 1470]}, "then": [{"pivot": [0.5, 0, 0]}]},
+      {"if": {"body_z": [3.9, 4.1]}, "then": [{"turn": -0.125}, {"pitch": -0.5}]}
+    ],
+    "right_arm": [
+      {"move": [-0.75, 2.5, -0.25]},
+      {"if": {"body_z": [3.9, 4.1]}, "then": [{"pitch": 0}]},
+      {"if": {"not": {"model": [1434, 299, 2221]}}, "then": [{"move": [0, -0.25, 0]}]},
+      {"if": {"model": [1434]}, "then": [{"pivot": [0, 0, -0.25]}], "else": [{"if": {"model": [2221]}, "then": [{"pivot": [0.25, 0, 0]}, {"pivot": [0, 0, -0.25]}]}]}
+    ],
+    "left_arm": [
+      {"move": [-0.75, -2.5, -0.25]},
+      {"if": {"body_z": [3.9, 4.1]}, "then": [{"pitch": 0}]},
+      {"if": {"not": {"model": [1436, 301, 2222]}}, "then": [{"move": [0, 0.25, 0]}]},
+      {"if": {"model": [1436]}, "then": [{"pivot": [0, 0, -0.25]}], "else": [{"if": {"model": [2222]}, "then": [{"pivot": [0.25, 0, 0]}, {"pivot": [0, 0, -0.25]}]}]}
+    ]
+  }
+}

@@ -951,6 +951,11 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 				if ( ok ) { (name == "speed" ? enemy.walkSpeed : enemy.walkSwing) = step->value.GetDouble(); }
 			}
 		}
+		else if ( key == "mounts" )
+		{
+			if ( !readMounts(value, enemy.mounts, error) ) { return false; }
+			ok = true;
+		}
 		else if ( key == "poses" )
 		{
 			if ( !readPoses(value, enemy.poses, error) ) { return false; }
@@ -1059,6 +1064,22 @@ bool loadAnimations(Package& result, std::string& error)
 	return true;
 }
 
+// Replacements for the stock limb attachments.
+bool loadBodies(Package& result, std::string& error)
+{
+	for ( const auto& entry : result.definitions )
+	{
+		if ( entry.first.compare(0, 7, "bodies/") ) { continue; }
+		const std::string species = entry.first.substr(7);
+		rapidjson::Document doc;
+		doc.Parse(entry.second.c_str());
+		if ( !speciesNames.count(species) ) { error = entry.first + " needs a stock species name"; return false; }
+		if ( doc.MemberCount() != 3 || !doc.HasMember("mounts") ) { error = entry.first + " needs mounts"; return false; }
+		if ( !readMounts(doc["mounts"], result.mounts[species], error) ) { error = entry.first + " " + error; return false; }
+	}
+	return true;
+}
+
 bool loadEnemies(Package& result, std::string& error)
 {
 	// definitions is sorted by category/id, so every peer numbers them alike.
@@ -1096,7 +1117,8 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 	bool ok = true;
 	if ( category == "classes" || category == "equipment" || category == "sets" || category == "loot"
 		|| category == "spells" || category == "enemies"
-		|| category == "species" || category == "animations" )
+		|| category == "species" || category == "animations"
+		|| category == "bodies" )
 	{
 		// read once every file is known
 	}
@@ -1264,7 +1286,8 @@ bool readPackage(Package& result, std::string& error)
 	if ( !readLock(result, lock, error) || !loadSpells(result, lock, error) || !loadItems(result, lock, error)
 		|| !loadClasses(result, lock, error) ) { return false; }
 	if ( !loadEnemies(result, error) || !loadSpecies(result, error)
-		|| !loadAnimations(result, error) ) { return false; }
+		|| !loadAnimations(result, error)
+		|| !loadBodies(result, error) ) { return false; }
 	const std::string scenery = "game/models/scenery/";
 	int count = 0;
 	for ( auto file = result.files.lower_bound(scenery); file != result.files.end()

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "succubus",
+  "mounts": {
+    "torso": [
+      {"move": [-0.5, 0, 2.5]},
+      {"if": {"model": ["item:wizard_doublet", "item:healer_doublet", "item:tunic", "item:tunic+1"]}, "then": [{"move": [0, 0, 0.5]}]},
+      {"fit_torso": true}
+    ],
+    "right_leg": [
+      {"move": [-0.75, 1, 5]},
+      {"if": {"body_z": [1.4, 1.6]}, "then": [{"turn": 0.125}, {"pitch": -0.5}], "else": [{"if": {"pitch_below": -0.3333333333333333}, "then": [{"pitch": 0}]}]}
+    ],
+    "left_leg": [
+      {"move": [-0.75, -1, 5]},
+      {"if": {"body_z": [1.4, 1.6]}, "then": [{"turn": -0.125}, {"pitch": -0.5}], "else": [{"if": {"pitch_below": -0.3333333333333333}, "then": [{"pitch": 0}]}]}
+    ],
+    "right_arm": [
+      {"move": [-0.2, 2.5, 0.5]},
+      {"if": {"body_z": [1.4, 1.6]}, "then": [{"pitch": 0}]}
+    ],
+    "left_arm": [
+      {"move": [-0.2, -2.5, 0.5]},
+      {"if": {"body_z": [1.4, 1.6]}, "then": [{"pitch": 0}]}
+    ]
+  }
+}

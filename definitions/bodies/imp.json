@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "imp",
+  "mounts": {
+    "torso": [
+      {"move": [-2, 0, 2.75]},
+      {"pivot": [0, 0, -0.25]}
+    ],
+    "right_leg": [
+      {"move": [0, 1, 6]}
+    ],
+    "left_leg": [
+      {"move": [0, -1, 6]}
+    ],
+    "right_arm": [
+      {"move": [-1, 3, 1]}
+    ],
+    "left_arm": [
+      {"move": [-1, -3, 1]}
+    ]
+  }
+}

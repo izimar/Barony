@@ -2,6 +2,7 @@
 
 #include "Modifiers.hpp"
 #include "AnimationData.hpp"
+#include "BodyData.hpp"
 #include <map>
 #include <set>
 #include <string>
@@ -140,6 +141,7 @@ struct EnemyDefinition
 	std::map<std::string, ModelAdjust> adjust; // by stock model number or part name
 	double walkSpeed = 1.0, walkSwing = 1.0;   // multiples of the base's
 	Poses poses;                     // attack poses that replace the base's
+	Mounts mounts;                   // limb attachments that replace the base's
 };
 
 // Read natively because clients show these or the engine draws with them.
@@ -174,6 +176,7 @@ struct Package
 	std::vector<std::string> enemyModels;  // package paths of the models they use
 	std::set<std::string> enemyModelFiles; // the same, for lookup: these replace no stock model
 	Poses poses; // definitions/animations: replacements for stock attack poses
+	std::map<std::string, Mounts> mounts; // definitions/bodies: by species
 	std::vector<LootTable> loot;
 	std::vector<SpellDefinition> spells;
 	// Floor rules, from dungeons/floor_rules: main dungeon floors where no minotaur hunts, and
