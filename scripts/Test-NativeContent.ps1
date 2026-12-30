@@ -87,7 +87,7 @@ $classes = "$root/definitions/classes"
 $globalPath = "$root/game/data/gameplaymodifiers.json"
 New-Item -ItemType Directory -Path $classes,"$root/game/data" -Force | Out-Null
 try {
-    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":12,"requires_engine_api":10}'
+    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":13,"requires_engine_api":11}'
     $globals = '{"version":1}'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Set-Content $globalPath $globals -Encoding ascii
@@ -143,7 +143,7 @@ try {
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping","scroll_magic_mapping_base_radius":0,"scroll_magic_mapping_radius_per_beatitude":4}' -Encoding ascii
     Assert-Probe $root 0 '^51 34 iron_spear 0 4$'
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping"}' -Encoding ascii
-    Set-Content "$root/content.json" ($manifest.Replace('api":10','api":11')) -Encoding ascii
+    Set-Content "$root/content.json" ($manifest.Replace('api":11','api":12')) -Encoding ascii
     Assert-Probe $root 1 'Incompatible'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     # An ability setting must name a defined class; its number stays reserved without one.
@@ -401,6 +401,13 @@ on("before_consume", function(e) e.strength = 2 end)
             }
         }
         # Its event cases run the scripts against the stand-in world in probe.cpp.
+        $casePath = Join-Path $package.Root 'tests/hand_cases.json'
+        if (Test-Path -LiteralPath $casePath) {
+            foreach ($case in (Get-Content -LiteralPath $casePath -Raw | ConvertFrom-Json).cases) {
+                $result = & $Probe $candidate '--hands' $case.weapon $case.offhand $case.cursed $case.changed
+                if ($LASTEXITCODE -or "$result" -cne $case.expect) { throw "Hand scripts: $($case.weapon) $($case.offhand) gave $result" }
+            }
+        }
         $casePath = Join-Path $package.Root 'tests/event_cases.json'
         if (Test-Path -LiteralPath $casePath) {
             foreach ($case in (Get-Content -LiteralPath $casePath -Raw | ConvertFrom-Json).cases) {

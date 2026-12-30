@@ -210,7 +210,7 @@ function Assert-ItemContent([string]$Category, [string]$Path, [string]$Id, [stri
     Assert-PlainEntry $Path
     $record = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
     $required = @('version','id') + @{ equipment = @('base','name','tooltip','bonuses'); sets = @('name','pieces','bonuses'); loot = @('chest_percent','min_floor') }[$Category]
-    $optional = @(if ($Category -ceq 'equipment') { 'icon','value','weight','teaches','casts' }
+    $optional = @(if ($Category -ceq 'equipment') { 'icon','value','weight','attack','teaches','casts' }
         elseif ($Category -ceq 'loot') { 'items','set_pieces','monster_percent','boss_percent','bosses','shop_price' })
     Assert-Keys $record ($required + $optional) $Path
     foreach ($name in $required) {
@@ -227,6 +227,7 @@ function Assert-ItemContent([string]$Category, [string]$Path, [string]$Id, [stri
             foreach ($field in 'value','weight') {
                 if ($record.PSObject.Properties[$field]) { Assert-Whole $record.$field 0 100000 "$Path $field" }
             }
+            if ($record.PSObject.Properties['attack']) { Assert-Whole $record.attack 0 999 "$Path attack" }
             if ($record.PSObject.Properties['teaches']) {
                 if ($record.base -cnotlike 'spellbook_*' -or $record.teaches -isnot [string] -or $addedSpellNames -cnotcontains $record.teaches) {
                     throw "teaches needs a spellbook base and an added spell in $Path"
@@ -424,8 +425,8 @@ $manifest = Read-ContentObject "$root/content.json" @('id','version','base_game'
 if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or
     $manifest.base_game -isnot [string] -or $manifest.base_game -cne '5.0.2' -or
     $manifest.version -isnot [string] -or $manifest.version -cnotmatch '^\d+\.\d+\.\d+(-poc\.\d+)?$' -or
-    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 12 -or
-    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 10 -or
+    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 13 -or
+    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 11 -or
     $manifest.enabled -isnot [bool]) { throw 'Incompatible game content manifest.' }
 $payload = Join-Path $root 'game/data/gameplaymodifiers.json'
 if ($files -cnotcontains 'game/data/gameplaymodifiers.json') { throw 'Missing gameplaymodifiers.json' }

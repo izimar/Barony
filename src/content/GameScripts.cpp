@@ -273,6 +273,38 @@ public:
 
 	int random(int count) override { return count > 0 ? local_rng.rand() % count : 0; }
 
+	bool held(uint32_t id, int hand, std::string& item, bool& cursed) override
+	{
+		const int player = static_cast<int>(id & ~playerSlot);
+		if ( !(id & playerSlot) || player >= MAXPLAYERS || !stats[player] ) { return false; }
+		Item* const equipped = hand ? stats[player]->shield : stats[player]->weapon;
+		if ( !equipped ) { return false; }
+		item = itemNameStrings[equipped->type + 2];
+		cursed = !equipped->canUnequip(stats[player]);
+		return true;
+	}
+
+	bool unequip(uint32_t id, int hand) override
+	{
+		std::string item;
+		bool cursed = false;
+		if ( !held(id, hand, item, cursed) || cursed ) { return false; }
+		const int player = static_cast<int>(id & ~playerSlot);
+		if ( players[player]->isLocalPlayer() )
+		{
+			unequipHand(player, hand);
+		}
+		else if ( multiplayer == SERVER && !client_disconnected[player] )
+		{
+			strcpy(reinterpret_cast<char*>(net_packet->data), "UNEQ");
+			net_packet->data[4] = static_cast<Uint8>(hand);
+			net_packet->address = net_clients[player - 1];
+			net_packet->len = 5;
+			sendPacketSafe(net_sock, -1, net_packet, player - 1);
+		}
+		return true;
+	}
+
 	void log(const char* message) override { printlog("[Content] %s", message); }
 };
 
@@ -299,18 +331,22 @@ void fire(Scripting::Event& event, int player)
 }
 
 // Plain item and set bonuses need no script. Rebuilt every tick from what is worn,
-// so they survive loading and never need saving. True if the worn items changed.
-bool applyGear(int player)
+// so they survive loading and never need saving. Returns a bit for each slot that changed.
+unsigned applyGear(int player)
 {
 	Stat& stat = *stats[player];
 	const Item* worn[wornSlots];
 	wornItems(stat, worn);
-	bool changed = !seenWorn[player];
+	unsigned changed = 0;
+	// Hands are compared by what they hold, whether or not it belongs there.
+	const Item* const held[2] = { stat.weapon, stat.shield };
 	for ( int i = 0; i < wornSlots; ++i )
 	{
 		const int type = worn[i] ? static_cast<int>(worn[i]->type) : -1;
-		changed = changed || lastWorn[player][i] != type;
-		lastWorn[player][i] = type;
+		const Item* const now = i < 2 ? held[i] : worn[i];
+		const int seen = now ? static_cast<int>(now->type) : -1;
+		if ( !seenWorn[player] || lastWorn[player][i] != seen ) { changed |= 1u << i; }
+		lastWorn[player][i] = seen;
 		const auto item = package().items.find(type);
 		const std::string source = "gear:" + std::to_string(i);
 		if ( item != package().items.end() ) { stat.modifiers.set(source, item->second.bonuses); }
@@ -469,10 +505,12 @@ void update()
 	for ( int i = 0; i < MAXPLAYERS; ++i )
 	{
 		if ( client_disconnected[i] || !players[i] || !players[i]->entity || !stats[i] ) { continue; }
-		if ( applyGear(i) && ready() )
+		const unsigned changed = applyGear(i);
+		if ( changed && ready() )
 		{
 			Scripting::Event event;
 			event.name = "equipment_changed";
+			event.changed = changed;
 			fire(event, i);
 		}
 	}
@@ -494,6 +532,27 @@ void update()
 		{
 			if ( stats[i] ) { sync(i); }
 		}
+	}
+}
+
+void unequipHand(int player, int hand)
+{
+	if ( player < 0 || player >= MAXPLAYERS || !players[player]->isLocalPlayer() || !stats[player] ) { return; }
+	Item** const slot = hand ? &stats[player]->shield : &stats[player]->weapon;
+	Item* const item = *slot;
+	if ( !item || !item->canUnequip(stats[player]) ) { return; }
+	const ItemType type = item->type;
+	const Status status = item->status;
+	const Sint16 beatitude = item->beatitude;
+	const int count = item->count;
+	const Uint32 appearance = item->appearance;
+	const bool identified = item->identified;
+	// Refused while the hand is busy or the backpack is full; scripts ask again.
+	const EquipItemResult result = equipItem(item, slot, player, true);
+	if ( multiplayer == CLIENT && result == EQUIP_ITEM_SUCCESS_UNEQUIP )
+	{
+		clientSendEquipUpdateToServer(hand ? EQUIP_ITEM_SLOT_SHIELD : EQUIP_ITEM_SLOT_WEAPON, result, player,
+			type, status, beatitude, count, appearance, identified);
 	}
 }
 

@@ -999,7 +999,18 @@ void ItemTooltips_t::readItemsFromFile()
 			t.internalName = added.second.id;
 			t.itemLevel = -1; // found through loot tables, not the stock random generation
 			t.attributes.clear();
-			t.tooltip = "tooltip_content_" + added.second.id;
+			if ( t.category == "WEAPON" ) // the tooltip shows damage from these
+			{
+				t.attributes = tmpItems[base].attributes;
+				if ( added.second.attack >= 0 )
+				{
+					// stock axes list one less than they hit for
+					const bool axe = tmpItems[base].tooltip.find("tooltip_axe") != std::string::npos;
+					t.attributes["ATK"] = added.second.attack - (axe ? 1 : 0);
+				}
+			}
+			// the formatter picks a weapon's number lines by finding the base's name in this
+			t.tooltip = (t.category == "WEAPON" ? tmpItems[base].tooltip : std::string("tooltip")) + "_content_" + added.second.id;
 			if ( const auto* spell = Overhaul::spellDefinition(added.second.teaches) )
 			{
 				t.attributes["spellbook_spell"] = spell->number;
@@ -2193,13 +2204,19 @@ void ItemTooltips_t::readTooltipsFromFile(bool forceLoadBaseDirectory)
 		const int base = itemTypeByName(added.second.base);
 		if ( base < 0 || base >= static_cast<int>(tmpItems.size()) ) { continue; }
 		ItemTooltip_t tooltip = tooltips[tmpItems[base].tooltip];
-		tooltip.icons.clear();
-		tooltip.detailsText.clear();
-		tooltip.detailsTextInsertOrder.clear();
-		tooltip.descriptionText.clear();
+		// Weapons keep the base's damage and skill lines, which follow their own numbers.
+		if ( tmpItems[base].category != "WEAPON" )
+		{
+			tooltip.icons.clear();
+			tooltip.detailsText.clear();
+			tooltip.detailsTextInsertOrder.clear();
+			tooltip.descriptionText.clear();
+		}
+		std::vector<std::string> own;
 		std::istringstream lines(added.second.tooltip);
-		for ( std::string line; std::getline(lines, line); ) { tooltip.descriptionText.push_back(line); }
-		tooltips["tooltip_content_" + added.second.id] = tooltip;
+		for ( std::string line; std::getline(lines, line); ) { own.push_back(line); }
+		tooltip.descriptionText.insert(tooltip.descriptionText.begin(), own.begin(), own.end());
+		tooltips[tmpItems[added.first].tooltip] = tooltip;
 	}
 	/*for ( auto tmp : tagsRead )
 	{

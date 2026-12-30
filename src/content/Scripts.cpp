@@ -453,6 +453,42 @@ int damage(lua_State* L)
 	return 0;
 }
 
+int checkHand(lua_State* L, int index)
+{
+	const char* const hands[] = { "weapon", "offhand", nullptr };
+	return luaL_checkoption(L, index, nullptr, hands);
+}
+
+// unit:held("weapon" | "offhand"): { name, cursed }, or nil.
+int held(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const int hand = checkHand(L, 2);
+	lua_createtable(L, 0, 2);
+	bool cursed = false;
+	{
+		std::string item;
+		if ( !state.world->held(id, hand, item, cursed) ) { lua_pushnil(L); return 1; }
+		lua_pushlstring(L, item.data(), item.size());
+	}
+	lua_setfield(L, -2, "name");
+	lua_pushboolean(L, cursed);
+	lua_setfield(L, -2, "cursed");
+	return 1;
+}
+
+// unit:unequip("weapon" | "offhand")
+int unequip(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	lua_pushboolean(L, state.world->unequip(id, checkHand(L, 2)));
+	return 1;
+}
+
 int unitIndex(lua_State* L)
 {
 	State& state = self(L);
@@ -483,6 +519,8 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "allies") ) { pushFunction(L, state, allies); }
 	else if ( !std::strcmp(key, "distance_to") ) { pushFunction(L, state, distanceTo); }
 	else if ( !std::strcmp(key, "banner") ) { pushFunction(L, state, banner); }
+	else if ( !std::strcmp(key, "held") ) { pushFunction(L, state, held); }
+	else if ( !std::strcmp(key, "unequip") ) { pushFunction(L, state, unequip); }
 	else if ( !std::strcmp(key, "has_effect") ) { pushFunction(L, state, hasEffect); }
 	else if ( !std::strcmp(key, "damage") ) { pushFunction(L, state, damage); }
 	else if ( !std::strcmp(key, "heal") ) { pushFunction(L, state, unitMethod<&World::heal>); }
@@ -627,6 +665,21 @@ int dispatch(lua_State* L)
 	setText(L, "spell", call.event.spell);
 	setText(L, "set", call.event.set);
 	setText(L, "type", call.event.type);
+	if ( call.event.name == "equipment_changed" )
+	{
+		lua_createtable(L, 0, 2);
+		unsigned bit = 1;
+		for ( const char* slot : slotNames )
+		{
+			if ( call.event.changed & bit )
+			{
+				lua_pushboolean(L, true);
+				lua_setfield(L, -2, slot);
+			}
+			bit <<= 1;
+		}
+		lua_setfield(L, -2, "changed");
+	}
 	const bool hurt = call.event.name == "before_damage";
 	if ( hurt )
 	{

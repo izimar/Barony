@@ -55,6 +55,20 @@ struct FakeWorld : Overhaul::Scripting::World
 	void addMaxHp(uint32_t, int amount) override { maxHp += amount; }
 	void addMaxMp(uint32_t, int amount) override { maxMp += amount; }
 	int random(int count) override { return roll < 0 ? count - 1 : roll; }
+	std::string hands[2]; // weapon, offhand
+	int cursedHand = -1;
+	bool held(uint32_t, int hand, std::string& item, bool& cursed) override
+	{
+		item = hands[hand];
+		cursed = hand == cursedHand;
+		return !item.empty();
+	}
+	bool unequip(uint32_t, int hand) override
+	{
+		if ( hands[hand].empty() || hand == cursedHand ) { return false; }
+		hands[hand].clear();
+		return true;
+	}
 	void log(const char* message) override { std::cout << "log " << message << '\n'; }
 };
 
@@ -267,6 +281,27 @@ int main(int argc, char** argv)
 		for ( int i = 0, count = std::atoi(argv[6]); i < count; ++i ) { session.fire(update); }
 		std::cout << "amount " << hit.amount << " hp " << world.hp << " mp " << world.mp
 			<< " harm " << world.harmed << " resist " << world.bonuses[1].total(Overhaul::MOD_PHYS_RESIST) << '\n';
+	}
+	// --hands <weapon or -> <offhand or -> <cursed hand, -1 for none> <changed slot bits>
+	else if ( argc == 7 && std::string(argv[2]) == "--hands" )
+	{
+		namespace scripting = Overhaul::Scripting;
+		FakeWorld world;
+		for ( int i = 0; i < 2; ++i ) { world.hands[i] = std::string(argv[3 + i]) == "-" ? "" : argv[3 + i]; }
+		world.cursedHand = std::atoi(argv[5]);
+		scripting::Session session;
+		if ( !session.load(pkg, &world, error) )
+		{
+			std::cout << error << '\n';
+			result = 8;
+		}
+		scripting::Event changed;
+		changed.name = "equipment_changed";
+		changed.unit = 1;
+		changed.changed = std::atoi(argv[6]);
+		session.fire(changed);
+		std::cout << "weapon " << (world.hands[0].empty() ? "-" : world.hands[0])
+			<< " offhand " << (world.hands[1].empty() ? "-" : world.hands[1]) << '\n';
 	}
 	else if ( argc == 3 && std::string(argv[2]) == "--native-abilities" )
 	{

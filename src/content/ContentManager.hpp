@@ -69,6 +69,7 @@ struct ItemDefinition
 	std::string icon;    // game image path, empty to use the base item's
 	int value = -1;      // gold, -1 for the base item's
 	int weight = -1;     // -1 for the base item's
+	int attack = -1;     // weapon damage before blessing and condition, -1 for the base item's
 	ModifierValues bonuses; // applied while worn
 	std::string teaches;    // spellbooks: the added spell it teaches
 	std::string casts;      // scrolls: the stock spell reading it casts

@@ -18,6 +18,8 @@ void runStart(int player); // starting stats are set, before the player entity e
 // Every game tick: applies worn item and set bonuses, expires modifiers, fires the
 // equipment_changed and update events and syncs totals to clients.
 void update();
+// Puts away what this machine's player holds: 0 weapon, 1 offhand.
+void unequipHand(int player, int hand);
 // The host is filling a chest: roll each loot table.
 void chestLoot(list_t& inventory, BaronyRNG& rng);
 // The host's monster is dying: put any loot it drops in its inventory.

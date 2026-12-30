@@ -15,6 +15,7 @@
 #include "game.hpp"
 #include "stat.hpp"
 #include "net.hpp"
+#include "content/GameScripts.hpp"
 #include "messages.hpp"
 #include "entity.hpp"
 #include "files.hpp"
@@ -4384,6 +4385,11 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 	}},
 
 	// steal armor (destroy it)
+	// the host's scripts put away something this player holds
+	{'UNEQ', [](){
+		Overhaul::GameScripts::unequipHand(clientnum, net_packet->data[4] ? 1 : 0);
+	}},
+
 	{'STLA', [](){
 	    Item* item = nullptr;
 		int armornum = net_packet->data[4];

@@ -4731,7 +4731,14 @@ Sint32 Item::weaponGetAttack(const Stat* const wielder) const
 			attack = abs(beatitude);
 		}
 	}
-	if ( itemCategory(this) == MAGICSTAFF )
+	const auto added = Overhaul::package().items.find(this->type);
+	const int ownAttack = added == Overhaul::package().items.end() ? -1 : added->second.attack;
+	const ItemType type = itemLookType(this->type); // added items hit like their base
+	if ( ownAttack >= 0 )
+	{
+		attack += ownAttack;
+	}
+	else if ( itemCategory(this) == MAGICSTAFF )
 	{
 		attack += 1;
 	}

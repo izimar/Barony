@@ -20947,44 +20947,45 @@ int getWeaponSkill(const Item* weapon)
 		return PRO_UNARMED;
 	}
 
-	if ( weapon->type == QUARTERSTAFF || weapon->type == IRON_SPEAR 
-		|| weapon->type == STEEL_HALBERD || weapon->type == ARTIFACT_SPEAR 
-		|| weapon->type == CRYSTAL_SPEAR
-		|| weapon->type == LANCE_SPEAR
-		|| weapon->type == BONE_SPEAR 
-		|| weapon->type == BLACKIRON_TRIDENT 
-		|| weapon->type == SILVER_GLAIVE )
+	const ItemType type = itemLookType(weapon->type); // added items train as their base
+	if ( type == QUARTERSTAFF || type == IRON_SPEAR 
+		|| type == STEEL_HALBERD || type == ARTIFACT_SPEAR 
+		|| type == CRYSTAL_SPEAR
+		|| type == LANCE_SPEAR
+		|| type == BONE_SPEAR 
+		|| type == BLACKIRON_TRIDENT 
+		|| type == SILVER_GLAIVE )
 	{
 		return PRO_POLEARM;
 	}
-	if ( weapon->type == BRONZE_SWORD || weapon->type == IRON_SWORD || weapon->type == STEEL_SWORD 
-		|| weapon->type == ARTIFACT_SWORD || weapon->type == CRYSTAL_SWORD
-		|| weapon->type == RAPIER
-		|| weapon->type == STEEL_FALSHION
-		|| weapon->type == BLACKIRON_SWORD
-		|| weapon->type == SILVER_SWORD
-		|| weapon->type == BONE_SWORD
-		|| weapon->type == CLAYMORE_SWORD
-		|| weapon->type == ANELACE_SWORD )
+	if ( type == BRONZE_SWORD || type == IRON_SWORD || type == STEEL_SWORD 
+		|| type == ARTIFACT_SWORD || type == CRYSTAL_SWORD
+		|| type == RAPIER
+		|| type == STEEL_FALSHION
+		|| type == BLACKIRON_SWORD
+		|| type == SILVER_SWORD
+		|| type == BONE_SWORD
+		|| type == CLAYMORE_SWORD
+		|| type == ANELACE_SWORD )
 	{
 		return PRO_SWORD;
 	}
-	if ( weapon->type == BRONZE_MACE || weapon->type == IRON_MACE || weapon->type == STEEL_MACE 
-		|| weapon->type == STEEL_FLAIL
-		|| weapon->type == ARTIFACT_MACE || weapon->type == CRYSTAL_MACE
-		|| weapon->type == SHILLELAGH_MACE
-		|| weapon->type == BLACKIRON_MACE
-		|| weapon->type == BONE_MACE
-		|| weapon->type == SILVER_MACE )
+	if ( type == BRONZE_MACE || type == IRON_MACE || type == STEEL_MACE 
+		|| type == STEEL_FLAIL
+		|| type == ARTIFACT_MACE || type == CRYSTAL_MACE
+		|| type == SHILLELAGH_MACE
+		|| type == BLACKIRON_MACE
+		|| type == BONE_MACE
+		|| type == SILVER_MACE )
 	{
 		return PRO_MACE;
 	}
-	if ( weapon->type == BRONZE_AXE || weapon->type == IRON_AXE || weapon->type == STEEL_AXE 
-		|| weapon->type == ARTIFACT_AXE || weapon->type == CRYSTAL_BATTLEAXE
-		|| weapon->type == STEEL_GREATAXE
-		|| weapon->type == BLACKIRON_AXE 
-		|| weapon->type == SILVER_AXE
-		|| weapon->type == BONE_AXE )
+	if ( type == BRONZE_AXE || type == IRON_AXE || type == STEEL_AXE 
+		|| type == ARTIFACT_AXE || type == CRYSTAL_BATTLEAXE
+		|| type == STEEL_GREATAXE
+		|| type == BLACKIRON_AXE 
+		|| type == SILVER_AXE
+		|| type == BONE_AXE )
 	{
 		return PRO_AXE;
 	}
@@ -20996,7 +20997,7 @@ int getWeaponSkill(const Item* weapon)
 	{
 		return PRO_RANGED;
 	}
-	if ( weapon->type == TOOL_WHIP )
+	if ( type == TOOL_WHIP )
 	{
 		return PRO_RANGED;
 	}

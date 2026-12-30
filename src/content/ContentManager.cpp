@@ -546,7 +546,7 @@ bool loadItems(Package& result, const rapidjson::Value& lock, std::string& error
 	const auto item = [&](const std::string& id, const rapidjson::Document& doc)
 	{
 		if ( !checkMembers(doc, { "base", "name", "tooltip", "bonuses" },
-			{ "icon", "value", "weight", "teaches", "casts" }, error) )
+			{ "icon", "value", "weight", "attack", "teaches", "casts" }, error) )
 		{
 			return false;
 		}
@@ -580,6 +580,11 @@ bool loadItems(Package& result, const rapidjson::Value& lock, std::string& error
 			if ( !doc.HasMember(key) ) { continue; }
 			if ( !wholeNumber(doc[key], 0, 100000) ) { error = std::string("invalid ") + key; return false; }
 			(key[0] == 'v' ? next.value : next.weight) = doc[key].GetInt();
+		}
+		if ( doc.HasMember("attack") )
+		{
+			if ( !wholeNumber(doc["attack"], 0, 999) ) { error = "invalid attack"; return false; }
+			next.attack = doc["attack"].GetInt();
 		}
 		if ( !readBonuses(doc["bonuses"], next.bonuses, error) ) { return false; }
 		if ( doc.HasMember("teaches") )
@@ -922,11 +927,11 @@ bool readPackage(Package& result, std::string& error)
 		|| !manifest.HasMember("id") || manifest["id"] != "barony-overhaul"
 		|| !manifest.HasMember("version") || !manifest["version"].IsString() || !manifest["version"].GetStringLength()
 		|| !manifest.HasMember("base_game") || manifest["base_game"] != "5.0.2"
-		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 12
-		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 10
+		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 13
+		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 11
 		|| !manifest.HasMember("enabled") || !manifest["enabled"].IsBool() || !manifest["enabled"].GetBool() )
 	{
-		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 12, API 10)";
+		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 13, API 11)";
 		return false;
 	}
 	rapidjson::Document globals;

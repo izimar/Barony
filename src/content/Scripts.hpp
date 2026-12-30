@@ -34,6 +34,10 @@ public:
 	virtual Modifiers* modifiers(uint32_t id) = 0; // null once the unit is gone
 	virtual int allies(uint32_t id, uint32_t* out, int capacity) = 0; // friendly players and followers
 	virtual bool banner(uint32_t id, double& x, double& y) = 0; // the unit's standing Rally banner
+	// What a player holds, by hand: 0 weapon, 1 offhand. False if empty.
+	virtual bool held(uint32_t id, int hand, std::string& item, bool& cursed) = 0;
+	// Puts a held item away. The owner's machine does it, so it happens shortly after. False if it cannot.
+	virtual bool unequip(uint32_t id, int hand) = 0;
 	virtual int effect(uint32_t id, const char* name) = 0; // strength, 0 if inactive, -1 if unknown
 	// Magic damage from a script, after the target's resistance. A lethal hit credits the source.
 	virtual void damage(uint32_t id, int amount, uint32_t source) = 0;
@@ -56,11 +60,15 @@ struct Event
 	int strength = 1;     // before_consume: handlers may change this
 	int ticks = 0;        // update: game ticks since the last one
 	int floor = 0;        // update: changes whenever the party changes floors
+	unsigned changed = 0; // equipment_changed: a bit per slot, in the order of slotNames
 	bool blocked = false; // before_damage: the unit was blocking
 	int amount = 0;       // before_damage: handlers may change this
 	uint32_t target = 0;  // spell_hit
 	int power = 100;      // spell_hit: the caster's spell power as a percentage
 };
+
+constexpr const char* slotNames[] = { "weapon", "offhand", "mask", "helmet", "gloves", "boots",
+	"breastplate", "cloak", "amulet", "ring" };
 
 // One Lua state holding every handler the package registered.
 class Session
