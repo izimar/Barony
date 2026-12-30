@@ -20,5 +20,6 @@
   "blood": "none",
   "damage_taken": {"sword": 0, "mace": 0, "axe": 0, "polearm": 0, "ranged": 0, "magic": 0, "unarmed": 0},
   "sounds": {"spot": -1, "spot_count": 1, "idle": -1, "idle_count": 1},
-  "names": {"name": 6582, "plural": 6591, "injury": 6600}
+  "names": {"name": 6582, "plural": 6591, "injury": 6600},
+  "models": [1803]
 }

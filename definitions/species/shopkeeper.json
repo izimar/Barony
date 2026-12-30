@@ -31,5 +31,6 @@
   "sounds": {"spot": -1, "spot_count": 1, "idle": -1, "idle_count": 1},
   "enemies": ["rat", "slime", "bat", "spider", "ghoul", "skeleton", "scorpion", "imp", "demon", "succubus", "lich", "devil", "scarab", "revenant_skull"],
   "allies": ["human", "shopkeeper"],
-  "names": {"name": 110, "plural": 131, "injury": 152}
+  "names": {"name": 110, "plural": 131, "injury": 152},
+  "models": [217]
 }

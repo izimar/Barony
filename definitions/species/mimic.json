@@ -22,5 +22,6 @@
   "sounds": {"spot": 619, "spot_count": 3, "idle": -1, "idle_count": 1},
   "enemies": ["human", "rat", "goblin", "slime", "ghoul", "skeleton", "scorpion", "gnome", "succubus", "kobold", "scarab", "incubus", "vampire", "insectoid", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
   "allies": ["mimic", "minimimic"],
-  "names": {"name": 106, "plural": 127, "injury": 148}
+  "names": {"name": 106, "plural": 127, "injury": 148},
+  "models": [1247, 1792]
 }

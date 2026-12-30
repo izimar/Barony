@@ -44,5 +44,6 @@
   "enemies": ["human", "slime", "spider", "ghoul", "skeleton", "scorpion", "imp", "gnome", "demon", "succubus", "minotaur", "scarab", "goatman", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
   "allies": ["rat", "goblin", "troll", "devil", "kobold", "crystalgolem"],
   "death": {"gibs": [{"count": 6, "model": 427, "poof": true}, {"count": 6}], "blood": true, "sound": [298, 4, 128]},
-  "names": {"name": 2000, "plural": 2050, "injury": 2100}
+  "names": {"name": 2000, "plural": 2050, "injury": 2100},
+  "models": [421]
 }

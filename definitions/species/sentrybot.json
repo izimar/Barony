@@ -19,5 +19,6 @@
   "sounds": {"spot": 456, "spot_count": 3, "idle": -1, "idle_count": 1},
   "enemies": ["rat", "goblin", "slime", "troll", "spider", "ghoul", "skeleton", "scorpion", "imp", "crab", "gnome", "demon", "succubus", "lich", "minotaur", "devil", "kobold", "scarab", "crystalgolem", "incubus", "vampire", "shadow", "cockatrice", "insectoid", "goatman", "lichice", "lichfire", "revenant_skull"],
   "allies": ["human", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot"],
-  "names": {"name": 2012, "plural": 2062, "injury": 2112}
+  "names": {"name": 2012, "plural": 2062, "injury": 2112},
+  "models": [872]
 }

@@ -31,5 +31,6 @@
   "enemies": ["rat", "spider", "scorpion", "demon", "lich", "minotaur", "scarab", "insectoid", "goatman", "lichice", "lichfire", "dryad", "myconid", "gremlin"],
   "allies": ["human", "goblin", "slime", "ghoul", "automaton"],
   "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"models": [468, 469, 470, 471, 472], "poof": true}], "sound": [260, 2, 128]},
-  "names": {"name": 2009, "plural": 2059, "injury": 2109}
+  "names": {"name": 2009, "plural": 2059, "injury": 2109},
+  "models": [467, 742, 770, 1007]
 }

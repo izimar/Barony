@@ -28,5 +28,6 @@
   "sounds": {"spot": 372, "spot_count": 4, "idle": -1, "idle_count": 1},
   "enemies": ["human", "shopkeeper", "sentrybot", "spellbot", "gyrobot", "dummybot"],
   "allies": ["lichice", "lichfire"],
-  "names": {"name": 2011, "plural": 2061, "injury": 2111}
+  "names": {"name": 2011, "plural": 2061, "injury": 2111},
+  "models": [646]
 }

@@ -43,5 +43,6 @@
   "enemies": ["human", "sentrybot", "spellbot", "gyrobot", "dummybot"],
   "allies": ["devil", "incubus", "vampire", "shadow", "lichice", "lichfire"],
   "death": {"gibs": [{"count": 5}], "blood": 681, "sound": [316, 2, 128]},
-  "names": {"name": 2005, "plural": 2055, "injury": 2105}
+  "names": {"name": 2005, "plural": 2055, "injury": 2105},
+  "models": [481, 1087, 1095]
 }

@@ -21,6 +21,8 @@
 #include <string>
 
 char gibtype[NUMMONSTERS];
+std::vector<Sint32> monsterSprites[NUMMONSTERS];
+unsigned monsterSpritesGeneration = 0;
 bool swornenemies[NUMMONSTERS][NUMMONSTERS]; // which monsters fight which
 bool monsterally[NUMMONSTERS][NUMMONSTERS];  // which come to the aid of which
 double damagetables[NUMMONSTERS][7];
@@ -139,6 +141,11 @@ void applyNames(int type, const rapidjson::Value& record)
 void applyTables(int type, const rapidjson::Value& record)
 {
 	applyNames(type, record);
+	if ( record.HasMember("models") )
+	{
+		monsterSprites[type].clear();
+		for ( const auto& model : record["models"].GetArray() ) { monsterSprites[type].push_back(model.GetInt()); }
+	}
 	applyRelations(swornenemies[type], record, "enemies");
 	applyRelations(monsterally[type], record, "allies");
 	if ( record.HasMember("sight") ) { sightranges[type] = record["sight"].GetDouble(); }
@@ -239,6 +246,9 @@ void loadSpeciesTables()
 		std::fill(std::begin(damagetables[type]), std::end(damagetables[type]), 1.0);
 	}
 	gibtype[NOTHING] = 0; // not a creature, so it has no record
+	for ( auto& models : monsterSprites ) { models.clear(); }
+	monsterSprites[NOTHING] = { 0 };
+	++monsterSpritesGeneration;
 	for ( auto& type : words )
 	{
 		for ( auto& set : type )

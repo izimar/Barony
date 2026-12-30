@@ -1149,6 +1149,11 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		else if ( key == "sounds" ) { ok = validSounds(value, true); }
 		else if ( key == "death" ) { ok = validDeath(value); }
 		else if ( key == "names" ) { ok = validNames(value, true); }
+		else if ( key == "models" )
+		{
+			ok = value.IsArray() && value.Size() <= 256;
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i ) { ok = wholeNumber(value[i], 1, 100000); }
+		}
 		else if ( key == "enemies" || key == "allies" )
 		{
 			ok = value.IsArray();

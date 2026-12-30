@@ -21,5 +21,6 @@
   "sounds": {"spot": -1, "spot_count": 1, "idle": -1, "idle_count": 3},
   "enemies": ["human", "goblin", "slime", "bat", "spider", "ghoul", "skeleton", "gnome", "minotaur", "crystalgolem", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
   "allies": ["moth"],
-  "names": {"name": 6583, "plural": 6592, "injury": 6601}
+  "names": {"name": 6583, "plural": 6592, "injury": 6601},
+  "models": [1819, 1822]
 }

@@ -17,5 +17,6 @@
   "damage_taken": {"sword": 1, "mace": 1, "axe": 1, "polearm": 1, "ranged": 0.5, "magic": 1.2, "unarmed": 0.5},
   "sounds": {"spot": -1, "spot_count": 1, "idle": 456, "idle_count": 3},
   "allies": ["human", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot"],
-  "names": {"name": 2015, "plural": 2065, "injury": 2115}
+  "names": {"name": 2015, "plural": 2065, "injury": 2115},
+  "models": [889]
 }
