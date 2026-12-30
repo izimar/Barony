@@ -41,11 +41,14 @@ All choices use the map seed. Every peer needs the same package.
 
 Roles are `start`, `exit`, `path`, `door` and any names used in `sides` or `rare_sides`. Route pieces need the shapes `ew`, `es` and `ewn` in some direction. All other pieces open to `e` only.
 
-`traps.width` and `traps.reach` give the clear floor a trap needs, and `traps.light` its largest distance from a visible light. Leave `light` out to allow traps in the dark, as in the original game. With few lights, setting it makes each light give a trap away. `boulder` and `arrow` each hold `model`, `out` (distance from the middle of the wall tile), `height`, `first_plate` and `last_plate`. The generator skips a trap whose kind is left out. Models are scenery references, heights are quarter units and trap models face south. The kit never adds traps of its own.
+`traps.width` and `traps.reach` give the clear floor a trap needs, and `traps.light` its largest distance from a visible light. Leave `light` out to allow traps in the dark, as in the original game. With few lights, setting it makes each light give a trap away. `boulder` and `arrow` each hold `model`, `out` (distance from the middle of the wall tile), `height`, `first_plate` and `last_plate`. The generator skips a trap whose kind is left out, including the arrow traps it makes over a pit. Models are scenery references, heights are quarter units and trap models face south. The kit never adds traps of its own.
 
 ## Piece maps
 
+- A piece is `cell` tiles wide and high. The empty level is at least `columns` times `cell` plus 3 wide and `rows` times `cell` plus 2 high.
 - Every side in `open` is open in the middle, and no other side is.
+- The map's own trap, monster and loot flags apply to its tiles. Hand-placed monsters keep their name, stats and gear.
+- Tiles named in a map script count from the piece's own corner, so each turn needs its own numbers.
 - Solid tiles are walls for light, sight and movement. Scenery covers them.
 - Close the rock all the way up. Draw every face next to open space, not only those seen from a few spots, or the sky shows through.
 - Decide first whether the floor shows sky. If not, set the empty level's skybox to 247, which is plain black. Tile 246 is only transparent inside a level and shows as a bright sky here.
@@ -55,4 +58,4 @@ Roles are `start`, `exit`, `path`, `door` and any names used in `sides` or `rare
 - Leave the empty level's adjacency flag off. Leave its trap and monster flags off too, unless the floor should have none.
 - Shops and other rooms need about 20 free tiles around the grid. A floor that never has them needs a border of two.
 
-A missing or wrong piece is logged as an error naming the map. A room with no free doorway is logged as a warning and left out.
+The package is refused when a map is missing or has the wrong size, or when the settings leave no possible layout. A piece that is not open where it should be is logged as an error naming the map. A room with no free doorway is logged as a warning and left out.

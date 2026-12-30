@@ -1232,6 +1232,7 @@ bool readPackage(Package& result, std::string& error)
 	for ( const auto& kit : result.floorKits )
 	{
 		const std::string base = "game/maps/" + kit.first;
+		const auto& rules = kit.second;
 		std::vector<std::string> maps{ base + ".lmp" };
 		for ( const auto& piece : kit.second.pieces )
 		{
@@ -1245,6 +1246,23 @@ bool readPackage(Package& result, std::string& error)
 		for ( const auto& map : maps )
 		{
 			if ( !result.files.count(map) ) { error = "Missing floor kit map " + map; return false; }
+			// The size follows the format's name and the map's own name and author.
+			std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> stream(PHYSFS_openRead(("content/" + map).c_str()), PHYSFS_close);
+			char format[14];
+			PHYSFS_uint32 width, height;
+			if ( !stream || PHYSFS_readBytes(stream.get(), format, sizeof(format)) != sizeof(format) || std::memcmp(format, "BARONY LMPV", 11)
+				|| !PHYSFS_seek(stream.get(), sizeof(format) + 64) || !PHYSFS_readULE32(stream.get(), &width) || !PHYSFS_readULE32(stream.get(), &height) )
+			{
+				error = "Floor kit map " + map + " is not a current Barony map";
+				return false;
+			}
+			const PHYSFS_uint32 cell = rules.cell, across = rules.levelWidth(), down = rules.levelHeight();
+			if ( &map == &maps.front() ? width < across || height < down : width != cell || height != cell )
+			{
+				error = "Floor kit map " + map + (&map == &maps.front() ? " must be at least " + std::to_string(across) + " by " + std::to_string(down)
+					: " must be " + std::to_string(cell) + " by " + std::to_string(cell)) + " tiles";
+				return false;
+			}
 		}
 	}
 	Scripting::Session check;

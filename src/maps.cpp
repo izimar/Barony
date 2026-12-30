@@ -2670,8 +2670,9 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 				setSpriteAttributes(childEntity, entity, entity);
 				childEntity->x = entity->x + x * 16;
 				childEntity->y = entity->y + y * 16;
-				childEntity->mapGenerationRoomX = x;
-				childEntity->mapGenerationRoomY = y;
+				// a floor kit's room is made of pieces that each have their own corner
+				childEntity->mapGenerationRoomX = x + entity->mapGenerationRoomX;
+				childEntity->mapGenerationRoomY = y + entity->mapGenerationRoomY;
 				//printlog("1 Generated entity. Sprite: %d Uid: %d X: %.2f Y: %.2f\n",childEntity->sprite,childEntity->getUID(),childEntity->x,childEntity->y);
 
 				if ( entity->behavior == &actMonster || entity->behavior == &actPlayer )
@@ -3247,6 +3248,7 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 	if ( floorKit )
 	{
 		floorKit->closeCeilings();
+		floorKit->applyPieces();
 	}
 
 	// fix gate air-gap borders on citadel map next to perimeter gates.
@@ -3653,6 +3655,8 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 			int lastPlate = 10;
 			if ( floorKit )
 			{
+				// settle the kind first, as the test further down does, so the scenery matches
+				arrowtrapspawn = arrowtrapspawn || noceiling || (nofloor && arrowtrappotential);
 				if ( !floorKit->hasTrap(arrowtrapspawn) )
 				{
 					continue; // the kit has no scenery for this one
@@ -6579,6 +6583,9 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 			}
 		}
 
+		// a floor kit moves chests and breakables away from the walls, which can take them over the tile's edge
+		const auto tileOf = [&](real_t position) { return floorKit ? Overhaul::FloorKit::Floor::tileOf(position) : static_cast<int>(position / 16); };
+
 		Entity* playerStart = nullptr;
 		for ( node = map.entities->first; node != NULL; node = node->next )
 		{
@@ -6633,8 +6640,8 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 
 			if ( entityType != KEY_GEN_ENUM_END )
 			{
-				int x = static_cast<int>(entity2->x / 16);
-				int y = static_cast<int>(entity2->y / 16);
+				int x = tileOf(entity2->x);
+				int y = tileOf(entity2->y);
 				int index = (y)*MAPLAYERS + (x)*MAPLAYERS * map.height;
 				if ( map.tiles[index] && !shoparea[y + x * map.height] 
 					&& !treasureRoomLocations[x + y * map.width]
@@ -6726,8 +6733,8 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 				{
 					chances[static_cast<int>(pickedGenType)] = 0;
 				}
-				int x = static_cast<int>(ent->x / 16);
-				int y = static_cast<int>(ent->y / 16);
+				int x = tileOf(ent->x);
+				int y = tileOf(ent->y);
 
 				if ( strncmp(map.name, "Underworld", 10) ) // underworld no check paths
 				{

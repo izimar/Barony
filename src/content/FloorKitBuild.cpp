@@ -101,10 +101,17 @@ bool Floor::copyPiece(const Cell& cell, int cellX, int cellY, const Pick& pick)
 			}
 			if ( !kept ) { continue; }
 			Entity* to = newEntity(from->sprite, 1, room->entities, nullptr);
+			// Stats are only found on monsters, and a map sets no behavior.
+			if ( checkSpriteType(from->sprite) == 1 && multiplayer != CLIENT ) { from->behavior = &actMonster; }
 			setSpriteAttributes(to, from, from);
+			// Scripts count tiles from the corner of their own piece. The generator adds the kit's place.
+			to->mapGenerationRoomX = left;
+			to->mapGenerationRoomY = top;
 			to->x = from->x + left * 16;
 			to->y = from->y + top * 16;
 		}
+		const Rules own{ left, top, source.flags[MAP_FLAG_DISABLETRAPS] == 1, source.flags[MAP_FLAG_DISABLEMONSTERS] == 1, source.flags[MAP_FLAG_DISABLELOOT] == 1 };
+		if ( own.traps || own.monsters || own.loot ) { pieceRules.push_back(own); }
 		if ( cell.out >= 0 )
 		{
 			doorways.push_back({ left + middle + dx[cell.out] * middle, top + middle + dy[cell.out] * middle, cell.out, false });
@@ -116,6 +123,11 @@ bool Floor::copyPiece(const Cell& cell, int cellX, int cellY, const Pick& pick)
 
 bool Floor::assemble(list_t& rooms, int doors, const Pick& pick)
 {
+	if ( static_cast<int>(map.width) < kit.levelWidth() || static_cast<int>(map.height) < kit.levelHeight() )
+	{
+		printlog("error: level '%s' must be at least %d by %d tiles for its floor kit.", id.c_str(), kit.levelWidth(), kit.levelHeight());
+		return false;
+	}
 	// A floor that cannot fit every doorway is still playable without the rooms behind them.
 	int fitted = doors;
 	while ( !plan(kit, fitted, pick, layout) )
@@ -166,9 +178,9 @@ void Floor::furnish(const Pick& pick)
 	for ( node_t* node = room->entities->first; node; node = node->next )
 	{
 		const auto* entity = static_cast<Entity*>(node->element);
-		const int at = static_cast<int>(entity->x) / 16 + static_cast<int>(entity->y) / 16 * width;
+		const int at = tileOf(entity->x) + tileOf(entity->y) * width;
 		if ( entity->sprite == blankMarker ) { marked[at] = true; }
-		else if ( entity->sprite != decoration ) { full[at] = true; }
+		else if ( entity->sprite != decoration && open(at % width, at / width) ) { full[at] = true; } // no-dig markers sit on walls
 		if ( entity->sprite == playerStart && queue.empty() ) { queue.push_back(at); steps[at] = 0; }
 	}
 	for ( size_t n = 0; n < queue.size(); ++n )
@@ -191,9 +203,7 @@ void Floor::furnish(const Pick& pick)
 			{
 				const int x = at % width, y = at / width;
 				if ( steps[at] <= 4 || full[at] || marked[at] ) { continue; }
-				int walls = 0;
-				for ( int d = 0; d < 4; ++d ) { walls += !open(x + dx[d], y + dy[d]); }
-				bool clear = walls == 2;
+				bool clear = isCorner(open, x, y);
 				for ( int a = -2; a <= 2 && clear; ++a )
 				{
 					for ( int b = -2 + std::abs(a); b <= 2 - std::abs(a) && clear; ++b )
@@ -266,11 +276,6 @@ bool Floor::place(map_t& guest, bool first, const bool* open, int& x, int& y)
 	if ( &guest == room )
 	{
 		if ( kitPlaced ) { return false; }
-		if ( originX + static_cast<int>(room->width) > width || originY + static_cast<int>(room->height) > height )
-		{
-			printlog("error: level '%s' is too small for its floor kit.\n", id.c_str());
-			return false;
-		}
 		x = originX;
 		y = originY;
 		kitPlaced = true;
@@ -341,6 +346,23 @@ void Floor::closeCeilings()
 	}
 }
 
+void Floor::applyPieces()
+{
+	for ( const auto& own : pieceRules )
+	{
+		for ( int x = originX + own.x; x < originX + own.x + kit.cell; ++x )
+		{
+			for ( int y = originY + own.y; y < originY + own.y + kit.cell; ++y )
+			{
+				const int at = x + y * map.width;
+				if ( own.traps ) { map.trapexcludelocations[at] = true; }
+				if ( own.monsters ) { map.monsterexcludelocations[at] = true; }
+				if ( own.loot ) { map.lootexcludelocations[at] = true; }
+			}
+		}
+	}
+}
+
 void Floor::scan()
 {
 	scanned = true;
@@ -349,7 +371,7 @@ void Floor::scan()
 	for ( node_t* node = map.entities->first; node; node = node->next )
 	{
 		const auto* entity = static_cast<Entity*>(node->element);
-		const int x = static_cast<int>(entity->x) / 16, y = static_cast<int>(entity->y) / 16;
+		const int x = tileOf(entity->x), y = tileOf(entity->y);
 		if ( x < 0 || y < 0 || x >= static_cast<int>(map.width) || y >= static_cast<int>(map.height) ) { continue; }
 		if ( entity->sprite != blankMarker && entity->sprite != decoration ) { taken[x + y * map.width] = true; }
 		if ( entity->sprite == lightSource ) { lights.push_back({ x, y }); }

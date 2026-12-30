@@ -1,5 +1,11 @@
 # Engine integration changelog
 
+## 0.8.1 · Unreleased
+
+- Fixed floor kits: props no longer stand in passages one tile wide, treasure keys go into the chest they belong to, chests and other props are placed again on floors whose walls have no-dig markers, and a trap over a pit no longer gets the wrong scenery.
+- Kit pieces keep the stats of hand-placed monsters, their own trap, monster and loot flags, and the tiles their scripts name.
+- Packages with wrongly sized kit maps or an impossible layout are refused at startup. Schema and engine API are unchanged. Lobby protocol 13 keeps builds that generate different floors apart.
+
 ## 0.8.0 · Unreleased
 
 - Added `monster_spawn_percent` to `dungeons/floor_rules`, which raises the number of randomly placed monsters without displacing loot.

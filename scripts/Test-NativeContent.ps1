@@ -126,15 +126,26 @@ try {
     [void][IO.Directory]::CreateDirectory($kits)
     [void][IO.Directory]::CreateDirectory($kitMaps)
     $kit = '{"version":1,"id":"cave","kit":{"columns":3,"rows":3,"cell":5,"route_min":3,"route_max":6,"pieces":[{"id":"straight","role":"path","open":"ew"},{"id":"bend","role":"path","open":"es"},{"id":"fork","role":"path","open":"esw","lit":true},{"id":"way_in","role":"start","open":"e"},{"id":"way_out","role":"exit","open":"e"}]}}'
+    # Only the header matters here: the format, a name and author, then the size.
+    function New-MapHeader([int]$Width, [int]$Height) { ,[byte[]](@([Text.Encoding]::ASCII.GetBytes('BARONY LMPV3.2')) + @(0) * 64 + @([BitConverter]::GetBytes($Width)) + @([BitConverter]::GetBytes($Height))) }
+    $piece5 = New-MapHeader 5 5
     Set-Content "$kits/cave.json" $kit -Encoding ascii
     Assert-Probe $root 1 'Missing floor kit map game/maps/cave.lmp'
-    [IO.File]::WriteAllBytes("$root/game/maps/cave.lmp",[byte[]]@())
+    [IO.File]::WriteAllBytes("$root/game/maps/cave.lmp",(New-MapHeader 18 17))
     foreach ($piece in 'straight','bend','fork','way_in','way_out') {
-        foreach ($turn in 0..3) { [IO.File]::WriteAllBytes("$kitMaps/${piece}_$turn.lmp",[byte[]]@()) }
+        foreach ($turn in 0..3) { [IO.File]::WriteAllBytes("$kitMaps/${piece}_$turn.lmp",$piece5) }
     }
     Assert-Probe $root 1 'cave/fork_0_lit.lmp'
-    foreach ($turn in 0..3) { [IO.File]::WriteAllBytes("$kitMaps/fork_${turn}_lit.lmp",[byte[]]@()) }
+    foreach ($turn in 0..3) { [IO.File]::WriteAllBytes("$kitMaps/fork_${turn}_lit.lmp",$piece5) }
     Assert-Probe $root 0 'cave/fork_3_lit.lmp' '--files'
+    [IO.File]::WriteAllBytes("$root/game/maps/cave.lmp",(New-MapHeader 17 17))
+    Assert-Probe $root 1 'cave.lmp must be at least 18 by 17'
+    [IO.File]::WriteAllBytes("$root/game/maps/cave.lmp",(New-MapHeader 18 17))
+    [IO.File]::WriteAllBytes("$kitMaps/bend_2.lmp",(New-MapHeader 7 5))
+    Assert-Probe $root 1 'bend_2.lmp must be 5 by 5'
+    [IO.File]::WriteAllBytes("$kitMaps/bend_2.lmp",[byte[]]@())
+    Assert-Probe $root 1 'bend_2.lmp is not a current Barony map'
+    [IO.File]::WriteAllBytes("$kitMaps/bend_2.lmp",$piece5)
     Set-Content "$kits/cave.json" ($kit.Replace('"rows":3','"rows":3,"row":3')) -Encoding ascii
     Assert-Probe $root 1 'cave.json kit has an unexpected property'
     Remove-Item "$kits/cave.json","$root/game/maps" -Recurse
