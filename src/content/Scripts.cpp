@@ -50,8 +50,8 @@ const EventType eventTypes[] = {
 	{ "before_damage", { "class", "type" } },
 	{ "consume", { "class", "item", "category" } },
 	{ "spell_hit", { "class", "spell" } },
-	{ "monster_attack", { "monster" } },
-	{ "monster_think", { "monster" } },
+	{ "monster_attack", { "monster", "variant" } },
+	{ "monster_think", { "monster", "variant" } },
 };
 
 struct Handler
@@ -916,6 +916,7 @@ int dispatch(lua_State* L)
 		lua_pushboolean(L, call.event.spellbook);
 		lua_setfield(L, -2, "spellbook");
 		setText(L, "monster", call.event.monster);
+		setText(L, "variant", call.event.variant);
 		lua_pushnumber(L, call.event.distance);
 		lua_setfield(L, -2, "distance");
 		lua_pushboolean(L, call.event.ranged);
@@ -1052,6 +1053,7 @@ bool matches(const Handler& handler, const Event& event)
 			: filter.first == "category" ? event.category
 			: filter.first == "set" ? event.set
 			: filter.first == "monster" ? event.monster
+			: filter.first == "variant" ? event.variant
 			: filter.first == "type" ? event.type : event.spell;
 		if ( value != filter.second ) { return false; }
 	}

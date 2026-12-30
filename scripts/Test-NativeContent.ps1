@@ -63,7 +63,7 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
                 continue
             }
             # Settings, classes and items have fixed fields, so they take no sample data.
-            if ($relative -cmatch '^definitions/(abilities|classes|equipment|sets|loot|spells)(/|$)') { continue }
+            if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|loot|spells)(/|$)') { continue }
             $ext = 'json'
             $record = [ordered]@{id=$id;version=1}
             $text = switch ($tree) {
@@ -119,15 +119,23 @@ try {
     Set-Content $globalPath '{"version":1,"global_xp_award_percent":175}' -Encoding ascii
     Assert-Probe $root 1 'unexpected property'
     Set-Content $globalPath $globals -Encoding ascii
-    $skins = "$root/game/models/monster_skins"
-    [void][IO.Directory]::CreateDirectory($skins)
-    [IO.File]::WriteAllBytes("$skins/1.vox",[byte[]](0))
-    Assert-Probe $root 1 'monster_skins/0.vox'
-    New-SyntheticSkins $skins
-    [IO.File]::WriteAllBytes("$skins/67.vox",[byte[]](0))
-    Assert-Probe $root 1 'monster_skins/67.vox'
-    New-SyntheticSkins $skins
-    Assert-Probe $root 0 'monster_skins/67.vox' '--files'
+    # Enemy variants: a base species with its own numbers, gear and models.
+    $enemies = "$root/definitions/enemies"
+    $art = "$root/game/models/enemies"
+    New-Item -ItemType Directory -Path $enemies,$art -Force | Out-Null
+    New-SyntheticSkins $art 1
+    $enemy = '{"version":1,"id":"test_brute","base":"goblin","name":"test brute","radius":5,"spawn":{"percent":10,"min_floor":2},"stats":{"hp":90,"str":8},"equipment":{"weapon":"iron_axe"},"inventory":["potion_booze"],"models":{"180":"game/models/enemies/0.vox","181":"game/models/enemies/1.vox"}}'
+    Set-Content "$enemies/test_brute.json" $enemy -Encoding ascii
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    foreach ($bad in @(@('"base":"goblin"','"base":"gobbo"','base needs'), @('iron_axe','iron_axxe','invalid equipment'),
+        @('potion_booze','potion_bozo','invalid inventory'), @('"hp":90','"hp":"90"','invalid stats'),
+        @('enemies/1.vox','enemies/9.vox','missing or invalid model'), @('"radius":5','"radius":50','invalid radius'),
+        @('"percent":10','"percent":101','invalid spawn'), @('"radius":5','"size":5','invalid size'),
+        @('"radius":5','"parts":{}','invalid parts'))) {
+        Set-Content "$enemies/test_brute.json" $enemy.Replace($bad[0],$bad[1]) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Remove-Item "$enemies/test_brute.json","$art/0.vox","$art/1.vox"
     $scenery = "$root/game/models/scenery"
     [void][IO.Directory]::CreateDirectory($scenery)
     New-SyntheticSkins $scenery 2
@@ -302,6 +310,14 @@ end)
         $result = & $Probe $root '--monster' kobold $case[0]
         if ("$result" -cne $case[1]) { throw "Kobold special, step $($case[0]): $result" }
     }
+    Set-Content $worn 'on("monster_attack", { variant = "test_brute" }, function(e) e.unit:set_cooldown(7) end)' -Encoding ascii
+    $result = & $Probe $root '--monster' 'goblin:test_brute' '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 7') { throw "Variant filter: $result" }
+    $result = & $Probe $root '--monster' goblin '-'
+    if ("$result" -cne 'held 0 released 0 acting 0 cooldown 0') { throw "Variant filter matched a stock goblin: $result" }
+    $result = & $Probe $root '--monster' 'kobold:test_shaman' '-'
+    if ("$result" -cne 'held 1 released 0 acting 1 cooldown 250') { throw "A variant lost its base special: $result" }
+    Set-Content $worn '' -Encoding ascii
     $result = & $Probe $root '--monster' goblin '-'
     if ("$result" -cne 'held 0 released 0 acting 0 cooldown 0') { throw "Kobold special ran for a goblin: $result" }
     # Content runs before the built-in script. A failed action releases its item and the built-in takes over.

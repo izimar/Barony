@@ -28512,6 +28512,10 @@ int playerEntityMatchesUid(Uint32 uid)
 
 bool monsterNameIsGeneric(Stat& monsterStats)
 {
+	if ( !monsterStats.getAttribute("content_enemy").empty() )
+	{
+		return true; // a kind of creature, not an individual
+	}
 	if ( monsterStats.MISC_FLAGS[STAT_FLAG_MONSTER_NAME_GENERIC] == 1 )
 	{
 		return true;

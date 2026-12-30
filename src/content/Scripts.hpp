@@ -74,6 +74,7 @@ struct Event
 	uint32_t target = 0;  // spell_hit
 	int power = 100;      // spell_hit: the caster's spell power as a percentage
 	std::string monster;  // monster_attack and monster_think: species name
+	std::string variant;  // and the content enemy it is, empty for a stock one
 	double distance = 0;  // monster_attack: tiles to the target
 	bool ranged = false;  // monster_attack: holding a ranged weapon other than a spellbook
 	bool armed = false;   // monster_attack: holding anything

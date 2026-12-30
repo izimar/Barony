@@ -9,6 +9,8 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "../content/Enemies.hpp"
+#include "../content/ContentManager.hpp"
 #include "../main.hpp"
 #include "../content/ContentManager.hpp"
 #include "consolecommand.hpp"
@@ -1791,6 +1793,22 @@ namespace ConsoleCommands {
 			}
 			int i, creature;
 			bool found = false;
+
+			for (const auto& enemy : Overhaul::package().enemies)
+			{
+				if (enemy.id != name) { continue; }
+				for (i = 1; i < NUMMONSTERS; ++i)
+				{
+					if (enemy.base != monstertypename[i]) { continue; }
+					Entity* monster = summonMonster(static_cast<Monster>(i), players[clientnum]->entity->x + 32 * cos(players[clientnum]->entity->yaw), players[clientnum]->entity->y + 32 * sin(players[clientnum]->entity->yaw));
+					if (monster && monster->getStats())
+					{
+						Overhaul::Enemies::assign(*monster->getStats(), enemy.id.c_str());
+					}
+					messagePlayer(clientnum, MESSAGE_MISC, Language::get(monster ? 302 : 303), name.c_str());
+				}
+				return;
+			}
 
 			for (i = 1; i < NUMMONSTERS; ++i)   //Start at 1 because 0 is a nothing.
 			{

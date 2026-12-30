@@ -11,7 +11,7 @@
 
 #include "main.hpp"
 #include "content/ContentManager.hpp"
-#include "content/MonsterSkins.hpp"
+#include "content/Enemies.hpp"
 #include "content/Scenery.hpp"
 
 #include <sys/types.h>
@@ -4144,7 +4144,7 @@ bool physfsModelIndexUpdate(int &start, int &end)
 // Keep them out of the shared base cache in both directions.
 static Uint32 cachedModelCount()
 {
-	int first = Overhaul::MonsterSkins::firstModel();
+	int first = Overhaul::Enemies::firstModel();
 	if ( first < 0 ) { first = Overhaul::Scenery::models().first; }
 	return first < 0 ? nummodels : static_cast<Uint32>(first);
 }
@@ -5351,7 +5351,8 @@ void applyPackageModels()
 	for ( int c = 0; !fp->eof() && c < static_cast<int>(cachedModelCount()); ++c )
 	{
 		fp->gets2(name, sizeof(name));
-		if ( !files.count(std::string("game/") + name) ) { continue; }
+		const std::string packaged = std::string("game/") + name;
+		if ( !files.count(packaged) || Overhaul::package().enemyModelFiles.count(packaged) ) { continue; }
 		voxel_t* model = loadVoxel(name);
 		if ( !model )
 		{

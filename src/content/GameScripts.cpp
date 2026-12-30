@@ -8,6 +8,7 @@
 #include "../prng.hpp"
 #include "../magic/magic.hpp"
 #include "GameScripts.hpp"
+#include "Enemies.hpp"
 #include "Scripts.hpp"
 #include "ClassNames.hpp"
 #include "ContentManager.hpp"
@@ -563,6 +564,7 @@ void update()
 {
 	if ( multiplayer == CLIENT || intro ) { return; }
 	++elapsed;
+	Enemies::update();
 	session.tick();
 	// Expire before the handlers run, so one that keeps setting a modifier never lets it lapse.
 	for ( int i = 0; i < MAXPLAYERS; ++i )
@@ -615,6 +617,7 @@ static Scripting::Event monsterEvent(const char* name, Entity& monster, Stat& st
 	event.name = name;
 	event.unit = monster.getUID();
 	event.monster = monstertypename[stat.type];
+	event.variant = stat.getAttribute("content_enemy");
 	event.distance = distance / 16.0;
 	event.armed = stat.weapon != nullptr;
 	event.spellbook = stat.weapon && itemCategory(stat.weapon) == SPELLBOOK;

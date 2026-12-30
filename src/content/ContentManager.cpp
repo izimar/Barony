@@ -3,7 +3,6 @@
 #include "ClassNames.hpp"
 #include "Registry.hpp"
 #include "Scripts.hpp"
-#include "MonsterSkins.hpp"
 #include "Scenery.hpp"
 #include <algorithm>
 #include <cstdlib>
@@ -762,6 +761,177 @@ bool readFloorRules(const rapidjson::Document& doc, Package& result, std::string
 	return true;
 }
 
+const std::set<std::string> speciesNames = {
+	"human", "rat", "goblin", "slime", "troll", "bat", "spider", "ghoul", "skeleton", "scorpion", "imp",
+	"gnome", "demon", "succubus", "mimic", "lich", "minotaur", "devil", "shopkeeper", "kobold", "scarab",
+	"crystalgolem", "incubus", "vampire", "shadow", "cockatrice", "insectoid", "goatman", "automaton",
+	"lichice", "lichfire", "sentrybot", "spellbot", "gyrobot", "dummybot", "bugbear", "dryad", "myconid",
+	"salamander", "gremlin", "revenant_skull", "minimimic", "monster_adorcised_weapon", "flame_elemental",
+	"hologram", "moth", "earth_elemental", "duck_small" };
+
+// The index of a voxel model used by enemies, checking the file the first time.
+bool enemyModel(Package& result, const rapidjson::Value& value, int& index, std::string& error)
+{
+	if ( !value.IsString() ) { error = "model files must be text"; return false; }
+	const std::string file = value.GetString();
+	const auto found = std::find(result.enemyModels.begin(), result.enemyModels.end(), file);
+	if ( found != result.enemyModels.end() )
+	{
+		index = static_cast<int>(found - result.enemyModels.begin());
+		return true;
+	}
+	std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> stream(
+		result.files.count(file) && file.compare(0, 12, "game/models/") == 0
+			? PHYSFS_openRead(("content/" + file).c_str()) : nullptr, PHYSFS_close);
+	PHYSFS_uint32 x, y, z;
+	if ( !stream || !PHYSFS_readULE32(stream.get(), &x) || !PHYSFS_readULE32(stream.get(), &y)
+		|| !PHYSFS_readULE32(stream.get(), &z) || !x || !y || !z || x > 64 || y > 64 || z > 64
+		|| PHYSFS_fileLength(stream.get()) != 780 + x * y * z )
+	{
+		error = "missing or invalid model " + file;
+		return false;
+	}
+	index = static_cast<int>(result.enemyModels.size());
+	result.enemyModels.push_back(file);
+	result.enemyModelFiles.insert(file);
+	return true;
+}
+
+bool knownItemName(const std::string& item)
+{
+	return !itemCheck || itemCheck(item) || (addedItems && addedItems->count("equipment/" + item));
+}
+
+bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& enemy, std::string& error)
+{
+	static const std::set<std::string> statNames = {
+		"hp", "mp", "str", "dex", "con", "int", "per", "chr", "level", "gold" };
+	static const std::set<std::string> slots = {
+		"weapon", "offhand", "helmet", "breastplate", "gloves", "boots", "cloak", "ring", "amulet", "mask" };
+	for ( const auto& member : doc.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		const auto& value = member.value;
+		bool ok = true;
+		if ( key == "version" || key == "id" ) {}
+		else if ( key == "base" ) { ok = value.IsString(); if ( ok ) { enemy.base = value.GetString(); } }
+		else if ( key == "name" )
+		{
+			ok = value.IsString() && value.GetStringLength() > 0 && value.GetStringLength() < 64;
+			if ( ok ) { enemy.name = value.GetString(); }
+		}
+		else if ( key == "special" ) { ok = value.IsString(); if ( ok ) { enemy.special = value.GetString(); } }
+		else if ( key == "radius" ) { ok = wholeNumber(value, 1, 7); if ( ok ) { enemy.radius = value.GetInt(); } }
+		else if ( key == "spawn" )
+		{
+			ok = value.IsObject();
+			if ( ok )
+			{
+				for ( const auto& roll : value.GetObject() )
+				{
+					const std::string name = roll.name.GetString();
+					if ( name == "percent" && wholeNumber(roll.value, 0, 100) ) { enemy.spawnPercent = roll.value.GetInt(); }
+					else if ( name == "min_floor" && wholeNumber(roll.value, 0, 99) ) { enemy.minFloor = roll.value.GetInt(); }
+					else { ok = false; }
+				}
+			}
+		}
+		else if ( key == "stats" )
+		{
+			ok = value.IsObject();
+			if ( ok )
+			{
+				for ( const auto& stat : value.GetObject() )
+				{
+					if ( statNames.count(stat.name.GetString()) && wholeNumber(stat.value, -100, 9999) )
+					{
+						enemy.stats[stat.name.GetString()] = stat.value.GetInt();
+					}
+					else { ok = false; }
+				}
+			}
+		}
+		else if ( key == "equipment" )
+		{
+			ok = value.IsObject();
+			if ( ok )
+			{
+				for ( const auto& slot : value.GetObject() )
+				{
+					if ( slots.count(slot.name.GetString()) && slot.value.IsString()
+						&& knownItemName(slot.value.GetString()) )
+					{
+						enemy.equipment[slot.name.GetString()] = slot.value.GetString();
+					}
+					else { ok = false; }
+				}
+			}
+		}
+		else if ( key == "inventory" )
+		{
+			ok = value.IsArray() && value.Size() <= 20;
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i )
+			{
+				ok = value[i].IsString() && knownItemName(value[i].GetString());
+				if ( ok ) { enemy.inventory.push_back(value[i].GetString()); }
+			}
+		}
+		else if ( key == "models" )
+		{
+			ok = value.IsObject();
+			if ( ok )
+			{
+				for ( const auto& model : value.GetObject() )
+				{
+					const int number = std::atoi(model.name.GetString());
+					int index = 0;
+					if ( number <= 0 || std::to_string(number) != model.name.GetString() ) { ok = false; break; }
+					if ( !enemyModel(result, model.value, index, error) ) { return false; }
+					enemy.models[number] = index;
+				}
+			}
+		}
+		else if ( key == "parts" )
+		{
+			ok = value.IsObject() && value.MemberCount() == enemyParts;
+			for ( int i = 0; ok && i < enemyParts; ++i )
+			{
+				const auto part = value.FindMember(enemyPartNames[i]);
+				int index = 0;
+				if ( part == value.MemberEnd() ) { ok = false; break; }
+				if ( !enemyModel(result, part->value, index, error) ) { return false; }
+				enemy.parts.push_back(index);
+			}
+		}
+		else { ok = false; }
+		if ( !ok ) { error = "invalid " + key; return false; }
+	}
+	if ( !speciesNames.count(enemy.base) ) { error = "base needs a stock species name"; return false; }
+	if ( !enemy.parts.empty() && enemy.base != "skeleton" && enemy.base != "shadow" )
+	{
+		error = "parts are only for skeleton and shadow bases";
+		return false;
+	}
+	return true;
+}
+
+bool loadEnemies(Package& result, std::string& error)
+{
+	// definitions is sorted by category/id, so every peer numbers them alike.
+	for ( const auto& entry : result.definitions )
+	{
+		if ( entry.first.compare(0, 8, "enemies/") ) { continue; }
+		rapidjson::Document doc;
+		doc.Parse(entry.second.c_str());
+		EnemyDefinition enemy;
+		enemy.id = entry.first.substr(8);
+		if ( speciesNames.count(enemy.id) ) { error = entry.first + " cannot use a stock species name"; return false; }
+		if ( !readEnemy(doc, result, enemy, error) ) { error = entry.first + " " + error; return false; }
+		result.enemies.push_back(std::move(enemy));
+	}
+	return true;
+}
+
 bool readDefinition(const std::string& path, const std::string& category, const std::string& id,
 	Package& result, std::string& error)
 {
@@ -781,7 +951,7 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 	}
 	bool ok = true;
 	if ( category == "classes" || category == "equipment" || category == "sets" || category == "loot"
-		|| category == "spells" )
+		|| category == "spells" || category == "enemies" )
 	{
 		// read once every file is known
 	}
@@ -948,27 +1118,7 @@ bool readPackage(Package& result, std::string& error)
 	rapidjson::Document lock;
 	if ( !readLock(result, lock, error) || !loadSpells(result, lock, error) || !loadItems(result, lock, error)
 		|| !loadClasses(result, lock, error) ) { return false; }
-	const std::string prefix = "game/models/monster_skins/";
-	auto skin = result.files.lower_bound(prefix);
-	if ( skin != result.files.end() && skin->compare(0, prefix.size(), prefix) == 0 )
-	{
-		for ( int i = 0; i < MonsterSkins::count; ++i )
-		{
-			const auto file = MonsterSkins::path(i);
-			std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> stream(
-				PHYSFS_openRead(("content/" + file).c_str()), PHYSFS_close);
-			PHYSFS_uint32 x, y, z;
-			if ( !result.files.count(file) || !stream
-				|| !PHYSFS_readULE32(stream.get(), &x) || !PHYSFS_readULE32(stream.get(), &y)
-				|| !PHYSFS_readULE32(stream.get(), &z)
-				|| !x || !y || !z || x > 64 || y > 64 || z > 64
-				|| PHYSFS_fileLength(stream.get()) != 780 + x * y * z )
-			{
-				error = "Missing or invalid monster skin " + file;
-				return false;
-			}
-		}
-	}
+	if ( !loadEnemies(result, error) ) { return false; }
 	const std::string scenery = "game/models/scenery/";
 	int count = 0;
 	for ( auto file = result.files.lower_bound(scenery); file != result.files.end()

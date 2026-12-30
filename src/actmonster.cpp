@@ -30,6 +30,7 @@
 #include "ui/MainMenu.hpp"
 #include "menu.hpp"
 #include "content/GameScripts.hpp"
+#include "content/Enemies.hpp"
 
 float limbs[NUMMONSTERS][30][3];
 
@@ -2867,6 +2868,11 @@ void actMonster(Entity* my)
 				case MINIMIMIC: initMiniMimic(my, myStats); break;
 				default: break; //This should never be reached.
 			}
+		}
+
+		if ( multiplayer != CLIENT && myStats )
+		{
+			Overhaul::Enemies::spawned(*my, *myStats);
 		}
 
 		MONSTER_INIT = 2;

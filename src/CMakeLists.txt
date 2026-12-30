@@ -4,6 +4,7 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/content/ContentManager.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/content/Scripts.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/content/GameScripts.cpp"
+	"${CMAKE_CURRENT_SOURCE_DIR}/content/Enemies.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/collision.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/light.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/maps.cpp"

@@ -2,7 +2,6 @@
 #include "content/Scripts.hpp"
 #include <physfs.h>
 #include "content/LobbyCompatibility.hpp"
-#include "content/MonsterSkins.hpp"
 #include "content/Scenery.hpp"
 #include <algorithm>
 #include <cmath>
@@ -126,12 +125,6 @@ int main(int argc, char** argv)
 {
 	if ( !modifiersWork() ) { return 11; }
 	using namespace Overhaul::Lobby;
-	namespace skins = Overhaul::MonsterSkins;
-	if ( skins::frame(1066) != skins::rat + 5 || skins::frame(1073) != skins::rat + 12
-		|| skins::frame(1117) != skins::slime + 11 || skins::frame(1397) != skins::skeleton - 1
-		|| skins::frame(1103) != skins::skeleton || skins::frame(1095) != skins::shadow
-		|| skins::radius(skins::frame(131)) != 5 || skins::radius(skins::frame(210)) != 6
-		|| skins::radius(skins::frame(180)) != 0 ) { return 8; }
 	namespace scenery = Overhaul::Scenery;
 	if ( scenery::resolve(scenery::lit) != 0 ) { return 10; } // nothing loaded
 	scenery::models().first = 100;
@@ -289,9 +282,12 @@ int main(int argc, char** argv)
 			result = 8;
 		}
 		scripting::Event attack;
-		attack.name = std::string(argv[3]) == "goatman" ? "monster_think" : "monster_attack";
+		const std::string species(argv[3]); // "species" or "species:variant"
+		const auto colon = species.find(':');
+		attack.name = species == "goatman" ? "monster_think" : "monster_attack";
 		attack.unit = 1;
-		attack.monster = argv[3];
+		attack.monster = species.substr(0, colon);
+		if ( colon != std::string::npos ) { attack.variant = species.substr(colon + 1); }
 		attack.distance = 1;
 		session.fire(attack);
 		int skipped = 0;
