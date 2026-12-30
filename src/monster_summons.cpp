@@ -291,10 +291,8 @@ void revenantSkullDie(Entity* my)
 
 void adorcisedWeaponDie(Entity* my)
 {
-	my->removeMonsterDeathNodes();
-	spawnPoof(my->x, my->y, my->z, 1.0, true);
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/monster_adorcised_weapon.json.
+	Overhaul::die(*my, MONSTER_ADORCISED_WEAPON);
 }
 
 void flameElementalDie(Entity* my)
@@ -1178,10 +1176,8 @@ void revenantSkullAnimate(Entity* my, Stat* myStats, double dist)
 
 void hologramDie(Entity* my)
 {
-	my->removeMonsterDeathNodes();
-	spawnPoof(my->x, my->y, my->z, 1.0, true);
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/hologram.json.
+	Overhaul::die(*my, HOLOGRAM);
 }
 
 void initHologram(Entity* my, Stat* myStats)

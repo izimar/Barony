@@ -99,45 +99,13 @@ void mothDie(Entity* my)
 	if ( myStats && myStats->getAttribute("fire_sprite") != "" )
 	{
 		spawnPoof(my->x, my->y, my->z, 0.25, true);
-	}
-	else
-	{
-		int c;
-		for ( c = 0; c < 3; c++ )
-		{
-			Entity* entity = spawnGib(my);
-			if ( entity )
-			{
-				entity->skill[5] = 1; // poof
-
-				switch ( c )
-				{
-				case 0:
-					entity->sprite = my->sprite;
-					break;
-				case 1:
-					entity->sprite = my->sprite + 1;
-					break;
-				case 2:
-					entity->sprite = my->sprite + 2;
-					break;
-				default:
-					break;
-				}
-
-				serverSpawnGibForClient(entity);
-			}
-		}
-
-		my->spawnBlood();
-
-		playSoundEntity(my, 670 + local_rng.rand() % 2, 128);
+		my->removeMonsterDeathNodes();
+		list_RemoveNode(my->mynode);
+		return;
 	}
 
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/moth.json.
+	Overhaul::die(*my, MOTH_SMALL);
 }
 
 #define MOTH_BODY 2

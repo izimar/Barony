@@ -161,24 +161,8 @@ void incubusDie(Entity* my)
 		return;
 	}
 
-	for ( int c = 0; c < 12; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		if (c < 6) {
-			gib->sprite = my->sprite + c;
-			gib->skill[5] = 1; // poof
-		}
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood();
-
-	playSoundEntity(my, 279 + local_rng.rand() % 3, 128);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/incubus.json.
+	Overhaul::die(*my, INCUBUS);
 }
 
 #define INCUBUSWALKSPEED .07

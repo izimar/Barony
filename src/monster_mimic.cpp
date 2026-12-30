@@ -176,86 +176,14 @@ void actMiniMimicLimb(Entity* my)
 
 void mimicDie(Entity* my)
 {
-	int c;
-	for ( c = 0; c < 5; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		if ( entity )
-		{
-			serverSpawnGibForClient(entity);
-		}
-	}
-
-	my->spawnBlood();
-
-	// wood chunk particles
-	for ( c = 0; c < 10; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		entity->skill[5] = 1; // poof
-		entity->flags[INVISIBLE] = false;
-		entity->sprite = 187; // Splinter.vox
-		entity->x = my->x;
-		entity->y = my->y;
-		entity->z = -7 + local_rng.rand() % 14;
-		entity->yaw = (local_rng.rand() % 360) * PI / 180.0;
-		entity->pitch = (local_rng.rand() % 360) * PI / 180.0;
-		entity->roll = (local_rng.rand() % 360) * PI / 180.0;
-		entity->vel_x = cos(entity->yaw) * (0.5 + (local_rng.rand() % 100) / 100.f);
-		entity->vel_y = sin(entity->yaw) * (0.5 + (local_rng.rand() % 100) / 100.f);
-		entity->vel_z = -.25;
-		entity->fskill[3] = 0.04;
-		serverSpawnGibForClient(entity);
-	}
-	playSoundEntity(my, 625 + local_rng.rand() % 3, 64);
-	playSoundEntity(my, 177, 64);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/mimic.json.
+	Overhaul::die(*my, MIMIC);
 }
 
 void miniMimicDie(Entity* my)
 {
-	int c;
-	for ( c = 0; c < 5; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		if ( entity )
-		{
-			serverSpawnGibForClient(entity);
-		}
-	}
-
-	my->spawnBlood();
-
-	// wood chunk particles
-	for ( c = 0; c < 10; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		entity->skill[5] = 1; // poof
-		entity->flags[INVISIBLE] = false;
-		entity->sprite = 187; // Splinter.vox
-		entity->x = my->x;
-		entity->y = my->y;
-		entity->z = -7 + local_rng.rand() % 14;
-		entity->yaw = (local_rng.rand() % 360) * PI / 180.0;
-		entity->pitch = (local_rng.rand() % 360) * PI / 180.0;
-		entity->roll = (local_rng.rand() % 360) * PI / 180.0;
-		entity->vel_x = cos(entity->yaw) * (0.5 + (local_rng.rand() % 100) / 100.f);
-		entity->vel_y = sin(entity->yaw) * (0.5 + (local_rng.rand() % 100) / 100.f);
-		entity->vel_z = -.25;
-		entity->fskill[3] = 0.04;
-		serverSpawnGibForClient(entity);
-	}
-	playSoundEntity(my, 625 + local_rng.rand() % 3, 64);
-	playSoundEntity(my, 177, 64);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/minimimic.json.
+	Overhaul::die(*my, MINIMIMIC);
 }
 
 #define MIMIC_TRUNK 2

@@ -112,42 +112,8 @@ void actMinotaurLimb(Entity* my)
 
 void minotaurDie(Entity* my)
 {
-	int c;
-	for ( c = 0; c < 20; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		if (c < 7) {
-            gib->skill[5] = 1; // poof
-		    gib->sprite = 237 + c;
-		}
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood();
-
-	if ( multiplayer == SINGLE )
-	{
-		for ( c = 0; c < MAXPLAYERS; c++ )
-		{
-			if ( players[c]->isLocalPlayer() )
-			{
-				playSoundPlayer(c, 114, 128);
-				break;
-			}
-		}
-	}
-	else
-	{
-		for ( c = 0; c < MAXPLAYERS; c++ )
-		{
-			playSoundPlayer(c, 114, 128);
-		}
-	}
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/minotaur.json.
+	Overhaul::die(*my, MINOTAUR);
 }
 
 

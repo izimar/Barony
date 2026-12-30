@@ -1054,7 +1054,8 @@ bool validGibs(const rapidjson::Value& groups)
 	if ( !groups.IsArray() || groups.Size() > 16 ) { return false; }
 	const auto model = [](const rapidjson::Value& value)
 	{
-		return wholeNumber(value, 0, 100000) || (value.IsString() && std::string(value.GetString()) == "self");
+		return wholeNumber(value, 0, 100000) || (value.IsString() && std::string(value.GetString()) == "self")
+			|| (value.IsObject() && value.MemberCount() == 1 && value.HasMember("offset") && wholeNumber(value["offset"], 0, 1000));
 	};
 	for ( const auto& group : groups.GetArray() )
 	{
@@ -1095,7 +1096,14 @@ bool validDeath(const rapidjson::Value& death)
 		}
 		else if ( key == "blood" ) { ok = value.IsBool() || wholeNumber(value, 0, 100000); }
 		else if ( key == "leaf_pile" ) { ok = value.IsBool(); }
-		else if ( key == "sound" || key == "arachnophobia_sound" )
+		else if ( key == "sound_everyone" ) { ok = wholeNumber(value, 0, 100000); }
+		else if ( key == "smoke" ) { ok = value.IsNumber() && value.GetDouble() > 0.0 && value.GetDouble() <= 8.0; }
+		else if ( key == "splinters" )
+		{
+			ok = value.IsObject() && value.MemberCount() == 2 && value.HasMember("count") && value.HasMember("model")
+				&& wholeNumber(value["count"], 1, 40) && wholeNumber(value["model"], 0, 100000);
+		}
+		else if ( key == "sound" || key == "also_sound" || key == "arachnophobia_sound" )
 		{
 			ok = value.IsArray() && value.Size() == 3 && wholeNumber(value[0], 0, 100000) && wholeNumber(value[1], 1, 100)
 				&& wholeNumber(value[2], 0, 255);

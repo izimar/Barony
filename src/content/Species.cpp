@@ -364,7 +364,10 @@ void die(Entity& my, int type)
 		{
 			gibs = &death["variants"][head.c_str()];
 		}
-		const auto model = [&](const rapidjson::Value& value) { return value.IsInt() ? value.GetInt() : my.sprite; };
+		const auto model = [&](const rapidjson::Value& value)
+		{
+			return value.IsInt() ? value.GetInt() : value.IsObject() ? my.sprite + value["offset"].GetInt() : my.sprite;
+		};
 		for ( const auto& group : gibs->GetArray() )
 		{
 			const rapidjson::Value* const models = group.HasMember("models") ? &group["models"] : nullptr;
@@ -392,13 +395,48 @@ void die(Entity& my, int type)
 			if ( blood.HasMember(skin.c_str()) ) { my.spawnBlood(blood[skin.c_str()].GetInt()); }
 		}
 		if ( death.HasMember("leaf_pile") && death["leaf_pile"].GetBool() ) { spawnLeafPile(my.x, my.y, local_rng.rand() % 4); }
-		const char* const which = arachnophobia_filter && death.HasMember("arachnophobia_sound") ? "arachnophobia_sound" : "sound";
-		if ( death.HasMember(which) )
+		if ( death.HasMember("sound_everyone") )
 		{
-			const rapidjson::Value& sound = death[which];
+			const int sound = death["sound_everyone"].GetInt();
+			for ( int c = 0; c < MAXPLAYERS; c++ )
+			{
+				if ( multiplayer == SINGLE && !players[c]->isLocalPlayer() ) { continue; }
+				playSoundPlayer(c, sound, 128);
+				if ( multiplayer == SINGLE ) { break; }
+			}
+		}
+		if ( death.HasMember("splinters") )
+		{
+			const rapidjson::Value& splinters = death["splinters"];
+			for ( int c = 0; c < splinters["count"].GetInt(); c++ )
+			{
+				Entity* const entity = spawnGib(&my);
+				if ( !entity ) { continue; }
+				entity->skill[5] = 1; // poof
+				entity->flags[INVISIBLE] = false;
+				entity->sprite = splinters["model"].GetInt();
+				entity->x = my.x;
+				entity->y = my.y;
+				entity->z = -7 + local_rng.rand() % 14;
+				entity->yaw = (local_rng.rand() % 360) * PI / 180.0;
+				entity->pitch = (local_rng.rand() % 360) * PI / 180.0;
+				entity->roll = (local_rng.rand() % 360) * PI / 180.0;
+				entity->vel_x = cos(entity->yaw) * (0.5 + (local_rng.rand() % 100) / 100.f);
+				entity->vel_y = sin(entity->yaw) * (0.5 + (local_rng.rand() % 100) / 100.f);
+				entity->vel_z = -.25;
+				entity->fskill[3] = 0.04;
+				serverSpawnGibForClient(entity);
+			}
+		}
+		const auto play = [&](const rapidjson::Value& sound)
+		{
 			const int choices = sound[1].GetInt();
 			playSoundEntity(&my, sound[0].GetInt() + (choices > 1 ? local_rng.rand() % choices : 0), sound[2].GetInt());
-		}
+		};
+		const char* const which = arachnophobia_filter && death.HasMember("arachnophobia_sound") ? "arachnophobia_sound" : "sound";
+		if ( death.HasMember(which) ) { play(death[which]); }
+		if ( death.HasMember("also_sound") ) { play(death["also_sound"]); }
+		if ( death.HasMember("smoke") ) { spawnPoof(my.x, my.y, my.z, death["smoke"].GetFloat(), true); }
 	}
 	my.removeMonsterDeathNodes();
 	list_RemoveNode(my.mynode);

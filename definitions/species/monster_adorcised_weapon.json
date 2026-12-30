@@ -27,5 +27,6 @@
   "sounds": {"spot": -1, "spot_count": 1, "idle": -1, "idle_count": 1},
   "names": {"name": 6580, "plural": 6589, "injury": 6598},
   "models": [1797],
-  "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true}
+  "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true},
+  "death": {"gibs": [], "smoke": 1.0}
 }

@@ -1160,21 +1160,6 @@ void actShopkeeperLimb(Entity* my)
 
 void shopkeeperDie(Entity* my)
 {
-	int c;
-	for ( c = 0; c < 10; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		if (c < 6) {
-		    gib->sprite = 217 + c;
-		    gib->skill[5] = 1; // poof
-		}
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood();
-
-	my->removeMonsterDeathNodes();
-
 	for ( int i = 0; i < MAXPLAYERS; ++i )
 	{
 		if ( players[i]->isLocalPlayer() && shopkeeper[i] == my->getUID() )
@@ -1193,8 +1178,8 @@ void shopkeeperDie(Entity* my)
 		}
 	}
 
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/shopkeeper.json.
+	Overhaul::die(*my, SHOPKEEPER);
 }
 
 #define SHOPKEEPERWALKSPEED .15
