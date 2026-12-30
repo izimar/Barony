@@ -24,6 +24,8 @@ struct Hooks
 	Step (*step)(Entity& body, Entity& limb, int part) = nullptr;
 	// After an arm that holds something is bent and dressed, before it is attached.
 	void (*bentArm)(Entity& body, Entity& limb, int part) = nullptr;
+	// Places the shield instead of the game's usual way. arm is the shield arm.
+	void (*shield)(Entity& body, Entity& shield, Entity* arm) = nullptr;
 	// The model a client shows before the host has sent one.
 	void (*clientModel)(Entity& body, int part) = nullptr;
 };

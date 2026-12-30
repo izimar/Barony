@@ -51,6 +51,12 @@ struct Motion
 	Level level = LEVEL_IDLE;
 	bool tiltsAsleep = false; // whether sleeping sets the pitch
 	bool ringHidesBody = true; // else only the invisibility effect hides the body itself
+	bool miscOffsets = true;   // apply the game's per-item pivot corrections to torso and arms
+	bool resetsTorso = true;   // set the torso's size and pivot every tick
+	bool shieldRaise = true;   // turn the shield arm out while defending
+	bool cloakSway = true;     // the cloak's swing carries from tick to tick
+	double cloakBack = 1.0;    // how far behind the body the cloak hangs
+	double helmetScale = 0.0;  // 0 to leave the helmet the size its placement gives it
 	double monocle[2] = { 0.0, 0.0 }; // forward and down, added to the glasses' place
 	double maskSide = -2.0, glassesSide = -2.25; // how far the pivot moves for masks and glasses
 	MotionPart torso, rightLeg, leftLeg, rightArm, leftArm;

@@ -103,6 +103,18 @@ void pivot(Entity* limb, int species, int index, const double* add = nullptr)
 	}
 }
 
+void attach(Entity* my, Entity* limb, int species, int part, const Motion& motion)
+{
+	if ( motion.miscOffsets )
+	{
+		my->setHumanoidLimbOffset(limb, static_cast<Monster>(species), part);
+	}
+	else
+	{
+		Bodies::mount(*my, *limb, species, part);
+	}
+}
+
 void arm(Entity* my, Stat* stats, Entity* limb, int species, const MotionPart& part, int bodypart,
 	const Hooks& hooks)
 {
@@ -256,7 +268,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 					else if ( !hooks.weaponArm(*my, myStats, *entity) ) { return; }
 				}
 			}
-			else if ( bodypart == LIMB_HUMANOID_CLOAK )
+			else if ( bodypart == LIMB_HUMANOID_CLOAK && motion->cloakSway )
 			{
 				entity->pitch = entity->fskill[0];
 			}
@@ -275,10 +287,13 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 			case LIMB_HUMANOID_TORSO:
 			{
 				const MotionPart& part = motion->torso;
-				entity->scalex = 1.0;
-				entity->scaley = 1.0;
-				entity->scalez = 1.0;
-				pivot(entity, species, 1);
+				if ( motion->resetsTorso )
+				{
+					entity->scalex = 1.0;
+					entity->scaley = 1.0;
+					entity->scalez = 1.0;
+					pivot(entity, species, 1);
+				}
 				if ( has(part.model) && part.everywhere )
 				{
 					entity->sprite = ownModel(part.model, *my, myStats);
@@ -299,7 +314,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 					}
 					if ( !part.clientDefaults.empty() ) { keepHostModel(my, entity, part, bodypart, myStats, hooks); }
 				}
-				my->setHumanoidLimbOffset(entity, static_cast<Monster>(species), LIMB_HUMANOID_TORSO);
+				attach(my, entity, species, LIMB_HUMANOID_TORSO, *motion);
 				if ( part.scale > 0.0 )
 				{
 					entity->scalex = part.scale;
@@ -329,20 +344,23 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 					}
 					if ( !part.clientDefaults.empty() ) { keepHostModel(my, entity, part, bodypart, myStats, hooks); }
 				}
-				my->setHumanoidLimbOffset(entity, static_cast<Monster>(species), bodypart);
+				attach(my, entity, species, bodypart, *motion);
 				break;
 			}
 			case LIMB_HUMANOID_RIGHTARM:
 				arm(my, myStats, entity, species, motion->rightArm, bodypart, hooks);
-				my->setHumanoidLimbOffset(entity, static_cast<Monster>(species), bodypart);
+				attach(my, entity, species, bodypart, *motion);
 				entity->yaw += MONSTER_WEAPONYAW;
 				break;
 			case LIMB_HUMANOID_LEFTARM:
 				shieldarm = entity;
 				arm(my, myStats, entity, species, motion->leftArm, bodypart, hooks);
-				my->setHumanoidLimbOffset(entity, static_cast<Monster>(species), bodypart);
-				MONSTER_SHIELDYAW = my->monsterDefend && my->monsterAttack == 0 ? PI / 5 : 0;
-				entity->yaw += MONSTER_SHIELDYAW;
+				attach(my, entity, species, bodypart, *motion);
+				if ( motion->shieldRaise )
+				{
+					MONSTER_SHIELDYAW = my->monsterDefend && my->monsterAttack == 0 ? PI / 5 : 0;
+					entity->yaw += MONSTER_SHIELDYAW;
+				}
 				break;
 			case LIMB_HUMANOID_WEAPON:
 				if ( multiplayer != CLIENT )
@@ -394,7 +412,8 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				{
 					entity->flags[INVISIBLE] = true;
 				}
-				my->handleHumanoidShieldLimb(entity, shieldarm);
+				if ( hooks.shield ) { hooks.shield(*my, *entity, shieldarm); }
+				else { my->handleHumanoidShieldLimb(entity, shieldarm); }
 				break;
 			case LIMB_HUMANOID_CLOAK:
 				if ( multiplayer != CLIENT )
@@ -414,9 +433,10 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				{
 					entity->flags[INVISIBLE] = true;
 				}
-				entity->x -= cos(my->yaw);
-				entity->y -= sin(my->yaw);
+				entity->x -= cos(my->yaw) * motion->cloakBack;
+				entity->y -= sin(my->yaw) * motion->cloakBack;
 				entity->yaw += PI / 2;
+				Bodies::mount(*my, *entity, species, LIMB_HUMANOID_CLOAK);
 				break;
 			case LIMB_HUMANOID_HELMET:
 				helmet = entity;
@@ -435,6 +455,12 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 					entity->flags[INVISIBLE] = true;
 				}
 				my->setHelmetLimbOffset(entity);
+				if ( motion->helmetScale > 0.0 )
+				{
+					entity->scalex = motion->helmetScale;
+					entity->scaley = motion->helmetScale;
+					entity->scalez = motion->helmetScale;
+				}
 				break;
 			case LIMB_HUMANOID_MASK:
 				pivot(entity, species, 10);

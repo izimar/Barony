@@ -172,6 +172,22 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 			}
 		}
 		else if ( key == "ring_hides_body" && field.IsBool() ) { motion.ringHidesBody = field.GetBool(); }
+		else if ( key == "misc_offsets" && field.IsBool() ) { motion.miscOffsets = field.GetBool(); }
+		else if ( key == "resets_torso" && field.IsBool() ) { motion.resetsTorso = field.GetBool(); }
+		else if ( key == "shield_raise" && field.IsBool() ) { motion.shieldRaise = field.GetBool(); }
+		else if ( key == "cloak" && field.IsObject() )
+		{
+			for ( const auto& entry : field.GetObject() )
+			{
+				const std::string name = entry.name.GetString();
+				if ( name == "sway" && entry.value.IsBool() ) { motion.cloakSway = entry.value.GetBool(); }
+				else if ( !(name == "back" && number(entry.value, 16, motion.cloakBack)) ) { return false; }
+			}
+		}
+		else if ( key == "helmet_scale" )
+		{
+			if ( !number(field, 8, motion.helmetScale) || motion.helmetScale <= 0.0 ) { return false; }
+		}
 		else if ( key == "monocle" )
 		{
 			if ( !numbers(field, 16, motion.monocle, 2) ) { return false; }

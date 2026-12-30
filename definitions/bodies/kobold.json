@@ -11,5 +11,40 @@
     {"model": -1, "hidden": true, "tint": true, "gear": true, "pivot": 7},
     {"model": -1, "scale": [1.01, 1.01, 1.01], "hidden": true, "tint": true, "gear": true, "pivot": 8},
     {"model": -1, "scale": [1.1, 1.1, 1.1], "tint": true, "gear": true, "pivot": 9}
-  ]
+  ],
+  "mounts": {
+    "torso": [
+      {"move": [-0.25, 0, 1.25]}
+    ],
+    "right_leg": [
+      {"move": [0, 1.25, 2.75]},
+      {"if": {"body_z": [3.9, 4.1]}, "then": [{"turn": 0.125}, {"pitch": -0.5}]}
+    ],
+    "left_leg": [
+      {"move": [0, -1.25, 2.75]},
+      {"if": {"body_z": [3.9, 4.1]}, "then": [{"turn": -0.125}, {"pitch": -0.5}]}
+    ],
+    "right_arm": [
+      {"move": [-0.75, 2.5, -0.25]},
+      {"if": {"body_z": [3.9, 4.1]}, "then": [{"pitch": 0}]}
+    ],
+    "left_arm": [
+      {"move": [-0.75, -2.5, -0.25]},
+      {"if": {"body_z": [3.9, 4.1]}, "then": [{"pitch": 0}]}
+    ]
+  },
+  "motion": {
+    "walk": {"speed": 0.13, "footstep": 0.4},
+    "stance": {"asleep_z": 4, "asleep_pitch": 0.25, "z": 2.25, "level": "always"},
+    "misc_offsets": false,
+    "resets_torso": false,
+    "cloak": {"back": 1.5},
+    "helmet_scale": 1.1,
+    "parts": {
+      "right_leg": {"model": 423, "wears": true},
+      "left_leg": {"model": 424, "wears": true},
+      "right_arm": {"model": 425, "bent": 426, "relax_when": "waiting", "bend": [1, 0, -1]},
+      "left_arm": {"model": 427, "bent": 428, "relax_when": "waiting", "bend": [1, 0, -1]}
+    }
+  }
 }
