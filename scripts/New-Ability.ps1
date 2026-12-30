@@ -17,7 +17,7 @@ if ($Id -cin $package.NativeAbilityIds -or @($package.Files -cmatch "^lua/abilit
     throw "Ability already exists: $Id"
 }
 if ($package.ClassTargets -cnotcontains $Class) { throw "Invalid ability class: $Class" }
-if ($Event -ceq 'spell_cast' -and $Class -cnotin 'captain','all') { throw 'Invalid ability class: only a Captain casts Rally' }
+if ($Event -ceq 'spell_cast' -and $Class -cnotin @($package.RallyClasses + 'all')) { throw 'Invalid ability class: only a class that starts with Rally casts it' }
 $owner = if ($Class -ceq 'all') { 'shared' } else { $Class }
 $script = Join-Path $package.Root "lua/abilities/$owner/$Id.lua"
 if (Test-Path -LiteralPath $script) { throw "Existing file preserved: $script" }

@@ -20,6 +20,24 @@
 #include "charclass.hpp"
 #include "player.hpp"
 #include "mod_tools.hpp"
+#include "content/ContentManager.hpp"
+
+int spellIdByName(const std::string& name)
+{
+	for ( const auto& spell : allGameSpells )
+	{
+		if ( spell.second && name == spell.second->spell_internal_name ) { return spell.first; }
+	}
+	return -1;
+}
+
+bool classStartsWith(const int classnum, const int spellID)
+{
+	const auto* definition = Overhaul::classDefinition(classnum);
+	const auto spell = allGameSpells.find(spellID);
+	return definition && spell != allGameSpells.end() && spell->second
+		&& definition->hasSpell(spell->second->spell_internal_name);
+}
 
 /*-------------------------------------------------------------------------------
 
@@ -3637,9 +3655,14 @@ void initClass(const int player)
 			addSpell(SPELL_TROLLS_BLOOD, player, true);
 			addSpell(SPELL_AMPLIFY_MAGIC, player, true);
 		}
-		else if ( client_classes[player] == CLASS_CAPTAIN )
+		else if ( const auto* definition = Overhaul::classDefinition(client_classes[player]) )
 		{
-			addSpell(SPELL_RALLY, player, true);
+			for ( const auto& entry : definition->spells )
+			{
+				const int spellID = spellIdByName(entry.spell);
+				if ( spellID < 0 ) { printlog("[Content] Unknown class spell %s", entry.spell.c_str()); continue; }
+				addSpell(spellID, player, true);
+			}
 		}
 		else if ( client_classes[player] == CLASS_PUNISHER )
 		{

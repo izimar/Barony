@@ -33,15 +33,9 @@
       },
       {
         "fileMatch": [
-          "**/definitions/classes/captain.json"
+          "**/definitions/classes/*.json"
         ],
-        "url": "./schemas/classes/captain.schema.json"
-      },
-      {
-        "fileMatch": [
-          "**/definitions/classes/cook.json"
-        ],
-        "url": "./schemas/classes/cook.schema.json"
+        "url": "./schemas/classes/class.schema.json"
       },
       {
         "fileMatch": [
@@ -104,6 +98,7 @@
         "description": "When does it run?",
         "options": [
           "run_start",
+          "update",
           "before_consume",
           "spell_cast"
         ]
@@ -111,7 +106,7 @@
       {
         "id": "abilityClass",
         "type": "pickString",
-        "description": "Target class (Rally supports captain or all)",
+        "description": "Target class (Rally supports all or a class that starts with it)",
         "options": [
           "all",
           "barbarian",

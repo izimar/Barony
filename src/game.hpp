@@ -98,7 +98,8 @@ extern real_t time_diff;
 extern real_t t, ot, frameval[AVERAGEFRAMES];
 extern Uint32 cycles, pingtime;
 extern real_t fps;
-static const int NUMCLASSES = 28;
+// Includes the slots reserved for added classes; see content/ClassNames.hpp. Check classExists().
+static const int NUMCLASSES = 40;
 #define NUMRACES 18
 #define NUMPLAYABLERACES 14
 extern char address[64];
@@ -159,9 +160,7 @@ enum PlayerClasses : int
 	CLASS_SAPPER,
 	CLASS_SCION,
 	CLASS_HERMIT,
-	CLASS_PALADIN,
-	CLASS_COOK,
-	CLASS_CAPTAIN
+	CLASS_PALADIN
 };
 
 #include "content/ClassNames.hpp"

@@ -32,6 +32,7 @@ try {
     Copy-Item -LiteralPath "$PSScriptRoot\..\src\entity_shared.cpp" -Destination "$root\Barony\src"
     Copy-Item -LiteralPath "$PSScriptRoot\..\..\Barony-Content\content.json" -Destination $manifest
     Copy-Item -LiteralPath $valid.File -Destination $file
+    Copy-Item -LiteralPath "$PSScriptRoot\..\..\Barony-Content\ids.lock.json" -Destination $source
     New-Item -ItemType Directory -Path "$source\definitions" | Out-Null
     Copy-Item -LiteralPath "$PSScriptRoot\..\..\Barony-Content\definitions\classes" -Destination "$source\definitions\classes" -Recurse
     $settings = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
@@ -113,7 +114,20 @@ try {
     if ((& $check).PackageSHA256 -eq $beforeEdit) { throw 'Class edit left the package digest unchanged.' }
     [IO.File]::WriteAllText($sampleClass,$originalClass.Replace([Environment]::NewLine,[string][char]10))
     if ((& $check).PackageSHA256 -ne $beforeEdit) { throw 'Line endings changed the package digest.' }
-    $extra = "$source\definitions\classes\other.json"
+    # A new class definition gets the next number; packaging refuses one that was not committed.
+    $newClass = "$source\definitions\classes\tinker.json"
+    $lock = "$source\ids.lock.json"
+    $baseLock = Get-Content $lock -Raw
+    Set-Content $newClass ($originalClass.Replace('"id": "captain"','"id": "tinker"')) -Encoding ASCII
+    Assert-Rejected { & $check -CheckSchemas } 'No number in ids.lock.json'
+    $listing = & $check -WarningAction SilentlyContinue
+    if ((Get-Content $lock -Raw | ConvertFrom-Json).classes.tinker -ne 28 -or $listing.Files -cnotcontains 'ids.lock.json' -or
+        $listing.RallyClasses -cnotcontains 'tinker') { throw 'The new class was not numbered.' }
+    Remove-Item -LiteralPath $newClass
+    if ((& $check).Files -cnotcontains 'ids.lock.json') { throw 'A retired number broke the package.' }
+    [IO.File]::WriteAllText($lock,$baseLock)
+    $extra = "$source\definitions\traits\other.json"
+    New-Item -ItemType Directory -Path (Split-Path $extra) -Force | Out-Null
     Set-Content $extra '{}' -Encoding ASCII
     Assert-Rejected { & $check } 'Invalid definition'
     $stale = "$source/definitions/abilities/passives/bonus.json"
@@ -153,24 +167,24 @@ try {
     Move-Item -LiteralPath $extra -Destination "$source\other.json"
     $classPath = "$source\definitions\classes\cook.json"
     Move-Item -LiteralPath $classPath -Destination "$source\cook.json"
-    Assert-Rejected { & $check } 'Missing class'
+    Assert-Rejected { & $check } 'Invalid ability class'
     Copy-Item -LiteralPath "$source\cook.json" -Destination $classPath
-    $badClass = (Get-Content $classPath -Raw).Replace('"mp"', '"hp"')
+    $badClass = (Get-Content $classPath -Raw).Replace('"mp": 20,', '')
     Set-Content $classPath $badClass -Encoding ASCII
     Assert-Rejected { & $check } 'Missing mp'
     Copy-Item -LiteralPath "$source\cook.json" -Destination $classPath -Force
-    $settings.requires_engine_api = 6
+    $settings.requires_engine_api = 7
     $settings | ConvertTo-Json -Compress | Set-Content $manifest -Encoding ASCII
     Assert-Rejected { & $check } 'Incompatible'
     Assert-Rejected { & $launch -PrepareOnly } 'Incompatible'
     & $launch -Vanilla -PrepareOnly 6>$null
-    $settings.requires_engine_api = 5
+    $settings.requires_engine_api = 6
     $settings | ConvertTo-Json -Compress | Set-Content $manifest -Encoding ASCII
     & $deploy 6>$null
     Test-SettingEdit classes/cook @{id='captain'} -Invalid
     $lastGood = (Get-FileHash $target).Hash
     foreach ($badCaptain in @(@{captain_rally_cost=0}, @{captain_rally_seconds=121}, @{captain_rally_ac=-1},
-        @{captain_rally_mp_interval=0}, @{class='cook'})) {
+        @{captain_rally_mp_interval=0}, @{class='missing'})) {
         Test-SettingEdit abilities/captain/rally $badCaptain -Invalid
     }
     Test-SettingEdit abilities/captain/commanding_presence @{captain_presence_divisor=0} -Invalid

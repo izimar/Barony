@@ -2,7 +2,7 @@
 #include <string>
 #include <vector>
 
-// Kept in Class enum order. Also used by the standalone content loader.
+// The compiled classes, in Class enum order. Also used by the standalone content loader.
 static const std::vector<std::string> playerClassInternalNames = {
 	"class_barbarian",
 	"class_warrior",
@@ -29,7 +29,9 @@ static const std::vector<std::string> playerClassInternalNames = {
 	"class_sapper",
 	"class_scion",
 	"class_hermit",
-	"class_paladin",
-	"class_cook",
-	"class_captain"
+	"class_paladin"
 };
+
+// Class numbers from here on belong to classes that definitions add; see Registry.hpp.
+constexpr int firstAddedClass = 26;
+constexpr int addedClassSlots = 14; // ends below the 40 classes the compendium's ids allow

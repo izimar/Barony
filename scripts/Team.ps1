@@ -84,8 +84,9 @@ if ($Action -eq 'Test') {
     $eventOptions = ($workspace.tasks.inputs | Where-Object id -eq 'abilityEvent').options
     $events = (Get-Command "$PSScriptRoot\New-Ability.ps1").Parameters['Event'].Attributes.ValidValues
     $targets = (& "$PSScriptRoot\Validate-Content.ps1" -WarningAction SilentlyContinue).ClassTargets
-    if ((Compare-Object $compiled $targets -CaseSensitive) -or
-        (Compare-Object $compiled $classOptions -CaseSensitive) -or
+    # Classes added by definitions need no listing here or in the workspace dropdown.
+    if (@($compiled | Where-Object { $targets -cnotcontains $_ -or $classOptions -cnotcontains $_ }).Count -or
+        @($classOptions | Where-Object { $targets -cnotcontains $_ }).Count -or
         (Compare-Object $events $eventOptions -CaseSensitive)) {
         throw 'Ability choices differ between VS Code, the scripts or native class names.'
     }

@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/ContentManager.hpp"
 #include "draw.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -1533,7 +1534,7 @@ NetworkingLobbyJoinRequestResult lobbyPlayerJoinRequest(int& outResult, bool loc
 		printlog("[Content] Join rejected: incompatible team build, protocol, or package.");
 		result = MAXPLAYERS + 7;
 	}
-	else if ( SDLNet_Read32(&net_packet->data[36]) >= NUMCLASSES )
+	else if ( !Overhaul::classExists(static_cast<int>(SDLNet_Read32(&net_packet->data[36]))) )
 	{
 		result = MAXPLAYERS + 1;
 	}
@@ -6287,7 +6288,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 	{ 'SCRC', []() {
 		int player = net_packet->data[4];
 		int classnum = net_packet->data[5];
-		if ( player >= 0 && player < MAXPLAYERS )
+		if ( player >= 0 && player < MAXPLAYERS && Overhaul::classExists(classnum) )
 		{
 			client_classes[player] = classnum;
 			bool oldIntro = intro;

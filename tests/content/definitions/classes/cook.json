@@ -1,6 +1,9 @@
 {
   "version": 1,
   "id": "cook",
+  "name": "Cook",
+  "description": "Turn scraps into meals.",
+  "icon": "items/images/frypan.png",
   "hp": 51,
   "mp": 9,
   "attributes": { "con": 2 },
@@ -9,5 +12,7 @@
     { "item": "tool_frying_pan", "status": "excellent", "equip": true, "hotbar": 0 },
     { "item": "scroll_food", "status": "excellent", "count": 2, "hotbar": 1 }
   ],
-  "cooking": { "rations": 3, "torches": 1 }
+  "cooking": { "rations": 3, "torches": 1 },
+  "growth": { "str": 2, "dex": 2, "con": 6, "int": 6, "per": 6, "chr": 2 },
+  "vitals": { "hp": 3, "mp": 3, "hp_regen": 3, "mp_regen": 3 }
 }

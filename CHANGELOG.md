@@ -2,6 +2,7 @@
 
 ## 0.7.0 · Unreleased
 
+- Added the content registry, starting with classes: definitions alone add a class, numbered by `ids.lock.json`. The compiled Captain and Cook entries and their fallback loadouts are removed. Pair schema 8 with engine API 6 and lobby protocol 6.
 - Added source-keyed modifiers, synced to clients with the `MODS` packet, the `update` event and `before_consume`'s `strength`. Commanding Presence, Rally's bonuses and Double Strength are now scripts, and Captain and Cook starting stats and kits come from definitions with any item name. Without a package these classes keep their stats and kits but have no abilities. Pair schema 7 with engine API 5 and lobby protocol 5.
 
 ## 0.6.0 · Unreleased

@@ -24,8 +24,31 @@ constexpr const char* skillNames[] = { "lockpicking", "stealth", "trading", "app
 constexpr const char* attributeNames[] = { "str", "dex", "con", "int", "per", "chr" };
 constexpr const char* itemStatusNames[] = { "broken", "decrepit", "worn", "serviceable", "excellent" };
 
+struct StartingSpell
+{
+	std::string spell; // internal spell name, such as spell_rally
+	int hotbar = -1;
+};
+
+constexpr const char* ratingNames[] = { "bad", "poor", "average", "decent", "good" };
+
 struct ClassDefinition
 {
+	std::string id;
+	std::string name;        // shown in menus
+	std::string lowerName;   // used in sentences, like the stock class names
+	std::string description;
+	std::string icon;        // "/items/images/x.png", a leading slash marks a game path
+	int survival = 3;        // menu stars, 1 to 5
+	int complexity = 3;
+	std::string ratings[6];  // menu stat ratings, from the growth weights unless given
+	int growth[6] = {};      // level-up weights per attribute
+	int hpGrowth = 3;
+	int mpGrowth = 3;
+	int hpRegen = 3;
+	int mpRegen = 3;
+	std::vector<StartingSpell> spells;
+	bool hasSpell(const std::string& spell) const;
 	int hp = 30;
 	int mp = 20;
 	int attributes[6] = {};
@@ -45,9 +68,6 @@ struct RallySettings
 	int mp_interval = 2;
 };
 
-// The compiled captain and cook, used when no package is mounted.
-std::map<std::string, ClassDefinition> defaultClasses();
-
 struct Package
 {
 	// All paths are package-relative with forward slashes. Lookups never open arbitrary paths.
@@ -55,6 +75,7 @@ struct Package
 	std::map<std::string, std::string> definitionKeys;
 	std::map<std::string, std::string> patches;
 	std::set<std::string> nativeAbilities;
+	std::map<std::string, std::string> abilityOwners; // setting id to class id
 	const std::string* findData(const std::string& reference) const;
 
 	// A definition is indexed by category/id, independent of organizational subfolders.
@@ -62,7 +83,7 @@ struct Package
 	std::map<std::string, std::string> scripts;
 	std::string root;
 	std::string digest = std::string(64, '0');
-	std::map<std::string, ClassDefinition> classes = defaultClasses(); // by class id
+	std::map<int, ClassDefinition> classes; // added classes by class number
 	RallySettings rally;
 	int presenceDivisor = 8;
 	int doublePercent = 5;
@@ -75,7 +96,10 @@ const Package& package();
 // Without knownItem, item names in class definitions are not checked.
 using ItemCheck = bool (*)(const std::string&);
 bool mount(const std::string& root, std::string& error, ItemCheck knownItem = nullptr);
-// Null for a class whose loadout is compiled.
+// Null for compiled classes and for numbers without a class.
 const ClassDefinition* classDefinition(int classId);
+bool classExists(int classId); // compiled or added; empty slots are hidden everywhere
+std::string classInternalName(int classId); // "class_<id>", empty without a class
+int classNumber(const std::string& internalName); // -1 if unknown
 bool isPackagePath(const std::string& path);
 }

@@ -9693,7 +9693,8 @@ void ClassHotbarConfig_t::writeToFile(HotbarConfigType fileWriteType, HotbarConf
 
 	if ( fileWriteType == HOTBAR_LAYOUT_CUSTOM_CONFIG )
 	{
-		std::string classname = playerClassInternalNames[client_classes[clientnum]];
+		std::string classname = Overhaul::classInternalName(client_classes[clientnum]);
+		if ( classname.empty() ) { return; }
 		if ( writeNewFile )
 		{
 			CustomHelpers::addMemberToRoot(exportDocument, "version", rapidjson::Value(VERSION));
@@ -9787,10 +9788,10 @@ void ClassHotbarConfig_t::writeToFile(HotbarConfigType fileWriteType, HotbarConf
 		rapidjson::Value allClassesObject(rapidjson::kObjectType);
 		CustomHelpers::addMemberToRoot(exportDocument, "classes", allClassesObject);
 
-		int classIndex = -1;
-		for ( auto& classname : playerClassInternalNames )
+		for ( int classIndex = 0; classIndex < NUMCLASSES; ++classIndex )
 		{
-			++classIndex;
+			const std::string classname = Overhaul::classInternalName(classIndex);
+			if ( classname.empty() ) { continue; }
 			rapidjson::Value classObj(rapidjson::kObjectType);
 			classObj.AddMember("classic", rapidjson::Value(rapidjson::kObjectType), exportDocument.GetAllocator());
 			classObj.AddMember("modern", rapidjson::Value(rapidjson::kObjectType), exportDocument.GetAllocator());
@@ -9917,16 +9918,8 @@ void ClassHotbarConfig_t::readFromFile(ClassHotbarConfig_t::HotbarConfigType fil
 
 	for ( auto classes = d["classes"].MemberBegin(); classes != d["classes"].MemberEnd(); ++classes )
 	{
-		int classIndex = -1;
-		for ( auto& s : playerClassInternalNames )
-		{
-			++classIndex;
-			if ( s == classes->name.GetString() )
-			{
-				break;
-			}
-		}
-		if ( !(classIndex >= CLASS_BARBARIAN && classIndex < NUMCLASSES) )
+		const int classIndex = Overhaul::classNumber(classes->name.GetString());
+		if ( classIndex < 0 )
 		{
 			continue;
 		}
@@ -10045,10 +10038,10 @@ void ClassHotbarConfig_t::init()
 	}
 
 	readFromFile(HOTBAR_LAYOUT_DEFAULT_CONFIG);
-	for ( const int classnum : { CLASS_CAPTAIN, CLASS_COOK } )
+	for ( const auto& added : Overhaul::package().classes )
 	{
-		const auto* definition = Overhaul::classDefinition(classnum);
-		if ( !definition ) { continue; }
+		const int classnum = added.first;
+		const auto* definition = &added.second;
 		auto& classHotbar = ClassHotbarsDefault[classnum];
 		for ( auto* layout : { &classHotbar.layoutClassic, &classHotbar.layoutModern } )
 		{
@@ -10061,9 +10054,17 @@ void ClassHotbarConfig_t::init()
 				layout->hotbar[entry.hotbar].itemTypes = { type };
 				spellSlot = std::max(spellSlot, entry.hotbar + 1);
 			}
-			if ( classnum == CLASS_CAPTAIN && spellSlot < NUM_HOTBAR_SLOTS )
+			// Spells are not set up yet, so these are resolved by name through the tooltip table.
+			for ( const auto& entry : definition->spells )
 			{
-				layout->hotbar[spellSlot].itemTypes = { 10000 + SPELL_RALLY };
+				if ( entry.hotbar < 0 ) { continue; }
+				for ( const auto& spellItem : ItemTooltips.spellItems )
+				{
+					if ( spellItem.second.internalName == entry.spell )
+					{
+						layout->hotbar[entry.hotbar].itemTypes = { 10000 + spellItem.first };
+					}
+				}
 			}
 			layout->hasData = true;
 		}
@@ -10108,7 +10109,7 @@ void ClassHotbarConfig_t::assignHotbarSlots(const int player)
 	}
 	if ( layoutCustom.hasData )
 	{
-		printlog("[Class Hotbar]: Found custom layout for class '%s'", playerClassInternalNames[classnum].c_str());
+		printlog("[Class Hotbar]: Found custom layout for class '%s'", Overhaul::classInternalName(classnum).c_str());
 		itemsAndSlots.clear();
 		for ( auto& slot : layoutCustom.hotbar )
 		{

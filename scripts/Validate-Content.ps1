@@ -58,23 +58,48 @@ function Assert-Whole($Value, [int]$Low, [int]$High, [string]$Where) {
     }
 }
 
-function Assert-ClassDefinition([string]$Path, [string]$Id, [string[]]$ItemNames) {
+function Assert-Text($Value, [int]$Max, [string]$Pattern, [string]$Where) {
+    if ($Value -isnot [string] -or !$Value.Length -or $Value.Length -gt $Max -or $Value -cnotmatch $Pattern) {
+        throw "Invalid $Where"
+    }
+}
+
+# Engine spell names, read from the source like the item names.
+function Get-SpellNames {
+    $source = Join-Path $PSScriptRoot '..\src\magic\setupSpells.cpp'
+    if (!(Test-Path -LiteralPath $source)) { return }
+    [regex]::Matches((Get-Content -LiteralPath $source -Raw), '"(spell_[a-z0-9_]+)"') | ForEach-Object { $_.Groups[1].Value }
+}
+
+# One schema describes every class.
+function Assert-ClassDefinition([string]$Path, [string]$Id, [string[]]$ItemNames, [string[]]$SpellNames) {
     Assert-PlainEntry $Path
     $record = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
-    $required = @('version','id','hp','mp','attributes','skills','items')
-    Assert-Keys $record ($required + 'cooking') $Path
+    $required = @('version','id','name','description','icon','hp','mp','attributes','skills','items','growth','vitals')
+    Assert-Keys $record ($required + 'cooking','ratings','spells') $Path
     foreach ($name in $required) {
         if (!$record.PSObject.Properties[$name]) { throw "Missing $name in $Path" }
     }
     if ($record.id -isnot [string] -or $record.id -cne $Id -or ($record.version -isnot [int] -and $record.version -isnot [long]) -or $record.version -ne 1) {
         throw "Invalid class id or version in $Path"
     }
+    Assert-Text $record.name 24 '^[ -$&-~]+$' "$Path name"
+    Assert-Text $record.description 512 '^[ -~\n]+$' "$Path description"
+    Assert-Text $record.icon 128 '^(?!/)(?!.*\.\.)[ -~]+\.png$' "$Path icon"
     Assert-Whole $record.hp 1 999 "$Path hp"
     Assert-Whole $record.mp 0 999 "$Path mp"
     Assert-Keys $record.attributes $attributeNames "$Path attributes"
     foreach ($entry in $record.attributes.PSObject.Properties) { Assert-Whole $entry.Value -10 10 "$Path $($entry.Name)" }
     Assert-Keys $record.skills $skillNames "$Path skills"
     foreach ($entry in $record.skills.PSObject.Properties) { Assert-Whole $entry.Value 0 100 "$Path $($entry.Name)" }
+    foreach ($group in @(@('growth', $attributeNames, 20), @('vitals', @('hp','mp','hp_regen','mp_regen'), 5))) {
+        $value = $record.($group[0])
+        Assert-Keys $value $group[1] "$Path $($group[0])"
+        foreach ($name in $group[1]) {
+            if (!$value.PSObject.Properties[$name]) { throw "Missing $($group[0]) $name in $Path" }
+            Assert-Whole $value.$name 1 $group[2] "$Path $($group[0]) $name"
+        }
+    }
     if ($record.items -isnot [array] -or $record.items.Count -gt 32) { throw "$Path items must be a list of at most 32" }
     foreach ($item in $record.items) {
         Assert-Keys $item @('item','status','count','appearance','hotbar','equip') "$Path items"
@@ -91,10 +116,61 @@ function Assert-ClassDefinition([string]$Path, [string]$Id, [string[]]$ItemNames
             }
         }
     }
+    if ($record.PSObject.Properties['spells']) {
+        if ($record.spells -isnot [array] -or $record.spells.Count -gt 16) { throw "$Path spells must be a list of at most 16" }
+        foreach ($spell in $record.spells) {
+            Assert-Keys $spell @('spell','hotbar') "$Path spells"
+            Assert-Text $spell.spell 63 '^spell_[a-z0-9_]+$' "$Path spell"
+            if ($SpellNames -and $SpellNames -cnotcontains $spell.spell) { throw "Unknown spell $($spell.spell) in $Path" }
+            if ($spell.PSObject.Properties['hotbar']) { Assert-Whole $spell.hotbar 0 9 "$Path $($spell.spell) hotbar" }
+        }
+    }
     if ($record.PSObject.Properties['cooking']) {
         Assert-Keys $record.cooking @('rations','torches') "$Path cooking"
         foreach ($entry in $record.cooking.PSObject.Properties) { Assert-Whole $entry.Value 1 4 "$Path $($entry.Name)" }
     }
+    if ($record.PSObject.Properties['ratings']) {
+        Assert-Keys $record.ratings ($attributeNames + 'survival','complexity') "$Path ratings"
+        foreach ($entry in $record.ratings.PSObject.Properties) {
+            if ($entry.Name -cin 'survival','complexity') { Assert-Whole $entry.Value 1 5 "$Path $($entry.Name)" }
+            elseif (@('bad','poor','average','decent','good') -cnotcontains $entry.Value) { throw "Invalid $Path rating $($entry.Name)" }
+        }
+    }
+}
+
+# ids.lock.json pins each added class to a number; the engine refuses a class without one.
+# New definitions get the next free number here. Numbers are never reused.
+function Update-ClassIds {
+    $folder = Join-Path $root 'definitions/classes'
+    if (!(Test-Path -LiteralPath $folder)) { return }
+    $ids = @(Get-ChildItem -LiteralPath $folder -Recurse -File -Filter '*.json' | ForEach-Object { $_.BaseName } | Sort-Object)
+    $path = Join-Path $root 'ids.lock.json'
+    $taken = [ordered]@{}
+    if (Test-Path -LiteralPath $path) {
+        Assert-PlainEntry $path
+        $lock = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+        Assert-Keys $lock @('version','classes') $path
+        if ($lock.version -ne 1) { throw "Invalid version in $path" }
+        if ($lock.PSObject.Properties['classes']) {
+            foreach ($entry in $lock.classes.PSObject.Properties | Sort-Object Value) {
+                Assert-Whole $entry.Value $firstClass $lastClass "$path $($entry.Name)"
+                if (@($taken.Values) -contains $entry.Value) { throw "Two classes share number $($entry.Value) in $path" }
+                $taken[$entry.Name] = $entry.Value
+            }
+        }
+    }
+    $new = @($ids | Where-Object { @($taken.Keys) -cnotcontains $_ -and $_ -cmatch '^[a-z][a-z0-9_]*$' })
+    if (!$new) { return }
+    if ($CheckSchemas) { throw "No number in ids.lock.json for: $new. Run Validate-Content.ps1 and commit the file." }
+    $next = $firstClass
+    foreach ($value in @($taken.Values)) { $next = [Math]::Max($next, $value + 1) }
+    foreach ($id in $new) {
+        if ($next -gt $lastClass) { throw "No free class number for $id" }
+        $taken[$id] = $next++
+        Write-Warning "ids.lock.json: classes/$id is number $($taken[$id]). Commit the file."
+    }
+    $lines = @($taken.Keys | ForEach-Object { "    `"$_`": $($taken[$_])" }) -join ",`n"
+    [IO.File]::WriteAllText($path, "{`n  `"version`": 1,`n  `"classes`": {`n$lines`n  }`n}`n", [Text.UTF8Encoding]::new($false))
 }
 
 function Get-RuntimeFiles([string]$Relative, [int]$Depth = 0) {
@@ -125,7 +201,7 @@ function Get-RuntimeFiles([string]$Relative, [int]$Depth = 0) {
 }
 
 function Get-Inventory {
-    [string[]]$paths = @('content.json'; Get-RuntimeFiles 'definitions'; Get-RuntimeFiles 'game'; Get-RuntimeFiles 'lua'; Get-RuntimeFiles 'patches')
+    [string[]]$paths = @('content.json'; if (Test-Path -LiteralPath "$root/ids.lock.json") { 'ids.lock.json' }; Get-RuntimeFiles 'definitions'; Get-RuntimeFiles 'game'; Get-RuntimeFiles 'lua'; Get-RuntimeFiles 'patches')
     [Array]::Sort($paths,[StringComparer]::Ordinal)
     $seen = @{}
     foreach ($file in $paths) {
@@ -159,6 +235,10 @@ function Get-PackageDigest([string[]]$Files) {
 
 $root = (Get-Item -LiteralPath $ContentRoot).FullName
 Assert-PlainEntry $root
+# Class numbers, matching content/ClassNames.hpp.
+$firstClass = 26
+$lastClass = 39
+Update-ClassIds
 # Keep non-runtime project files out of both the package and multiplayer signature.
 $files = @(Get-Inventory)
 if ($files -cmatch '^game/models/monster_skins/') {
@@ -200,8 +280,8 @@ $manifest = Read-ContentObject "$root/content.json" @('id','version','base_game'
 if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or
     $manifest.base_game -isnot [string] -or $manifest.base_game -cne '5.0.2' -or
     $manifest.version -isnot [string] -or $manifest.version -cnotmatch '^\d+\.\d+\.\d+(-poc\.\d+)?$' -or
-    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 7 -or
-    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 5 -or
+    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 8 -or
+    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 6 -or
     $manifest.enabled -isnot [bool]) { throw 'Incompatible game content manifest.' }
 $payload = Join-Path $root 'game/data/gameplaymodifiers.json'
 if ($files -cnotcontains 'game/data/gameplaymodifiers.json') { throw 'Missing gameplaymodifiers.json' }
@@ -216,13 +296,12 @@ $ranges = @{
     cook_double_percent = @(0, 100)
 }
 $config = Read-ContentObject $payload @('version')
-$classIds = @('cook','captain')
 $definitions = @{}
 $nativeAbilities = @{}
 $abilitySettings = @{
-    rally = @{ owner = 'captain'; fields = @('captain_rally_cost','captain_rally_seconds','captain_rally_ac','captain_rally_mp_interval') }
-    commanding_presence = @{ owner = 'captain'; fields = @('captain_presence_divisor') }
-    double_strength = @{ owner = 'cook'; fields = @('cook_double_percent') }
+    rally = @{ fields = @('captain_rally_cost','captain_rally_seconds','captain_rally_ac','captain_rally_mp_interval') }
+    commanding_presence = @{ fields = @('captain_presence_divisor') }
+    double_strength = @{ fields = @('cook_double_percent') }
 }
 $reserved = @($abilitySettings.Values | ForEach-Object { $_.fields })
 $patches = @($files -clike 'patches/*')
@@ -233,8 +312,13 @@ foreach ($path in $patches) {
         throw "Expected a JSON object in $path"
     }
 }
-$native = @('classes/captain','classes/cook','items/scroll_magicmapping')
-$targets = @('all','barbarian','warrior','healer','rogue','wanderer','cleric','merchant','wizard','arcanist','joker','sexton','ninja','monk','conjurer','accursed','mesmer','brewer','machinist','punisher','shaman','hunter','bard','sapper','scion','hermit','paladin','cook','captain')
+$stockClasses = @('barbarian','warrior','healer','rogue','wanderer','cleric','merchant','wizard','arcanist','joker','sexton','ninja','monk','conjurer','accursed','mesmer','brewer','machinist','punisher','shaman','hunter','bard','sapper','scion','hermit','paladin')
+$addedClasses = @($files -cmatch '^definitions/classes/' | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) })
+foreach ($id in $addedClasses) {
+    if ($stockClasses + 'mechanist','all','shared','random' -ccontains $id) { throw "classes/$id uses a reserved class id" }
+}
+$targets = @('all') + $stockClasses + $addedClasses
+$spellClasses = @{}
 if ($CheckSchemas) {
     $itemSchema = Get-Content "$root/schemas/items/scrolls/scroll_magicmapping.schema.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($field in $radiusFields) {
@@ -245,6 +329,15 @@ if ($CheckSchemas) {
     }
 }
 $itemNames = @(Get-ItemNames)
+$spellNames = @(Get-SpellNames)
+if ($CheckSchemas) {
+    $schema = Get-Content -LiteralPath "$root/schemas/classes/class.schema.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($schema.additionalProperties -ne $false -or
+        (Compare-Object $skillNames $schema.properties.skills.properties.PSObject.Properties.Name -CaseSensitive) -or
+        (Compare-Object $attributeNames $schema.properties.attributes.properties.PSObject.Properties.Name -CaseSensitive)) {
+        throw 'The class schema does not match the registered class fields.'
+    }
+}
 foreach ($file in $files) {
     if ($file -cnotmatch '^definitions/([^/]+)/(.*/)?([^/]+)\.json$') { continue }
     $category = $Matches[1]
@@ -266,24 +359,16 @@ foreach ($file in $files) {
                 }
             }
         }
-    } elseif (!$isSetting -and $key -notin $native) {
+    } elseif (!$isSetting -and $category -cne 'classes') {
         # Arbitrary nested data is also checked by the native parser for duplicates and depth.
         $record = Get-Content -LiteralPath $entry.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
     } else {
         $record = $null
     }
-    if ($key -cin 'classes/cook','classes/captain') {
-        if ($CheckSchemas) {
-            # Editor schemas belong to the checkout. Runtime packages intentionally omit them.
-            $schema = Get-Content -LiteralPath "$root/schemas/classes/$id.schema.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($schema.additionalProperties -ne $false -or $schema.properties.id.const -cne $id -or
-                (Compare-Object $skillNames $schema.properties.skills.properties.PSObject.Properties.Name -CaseSensitive) -or
-                (Compare-Object $attributeNames $schema.properties.attributes.properties.PSObject.Properties.Name -CaseSensitive)) {
-                throw "Schema does not match the registered $key fields."
-            }
-        }
-        Assert-ClassDefinition $entry.FullName $id $itemNames
-        $classIds = @($classIds | Where-Object { $_ -cne $id })
+    if ($category -ceq 'classes') {
+        Assert-ClassDefinition $entry.FullName $id $itemNames $spellNames
+        $definition = Get-Content -LiteralPath $entry.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+        $spellClasses[$id] = @(if ($definition.PSObject.Properties['spells']) { $definition.spells | ForEach-Object { $_.spell } })
         continue
     }
     if (!$isSetting) {
@@ -303,7 +388,7 @@ foreach ($file in $files) {
             (Compare-Object $required $schema.required -CaseSensitive) -or
             (Compare-Object $required $schema.properties.PSObject.Properties.Name -CaseSensitive) -or
             $schema.properties.id.const -cne $id -or $schema.properties.version.const -ne 1 -or
-            $schema.properties.class.const -cne $abilitySettings[$id].owner) {
+            $schema.properties.class.type -cne 'string') {
             throw "Schema does not match the registered $key fields."
         }
         foreach ($field in $fields) {
@@ -316,20 +401,19 @@ foreach ($file in $files) {
     if ($record.id -isnot [string] -or $record.id -cne $id -or ($record.version -isnot [int] -and $record.version -isnot [long]) -or $record.version -ne 1) {
         throw "Invalid ability id or version in $entry"
     }
-    if ($record.class -cne $abilitySettings[$id].owner) { throw "Invalid ability class in $entry" }
+    if ($addedClasses -cnotcontains $record.class) { throw "Invalid ability class in $entry" }
     $nativeAbilities[$id] = $record
     foreach ($field in $fields) {
         Assert-Whole $record.$field $ranges[$field][0] $ranges[$field][1] "$entry $field"
     }
 }
-if ($classIds.Count) { throw "Missing class definitions: $classIds" }
 # Scripts name the data they read with content.get("category/id") or a full path.
 $lua = @($files -clike 'lua/*' | ForEach-Object { Get-Content -LiteralPath (Join-Path $root $_) -Raw -Encoding UTF8 }) -join "`n"
 $usedData = @([regex]::Matches($lua, 'content\.get\s*\(?\s*["'']([^"'']+)["'']') | ForEach-Object {
     $reference = $_.Groups[1].Value
     if ($definitions.Keys -ccontains $reference) { $definitions[$reference] } else { $reference }
 })
-$unbound = @($definitions.Keys | Where-Object { $_ -cnotin $native -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
+$unbound = @($definitions.Keys | Where-Object { $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^classes/' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
 $unbound += @($patches | Where-Object { $_ -cnotin $usedData })
 if ($unbound.Count) { Write-Warning "Registered data with no gameplay consumer: $($unbound -join ', ')" }
 if (($config.version -isnot [int] -and $config.version -isnot [long]) -or $config.version -ne 1) {
@@ -345,6 +429,7 @@ if ((Get-PackageDigest @(Get-Inventory)) -cne $digest -or (Get-FileHash -Literal
     Files = $files
     Definitions = $definitions
     ClassTargets = $targets
+    RallyClasses = @($spellClasses.Keys | Where-Object { $spellClasses[$_] -ccontains 'spell_rally' })
     NativeAbilityIds = @($abilitySettings.Keys)
     NativeAbilities = $nativeAbilities
     Patches = $patches

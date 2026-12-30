@@ -142,11 +142,15 @@ int contentGet(lua_State* L)
 	return 1;
 }
 
-bool knownClass(const char* name)
+bool knownClass(const Package& package, const char* name)
 {
 	for ( const auto& internal : playerClassInternalNames )
 	{
 		if ( internal.compare(6, std::string::npos, name) == 0 ) { return true; }
+	}
+	for ( const auto& added : package.classes )
+	{
+		if ( added.second.id == name ) { return true; }
 	}
 	return false;
 }
@@ -183,7 +187,7 @@ int subscribe(lua_State* L)
 				known = known || (filter && !std::strcmp(filter, key));
 			}
 			if ( !known ) { return luaL_error(L, "%s has no filter %s", name, key); }
-			if ( !std::strcmp(key, "class") && !knownClass(lua_tostring(L, -1)) )
+			if ( !std::strcmp(key, "class") && !knownClass(*state.source, lua_tostring(L, -1)) )
 			{
 				return luaL_error(L, "unknown class %s", lua_tostring(L, -1));
 			}

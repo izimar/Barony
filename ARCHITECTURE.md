@@ -5,7 +5,7 @@
 See [TEAM.md](TEAM.md) for worktrees and [SETUP.md](SETUP.md) for prerequisites. The generated sibling runtime contains private SDK dependencies, licensed asset copies, builds and saves. Keep the Steam installation read-only.
 
 1. [Launch-Content.ps1](scripts/Launch-Content.ps1) validates the selected package, removes only receipt-managed legacy files and passes the root and digest to the child process. The disabled and vanilla modes omit those variables.
-2. [ContentManager.cpp](src/content/ContentManager.cpp) mounts the source under /content and reads schema 7, engine API 5, the native customization marker, all version 1 definitions and all Lua source. It rejects malformed packages before publishing a complete snapshot and mounts game/ at the virtual root. The two registered IDs remain compiled. No directory-order IDs or arbitrary script loading.
+2. [ContentManager.cpp](src/content/ContentManager.cpp) mounts the source under /content and reads schema 8, engine API 6, the native customization marker, all version 1 definitions and all Lua source. It rejects malformed packages before publishing a complete snapshot and mounts game/ at the virtual root. Added classes get their numbers from ids.lock.json through [Registry.hpp](src/content/Registry.hpp). No directory-order IDs or arbitrary script loading.
 3. [GameplayCustomManager](src/mod_tools.hpp) uses the snapshot for the mounted package. The class preview, starting items, skills and abilities use that configuration. Third-party overrides still use the native loose-file reader. Mod cleanup preserves the two base package paths. A restart is required after changes.
 4. [files.cpp](src/files.cpp) selects the original assets year-round. The FMOD development profile uses Play Game. A separate silent profile is available. Only the launcher supplies team content by default.
 
@@ -61,11 +61,11 @@ The loader recognizes settings for `rally`, `commanding_presence` and `double_st
 
 ## Class definitions
 
-`definitions/classes/captain.json` and `cook.json` give HP, MP, attributes, skills, starting items by internal name and cooking costs. [charclass.cpp](src/charclass.cpp) applies them; the compiled defaults in [ContentManager.cpp](src/content/ContentManager.cpp) are used only without a package. Cooking costs are read by the client that cooks. The Rally spell grant and Captain's Rally casting check remain compiled.
+Each `definitions/classes/<id>.json` adds a class in one of the slots 26 to 39: menu text and icon, HP, MP, attributes, skills, starting items and spells, level-up growth and cooking costs. Nothing in C++ names an added class. `NUMCLASSES` includes the empty slots, so code must check `Overhaul::classExists`. Without a package there are no added classes, and a save of a missing class is refused. Cooking costs are read by the client that cooks. Rally itself stays compiled; a class starts with it by listing `spell_rally`.
 
 ## Networking, versions and saves
 
-[The lobby check](src/content/LobbyCompatibility.hpp) adds a team suffix to the join version, followed at byte 69 by protocol 5 and a 64-character SHA-256 value. This changes only lobby compatibility. The display and save versions remain v5.0.2. Stock games cannot join team lobbies in either profile. [net.cpp](src/net.cpp) checks the request before assigning a player slot.
+[The lobby check](src/content/LobbyCompatibility.hpp) adds a team suffix to the join version, followed at byte 69 by protocol 6 and a 64-character SHA-256 value. This changes only lobby compatibility. The display and save versions remain v5.0.2. Stock games cannot join team lobbies in either profile. [net.cpp](src/net.cpp) checks the request before assigning a player slot.
 
 [Validate-Content.ps1](scripts/Validate-Content.ps1) computes SHA-256 twice, before and after validation, over a path-ordered listing of hashes for the entire runtime inventory. LF and CRLF normalize identically for text. Binary assets retain their bytes. Other byte changes can require a matching package even when values are equivalent. No package uses the all-zero digest. The check establishes compatibility only. Other mods, executable and Steam data are outside its scope.
 

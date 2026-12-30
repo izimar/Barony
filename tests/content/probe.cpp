@@ -139,6 +139,18 @@ int main(int argc, char** argv)
 			std::cout << file << '\n';
 		}
 	}
+	else if ( argc == 3 && std::string(argv[2]) == "--classes" )
+	{
+		const char* separator = "";
+		for ( const auto& added : pkg.classes )
+		{
+			if ( Overhaul::classNumber("class_" + added.second.id) != added.first ) { result = 12; }
+			std::cout << separator << added.first << ' ' << added.second.id;
+			separator = " ";
+		}
+		std::cout << '\n';
+		if ( Overhaul::classExists(39) || !Overhaul::classExists(25) ) { result = 12; }
+	}
 	else if ( argc == 3 && std::string(argv[2]) == "--native-abilities" )
 	{
 		std::cout << pkg.rally.cost << ' ' << pkg.rally.seconds << ' ' << pkg.rally.ac
@@ -190,8 +202,8 @@ int main(int argc, char** argv)
 					<< ' ' << world.bonuses[101].total(Overhaul::MOD_AC) << '\n';
 			}
 		}
-		const auto& captain = pkg.classes.at("captain");
-		const auto& cook = pkg.classes.at("cook");
+		const auto& captain = *Overhaul::classDefinition(27);
+		const auto& cook = *Overhaul::classDefinition(26);
 		std::cout << cook.hp << ' ' << pkg.rally.cost << ' ' << captain.items.at(0).item << ' '
 			<< pkg.mappingBase << ' ' << pkg.mappingBonus << '\n';
 	}

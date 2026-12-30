@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/ContentManager.hpp"
 #include <list>
 #include "draw.hpp"
 #include "game.hpp"
@@ -492,6 +493,11 @@ int isCharacterValidFromDLC(int player, int characterClass, int race, int appear
 
 int isCharacterValidFromDLC(Stat& myStats, int characterClass)
 {
+	if ( !Overhaul::classExists(characterClass) )
+	{
+		return INVALID_CHARACTER;
+	}
+
 	bool challengeClass = false;
 	bool challengeRace = false;
 	if ( gameModeManager.currentSession.challengeRun.isActive() )
@@ -613,7 +619,7 @@ int isCharacterValidFromDLC(Stat& myStats, int characterClass)
 	{
 		return VALID_OK_CHARACTER; // aesthetic only option.
 	}
-	if ( characterClass <= CLASS_MONK || characterClass == CLASS_COOK || characterClass == CLASS_CAPTAIN )
+	if ( characterClass <= CLASS_MONK || Overhaul::classDefinition(characterClass) )
 	{
 		return VALID_OK_CHARACTER;
 	}
@@ -2560,7 +2566,7 @@ static void handleMainMenu(bool mode)
 
 			int drawLockedTooltip = 0;
 			SDL_Rect tooltip;
-			for ( c = 0; c < entriesToDisplay; c++ )
+			for ( c = 0; c < std::min(entriesToDisplay, static_cast<int>(displayedClasses.size())); c++ )
 			{
 				int classToPick = displayedClasses.at(c);
 				int pady = suby1 + 56 + 16 * c;

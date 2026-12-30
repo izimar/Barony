@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/ContentManager.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "engine/audio/sound.hpp"
@@ -3114,7 +3115,7 @@ void TextSourceScript::handleTextSourceScript(Entity& src, std::string input)
 		else if ( (*it).find("@class=") != std::string::npos )
 		{
 			int result = textSourceProcessScriptTag(input, "@class=", src);
-			if ( result != k_ScriptError && result >= CLASS_BARBARIAN && result < NUMCLASSES )
+			if ( result != k_ScriptError && Overhaul::classExists(result) )
 			{
 				if ( !enabledDLCPack1 && result >= CLASS_CONJURER && result <= CLASS_BREWER )
 				{

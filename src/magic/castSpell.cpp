@@ -26,6 +26,7 @@
 #include "../prng.hpp"
 #include "../mod_tools.hpp"
 #include "../paths.hpp"
+#include "../charclass.hpp"
 
 void castSpellInit(Uint32 caster_uid, spell_t* spell, bool usingSpellbook, bool usingTome)
 {
@@ -982,7 +983,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 	//spellElement_t *element = (spellElement_t *)spell->elements->first->element;
 	spellElement_t* const element = (spellElement_t*)node->element;
 	spellElement_t* const innerElement = element->elements.first ? (spellElement_t*)(element->elements.first->element) : nullptr;
-	if ( spell->ID == SPELL_RALLY && player >= 0 && client_classes[player] == CLASS_CAPTAIN )
+	if ( spell->ID == SPELL_RALLY && player >= 0 && classStartsWith(client_classes[player], spell->ID) )
 	{
 		caster->plantRally(caster->x, caster->y);
 	}
@@ -9483,7 +9484,8 @@ bool spellIsNaturallyLearnedByRaceOrClass(Entity* caster, Stat& stat, int spellI
 	// class specific:
 	int playernum = caster ? caster->skill[2] : player;
 	if ( playernum < 0 ) { return false; }
-	if ( spellID == SPELL_RALLY ) { return client_classes[playernum] == CLASS_CAPTAIN; }
+	if ( classStartsWith(client_classes[playernum], spellID) ) { return true; }
+	if ( spellID == SPELL_RALLY ) { return false; }
 	if ( client_classes[playernum] == CLASS_PUNISHER && (spellID == SPELL_TELEPULL || spellID == SPELL_DEMON_ILLUSION) )
 	{
 		return true;

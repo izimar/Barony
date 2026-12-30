@@ -11,6 +11,8 @@ See LICENSE for details.
 
 #include "main.hpp"
 #include "content/GameScripts.hpp"
+#include "content/ContentManager.hpp"
+#include "content/ClassNames.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -82,8 +84,12 @@ struct ClassBaseGrowths
 	static const real_t hpRegenFactor;
 	static const real_t mpRegenFactor;
 	static const std::vector<ClassHPMPValues> classBaseGrowths;
-	static const ClassHPMPValues& getClassBaseGrowths(int classnum)
+	static ClassHPMPValues getClassBaseGrowths(int classnum)
 	{
+		if ( const auto* added = Overhaul::classDefinition(classnum) )
+		{
+			return { added->hpGrowth, added->mpGrowth, added->hpRegen, added->mpRegen };
+		}
 		if ( classnum >= 0 && (classnum + 1) < classBaseGrowths.size() )
 		{
 			return classBaseGrowths.at(classnum + 1);
@@ -127,9 +133,7 @@ const std::vector<ClassBaseGrowths::ClassHPMPValues> ClassBaseGrowths::classBase
 	{3,		2,		3,		2}, //CLASS_SAPPER,
 	{2,		4,		3,		4}, //CLASS_SCION,
 	{3,		4,		3,		3}, //CLASS_HERMIT,
-	{3,		3,		3,		3}, //CLASS_PALADIN
-	{3, 3, 3, 3}, // CLASS_COOK
-	{4, 2, 1, 1} // CLASS_CAPTAIN
+	{3,		3,		3,		3} //CLASS_PALADIN
 };
 
 Entity::~Entity()
@@ -4500,7 +4504,7 @@ void Entity::handleEffects(Stat* myStats)
 				levelUpAnimation[player].addLevelUp(stats[player]->LVL, 1, StatUps);
 			}
 
-			auto& baseGrowths = ClassBaseGrowths::getClassBaseGrowths(client_classes[player]);
+			const auto baseGrowths = ClassBaseGrowths::getClassBaseGrowths(client_classes[player]);
 			hpMod = baseGrowths.baseHP;
 			mpMod = baseGrowths.baseMP;
 			for ( int i = 0; i < 3; ++i )
@@ -26262,7 +26266,10 @@ bool Entity::monsterHasSpellbook(int spellbookType)
 
 void Entity::playerStatIncrease(int playerClass, int chosenStats[3])
 {
-	std::vector<unsigned int> statWeights = classStatGrowth[playerClass];
+	const auto* added = Overhaul::classDefinition(playerClass);
+	std::vector<unsigned int> statWeights = added
+		? std::vector<unsigned int>(added->growth, added->growth + NUMSTATS)
+		: classStatGrowth[playerClass >= 0 && playerClass < static_cast<int>(classStatGrowth.size()) ? playerClass : 0];
 
 	// debug to print which vector values are being used.
 	//for ( std::vector<int>::const_iterator i = statWeights.begin(); i != statWeights.end(); ++i )
@@ -27082,7 +27089,7 @@ int Entity::getHealthRegenInterval(Entity* my, Stat& myStats, bool isPlayer, boo
 		if ( player >= 0 )
 		{
 			real_t regenPerMinute = 60 * TICKS_PER_SECOND / (real_t)(HEAL_TIME);
-			auto& baseGrowths = ClassBaseGrowths::getClassBaseGrowths(client_classes[player]);
+			const auto baseGrowths = ClassBaseGrowths::getClassBaseGrowths(client_classes[player]);
 			real_t factor = ClassBaseGrowths::hpRegenFactor;
 			static ConsoleVariable<float> cvar_class_hp_regen_factor("/class_hp_regen_factor", 1.0);
 			if ( svFlags & SV_FLAG_CHEATS )
@@ -27193,7 +27200,7 @@ int getBaseManaRegen(Entity* my, Stat& myStats, bool excludeItemsEffectsBonus)
 	if ( player >= 0 )
 	{
 		real_t regenPerMinute = 60 * TICKS_PER_SECOND / (real_t)(MAGIC_REGEN_TIME);
-		auto& baseGrowths = ClassBaseGrowths::getClassBaseGrowths(client_classes[player]);
+		const auto baseGrowths = ClassBaseGrowths::getClassBaseGrowths(client_classes[player]);
 		real_t factor = ClassBaseGrowths::mpRegenFactor;
 		static ConsoleVariable<float> cvar_class_mp_regen_factor("/class_mp_regen_factor", 1.0);
 		if ( svFlags & SV_FLAG_CHEATS )
@@ -27820,8 +27827,7 @@ get text string for the different player chosen classes.
 
 char const * playerClassLangEntry(int classnum, int playernum)
 {
-	if ( classnum == CLASS_CAPTAIN ) { return "captain"; }
-	if ( classnum == CLASS_COOK ) { return "cook"; }
+	if ( const auto* added = Overhaul::classDefinition(classnum) ) { return added->lowerName.c_str(); }
 	if ( classnum >= CLASS_BARBARIAN && classnum <= CLASS_JOKER )
 	{
 		return Language::get(1900 + classnum);
@@ -27830,7 +27836,7 @@ char const * playerClassLangEntry(int classnum, int playernum)
 	{
 		return Language::get(6784 + classnum - CLASS_BARD);
 	}
-	else if ( classnum >= CLASS_CONJURER )
+	else if ( classnum >= CLASS_CONJURER && classnum < firstAddedClass )
 	{
 		return Language::get(3223 + classnum - CLASS_CONJURER);
 	}

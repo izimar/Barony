@@ -10,7 +10,10 @@
 #include "GameScripts.hpp"
 #include "Scripts.hpp"
 #include "ClassNames.hpp"
+#include "ContentManager.hpp"
 #include <algorithm>
+
+static_assert(NUMCLASSES == firstAddedClass + addedClassSlots, "class slots");
 
 namespace Overhaul
 {
@@ -33,6 +36,7 @@ uint32_t unitId(const Entity& entity)
 const char* className(int player)
 {
 	const int id = client_classes[player];
+	if ( const auto* definition = classDefinition(id) ) { return definition->id.c_str(); }
 	return id >= 0 && id < static_cast<int>(playerClassInternalNames.size())
 		? playerClassInternalNames[id].c_str() + 6 : "";
 }

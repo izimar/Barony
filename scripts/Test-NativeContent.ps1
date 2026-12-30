@@ -43,6 +43,8 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
     Set-Content "$Layout/content.json" $manifest -Encoding ascii
     Set-Content "$Layout/game/data/gameplaymodifiers.json" $globals -Encoding ascii
     Copy-Item "$fixtures/definitions/classes/captain.json","$fixtures/definitions/classes/cook.json" -Destination "$Layout/definitions/classes"
+    Copy-Item "$fixtures/ids.lock.json" -Destination $Layout
+    $expected += 'ids.lock.json'
     $index = 0
     foreach ($tree in 'definitions','lua','patches','game') {
         if (!(Test-Path -LiteralPath "$Source/$tree")) { continue }
@@ -60,7 +62,8 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
                 foreach ($slot in 0..1) { $expected += "$relative/$slot.vox" }
                 continue
             }
-            if ($relative -cmatch '^definitions/abilities(/|$)') { continue } # native settings only
+            # Settings and classes have fixed fields, so they take no sample data.
+            if ($relative -cmatch '^definitions/(abilities|classes)(/|$)') { continue }
             $ext = 'json'
             $record = [ordered]@{id=$id;version=1}
             $text = switch ($tree) {
@@ -84,11 +87,12 @@ $classes = "$root/definitions/classes"
 $globalPath = "$root/game/data/gameplaymodifiers.json"
 New-Item -ItemType Directory -Path $classes,"$root/game/data" -Force | Out-Null
 try {
-    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":7,"requires_engine_api":5}'
+    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":8,"requires_engine_api":6}'
     $globals = '{"version":1}'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Set-Content $globalPath $globals -Encoding ascii
     Copy-Item "$fixtures/definitions/classes/captain.json","$fixtures/definitions/classes/cook.json" -Destination $classes
+    Copy-Item "$fixtures/ids.lock.json" -Destination $root
     Assert-Probe $root 0 '20 10 3 2 8 5' '--native-abilities'
     Copy-Item "$fixtures/definitions/abilities" -Destination "$root/definitions/abilities" -Recurse
     Assert-Probe $root 0 '34 34 34 34 34 51' '--native-abilities'
@@ -139,12 +143,38 @@ try {
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping","scroll_magic_mapping_base_radius":0,"scroll_magic_mapping_radius_per_beatitude":4}' -Encoding ascii
     Assert-Probe $root 0 '^51 34 iron_spear 0 4$'
     Set-Content $scroll '{"version":1,"id":"scroll_magicmapping"}' -Encoding ascii
-    Set-Content "$root/content.json" ($manifest.Replace('api":5','api":6')) -Encoding ascii
+    Set-Content "$root/content.json" ($manifest.Replace('api":6','api":7')) -Encoding ascii
     Assert-Probe $root 1 'Incompatible'
     Set-Content "$root/content.json" $manifest -Encoding ascii
+    # An ability setting must name a defined class; its number stays reserved without one.
     Move-Item "$classes/captain.json" "$root/absent.json"
-    Assert-Probe $root 1 'Missing.*captain'
+    Assert-Probe $root 1 'names no defined class captain'
     Move-Item "$root/absent.json" "$classes/captain.json"
+    Assert-Probe $root 0 '^26 cook 27 captain$' '--classes'
+    # A third class needs only its definition and a locked number.
+    $third = (Get-Content "$classes/cook.json" -Raw).Replace('"id": "cook"', '"id": "tinker"')
+    Set-Content "$classes/tinker.json" $third -Encoding ascii
+    Assert-Probe $root 1 'classes/tinker has no number'
+    $lock = "$root/ids.lock.json"
+    $baseLock = Get-Content $lock -Raw
+    foreach ($number in 25,27,40) {
+        Set-Content $lock ($baseLock.Replace('"captain": 27', "`"captain`": 27, `"tinker`": $number")) -Encoding ascii
+        Assert-Probe $root 1 'classes/tinker needs its own number'
+    }
+    Set-Content $lock ($baseLock.Replace('"captain": 27', '"captain": 27, "gone": 28, "tinker": 29')) -Encoding ascii
+    Assert-Probe $root 0 '^26 cook 27 captain 29 tinker$' '--classes'
+    Assert-Probe $root 0 'start 0 0' tinker
+    Remove-Item "$classes/tinker.json"
+    Set-Content $lock $baseLock -Encoding ascii
+    foreach ($bad in @(
+        @('"spell_rally"', '"rally"', 'spell name'), @('"hotbar": 2', '"hotbar": 10', 'invalid hotbar'),
+        @('"str": 7', '"str": 0', 'str must be'), @('"mp_regen": 1', '"mp_regen": 9', 'mp_regen must be'),
+        @('"name": "Captain",', '', 'a class needs name'), @('items/images/', '../', 'icon must be'))) {
+        $captain = Get-Content "$classes/captain.json" -Raw
+        Set-Content "$classes/captain.json" ($captain.Replace($bad[0], $bad[1])) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+        Set-Content "$classes/captain.json" $captain -Encoding ascii
+    }
     Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
     # Scripts: events, filters, data, the sandbox, limits and failure isolation.
     $scripts = "$root/lua/abilities/shared/examples"

@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/ContentManager.hpp"
 #include "files.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -1974,7 +1975,10 @@ void loadAllScores(const std::string& scoresfilename)
 		node->size = sizeof(char) * (booknamelen + 1);
 		node->deconstructor = &defaultDeconstructor;
 	}
-	usedClass[CLASS_CAPTAIN] = usedClass[CLASS_COOK] = false;
+	for ( int c = CLASS_PALADIN + 1; c < NUMCLASSES; ++c )
+	{
+		usedClass[c] = false; // added classes are not in the old binary format
+	}
 	for ( int c = 0; c <= CLASS_PALADIN; c++ )
 	{
 		if ( versionNumber < 300 )
@@ -7009,6 +7013,11 @@ list_t* loadGameFollowers(const SaveGameInfo& info) {
 
 int SaveGameInfo::Player::isCharacterValidFromDLC()
 {
+	if ( !Overhaul::classExists(this->char_class) )
+	{
+		return INVALID_CHARACTER; // the saved class is no longer defined: never substitute another
+	}
+
 	if ( this->race == RACE_RAT || this->race == RACE_TROLL || this->race == RACE_IMP || this->race == RACE_SPIDER )
 	{
 		if ( !enabledDLCPack2 )
@@ -7093,7 +7102,7 @@ int SaveGameInfo::Player::isCharacterValidFromDLC()
 	{
 		return VALID_OK_CHARACTER; // aesthetic only option.
 	}
-	if ( this->char_class <= CLASS_MONK || this->char_class == CLASS_COOK || this->char_class == CLASS_CAPTAIN )
+	if ( this->char_class <= CLASS_MONK || Overhaul::classDefinition(this->char_class) )
 	{
 		return VALID_OK_CHARACTER;
 	}

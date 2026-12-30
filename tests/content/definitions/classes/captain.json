@@ -1,6 +1,9 @@
 {
   "version": 1,
   "id": "captain",
+  "name": "Captain",
+  "description": "Lead your allies.",
+  "icon": "items/images/SteelHalberd.png",
   "hp": 42,
   "mp": 12,
   "attributes": { "str": 2, "int": -1 },
@@ -10,5 +13,8 @@
     { "item": "steel_shield", "appearance": 1, "equip": true, "hotbar": 1 },
     { "item": "hat_fez", "status": "worn", "equip": true },
     { "item": "food_apple", "count": 3 }
-  ]
+  ],
+  "growth": { "str": 7, "dex": 2, "con": 6, "int": 1, "per": 2, "chr": 6 },
+  "vitals": { "hp": 4, "mp": 2, "hp_regen": 1, "mp_regen": 1 },
+  "spells": [ { "spell": "spell_rally", "hotbar": 2 } ]
 }

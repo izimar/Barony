@@ -32286,14 +32286,14 @@ void GenericGUIMenu::AssistShrineGUI_t::updateClassSlots()
 	for ( auto& pair : classSlots )
 	{
 		int classIndex = pair.second;
-		auto key = MainMenu::classes_in_order[classIndex];
-		auto find = MainMenu::classes.find(key);
+		MainMenu::Class full_class;
+		const bool found = MainMenu::classIcons(classIndex, full_class);
 		static const std::string prefix = "*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/";
 
 		int x = pair.first % 100;
 		int y = pair.first / 100;
 
-		if ( find != MainMenu::classes.end() )
+		if ( found )
 		{
 			if ( auto slotFrame = getAssistShrineSlotFrame(x, y) )
 			{
@@ -32303,8 +32303,6 @@ void GenericGUIMenu::AssistShrineGUI_t::updateClassSlots()
 				slotGlyph->disabled = true;*/
 				if ( slotBg && slotFg )
 				{
-					auto& full_class = find->second;
-
 					bool selected = (selectedClass == -1 && savedClass == -1 && client_classes[parentGUI.gui_player] == classIndex)
 						|| (savedClass >= 0 && savedClass == classIndex && selectedClass == -1)
 						|| (selectedClass >= 0 && selectedClass == classIndex);
