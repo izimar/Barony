@@ -1132,7 +1132,8 @@ bool loadSpecies(const Package& result, std::string& error)
 		if ( entry.first.compare(0, 8, "species/") ) { continue; }
 		rapidjson::Document doc;
 		doc.Parse(entry.second.c_str());
-		if ( !speciesNames.count(entry.first.substr(8)) ) { error = entry.first + " needs a stock species name"; return false; }
+		const std::string species = entry.first.substr(8);
+		if ( !speciesNames.count(species) && species != "crab" ) { error = entry.first + " needs a stock species name"; return false; }
 		if ( !validSpecies(doc, false, error) ) { error = entry.first + " " + error; return false; }
 	}
 	return true;

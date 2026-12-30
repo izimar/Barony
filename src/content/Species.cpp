@@ -186,12 +186,7 @@ void loadSpeciesTables()
 		gibtype[type] = 1;
 		std::fill(std::begin(damagetables[type]), std::end(damagetables[type]), 1.0);
 	}
-	// Two types have no record: nothing, and crab, which is only a look of the spider.
-	gibtype[NOTHING] = 0;
-	sightranges[CRAB] = 96.0;
-	gibtype[CRAB] = 2;
-	const double crab[7] = { 1.0, 1.1, 1.0, 1.2, 1.1, 1.0, 1.1 };
-	std::copy(std::begin(crab), std::end(crab), damagetables[CRAB]);
+	gibtype[NOTHING] = 0; // not a creature, so it has no record
 
 	for ( int type = 0; type < NUMMONSTERS; ++type )
 	{
