@@ -79,6 +79,8 @@ struct Tick
 			case RigCondition::BODY_OVERSHOOT: return body.monsterAnimationLimbOvershoot == static_cast<int>(condition.low);
 			case RigCondition::ATTACK_FROM: return body.monsterAttack >= condition.low;
 			case RigCondition::AGE: return body.ticks < condition.low;
+			case RigCondition::ON_TICK: return ticks % static_cast<Uint32>(condition.low) == 0;
+			case RigCondition::HAS_SPRITE: return limb.sprite == static_cast<int>(condition.low);
 			case RigCondition::WEAPON_YAW: return body.monsterWeaponYaw > condition.low;
 			case RigCondition::ARMBENT: return body.monsterArmbended != 0;
 			case RigCondition::LIFTED: return stats && stats->getEffectActive(EFF_LIFT);
@@ -290,6 +292,7 @@ struct Tick
 					limb.yaw += v[0] < 0 ? -turn : turn;
 					break;
 				}
+				case RigStep::BODY_FRAMES: body.sprite = body.sprite == step.number ? step.extra : step.number; break;
 				case RigStep::FACE_BODY: limb.yaw = body.yaw; break;
 				case RigStep::APPROACH: if ( approach(limb, step) ) { apply(limb, step.then); } break;
 				case RigStep::WATCH_PLAYER: if ( !watchPlayer(limb, v[0], v[1]) ) { apply(limb, step.otherwise); } break;
@@ -349,6 +352,7 @@ void run(Entity* my, Stat* stats, double dist, int species)
 
 	if ( multiplayer != CLIENT )
 	{
+		if ( !stats ) { return; }
 		hide(my, rig->hidden, stats->getEffectActive(EFF_INVISIBLE));
 		if ( rig->hasAsleepPitch ) { my->pitch = stats->getEffectActive(EFF_ASLEEP) ? rig->asleepPitch : 0; }
 		if ( rig->hasMinZ )
@@ -398,7 +402,8 @@ void run(Entity* my, Stat* stats, double dist, int species)
 		if ( index < rig->parts.size() ) { tick.apply(*limb, rig->parts[index].steps); }
 	}
 
-	if ( rig->clockRuns ? my->monsterAttack != 0
+	if ( rig->noClock ) {}
+	else if ( rig->clockRuns ? my->monsterAttack != 0
 		: my->monsterAttack > 0 && my->monsterAttack <= MONSTER_POSE_MAGIC_CAST3 )
 	{
 		my->monsterAttackTime++;

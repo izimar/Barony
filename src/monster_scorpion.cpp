@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Rig.hpp"
 #include "content/Bodies.hpp"
 #include "main.hpp"
 #include "game.hpp"
@@ -177,122 +178,7 @@ void actScorpionTail(Entity* my)
 
 void scorpionAnimate(Entity* my, double dist)
 {
-	if (!my)
-	{
-		return;
-	}
-
-	node_t* node;
-	Entity* entity;
-	int bodypart;
-
-	// set invisibility //TODO: isInvisible()?
-	if ( multiplayer != CLIENT )
-	{
-		Stat* myStats = my->getStats();
-		if ( myStats->getEffectActive(EFF_INVISIBLE) )
-		{
-			my->flags[INVISIBLE] = true;
-			my->flags[BLOCKSIGHT] = false;
-			bodypart = 0;
-			for (node = my->children.first; node != NULL; node = node->next)
-			{
-				if ( bodypart < 2 )
-				{
-					bodypart++;
-					continue;
-				}
-				entity = (Entity*)node->element;
-				if ( !entity->flags[INVISIBLE] )
-				{
-					entity->flags[INVISIBLE] = true;
-					serverUpdateEntityBodypart(my, bodypart);
-				}
-				bodypart++;
-			}
-		}
-		else
-		{
-			my->flags[INVISIBLE] = false;
-			my->flags[BLOCKSIGHT] = true;
-			bodypart = 0;
-			for (node = my->children.first; node != NULL; node = node->next)
-			{
-				if ( bodypart < 2 )
-				{
-					bodypart++;
-					continue;
-				}
-				entity = (Entity*)node->element;
-				if ( entity->flags[INVISIBLE] )
-				{
-					entity->flags[INVISIBLE] = false;
-					serverUpdateEntityBodypart(my, bodypart);
-					serverUpdateEntityFlag(my, INVISIBLE);
-				}
-				bodypart++;
-			}
-		}
-
-		my->z = 6.0;
-		my->creatureHandleLiftZ();
-	}
-
-	bool skrabblag = false;
-
-	// move tail
-	for (bodypart = 0, node = my->children.first; node != NULL; node = node->next, bodypart++)
-	{
-		if ( bodypart < 2 )
-		{
-			continue;
-		}
-		entity = (Entity*)node->element;
-		entity->x = my->x - 4 * cos(my->yaw);
-		entity->y = my->y - 4 * sin(my->yaw);
-		entity->z = my->z;
-		entity->yaw = my->yaw;
-		if (entity->sprite == 1082) {
-		    skrabblag = true;
-		}
-		if ( !MONSTER_ATTACK )
-		{
-			entity->pitch = 0;
-		}
-		else
-		{
-			if ( !MONSTER_ATTACKTIME )
-			{
-				entity->pitch += .2;
-				if ( entity->pitch > PI / 3 )
-				{
-					entity->pitch = PI / 3;
-					MONSTER_ATTACKTIME = 1;
-				}
-			}
-			else
-			{
-				entity->pitch -= .1;
-				if ( entity->pitch < 0 )
-				{
-					entity->pitch = 0;
-					MONSTER_ATTACKTIME = 0;
-					MONSTER_ATTACK = 0;
-				}
-			}
-		}
-	}
-
-	// move legs
-	if ( ticks % 10 == 0 && dist > 0.1 )
-	{
-		if ( skrabblag )
-		{
-			my->sprite = my->sprite == 1080 ? 1081 : 1080;
-		}
-		else
-		{
-			my->sprite = my->sprite == 196 ? 266 : 196;
-		}
-	}
+	if ( !my ) { return; }
+	// How the tail strikes and the body scuttles is in definitions/bodies/scorpion.json.
+	Overhaul::Rigs::run(my, multiplayer != CLIENT ? my->getStats() : nullptr, dist, SCORPION);
 }

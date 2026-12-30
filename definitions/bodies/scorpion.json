@@ -3,5 +3,33 @@
   "id": "scorpion",
   "limbs": [
     {"model": 197, "tint": true, "pivot": -1, "heads": [{"head": [1080], "model": 1082}], "pivot_add": [0.75, 0, 0.5], "height_pivot": true}
-  ]
+  ],
+  "rig": {
+    "hidden": 1,
+    "shift": -4,
+    "no_clock": true,
+    "body": [{"if": {"host": true}, "then": [{"set": {"z": 6}}, {"lift_z": true}]}],
+    "parts": [
+      {
+        "name": "tail",
+        "steps": [
+          {
+            "if": {"attack": "none"},
+            "then": [{"set": {"pitch": 0}}],
+            "else": [
+              {
+                "if": {"attack_time": {"is": 0}},
+                "then": [{"approach": {"channel": "pitch", "by": 0.2, "to": 0.3333333333333333}, "then": [{"set": {"attack_time": 1}}]}],
+                "else": [{"approach": {"channel": "pitch", "by": -0.1, "to": 0}, "then": [{"set": {"attack_time": 0, "attack": 0}}]}]
+              }
+            ]
+          },
+          {
+            "if": {"all": [{"every": 10}, {"dist_above": 0.1}]},
+            "then": [{"if": {"sprite": 1082}, "then": [{"body_frames": [1080, 1081]}], "else": [{"body_frames": [196, 266]}]}]
+          }
+        ]
+      }
+    ]
+  }
 }

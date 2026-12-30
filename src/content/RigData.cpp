@@ -143,6 +143,8 @@ struct Reader
 		else if ( key == "body_overshoot" ) { int n = 0; out.kind = RigCondition::BODY_OVERSHOOT; ok = integer(field, 0, 2, n); out.low = n; }
 		else if ( key == "attack_from" ) { out.kind = RigCondition::ATTACK_FROM; ok = number(field, 10000, out.low); }
 		else if ( key == "age_below" ) { out.kind = RigCondition::AGE; ok = number(field, 1000000, out.low); }
+		else if ( key == "every" ) { int n = 0; out.kind = RigCondition::ON_TICK; ok = integer(field, 1, 1000, n); out.low = n; }
+		else if ( key == "sprite" ) { int n = 0; out.kind = RigCondition::HAS_SPRITE; ok = integer(field, 1, 1000000, n); out.low = n; }
 		else if ( key == "weapon_yaw_above" ) { out.kind = RigCondition::WEAPON_YAW; ok = number(field, 16, out.low); out.low *= pi; }
 		else if ( key == "armbent" && field.IsTrue() ) { out.kind = RigCondition::ARMBENT; ok = true; }
 		else if ( key == "windup" ) { out.kind = RigCondition::WINDUP; ok = number(field, 100, out.low); }
@@ -334,6 +336,11 @@ struct Reader
 					if ( rig.groups[i].first == field.GetString() ) { step.number = static_cast<int>(i); ok = true; }
 				}
 			}
+			else if ( key == "body_frames" && field.IsArray() && field.Size() == 2 )
+			{
+				step.kind = RigStep::BODY_FRAMES;
+				ok = integer(field[0], 1, 1000000, step.number) && integer(field[1], 1, 1000000, step.extra);
+			}
 			else if ( key == "face_body" && field.IsBool() ) { step.kind = RigStep::FACE_BODY; ok = true; }
 			else if ( key == "copy_pitch" )
 			{
@@ -411,6 +418,7 @@ bool readRig(const rapidjson::Value& value, Rig& rig, std::string& error)
 		const rapidjson::Value& field = member.value;
 		bool ok = false;
 		if ( key == "parts" || key == "groups" ) { ok = true; }
+		else if ( key == "no_clock" ) { ok = field.IsBool(); if ( ok ) { rig.noClock = field.GetBool(); } }
 		else if ( key == "body" ) { ok = reader.steps(field, rig.body, 0); }
 		else if ( key == "stand_z" ) { ok = rig.hasStandZ = Reader::number(field, 100, rig.standZ); }
 		else if ( key == "asleep_z" ) { ok = rig.hasAsleepZ = Reader::number(field, 100, rig.asleepZ); }
