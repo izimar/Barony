@@ -20,6 +20,8 @@
 #include "player.hpp"
 #include "prng.hpp"
 #include "mod_tools.hpp"
+#include "content/Enemies.hpp"
+#include "paths.hpp"
 
 /*-------------------------------------------------------------------------------
 
@@ -36,9 +38,28 @@
 #define HEADSTONE_MESSAGE my->skill[4]
 #define HEADSTONE_AMBIENCE my->skill[5]
 #define HEADSTONE_WAS_INVISIBLE my->skill[6]
+#define HEADSTONE_SLEEPER my->skill[7] // replaced by a resting monster
+#define HEADSTONE_SLEEPER_UID my->skill[8]
 
 void actHeadstone(Entity* my)
 {
+	const bool enslaved = currentlevel >= 15 || !strncmp(map.name, "The Haunted Castle", 18);
+	if ( HEADSTONE_SLEEPER )
+	{
+		// No room yet: try again for a moment. The grave is gone either way, as clients cannot tell.
+		if ( multiplayer != CLIENT && !HEADSTONE_FIRED && my->ticks < 2 * TICKS_PER_SECOND )
+		{
+			HEADSTONE_SLEEPER_UID = Overhaul::Enemies::buryResting(*my, enslaved);
+			HEADSTONE_FIRED = HEADSTONE_SLEEPER_UID != 0;
+		}
+		// A level mechanism still raises what lies here.
+		if ( multiplayer != CLIENT && my->skill[28] == 2 && HEADSTONE_SLEEPER_UID )
+		{
+			if ( Entity* sleeper = uidToEntity(HEADSTONE_SLEEPER_UID) ) { Overhaul::Enemies::wake(*sleeper, nullptr); }
+			HEADSTONE_SLEEPER_UID = 0;
+		}
+		return;
+	}
 	if ( my->flags[INVISIBLE] )
 	{
 		HEADSTONE_WAS_INVISIBLE = 1;
@@ -99,6 +120,17 @@ void actHeadstone(Entity* my)
 	}
 #endif
 
+	if ( Overhaul::Enemies::hasGraveVariant(enslaved ? "enslaved ghoul" : "") )
+	{
+		HEADSTONE_SLEEPER_UID = Overhaul::Enemies::buryResting(*my, enslaved); // 0 on clients
+		HEADSTONE_SLEEPER = 1;
+		HEADSTONE_FIRED = HEADSTONE_SLEEPER_UID != 0;
+		my->stopEntitySound();
+		my->flags[INVISIBLE] = true;
+		my->flags[PASSABLE] = true;
+		generatePathMaps(); // the grave's tile is walkable again
+		return;
+	}
 	if ( multiplayer == CLIENT )
 	{
 		if ( !HEADSTONE_INIT )

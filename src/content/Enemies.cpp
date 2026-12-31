@@ -7,6 +7,8 @@
 #include "../items.hpp"
 #include "../player.hpp"
 #include "../prng.hpp"
+#include "../collision.hpp"
+#include "../engine/audio/sound.hpp"
 #include "Enemies.hpp"
 #include "ContentManager.hpp"
 #include "Species.hpp"
@@ -23,7 +25,25 @@ namespace
 const char* const attribute = "content_enemy";
 const char* const appliedAttribute = "content_enemy_applied";
 constexpr int resendInterval = 2 * TICKS_PER_SECOND;
+// monsterSpecialState of a resting ghoul, which otherwise never uses it.
+constexpr int restingState = 7;
+// Waking by nearness, in world units (16 to a tile), checked every listenInterval ticks.
+constexpr int listenInterval = TICKS_PER_SECOND / 5;
+constexpr real_t walkingRange = 40.0;
+constexpr real_t sneakingRange = 20.0;
+constexpr int walkingChance = 8;       // percent per check
+constexpr int sneakingDarkChance = 1;
+constexpr int sneakingLitChance = 4;
+constexpr int litThreshold = 100;
 
+const EnemyDefinition* graveVariant(const std::string& special)
+{
+	for ( const auto& enemy : package().enemies )
+	{
+		if ( enemy.grave && enemy.base == "ghoul" && enemy.special == special ) { return &enemy; }
+	}
+	return nullptr;
+}
 std::unordered_map<uint32_t, int> variants; // by entity UID, to the number in package().enemies
 uint64_t floorSeen = 0;
 
@@ -180,8 +200,10 @@ int roll(Entity& monster, const Stat& stat)
 		{
 			continue;
 		}
-		// A monster named in a map keeps its identity. Shopkeepers are always named.
-		if ( special.empty() && stat.name[0] && stat.type != SHOPKEEPER ) { continue; }
+		// A monster named in a map keeps its identity. Shopkeepers are always named, and slimes
+		// carry their species name.
+		if ( special.empty() && stat.name[0] && stat.type != SHOPKEEPER
+			&& getMonsterLocalizedName(stat.type) != stat.name ) { continue; }
 		if ( static_cast<int>(local_rng.rand() % 100) < enemy.spawnPercent ) { return static_cast<int>(i); }
 	}
 	return -1;
@@ -226,6 +248,8 @@ void update()
 		if ( !entity || entity->behavior != &actMonster ) { continue; }
 		const auto found = variants.find(entity->getUID());
 		if ( found != variants.end() ) { send(found->first, found->second); }
+		// A client that was still loading the floor learns who is asleep.
+		if ( resting(*entity) ) { serverUpdateEntitySkill(entity, 33); }
 	}
 }
 
@@ -264,6 +288,102 @@ int sound(uint32_t uid, int stock)
 	return found == enemy->replacedSounds.end() ? stock : enemySoundBase + found->second;
 }
 
+bool hasGraveVariant(const char* special)
+{
+	return graveVariant(special) != nullptr;
+}
+
+uint32_t buryResting(Entity& grave, bool enslaved)
+{
+	const char* const special = enslaved ? "enslaved ghoul" : "";
+	const EnemyDefinition* const enemy = graveVariant(special);
+	if ( multiplayer == CLIENT || !enemy ) { return 0; }
+	// The gravestone still blocks its own spot.
+	const bool passable = grave.flags[PASSABLE];
+	grave.flags[PASSABLE] = true;
+	Entity* const monster = summonMonsterNoSmoke(GHOUL, grave.x, grave.y, false);
+	grave.flags[PASSABLE] = passable;
+	Stat* const stat = monster ? monster->getStats() : nullptr;
+	if ( !stat ) { return 0; }
+	auto& rng = grave.entity_rng ? *grave.entity_rng : local_rng;
+	monster->seedEntityRNG(rng.getU32());
+	monster->z = -0.25; // already out of the ground
+	monster->yaw = grave.yaw;
+	if ( enslaved )
+	{
+		strcpy(stat->name, "enslaved ghoul");
+		stat->setAttribute("special_npc", special);
+	}
+	assign(*stat, enemy->id.c_str());
+	monster->monsterSpecialState = restingState;
+	serverUpdateEntitySkill(monster, 33);
+	return monster->getUID();
+}
+
+bool resting(const Entity& monster)
+{
+	return monster.behavior == &actMonster && monster.monsterSpecialState == restingState
+		&& of(monster.getUID());
+}
+
+void wake(Entity& monster, Entity* by)
+{
+	if ( multiplayer == CLIENT || !resting(monster) ) { return; }
+	monster.monsterSpecialState = 0;
+	serverUpdateEntitySkill(&monster, 33);
+	playSoundEntity(&monster, 29, 128);
+	// A moment to react. Set last: a stunned monster will not take a target.
+	const auto stun = [&monster]() { monster.setEffect(EFF_STUNNED, true, TICKS_PER_SECOND / 2, false); };
+	if ( !by ) { stun(); return; }
+	monster.lookAtEntity(*by);
+	if ( monster.checkEnemy(by) )
+	{
+		monster.monsterAcquireAttackTarget(*by, MONSTER_STATE_PATH, true);
+	}
+	stun();
+	if ( by->behavior == &actPlayer )
+	{
+		const EnemyDefinition* const enemy = of(monster.getUID());
+		messagePlayerColor(by->skill[2], MESSAGE_INTERACTION, makeColorRGB(255, 128, 0),
+			"The %s wakes!", enemy->name.c_str());
+	}
+}
+
+void listen(Entity& monster)
+{
+	if ( multiplayer == CLIENT || (ticks + monster.getUID()) % listenInterval ) { return; }
+	for ( int i = 0; i < MAXPLAYERS; ++i )
+	{
+		Entity* const player = players[i] ? players[i]->entity : nullptr;
+		Stat* const stat = player ? player->getStats() : nullptr;
+		if ( !stat || stat->HP <= 0 || !monster.checkEnemy(player) ) { continue; }
+		const real_t distance = sqrt(pow(monster.x - player->x, 2) + pow(monster.y - player->y, 2));
+		const bool sneaking = stat->sneaking;
+		if ( distance > (sneaking ? sneakingRange : walkingRange) ) { continue; }
+		// Walls stop the noise.
+		const real_t angle = atan2(player->y - monster.y, player->x - monster.x);
+		lineTraceTarget(&monster, monster.x, monster.y, angle, walkingRange, 0, false, player);
+		if ( hit.entity != player ) { continue; }
+		int chance = walkingChance;
+		if ( sneaking )
+		{
+			chance = player->entityLightAfterReductions(*stat, &monster) > litThreshold
+				? sneakingLitChance : sneakingDarkChance;
+			// The Stealth skill takes off up to two thirds.
+			const int skill = std::min(100, std::max(0, stat->getModifiedProficiency(PRO_STEALTH)));
+			chance = local_rng.rand() % 150 < skill ? 0 : chance;
+		}
+		else if ( entityInsideEntity(&monster, player) )
+		{
+			chance = 100;
+		}
+		if ( static_cast<int>(local_rng.rand() % 100) < chance )
+		{
+			wake(monster, player);
+			return;
+		}
+	}
+}
 const EnemyDefinition* of(uint32_t uid)
 {
 	checkFloor();

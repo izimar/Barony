@@ -13,6 +13,7 @@
 #include "draw.hpp"
 #include "game.hpp"
 #include "content/GameScripts.hpp"
+#include "ui/RuneWindow.hpp"
 #include "stat.hpp"
 #include "messages.hpp"
 #include "entity.hpp"
@@ -1103,7 +1104,7 @@ void gameLogic(void)
 	        {
 	            continue;
 	        }
-	        if ( stats[c]->getEffectActive(EFF_DRUNK) )
+	        if ( stats[c]->getEffectActive(EFF_DRUNK) && !stats[c]->ironHillsTraits() )
 		    {
 			    // goat/drunkards no spin!
 			    if ( stats[c]->type == GOATMAN )
@@ -6183,6 +6184,7 @@ void ingameHud()
 		players[player]->hotbar.processHotbar();
 		players[player]->inventoryUI.processInventory();
 		GenericGUI[player].tinkerGUI.updateTinkerMenu();
+		RuneWindow::update(player);
 		GenericGUI[player].alchemyGUI.updateAlchemyMenu();
 		GenericGUI[player].assistShrineGUI.updateAssistShrine();
 		GenericGUI[player].mailboxGUI.updateMailMenu();

@@ -11,6 +11,7 @@ See LICENSE for details.
 #include "items.hpp"
 #include "mod_tools.hpp"
 #include "content/ContentManager.hpp"
+#include "content/IronHills.hpp"
 #include <sstream>
 #include "menu.hpp"
 #include "classdescriptions.hpp"
@@ -5055,6 +5056,35 @@ void ItemTooltips_t::formatItemDescription(const int player, std::string tooltip
 					str += '\n';
 				}
 			}
+		}
+	}
+	// Runes say what they give at their present tier, above the text about upgrades.
+	if ( const int rank = item.identified ? item.runeRank() : 0 )
+	{
+		const auto found = Overhaul::package().items.find(item.type);
+		if ( found != Overhaul::package().items.end() )
+		{
+			const auto& rune = found->second;
+			std::vector<std::string> now;
+			const std::pair<int, const char*> parts[] = {
+				{ Overhaul::MOD_PHYS_RESIST, "% physical resistance" }, { Overhaul::MOD_MAGIC_RESIST, "% magic resistance" },
+				{ Overhaul::MOD_STR, " STR" }, { Overhaul::MOD_CON, " CON" }, { Overhaul::MOD_INT, " INT" },
+				{ Overhaul::MOD_PER, " PER" }, { Overhaul::MOD_CHR, " CHR" } };
+			for ( const auto& part : parts )
+			{
+				if ( int value = rune.bonuses.value[part.first] ) { now.push_back("+" + std::to_string(value * rank) + part.second); }
+			}
+			if ( rune.runeEffect == "health" || rune.runeEffect == "mana" )
+			{
+				now.push_back("+" + std::to_string(50 * rank) + (rune.runeEffect == "health" ? "% HP regen" : "% MP regen"));
+			}
+			else if ( rune.runeEffect == "warning" )
+			{
+				now.push_back("Warns within " + std::to_string(11 + 5 * (rank - 1)) + " tiles");
+			}
+			std::string current;
+			for ( const auto& line : now ) { current += "Current: " + line + "\n"; }
+			str = current + str;
 		}
 	}
 	return;
@@ -10326,6 +10356,24 @@ void ClassHotbarConfig_t::assignHotbarSlots(const int player)
 				hotbar_t.slots()[matchingItems[itemAndSlot.first].slotnum].item = matchingItems[itemAndSlot.first].item->uid;
 			}
 		}
+	}
+
+	// Class layouts don't know about racial spells, so the Keg takes the first free slot.
+	for ( node_t* node = stats[player]->inventory.first; node != nullptr; node = node->next )
+	{
+		Item* item = static_cast<Item*>(node->element);
+		if ( !item || itemCategory(item) != SPELL_CAT ) { continue; }
+		spell_t* spell = getSpellFromItem(player, item, false);
+		if ( !spell || spell->ID != IronHills::keg() ) { continue; }
+		for ( int i = 0; i < NUM_HOTBAR_SLOTS; ++i )
+		{
+			if ( hotbar_t.slots()[i].item == 0 )
+			{
+				hotbar_t.slots()[i].item = item->uid;
+				break;
+			}
+		}
+		break;
 	}
 }
 

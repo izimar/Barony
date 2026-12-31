@@ -11,6 +11,7 @@
 #include "Widget.hpp"
 
 #include "../main.hpp"
+#include "../content/IronHills.hpp"
 #include "../game.hpp"
 #include "../menu.hpp"
 #include "../interface/interface.hpp"
@@ -19,10 +20,13 @@
 #include "../player.hpp"
 #include "../draw.hpp"
 #include "../items.hpp"
+#include "../content/ContentManager.hpp"
 #include "../mod_tools.hpp"
 #include "../input.hpp"
 #include "../collision.hpp"
 #include "../monster.hpp"
+#include "../content/Enemies.hpp"
+#include "../content/ContentManager.hpp"
 #include "../classdescriptions.hpp"
 #include "../shops.hpp"
 #include "../colors.hpp"
@@ -8326,7 +8330,8 @@ const int StatusEffectQueue_t::kEffectStability = -27;
 const int StatusEffectQueue_t::kEffectVandal = -28;
 const int StatusEffectQueue_t::kEffectOvercharge = -29;
 const int StatusEffectQueue_t::kEffectWealth = -30;
-const int StatusEffectQueue_t::kEffectEnd = -31;
+const int StatusEffectQueue_t::kEffectRunePhysResist = -31;
+const int StatusEffectQueue_t::kEffectEnd = -32;
 const int StatusEffectQueue_t::kSpellEffectOffset = 10000;
 
 Frame* StatusEffectQueue_t::getStatusEffectFrame()
@@ -8936,6 +8941,37 @@ void StatusEffectQueue_t::updateAllQueuedEffects()
 						{
 							deleteEffect(kEffectWealth);
 							break;
+						}
+					}
+				}
+			}
+			{
+				// A buff icon while worn runes give physical resistance (jacinth).
+				int percent = 0;
+				for ( Item* worn : { stats[player]->ring, stats[player]->ring2 } )
+				{
+					if ( !worn || worn->status == BROKEN ) { continue; }
+					const auto found = Overhaul::package().items.find(worn->type);
+					if ( found != Overhaul::package().items.end() && !found->second.gem.empty() )
+					{
+						percent += found->second.bonuses.value[Overhaul::MOD_PHYS_RESIST] * worn->runeRank();
+					}
+				}
+				if ( percent > 0 )
+				{
+					percent = std::min(percent, 100);
+					miscEffects[kEffectRunePhysResist] = true;
+					auto& entry = StatusEffectDefinitions_t::getEffect(kEffectRunePhysResist);
+					entry.effect_id = kEffectRunePhysResist;
+					entry.name = "Jacinth rune";
+					entry.desc = "+" + std::to_string(percent) + "% physical resistance";
+					entry.imgPath = "items/images/runes/rune_jacinth.png";
+					// A changed percentage redraws an open tooltip.
+					for ( auto* queue : { &effectQueue, &notificationQueue } )
+					{
+						for ( auto& queued : *queue )
+						{
+							if ( queued.effect == kEffectRunePhysResist ) { queued.customVariable = percent; }
 						}
 					}
 				}
@@ -10989,7 +11025,7 @@ void Player::HUD_t::updateWorldTooltipPrompts()
 				else
 				{
 					int monsterType = target->getMonsterTypeFromSprite();
-					interactText += getMonsterLocalizedName((Monster)monsterType).c_str();
+					const auto* variant = Overhaul::Enemies::of(target->getUID()); interactText += variant && !variant->name.empty() ? variant->name : getMonsterLocalizedName((Monster)monsterType);
 				}
 			}
 			else if ( target->isDamageableCollider() )
@@ -21648,7 +21684,11 @@ void Player::CharacterSheet_t::updateCharacterInfo()
 		}
 		std::string race = getMonsterLocalizedName(type).c_str();
 		capitalizeString(race);
-		if ( type == HUMAN )
+		if ( type == HUMAN && stats[player.playernum]->playerRace == RACE_IRON_HILLS_DWARF )
+		{
+			race = Language::get(9500);
+		}
+		else if ( type == HUMAN )
 		{
 			appearance = Language::get(20 + stats[player.playernum]->stat_appearance % NUMAPPEARANCES);
 			capitalizeString(appearance);
@@ -22961,6 +23001,16 @@ void updateSlotFrameFromItem(Frame* slotFrame, void* itemPtr, bool forceUnusable
 	else
 	{
 		spriteImage->path = getItemSpritePath(player, *item);
+	}
+	// The Keg's icon turns grey until it can be placed again.
+	if ( item->type == SPELL_ITEM && IronHills::keg() >= 0 && stats[player]->MISC_FLAGS[Stat::kegTicks] > 0 )
+	{
+		spell_t* keg = getSpellFromItem(player, item, false);
+		const size_t name = spriteImage->path.rfind("spells/keg.png");
+		if ( keg && keg->ID == IronHills::keg() && name != std::string::npos )
+		{
+			spriteImage->path.replace(name, std::string::npos, "spells/keg_cooldown.png");
+		}
 	}
 	bool disableBackgrounds = false;
 	if ( !strcmp(slotFrame->getName(), "dragging inventory item") ) // dragging item, no need for colors
@@ -28396,6 +28446,25 @@ void createPlayerInventory(const int player)
 
 				createPlayerInventorySlotFrameElements(slotFrame);
 			}
+		}
+
+		{
+			// Second ring slot, beside the first. The panel art has no box for it, so draw one.
+			const int x = Player::Inventory_t::PaperDollColumns::DOLL_COLUMN_RING2;
+			const int y = Player::Inventory_t::PaperDollRows::DOLL_ROW_4;
+			char slotname[32] = "";
+			snprintf(slotname, sizeof(slotname), "slot %d %d", x, y);
+			auto slotFrame = dollSlotsFrame->addFrame(slotname);
+			players[player]->inventoryUI.slotFrames[x + y * 100] = slotFrame;
+			slotFrame->setSize(SDL_Rect{ baseSlotOffsetX + inventorySlotSize,
+				baseSlotOffsetY + ((y - Player::Inventory_t::PaperDollRows::DOLL_ROW_1) * inventorySlotSize),
+				inventorySlotSize, inventorySlotSize });
+			slotFrame->addImage(SDL_Rect{ 0, 0, inventorySlotSize, inventorySlotSize },
+				makeColor(148, 82, 0, 255), "images/system/white.png", "ring2 border");
+			slotFrame->addImage(SDL_Rect{ 2, 2, inventorySlotSize - 4, inventorySlotSize - 4 },
+				makeColor(20, 14, 20, 230), "images/system/white.png", "ring2 back");
+			slotFrame->setDisabled(true);
+			createPlayerInventorySlotFrameElements(slotFrame);
 		}
 
 		{

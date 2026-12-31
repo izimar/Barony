@@ -18,6 +18,7 @@ See LICENSE for details.
 #include "content/GameScripts.hpp"
 #include "content/ContentManager.hpp"
 #include "content/ClassNames.hpp"
+#include "content/Enemies.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -3522,11 +3523,12 @@ int Entity::getHungerTickRate(Stat* myStats, bool isPlayer, bool checkItemsEffec
 	int hungerring = 0;
 	if ( checkItemsEffects )
 	{
-		if ( myStats->ring != NULL )
+		if ( myStats->runePower("digestion") ) { hungerring = 1; }
+		else if ( myStats->wornRing(RING_SLOWDIGESTION) != NULL )
 		{
-			if ( myStats->ring->type == RING_SLOWDIGESTION )
+			if ( myStats->wornRing(RING_SLOWDIGESTION)->type == RING_SLOWDIGESTION )
 			{
-				if ( myStats->ring->beatitude >= 0 )
+				if ( myStats->wornRing(RING_SLOWDIGESTION)->beatitude >= 0 )
 				{
 					hungerring = 1;
 				}
@@ -3827,14 +3829,14 @@ void Entity::handleEffects(Stat* myStats)
 		int maxHPMod = myStats->modifiers.total(Overhaul::MOD_MAX_HP);
 		int maxMPMod = myStats->modifiers.total(Overhaul::MOD_MAX_MP);
 		bool updateHPMPForClients = false;
-		if ( myStats->ring && myStats->ring->type == RING_RESOLVE )
+		if ( myStats->wornRing(RING_RESOLVE) && myStats->wornRing(RING_RESOLVE)->type == RING_RESOLVE )
 		{
 			maxHPMod += 10;
 			maxMPMod += 10;
-			if ( myStats->ring->beatitude >= 0 || shouldInvertEquipmentBeatitude(myStats) )
+			if ( myStats->wornRing(RING_RESOLVE)->beatitude >= 0 || shouldInvertEquipmentBeatitude(myStats) )
 			{
-				maxHPMod += 10 * std::min(2, (int)abs(myStats->ring->beatitude));
-				maxMPMod += 10 * std::min(2, (int)abs(myStats->ring->beatitude));
+				maxHPMod += 10 * std::min(2, (int)abs(myStats->wornRing(RING_RESOLVE)->beatitude));
+				maxMPMod += 10 * std::min(2, (int)abs(myStats->wornRing(RING_RESOLVE)->beatitude));
 			}
 		}
 		if ( myStats->getEffectActive(EFF_STURDINESS) )
@@ -4913,7 +4915,7 @@ void Entity::handleEffects(Stat* myStats)
 				this->char_gonnavomit = 140 + local_rng.rand() % 60;
 			}
 		}
-		else if ( ticks % 60 == 0 && local_rng.rand() % 200 == 0 && myStats->getEffectActive(EFF_DRUNK) && myStats->type != GOATMAN )
+		else if ( ticks % 60 == 0 && local_rng.rand() % 200 == 0 && myStats->getEffectActive(EFF_DRUNK) && !myStats->ironHillsTraits() && myStats->type != GOATMAN )
 		{
 			// drunkenness
 			messagePlayer(player, MESSAGE_STATUS, Language::get(634));
@@ -5269,9 +5271,8 @@ void Entity::handleEffects(Stat* myStats)
 	}
 
 	// random teleportation
-	if ( myStats->ring != NULL )
+	if ( myStats->wornRing(RING_TELEPORTATION) || myStats->runePower("teleport") )
 	{
-		if ( myStats->ring->type == RING_TELEPORTATION )
 		{
 			if ( local_rng.rand() % 1000 == 0 )   // .1% chance every frame
 			{
@@ -5281,7 +5282,8 @@ void Entity::handleEffects(Stat* myStats)
 	}
 
 	// regaining energy over time
-	if ( player >= 0
+	if ( player >= 0 && myStats->ironHillsTraits() ) { this->char_energize = 0; }
+	else if ( player >= 0
 		&& ((myStats->playerRace == RACE_SALAMANDER
 			&& myStats->stat_appearance == 0)
 			|| myStats->type == SALAMANDER)
@@ -5444,7 +5446,7 @@ void Entity::handleEffects(Stat* myStats)
 	{
 		int manaRegenInterval = Entity::getManaRegenInterval(this, *myStats, behavior == &actPlayer);
 		// summons don't regen MP. we use this to refund mana to the caster.
-		bool doManaRegen = true;
+		bool doManaRegen = manaRegenInterval > 0;
 		if ( this->behavior == &actMonster && this->monsterAllySummonRank != 0 )
 		{
 			doManaRegen = false;
@@ -7945,6 +7947,10 @@ void Entity::handleEffects(Stat* myStats)
 		}
 	}
 
+	if ( myStats->OLDHP > myStats->HP && Overhaul::Enemies::resting(*this) )
+	{
+		Overhaul::Enemies::wake(*this, nullptr);
+	}
 	// wake up
 	if ( myStats->getEffectActive(EFF_ASLEEP) && (myStats->OLDHP > myStats->HP || (myStats->type >= LICH && myStats->type < KOBOLD)
 		|| myStats->type == COCKATRICE || myStats->type == LICH_FIRE || myStats->type == LICH_ICE) )
@@ -8070,6 +8076,10 @@ real_t Entity::getACEffectiveness(Entity* my, Stat* myStats, bool isPlayer, Enti
 	if ( myStats->ring && Item::doesItemProvideBeatitudeAC(myStats->ring->type) )
 	{
 		blessings += cursedItemIsBuff ? abs(myStats->ring->beatitude) : myStats->ring->beatitude;
+	}
+	if ( myStats->ring2 && Item::doesItemProvideBeatitudeAC(myStats->ring2->type) )
+	{
+		blessings += cursedItemIsBuff ? abs(myStats->ring2->beatitude) : myStats->ring2->beatitude;
 	}
 	if ( myStats->mask && Item::doesItemProvideBeatitudeAC(myStats->mask->type) )
 	{
@@ -8508,15 +8518,15 @@ Sint32 statGetSTR(Stat* entitystats, Entity* my)
 			STR += (cursedItemIsBuff ? abs(entitystats->helmet->beatitude) : entitystats->helmet->beatitude);
 		}
 	}
-	if ( entitystats->ring != nullptr )
+	if ( entitystats->wornRing(RING_STRENGTH) != nullptr )
 	{
-		if ( entitystats->ring->type == RING_STRENGTH )
+		if ( entitystats->wornRing(RING_STRENGTH)->type == RING_STRENGTH )
 		{
-			if ( entitystats->ring->beatitude >= 0 || cursedItemIsBuff )
+			if ( entitystats->wornRing(RING_STRENGTH)->beatitude >= 0 || cursedItemIsBuff )
 			{
 				STR++;
 			}
-			STR += (cursedItemIsBuff ? abs(entitystats->ring->beatitude) : entitystats->ring->beatitude);
+			STR += (cursedItemIsBuff ? abs(entitystats->wornRing(RING_STRENGTH)->beatitude) : entitystats->wornRing(RING_STRENGTH)->beatitude);
 		}
 	}
 	if ( entitystats->getEffectActive(EFF_SHRINE_RED_BUFF) )
@@ -8858,7 +8868,7 @@ Sint32 statGetDEX(Stat* entitystats, Entity* my)
 		DEX += 4 * entitystats->getEffectActive(EFF_RATION_SPICY);
 	}
 
-	if ( entitystats->getEffectActive(EFF_DRUNK) )
+	if ( entitystats->getEffectActive(EFF_DRUNK) && !entitystats->ironHillsTraits() )
 	{
 		switch ( entitystats->type )
 		{
@@ -9012,15 +9022,15 @@ Sint32 statGetCON(Stat* entitystats, Entity* my)
 		}
 	}
 
-	if ( entitystats->ring != nullptr )
+	if ( entitystats->wornRing(RING_CONSTITUTION) != nullptr )
 	{
-		if ( entitystats->ring->type == RING_CONSTITUTION )
+		if ( entitystats->wornRing(RING_CONSTITUTION)->type == RING_CONSTITUTION )
 		{
-			if ( entitystats->ring->beatitude >= 0 || cursedItemIsBuff )
+			if ( entitystats->wornRing(RING_CONSTITUTION)->beatitude >= 0 || cursedItemIsBuff )
 			{
 				CON++;
 			}
-			CON += (cursedItemIsBuff ? abs(entitystats->ring->beatitude) : entitystats->ring->beatitude);
+			CON += (cursedItemIsBuff ? abs(entitystats->wornRing(RING_CONSTITUTION)->beatitude) : entitystats->wornRing(RING_CONSTITUTION)->beatitude);
 		}
 	}
 	if ( entitystats->helmet != nullptr )
@@ -9503,15 +9513,15 @@ Sint32 statGetCHR(Stat* entitystats, Entity* my)
 			CHR += (cursedItemIsBuff ? abs(entitystats->mask->beatitude) : entitystats->mask->beatitude);
 		}
 	}
-	if ( entitystats->ring != nullptr )
+	if ( entitystats->wornRing(RING_ADORNMENT) != nullptr )
 	{
-		if ( entitystats->ring->type == RING_ADORNMENT )
+		if ( entitystats->wornRing(RING_ADORNMENT)->type == RING_ADORNMENT )
 		{
-			if ( entitystats->ring->beatitude >= 0 || cursedItemIsBuff )
+			if ( entitystats->wornRing(RING_ADORNMENT)->beatitude >= 0 || cursedItemIsBuff )
 			{
 				CHR++;
 			}
-			CHR += (cursedItemIsBuff ? abs(entitystats->ring->beatitude) : entitystats->ring->beatitude);
+			CHR += (cursedItemIsBuff ? abs(entitystats->wornRing(RING_ADORNMENT)->beatitude) : entitystats->wornRing(RING_ADORNMENT)->beatitude);
 		}
 	}
 
@@ -9678,9 +9688,9 @@ bool Entity::isInvisible() const
 	}
 
 	// wearing invisibility ring
-	if ( entitystats->ring != NULL )
+	if ( entitystats->wornRing(RING_INVISIBILITY) != NULL )
 	{
-		if ( entitystats->ring->type == RING_INVISIBILITY )
+		if ( entitystats->wornRing(RING_INVISIBILITY)->type == RING_INVISIBILITY )
 		{
 			return true;
 		}
@@ -9783,6 +9793,10 @@ bool Entity::isMobile()
 		return false;
 	}
 
+	if ( Overhaul::Enemies::resting(*this) )
+	{
+		return false;
+	}
 	if ( entitystats->type == DUCK_SMALL && (monsterSpecialState == DUCK_RETURN || monsterSpecialState == DUCK_DIVE) )
 	{
 		return false;
@@ -14960,7 +14974,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 						}
 						else if ( whip && (hitstats->getEffectActive(EFF_DISORIENTED) 
 							|| !hit.entity->isMobile()
-							|| (hitstats->getEffectActive(EFF_DRUNK) && local_rng.rand() % 3 == 0)
+							|| (hitstats->getEffectActive(EFF_DRUNK) && !hitstats->ironHillsTraits() && local_rng.rand() % 3 == 0)
 							|| (hitstats->getEffectActive(EFF_CONFUSED) && local_rng.rand() % 3 == 0))
 							)
 						{
@@ -16799,6 +16813,10 @@ int AC(Stat* stat)
 	{
 		armor += stat->ring->armorGetAC(stat);
 	}
+	if ( stat->ring2 )
+	{
+		armor += stat->ring2->armorGetAC(stat);
+	}
 	if ( stat->mask )
 	{
 		armor += stat->mask->armorGetAC(stat);
@@ -18583,6 +18601,10 @@ Returns true if my and your are enemies, otherwise returns false
 
 bool Entity::checkEnemy(Entity* your)
 {
+	if ( your && behavior != &actPlayer && Overhaul::Enemies::resting(*your) )
+	{
+		return false;
+	}
 	if ( !your )
 	{
 		return false;
@@ -20111,9 +20133,9 @@ bool isLevitating(Stat* mystats)
 	{
 		return true;
 	}
-	if ( mystats->ring != NULL )
+	if ( mystats->wornRing(RING_LEVITATION) != NULL )
 	{
-		if ( mystats->ring->type == RING_LEVITATION )
+		if ( mystats->wornRing(RING_LEVITATION)->type == RING_LEVITATION )
 		{
 			return true;
 		}
@@ -24630,8 +24652,9 @@ int Entity::getManaringFromEquipment(Entity* my, Stat& myStats, bool isPlayer)
 
 int Entity::getManaRegenInterval(Entity* my, Stat& myStats, bool isPlayer, bool excludeItemsEffectsBonus)
 {
+	if ( isPlayer && myStats.ironHillsTraits() ) { return -1; }
 	int regenTime = getBaseManaRegen(my, myStats, excludeItemsEffectsBonus);
-	int manaring = 0;
+	double manaring = 0;
 	if ( isPlayer && myStats.type != HUMAN )
 	{
 		if ( myStats.type == SKELETON )
@@ -24640,11 +24663,12 @@ int Entity::getManaRegenInterval(Entity* my, Stat& myStats, bool isPlayer, bool 
 		}
 	}
 
-	int bonusManaring = 0;
+	double bonusManaring = 0;
 	if ( !excludeItemsEffectsBonus )
 	{
 		bonusManaring += Entity::getManaringFromEquipment(my, myStats, true);
 		bonusManaring += Entity::getManaringFromEffects(my, myStats);
+	if ( isPlayer ) { bonusManaring += 0.5 * myStats.runePower("mana"); }
 	}
 	manaring += bonusManaring;
 
@@ -24803,20 +24827,20 @@ int Entity::getHealringFromEquipment(Entity* my, Stat& myStats, bool isPlayer)
 		cursedItemIsBuff = shouldInvertEquipmentBeatitude(&myStats);
 	}
 
-	if ( myStats.ring != nullptr )
+	if ( myStats.wornRing(RING_REGENERATION) != nullptr )
 	{
-		if ( myStats.ring->type == RING_REGENERATION )
+		if ( myStats.wornRing(RING_REGENERATION)->type == RING_REGENERATION )
 		{
-			if ( myStats.ring->beatitude >= 0 || cursedItemIsBuff )
+			if ( myStats.wornRing(RING_REGENERATION)->beatitude >= 0 || cursedItemIsBuff )
 			{
 				healring++;
 				if ( cursedItemIsBuff )
 				{
-					healring += std::min(static_cast<int>(abs(myStats.ring->beatitude)), 1);
+					healring += std::min(static_cast<int>(abs(myStats.wornRing(RING_REGENERATION)->beatitude)), 1);
 				}
 				else
 				{
-					healring += std::min(static_cast<int>(myStats.ring->beatitude), 1);
+					healring += std::min(static_cast<int>(myStats.wornRing(RING_REGENERATION)->beatitude), 1);
 				}
 			}
 			else
@@ -24892,7 +24916,8 @@ int Entity::getHealthRegenInterval(Entity* my, Stat& myStats, bool isPlayer, boo
 
 
 	double healring = 0;
-	double bonusHealring = 0.0;
+	double bonusHealring = isPlayer && !excludeItemsEffectsBonus && myStats.ironHillsTraits()
+		&& myStats.getEffectActive(EFF_DRUNK) ? 0.25 : 0.0;
 	if ( myStats.type == SKELETON && isPlayer )
 	{
 		healring = -1;
@@ -24903,6 +24928,7 @@ int Entity::getHealthRegenInterval(Entity* my, Stat& myStats, bool isPlayer, boo
 		{
 			bonusHealring += Entity::getHealringFromEquipment(my, myStats, isPlayer);
 			bonusHealring += Entity::getHealringFromEffects(my, myStats);
+			if ( isPlayer ) { bonusHealring += 0.5 * myStats.runePower("health"); }
 			if ( bonusHealring < 0.01 && myStats.type != SKELETON )
 			{
 				return -1;
@@ -24915,6 +24941,7 @@ int Entity::getHealthRegenInterval(Entity* my, Stat& myStats, bool isPlayer, boo
 		{
 			bonusHealring += Entity::getHealringFromEquipment(my, myStats, isPlayer);
 			bonusHealring += Entity::getHealringFromEffects(my, myStats);
+			if ( isPlayer ) { bonusHealring += 0.5 * myStats.runePower("health"); }
 		}
 	}
 	healring += bonusHealring;
@@ -26081,9 +26108,9 @@ int Entity::getMagicResistance(Stat* myStats)
 				}
 			}
 		}
-		if ( myStats->ring )
+		if ( myStats->wornRing(RING_MAGICRESISTANCE) )
 		{
-			if ( myStats->ring->type == RING_MAGICRESISTANCE )
+			if ( myStats->wornRing(RING_MAGICRESISTANCE)->type == RING_MAGICRESISTANCE )
 			{
 				resistance += 1;
 			}
@@ -28523,6 +28550,10 @@ real_t Entity::monsterGetWeightRatio()
 	if ( myStats->ring != NULL )
 	{
 		weight += myStats->ring->getWeight();
+	}
+	if ( myStats->ring2 != NULL )
+	{
+		weight += myStats->ring2->getWeight();
 	}
 	if ( myStats->mask != NULL )
 	{

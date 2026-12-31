@@ -19,6 +19,7 @@ struct UnitState
 	const char* monster = ""; // species name, static storage; empty for players
 	const char* creature = ""; // what body it has, players included
 	bool player = false;
+	const char* race = "";     // a player race the package adds, else empty
 	const char* name = "";     // a monster's own name, often empty
 	int strafe = 0;            // the circling a stance or species drives
 };
@@ -155,7 +156,7 @@ struct Event
 };
 
 constexpr const char* slotNames[] = { "weapon", "offhand", "mask", "helmet", "gloves", "boots",
-	"breastplate", "cloak", "amulet", "ring" };
+	"breastplate", "cloak", "amulet", "ring", "ring2" };
 
 // One Lua state holding every handler the package registered.
 class Session

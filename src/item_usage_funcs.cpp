@@ -3094,7 +3094,7 @@ void item_ScrollEnchantWeapon(Item*& item, int player)
 
 	if ( !players[player]->isLocalPlayer() )
 	{
-		consumeItem(item, player);
+		consumeReadScroll(item, player);
 		return;
 	}
 
@@ -3253,7 +3253,7 @@ void item_ScrollEnchantWeapon(Item*& item, int player)
 		}
 		onScrollUseAppraisalIncrease(item, player);
 		item->identified = true;
-		consumeItem(item, player);
+		consumeReadScroll(item, player);
 	}
 	else
 	{
@@ -3279,7 +3279,7 @@ void item_ScrollEnchantArmor(Item*& item, int player)
 
 	if ( !players[player]->isLocalPlayer() )
 	{
-		consumeItem(item, player);
+		consumeReadScroll(item, player);
 		return;
 	}
 
@@ -3482,7 +3482,7 @@ void item_ScrollEnchantArmor(Item*& item, int player)
 		}
 		onScrollUseAppraisalIncrease(item, player);
 		item->identified = true;
-		consumeItem(item, player);
+		consumeReadScroll(item, player);
 
 	}
 	else
@@ -3503,7 +3503,7 @@ void item_ScrollRemoveCurse(Item*& item, int player)
 
 	if ( !players[player]->isLocalPlayer() )
 	{
-		consumeItem(item, player);
+		consumeReadScroll(item, player);
 		return;
 	}
 
@@ -3659,7 +3659,7 @@ void item_ScrollRemoveCurse(Item*& item, int player)
 		}
 		onScrollUseAppraisalIncrease(item, player);
 		item->identified = true;
-		consumeItem(item, player);
+		consumeReadScroll(item, player);
 	}
 	else
 	{
@@ -3938,7 +3938,7 @@ void item_ScrollRepair(Item*& item, int player)
 	// client function only
 	if ( !players[player]->isLocalPlayer() )
 	{
-		consumeItem(item, player);
+		consumeReadScroll(item, player);
 		return;
 	}
 
@@ -4129,7 +4129,7 @@ void item_ScrollRepair(Item*& item, int player)
 		}
 		onScrollUseAppraisalIncrease(item, player);
 		item->identified = true;
-		consumeItem(item, player);
+		consumeReadScroll(item, player);
 	}
 	else
 	{
@@ -4151,7 +4151,7 @@ void item_ScrollDestroyArmor(Item*& item, int player)
 	// client function only
 	if ( !players[player]->isLocalPlayer() )
 	{
-		consumeItem(item, player);
+		consumeReadScroll(item, player);
 		return;
 	}
 
@@ -4318,7 +4318,7 @@ void item_ScrollDestroyArmor(Item*& item, int player)
 
 	onScrollUseAppraisalIncrease(item, player);
 	item->identified = true;
-	consumeItem(item, player);
+	consumeReadScroll(item, player);
 }
 
 void item_ScrollTeleportation(Item*& item, int player)
@@ -6039,7 +6039,7 @@ void item_ScrollCast(Item*& item, int player)
 		props.targetUID = target->getUID();
 		castSpell(caster->getUID(), getSpellFromID(SPELL_VOID_CHEST), true, false, false, &props);
 	}
-	consumeItem(item, player);
+	consumeReadScroll(item, player);
 }
 
 void item_Spellbook(Item*& item, int player)

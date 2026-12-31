@@ -63,7 +63,7 @@ if ($Action -eq 'Smoke') {
     if (!$package.Enabled) { throw 'Enable the package to compare both launch modes.' }
     & "$PSScriptRoot\Launch-Content.ps1" -Vanilla -SmokeTest
     & "$PSScriptRoot\Launch-Content.ps1" -SmokeTest
-    & "$PSScriptRoot\Test-Content.ps1" -Log "$source\BaronyDev\runtime-fmod\log.txt"
+    & "$PSScriptRoot\Test-Content.ps1" -Log "$source\BaronyDev\runtime-fmod\log.txt" -StartupOnly
     return
 }
 if ($Action -eq 'Test') {

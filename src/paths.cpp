@@ -1242,7 +1242,7 @@ bool isPathObstacle(Entity* entity)
 {
 	if ( entity->behavior == &actHeadstone )
 	{
-		return true;
+		return !entity->skill[7]; // not one a sleeper replaced
 	}
 	else if(entity->behavior == &actSink )
 	{

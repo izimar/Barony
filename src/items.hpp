@@ -636,6 +636,8 @@ enum ItemEquippableSlot : int
 	EQUIPPABLE_IN_SLOT_RING,
 	NO_EQUIP
 };
+// Wire slot for updates to the second ring. Item definitions still use the ring category.
+constexpr int secondRingWireSlot = NO_EQUIP + 1;
 
 // inventory item structure
 class Item
@@ -673,6 +675,8 @@ public:
 	//As it stands, no item destructor is called , so this would lead to a memory leak.
 	//And tracking down every time an item gets deleted and calling an item destructor would be quite a doozey.
 
+	int runeRank() const;
+	bool forgeRune(int player);
 	char* description() const;
 	char* getName() const;
 
@@ -892,6 +896,7 @@ private:
 Sint32 itemModel(const Item* item, bool shortModel = false, Entity* creature = nullptr);
 void item_ScrollCast(Item*& item, int player); // added scrolls that cast a spell
 Sint32 itemModelFirstperson(const Item* item);
+void consumeReadScroll(Item*& item, int player);
 void consumeItem(Item*& item, int player); //NOTE: Items have to be unequipped before calling this function on them. NOTE: THIS CAN FREE THE ITEM POINTER. Sets item to nullptr if it does.
 bool dropItem(Item* item, int player, const bool notifyMessage = true, const bool dropAll = false); // return true on free'd item
 bool playerGreasyDropItem(const int player, Item* const item);
@@ -915,7 +920,8 @@ enum EquipItemSendToServerSlot : int
 	EQUIP_ITEM_SLOT_BREASTPLATE,
 	EQUIP_ITEM_SLOT_CLOAK,
 	EQUIP_ITEM_SLOT_AMULET,
-	EQUIP_ITEM_SLOT_RING
+	EQUIP_ITEM_SLOT_RING,
+	EQUIP_ITEM_SLOT_RING2
 };
 void playerTryEquipItemAndUpdateServer(const int player, Item* item, bool checkInventorySpaceForPaperDoll);
 void clientSendEquipUpdateToServer(EquipItemSendToServerSlot slot, EquipItemResult equipType, int player,

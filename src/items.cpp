@@ -14,6 +14,7 @@
 #include "game.hpp"
 #include "stat.hpp"
 #include "items.hpp"
+#include "content/RuneModels.hpp"
 #include "messages.hpp"
 #include "interface/interface.hpp"
 #include "magic/magic.hpp"
@@ -28,6 +29,142 @@
 #include "mod_tools.hpp"
 
 #include <assert.h>
+
+namespace
+{
+const Overhaul::ItemDefinition* runeDefinition(ItemType type)
+{
+	if ( type < ITEM_ADDED_FIRST || type > ITEM_ADDED_LAST ) { return nullptr; }
+	const auto& defs = Overhaul::package().items;
+	auto it = defs.find(type);
+	return it != defs.end() && !it->second.gem.empty() ? &it->second : nullptr;
+}
+
+// Appearance travels with inventory, world drops, saves and USEI. Reserve the low
+// byte for distinguishing two otherwise identical rings in the same inventory.
+constexpr Uint32 rankStep = 256;
+constexpr Uint32 usedScroll = 0x5c710000;
+bool readOnce(const Item& item)
+{
+	return itemCategory(&item) == SCROLL && (item.appearance & 0xffff0000u) == usedScroll;
+}
+}
+
+int Item::runeRank() const
+{
+	const auto* rule = runeDefinition(type);
+	if ( !rule ) { return 0; }
+	const int tier = appearance / rankStep;
+	return 1 + (rule->maxTier < 0 ? tier : std::min(tier, rule->maxTier));
+}
+
+int Stat::runePower(const char* effect) const
+{
+	int total = 0;
+	for ( auto ringItem : {ring, ring2} )
+	{
+		if ( !ringItem || ringItem->status == BROKEN ) { continue; }
+		const auto* def = runeDefinition(ringItem->type);
+		if ( def && def->runeEffect == effect ) { total += ringItem->runeRank(); }
+	}
+	return total;
+}
+
+// Inventory is owned by the local player, as in tinkering. Check the complete
+// recipe before changing a stack, and never consume equipped or unidentified gems.
+bool Item::forgeRune(int player)
+{
+	auto& s = *stats[player];
+	const auto* smith = Overhaul::classDefinition(client_classes[player]);
+	if ( !smith || !smith->runeCost || !node || node->list != &s.inventory ) { return false; }
+	const auto* rule = runeDefinition(type);
+	const bool upgrade = rule != nullptr;
+	int result = type;
+	if ( !upgrade )
+	{
+		if ( itemCategory(this) != GEM ) { return false; }
+		for ( auto& entry : Overhaul::package().items )
+		{
+			if ( entry.second.gem == itemNameStrings[type + 2] ) { rule = &entry.second; result = entry.first; break; }
+		}
+	}
+	auto fail = [player](const char* reason) {
+		messagePlayer(player, MESSAGE_MISC, "%s", reason);
+		return true;
+	};
+	if ( !identified ) { return fail("Identify the item first."); }
+	if ( !rule ) { return fail("This gem has no rune recipe."); }
+	if ( itemIsEquipped(this, player) ) { return fail("Unequip it before forging."); }
+	if ( upgrade && (status == BROKEN || count != 1) ) { return fail("Choose one intact rune."); }
+	if ( upgrade && ((rule->maxTier >= 0 && runeRank() > rule->maxTier) || appearance > UINT32_MAX - rankStep) )
+	{ return fail("This rune is at maximum power."); }
+	Item* gem = upgrade ? nullptr : this;
+	int available = 0;
+	bool kit = false;
+	std::vector<Item*> stacks;
+	for ( node_t* n = s.inventory.first; n; n = n->next )
+	{
+		Item* v = static_cast<Item*>(n->element);
+		if ( v->type == TOOL_TINKERING_KIT && v->status > BROKEN ) { kit = true; }
+		if ( v->type == TOOL_MAGIC_SCRAP && !itemIsEquipped(v, player) )
+		{
+			available += v->count;
+			stacks.push_back(v);
+		}
+		if ( !gem && v->identified && itemCategory(v) == GEM && rule->gem == itemNameStrings[v->type + 2]
+			&& !itemIsEquipped(v, player) ) { gem = v; }
+	}
+	if ( !kit ) { return fail("Carry a working tinkering kit."); }
+	if ( !gem || available < smith->runeCost )
+	{
+		messagePlayer(player, MESSAGE_MISC, "Need one identified %s and %d magic scrap (%d available).",
+			rule->gem.c_str() + 4, smith->runeCost, available);
+		return true;
+	}
+	int cost = smith->runeCost;
+	for ( Item* stack : stacks )
+	{
+		if ( !cost ) { break; }
+		const int take = std::min<int>(cost, stack->count);
+		cost -= take;
+		stack->count -= take - 1;
+		consumeItem(stack, player);
+	}
+	if ( upgrade )
+	{
+		appearance += rankStep;
+		consumeItem(gem, player);
+		messagePlayer(player, MESSAGE_MISC, "Upgraded %s to tier %d.", rule->name.c_str(), runeRank() - 1);
+	}
+	else
+	{
+		consumeItem(gem, player);
+		Item* made = newItem(static_cast<ItemType>(result), EXCELLENT, 0, 1, 0, true, nullptr);
+		itemPickup(player, made);
+		free(made);
+		messagePlayer(player, MESSAGE_MISC, "Forged %s.", rule->name.c_str());
+	}
+	playSoundPlayer(player, 35, 64);
+	return true;
+}
+
+void consumeReadScroll(Item*& item, int player)
+{
+	if ( item && player >= 0 && players[player]->isLocalPlayer() && itemCategory(item) == SCROLL
+		&& !readOnce(*item) && stats[player]->runePower("scroll") )
+	{
+		const Uint32 mark = usedScroll | (item->appearance & 0xffff);
+		if ( item->count == 1 ) { item->appearance = mark; }
+		else
+		{
+			--item->count;
+			newItem(item->type, item->status, item->beatitude, 1, mark, item->identified, &stats[player]->inventory);
+		}
+		messagePlayer(player, MESSAGE_MISC, "One reading remains.");
+		return;
+	}
+	consumeItem(item, player);
+}
 
 Uint32 itemuids = 1;
 ItemGeneric items[NUMITEMS];
@@ -1120,6 +1257,8 @@ char* Item::description() const
 			}
 		}
 	}
+	if ( identified && runeRank() ) { snprintf(tempstr + strlen(tempstr), sizeof(tempstr) - strlen(tempstr), " [T%d]", runeRank()-1); }
+	if ( readOnce(*this) ) { strncat(tempstr, " [1 use]", sizeof(tempstr)-strlen(tempstr)-1); }
 	return tempstr;
 }
 
@@ -1191,6 +1330,8 @@ char* Item::getName() const
 	{
 		snprintf(tempstr, sizeof(tempstr), "ITEM%03d", type);
 	}
+	if ( identified && runeRank() ) { snprintf(tempstr + strlen(tempstr), sizeof(tempstr) - strlen(tempstr), " [T%d]", runeRank()-1); }
+	if ( readOnce(*this) ) { strncat(tempstr, " [1 use]", sizeof(tempstr)-strlen(tempstr)-1); }
 	return tempstr;
 }
 
@@ -1342,6 +1483,11 @@ Sint32 itemModel(const Item* const item, bool shortModel, Entity* creature)
 	if ( !item || item->type < 0 || item->type >= NUMITEMS )
 	{
 		return 0;
+	}
+	const auto rune = Overhaul::RuneModels::indices().find(item->type);
+	if ( rune != Overhaul::RuneModels::indices().end() )
+	{
+		return rune->second;
 	}
 	const ItemType type = itemLookType(item->type);
 
@@ -1555,6 +1701,7 @@ int itemCompare(const Item* const item1, const Item* const item2, bool checkAppe
 	{
 		return 1;
 	}
+	if ( readOnce(*item1) != readOnce(*item2) ) { return 1; }
 	model1 = items[item1->type].index + item1->appearance % items[item1->type].variations;
 	model2 = items[item2->type].index + item2->appearance % items[item2->type].variations;
 	//messagePlayer(0, "item1- %d, item2 - %d", model1, model2);
@@ -2400,7 +2547,12 @@ void consumeItem(Item*& item, const int player)
 
 -------------------------------------------------------------------------------*/
 
-EquipItemResult equipItem(Item* const item, Item** const slot, const int player, bool checkInventorySpaceForPaperDoll)
+// Which ring slot the last ring change used, to tell the host.
+static bool usedSecondRing[MAXPLAYERS] = {};
+// Set on the host when a client's ring use names the second slot.
+bool secondRingHint[MAXPLAYERS] = {};
+
+EquipItemResult equipItem(Item* const item, Item** slot, const int player, bool checkInventorySpaceForPaperDoll)
 {
 	int oldcount;
 
@@ -2420,7 +2572,20 @@ EquipItemResult equipItem(Item* const item, Item** const slot, const int player,
 		return EQUIP_ITEM_FAIL_CANT_UNEQUIP;
 	}
 
-	if ( itemCompare(*slot, item, true) )
+	const bool isRingSlot = slot == &stats[player]->ring || slot == &stats[player]->ring2;
+	if ( slot == &stats[player]->ring && players[player]->isLocalPlayer() )
+	{
+		// Two runes can be identical, so tell them apart by the item itself. The host
+		// instead takes the slot the client names.
+		const auto* def = Overhaul::classDefinition(client_classes[player]);
+		if ( def && def->runeCost && (stats[player]->ring2 == item
+			|| (!stats[player]->ring2 && stats[player]->ring && stats[player]->ring != item)) )
+		{ slot = &stats[player]->ring2; }
+	}
+	if ( slot == &stats[player]->ring && secondRingHint[player] ) { slot = &stats[player]->ring2; }
+	if ( isRingSlot ) { secondRingHint[player] = false; }
+	if ( isRingSlot ) { usedSecondRing[player] = slot == &stats[player]->ring2; }
+	if ( isRingSlot && players[player]->isLocalPlayer() ? *slot != item : itemCompare(*slot, item, true) != 0 )
 	{
 		// if items are different... (excluding the quantity of both item nodes)
 		if ( *slot != nullptr )
@@ -2760,9 +2925,11 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			SDLNet_Write32(static_cast<Uint32>(appearance), &net_packet->data[20]);
 			net_packet->data[24] = identified;
 			net_packet->data[25] = clientnum;
+			// Rings only: the second slot took it.
+			net_packet->data[26] = items[type].category == RING && usedSecondRing[clientnum];
 			net_packet->address.host = net_server.host;
 			net_packet->address.port = net_server.port;
-			net_packet->len = 26;
+			net_packet->len = 27;
 			sendPacketSafe(net_sock, -1, net_packet, 0);
 		}
 	};
@@ -3125,14 +3292,14 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			item_ScrollIdentify(item, player);
 			if ( !players[player]->entity->isBlind() )
 			{
-				//consumeItem(item, player);
+				//consumeReadScroll(item, player);
 			}
 			break;
 		case SCROLL_LIGHT:
 			item_ScrollLight(item, player);
 			if ( !players[player]->entity->isBlind() )
 			{
-				consumeItem(item, player);
+				consumeReadScroll(item, player);
 			}
 			break;
 		case SCROLL_BLANK:
@@ -3142,21 +3309,21 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			item_ScrollEnchantWeapon(item, player);
 			if ( !players[player]->entity->isBlind() )
 			{
-				//consumeItem(item, player);
+				//consumeReadScroll(item, player);
 			}
 			break;
 		case SCROLL_ENCHANTARMOR:
 			item_ScrollEnchantArmor(item, player);
 			if ( !players[player]->entity->isBlind() )
 			{
-				//consumeItem(item, player);
+				//consumeReadScroll(item, player);
 			}
 			break;
 		case SCROLL_REMOVECURSE:
 			item_ScrollRemoveCurse(item, player);
 			if ( !players[player]->entity->isBlind() )
 			{
-				//consumeItem(item, player);
+				//consumeReadScroll(item, player);
 			}
 			break;
 		case SCROLL_FIRE:
@@ -3181,7 +3348,7 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			}
 			if ( !players[player]->entity->isBlind() )
 			{
-				consumeItem(item, player);
+				consumeReadScroll(item, player);
 			}
 			break;
 		}
@@ -3189,21 +3356,21 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			item_ScrollFood(item, player);
 			if ( !players[player]->entity->isBlind() )
 			{
-				consumeItem(item, player);
+				consumeReadScroll(item, player);
 			}
 			break;
 		case SCROLL_CONJUREARROW:
 			item_ScrollConjureArrow(item, player);
 			if ( !players[player]->entity->isBlind() )
 			{
-				consumeItem(item, player);
+				consumeReadScroll(item, player);
 			}
 			break;
 		case SCROLL_MAGICMAPPING:
 			item_ScrollMagicMapping(item, player);
 			if ( !players[player]->entity->isBlind() )
 			{
-				consumeItem(item, player);
+				consumeReadScroll(item, player);
 			}
 			break;
 		case SCROLL_REPAIR:
@@ -3214,21 +3381,21 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			item_ScrollDestroyArmor(item, player);
 			if ( !players[player]->entity->isBlind() )
 			{
-				//consumeItem(item, player);
+				//consumeReadScroll(item, player);
 			}
 			break;
 		case SCROLL_TELEPORTATION:
 			item_ScrollTeleportation(item, player);
 			if ( !players[player]->entity->isBlind() )
 			{
-				consumeItem(item, player);
+				consumeReadScroll(item, player);
 			}
 			break;
 		case SCROLL_SUMMON:
 			item_ScrollSummon(item, player);
 			if ( !players[player]->entity->isBlind() )
 			{
-				consumeItem(item, player);
+				consumeReadScroll(item, player);
 			}
 			break;
 		case MAGICSTAFF_LIGHT:
@@ -4626,6 +4793,9 @@ Item** itemSlot(Stat* const myStats, Item* const item)
 	{
 		return &myStats->amulet;
 	}
+	if ( item && item == myStats->ring ) { return &myStats->ring; }
+	if ( item && item == myStats->ring2 ) { return &myStats->ring2; }
+	if ( !itemCompare(item, myStats->ring2, true) ) { return &myStats->ring2; }
 	if (!itemCompare(item, myStats->ring, true))
 	{
 		return &myStats->ring;
@@ -4687,7 +4857,8 @@ bool itemIsEquipped(const Item* const item, const int player)
 	{
 		return true;
 	}
-	if ( !itemCompare(item, stats[player]->ring, true) )
+	// Rings by the item itself: an unworn twin of a worn rune is not worn.
+	if ( item == stats[player]->ring || item == stats[player]->ring2 )
 	{
 		return true;
 	}
@@ -6076,9 +6247,17 @@ bool Item::canUnequip(const Stat* const wielder)
 
 int Item::buyValue(const int player) const
 {
+	// Never below what the shop pays for it, or the item could be sold back at a profit.
+	auto discount = [this, player](int price) {
+		const int n = player >= 0 && player < MAXPLAYERS && stats[player] ? stats[player]->runePower("discount") : 0;
+		if ( !n || price <= 0 ) { return price; }
+		Item known = *this; // it may be identified before it is sold back
+		known.identified = true;
+		return std::min(price, std::max(known.sellValue(player), price * (4 - n) / 4));
+	};
 	if ( const int price = Overhaul::GameScripts::shopPrice(type) )
 	{
-		return price; // fixed: trading, blessing and condition do not change it
+		return discount(price); // fixed: trading, blessing and condition do not change it
 	}
 	int value = this->getGoldValue(); // base value
 
@@ -6132,10 +6311,10 @@ int Item::buyValue(const int player) const
 
 	if ( itemTypeIsQuiver(type) )
 	{
-		return std::max(value, this->getGoldValue()) * count;
+		return discount(std::max(value, this->getGoldValue()) * count);
 	}
 
-	return std::max(value, this->getGoldValue());
+	return discount(std::max(value, this->getGoldValue()));
 }
 
 /*-------------------------------------------------------------------------------
@@ -6981,6 +7160,7 @@ bool Item::isThisABetterArmor(const Item& newArmor, const Item* const armorAlrea
 
 bool Item::shouldItemStack(const int player, bool ignoreStackLimit) const
 {
+	if ( runeRank() ) { return false; }
 	if ( player >= 0 )
 	{
 		if ( (!itemIsEquipped(this, player)
@@ -7695,7 +7875,7 @@ void clientSendAppearanceUpdateToServer(const int player, Item* item, const bool
 	SDLNet_Write32(static_cast<Uint32>(item->appearance), &net_packet->data[20]);
 	net_packet->data[24] = item->identified;
 	net_packet->data[25] = player;
-	net_packet->data[26] = items[item->type].item_slot;
+	net_packet->data[26] = stats[player]->ring2 == item ? secondRingWireSlot : items[item->type].item_slot;
 	net_packet->data[27] = onIdentify;
 	net_packet->address.host = net_server.host;
 	net_packet->address.port = net_server.port;
@@ -7718,7 +7898,7 @@ void clientSendItemTypeUpdateToServer(const int player, Item* item, ItemType pre
 	SDLNet_Write32(static_cast<Uint32>(item->appearance), &net_packet->data[20]);
 	net_packet->data[24] = item->identified;
 	net_packet->data[25] = player;
-	net_packet->data[26] = items[item->type].item_slot;
+	net_packet->data[26] = stats[player]->ring2 == item ? secondRingWireSlot : items[item->type].item_slot;
 	SDLNet_Write32(static_cast<Uint32>(item->type), &net_packet->data[27]);
 	net_packet->address.host = net_server.host;
 	net_packet->address.port = net_server.port;
@@ -7749,7 +7929,8 @@ void clientSendEquipUpdateToServer(const EquipItemSendToServerSlot slot, const E
 	net_packet->data[24] = identified;
 	net_packet->data[25] = player;
 	net_packet->data[26] = equipType;
-	net_packet->data[27] = slot;
+	net_packet->data[27] = slot == EQUIP_ITEM_SLOT_RING && player >= 0 && player < MAXPLAYERS && usedSecondRing[player]
+		? EQUIP_ITEM_SLOT_RING2 : slot;
 	net_packet->address.host = net_server.host;
 	net_packet->address.port = net_server.port;
 	net_packet->len = 28;
@@ -7837,6 +8018,15 @@ void Item::itemFindUniqueAppearance(Item* tempItem, std::unordered_set<Uint32>& 
 {
 	if ( !appearancesOfSimilarItems.empty() && tempItem )
 	{
+		if ( tempItem->runeRank() || readOnce(*tempItem) )
+		{
+			const Uint32 start = tempItem->appearance & ~255u;
+			for ( Uint32 n = 0; n < 256; ++n )
+			{
+				if ( !appearancesOfSimilarItems.count(start+n) ) { tempItem->appearance = start+n; break; }
+			}
+			return;
+		}
 		Uint32 originalAppearance = tempItem->appearance;
 		int originalVariation = originalAppearance % items[tempItem->type].variations;
 

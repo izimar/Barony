@@ -62,6 +62,17 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
                 foreach ($slot in 0..1) { $expected += "$relative/$slot.vox" }
                 continue
             }
+            if ($relative -ceq 'game/models/abilities') {
+                New-SyntheticSkins "$Layout/$relative" 0
+                $expected += "$relative/0.vox"
+                continue
+            }
+            if ($relative -cmatch '^game/models/player_races/') {
+                New-SyntheticSkins "$Layout/$relative" 0
+                $expected += "$relative/0.vox"
+                continue
+            }
+            if ($relative -ceq 'game/models/player_races') { continue }
             # Settings, classes and items have fixed fields, so they take no sample data.
             if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|animations|bodies|loot|species|spells)(/|$)') { continue }
             $ext = 'json'
@@ -240,6 +251,18 @@ try {
     $scenery = "$root/game/models/scenery"
     [void][IO.Directory]::CreateDirectory($scenery)
     New-SyntheticSkins $scenery 2
+    $abilityArt = "$root/game/models/abilities"
+    New-SyntheticSkins $abilityArt 0
+    Assert-Probe $root 0 'abilities/0.vox' '--files'
+    [IO.File]::WriteAllBytes("$abilityArt/0.vox",[byte[]](0))
+    Assert-Probe $root 1 'Invalid package model'
+    New-SyntheticSkins $abilityArt 0
+    $raceArt = "$root/game/models/player_races/test"
+    New-SyntheticSkins $raceArt 0
+    Assert-Probe $root 0 'player_races/test/0.vox' '--files'
+    [IO.File]::WriteAllBytes("$raceArt/0.vox",[byte[]](0))
+    Assert-Probe $root 1 'Invalid package model'
+    New-SyntheticSkins $raceArt 0
     Assert-Probe $root 0 'scenery/2.vox' '--files'
     Remove-Item "$scenery/1.vox"
     Assert-Probe $root 1 'scenery/1.vox'

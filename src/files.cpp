@@ -13,6 +13,7 @@
 #include "content/ContentManager.hpp"
 #include "content/Enemies.hpp"
 #include "content/Scenery.hpp"
+#include "content/ExtraModels.hpp"
 
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -4146,6 +4147,7 @@ static Uint32 cachedModelCount()
 {
 	int first = Overhaul::Enemies::firstModel();
 	if ( first < 0 ) { first = Overhaul::Scenery::models().first; }
+	if ( first < 0 && !Overhaul::ExtraModels::indices().empty() ) { first = Overhaul::ExtraModels::indices().begin()->second; }
 	return first < 0 ? nummodels : static_cast<Uint32>(first);
 }
 

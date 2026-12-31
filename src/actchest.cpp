@@ -1533,7 +1533,7 @@ Item* Entity::addItemToChestFromInventory(int player, Item* item, int amount, bo
 				{
 					clientUnequipSlotAndUpdateServer(player, EQUIP_ITEM_SLOT_AMULET, item);
 				}
-				else if ( slot == &stats[player]->ring )
+				else if ( slot == &stats[player]->ring || slot == &stats[player]->ring2 )
 				{
 					clientUnequipSlotAndUpdateServer(player, EQUIP_ITEM_SLOT_RING, item);
 				}

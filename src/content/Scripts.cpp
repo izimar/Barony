@@ -1148,6 +1148,7 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "max_hp") ) { lua_pushinteger(L, unit.maxHp); }
 	else if ( !std::strcmp(key, "mp") ) { lua_pushinteger(L, unit.mp); }
 	else if ( !std::strcmp(key, "max_mp") ) { lua_pushinteger(L, unit.maxMp); }
+	else if ( !std::strcmp(key, "race") ) { lua_pushstring(L, unit.race); }
 	else if ( !std::strcmp(key, "class") ) { lua_pushstring(L, unit.classId); }
 	else if ( !std::strcmp(key, "x") ) { lua_pushnumber(L, unit.x); }
 	else if ( !std::strcmp(key, "y") ) { lua_pushnumber(L, unit.y); }

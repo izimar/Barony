@@ -37,7 +37,7 @@ on("monster_think", { monster = "incubus" }, function(e)
     if unit.hp <= unit.max_hp * 0.4 then bonus = bonus + 1 end
     local needed = 1 + bonus
     if target:has_effect("confused") then needed = needed + 4 end
-    if target:has_effect("drunk") then needed = needed + 2 end
+    if target:has_effect("drunk") and target.race ~= "iron_hills_dwarf" then needed = needed + 2 end
     if target:has_effect("pacify") then needed = needed + 2 end
     if steal and charm then
       if math.random(0, 7) == 0 then steal = false else charm = false end

@@ -298,8 +298,10 @@ Monster Entity::getMonsterTypeFromSprite() const
 	return result;
 }
 
+#include "content/ExtraModels.hpp"
 Monster Entity::getMonsterTypeFromSprite(const int sprite)
 {
+	if ( sprite >= 0 && sprite == Overhaul::ExtraModels::find("game/models/player_races/iron_hills_dwarf/head.vox") ) { return HUMAN; }
 	Sint32 mySprite = sprite;
 	static std::unordered_map<Sint32, Monster> spriteToMonster;
 	static unsigned generation = 0;

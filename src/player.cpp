@@ -5758,6 +5758,14 @@ Frame* Player::Inventory_t::getInventorySlotFrame(int x, int y) const
 			//assert(slotFrames.find(x + y * 100) != slotFrames.end());
 			return slotFrames.at(x + y * 100);
 		}
+		else if ( x == PaperDollColumns::DOLL_COLUMN_RING2 && y == PaperDollRows::DOLL_ROW_4 )
+		{
+			auto found = slotFrames.find(x + y * 100);
+			if ( found != slotFrames.end() && !found->second->isDisabled() )
+			{
+				return found->second;
+			}
+		}
 	}
 	return nullptr;
 }

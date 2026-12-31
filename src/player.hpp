@@ -1149,7 +1149,8 @@ public:
 		enum PaperDollColumns : int
 		{
 			DOLL_COLUMN_LEFT = 0,
-			DOLL_COLUMN_RIGHT
+			DOLL_COLUMN_RIGHT,
+			DOLL_COLUMN_RING2 // beside the ring slot, one row only
 		};
 
 		class Appraisal_t
@@ -2149,7 +2150,7 @@ public:
 	class PaperDoll_t
 	{
 		Player& player;
-		static const Uint32 kNumPaperDollSlots = 10;
+		static const Uint32 kNumPaperDollSlots = 11;
 	public:
 		bool enabled = true;
 		static const int ITEM_PAPERDOLL_COORDINATE = -9999;
@@ -2171,6 +2172,7 @@ public:
 			SLOT_GLOVES,
 			SLOT_BOOTS,
 			SLOT_WEAPON,
+			SLOT_RING2, // Runesmith only
 			SLOT_MAX
 		};
 		struct PaperDollSlot_t

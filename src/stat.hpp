@@ -346,6 +346,8 @@ public:
 	Sint32 RANDOM_GOLD;
 	// flags to set for future entity behaviour
 	Sint32 MISC_FLAGS[32];
+	static constexpr int kegTicks = 30; // Saved across floor transitions
+	bool ironHillsTraits() const;
 
 	// flags for player stats only
 	Sint32 PLAYER_LVL_STAT_BONUS[NUMSTATS];
@@ -446,6 +448,13 @@ public:
 	Item* cloak;
 	Item* amulet;
 	Item* ring;
+	Item* ring2 = nullptr;
+	Item* wornRing(ItemType type) const
+	{
+		if ( ring && ring->type == type && ring->status != BROKEN ) { return ring; }
+		return ring2 && ring2->type == type && ring2->status != BROKEN ? ring2 : nullptr;
+	}
+	int runePower(const char* effect) const;
 	Item* mask;
 
 	// misc

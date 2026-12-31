@@ -164,6 +164,7 @@ namespace MainMenu {
 		{
 			switch ( race )
 			{
+			case RACE_IRON_HILLS_DWARF: return "iron_hills_dwarf";
 			case RACE_HUMAN:
 				return "human";
 			case RACE_SKELETON:

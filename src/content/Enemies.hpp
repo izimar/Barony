@@ -33,5 +33,14 @@ const EnemyDefinition* of(const Stat& stat);
 void dropLoot(const EnemyDefinition& enemy, Stat& stat);
 // The sound a monster plays in place of a stock one; the same number when it has none.
 int sound(uint32_t uid, int stock);
+// Gravestone sleepers. A resting monster stays put until a player comes close, clicks it or hurts it.
+bool hasGraveVariant(const char* special);
+// The host puts the matching variant to sleep in a gravestone's place.
+// Returns the sleeper's UID, or 0 if none was placed.
+uint32_t buryResting(Entity& grave, bool enslaved);
+bool resting(const Entity& monster);
+void wake(Entity& monster, Entity* by);
+// The host, while resting: players close by may wake it.
+void listen(Entity& monster);
 }
 }

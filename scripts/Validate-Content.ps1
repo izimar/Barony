@@ -76,7 +76,7 @@ function Assert-ClassDefinition([string]$Path, [string]$Id, [string[]]$ItemNames
     Assert-PlainEntry $Path
     $record = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
     $required = @('version','id','name','description','icon','hp','mp','attributes','skills','items','growth','vitals')
-    Assert-Keys $record ($required + 'cooking','ratings','spells') $Path
+    Assert-Keys $record ($required + 'cooking','ratings','spells','rune_cost') $Path
     foreach ($name in $required) {
         if (!$record.PSObject.Properties[$name]) { throw "Missing $name in $Path" }
     }
@@ -125,6 +125,7 @@ function Assert-ClassDefinition([string]$Path, [string]$Id, [string[]]$ItemNames
             if ($spell.PSObject.Properties['hotbar']) { Assert-Whole $spell.hotbar 0 9 "$Path $($spell.spell) hotbar" }
         }
     }
+    if ($record.PSObject.Properties['rune_cost']) { Assert-Whole $record.rune_cost 1 9999 $Path }
     if ($record.PSObject.Properties['cooking']) {
         Assert-Keys $record.cooking @('rations','torches') "$Path cooking"
         foreach ($entry in $record.cooking.PSObject.Properties) { Assert-Whole $entry.Value 1 4 "$Path $($entry.Name)" }
@@ -210,7 +211,7 @@ function Assert-ItemContent([string]$Category, [string]$Path, [string]$Id, [stri
     Assert-PlainEntry $Path
     $record = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
     $required = @('version','id') + @{ equipment = @('base','name','tooltip','bonuses'); sets = @('name','pieces','bonuses'); loot = @('chest_percent','min_floor') }[$Category]
-    $optional = @(if ($Category -ceq 'equipment') { 'icon','value','weight','attack','teaches','casts' }
+    $optional = @(if ($Category -ceq 'equipment') { 'icon','value','weight','attack','teaches','casts','rune' }
         elseif ($Category -ceq 'loot') { 'items','set_pieces','monster_percent','boss_percent','bosses','shop_price' })
     Assert-Keys $record ($required + $optional) $Path
     foreach ($name in $required) {
@@ -235,6 +236,11 @@ function Assert-ItemContent([string]$Category, [string]$Path, [string]$Id, [stri
             }
             if ($record.PSObject.Properties['casts'] -and ($record.casts -cne 'spell_void_chest' -or $record.base -cnotlike 'scroll_*')) {
                 throw "casts needs a scroll base and spell_void_chest in $Path"
+            }
+            if ($record.PSObject.Properties['rune']) {
+                Assert-Keys $record.rune @('gem','effect','max_tier') $Path
+                Assert-Whole $record.rune.max_tier -1 9999 $Path
+                if ($record.rune.gem -cnotmatch '^gem_[a-z]+$' -or $record.base -cnotmatch '^ring_' -or $record.rune.effect -cnotin 'bonus','health','mana','discount','scroll','digestion','warning','teleport') { throw "Invalid rune recipe in $Path" }
             }
             Assert-Bonuses $record.bonuses $Path
         }
@@ -312,11 +318,12 @@ function Assert-RuleContent([string]$Key, [string]$Path, [string]$Id, [string[]]
     } else {
         Assert-Text $record.name 48 '^[ -$&-~]+$' "$Path name"
         Assert-Text $record.tooltip 256 '^[ -~\n]+$' "$Path tooltip"
-        Assert-Whole $record.mana 1 200 "$Path mana"
+        $minMana = if ($record.PSObject.Properties['base'] -and $record.base -ceq 'spell_rally') { 0 } else { 1 }
+        Assert-Whole $record.mana $minMana 200 "$Path mana"
         if ($record.PSObject.Properties['seconds']) { Assert-Whole $record.seconds 1 600 "$Path seconds" }
         if ($record.PSObject.Properties['icon']) { Assert-Text $record.icon 63 '^(?!/)(?!.*\.\.)[ -~]+\.png$' "$Path icon" }
         $target = if ($record.PSObject.Properties['base']) { $record.base } else { "spell_$Id" }
-        if ($target -isnot [string] -or ($SpellNames -and $SpellNames -cnotcontains $target)) { throw "$Path names no stock spell" }
+        if ($target -isnot [string] -or ($SpellNames -and $target -cne 'spell_rally' -and $SpellNames -cnotcontains $target)) { throw "$Path names no stock spell" }
     }
 }
 
@@ -416,6 +423,22 @@ for ($slot = 0; $slot -lt $scenery.Count; ++$slot) {
         foreach ($axis in 1..3) {
             $n = $reader.ReadInt32()
             if ($n -lt 1 -or $n -gt 256) { throw "Invalid dimensions in $path" }
+            $size *= $n
+        }
+        if ($reader.BaseStream.Length -ne (780 + $size)) { throw "Invalid size in $path" }
+    } finally { $reader.Dispose() }
+}
+$extraModels = @($files -cmatch '^game/models/(abilities|player_races)/')
+if ($extraModels.Count -gt 256) { throw 'At most 256 additional models.' }
+foreach ($path in $extraModels) {
+    if ($path -cnotmatch '^game/models/(abilities|player_races)/.+\.vox$') { throw "Invalid model path $path" }
+    $reader = [IO.BinaryReader]::new([IO.File]::OpenRead("$root/$path"))
+    try {
+        if ($reader.BaseStream.Length -lt 781) { throw "Invalid size in $path" }
+        $size = 1
+        foreach ($axis in 1..3) {
+            $n = $reader.ReadInt32()
+            if ($n -lt 1 -or $n -gt 128) { throw "Invalid dimensions in $path" }
             $size *= $n
         }
         if ($reader.BaseStream.Length -ne (780 + $size)) { throw "Invalid size in $path" }

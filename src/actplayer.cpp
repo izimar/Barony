@@ -30,6 +30,7 @@
 #include "mod_tools.hpp"
 #include "classdescriptions.hpp"
 #include "ui/MainMenu.hpp"
+#include "content/IronHills.hpp"
 #include "interface/consolecommand.hpp"
 #ifdef USE_PLAYFAB
 #include "playfab.hpp"
@@ -5739,6 +5740,12 @@ void doStatueEditor(int player)
 }
 
 int playerHeadSprite(Monster race, sex_t sex, int appearance, int frame, int player) {
+	if ( race == HUMAN && player >= 0 && player < MAXPLAYERS && stats[player]
+		&& stats[player]->playerRace == RACE_IRON_HILLS_DWARF && IronHills::available()
+		&& (!players[player] || !players[player]->entity || !players[player]->entity->effectPolymorph) )
+	{
+		return IronHills::part("head");
+	}
 	// "player_head" in the species record
 	const Overhaul::PlayerHead& head = Overhaul::playerHead(race);
 	const std::vector<int>& models = sex == FEMALE ? head.female : head.male;
@@ -8861,6 +8868,7 @@ void actPlayer(Entity* my)
 		{
 			stats[PLAYER_NUM]->amulet = NULL;
 		}
+	if ( stats[PLAYER_NUM]->ring2 && stats[PLAYER_NUM]->ring2->status == BROKEN ) { stats[PLAYER_NUM]->ring2 = nullptr; }
 	if ( stats[PLAYER_NUM]->ring != NULL )
 		if ( stats[PLAYER_NUM]->ring->status == BROKEN )
 		{
@@ -11205,6 +11213,7 @@ void actPlayer(Entity* my)
                                     stats[PLAYER_NUM]->cloak,
                                     stats[PLAYER_NUM]->amulet,
                                     stats[PLAYER_NUM]->ring,
+                                    stats[PLAYER_NUM]->ring2,
                                     stats[PLAYER_NUM]->mask,
                                 };
                                 constexpr int num_slots = sizeof(items) / sizeof(items[0]);
@@ -11355,7 +11364,7 @@ void actPlayer(Entity* my)
 	if ( (players[PLAYER_NUM]->isLocalPlayer()) && intro == false )
 	{
 		// effects of drunkenness
-		if ( (stats[PLAYER_NUM]->getEffectActive(EFF_DRUNK) && (stats[PLAYER_NUM]->type != GOATMAN))
+		if ( (stats[PLAYER_NUM]->getEffectActive(EFF_DRUNK) && !stats[PLAYER_NUM]->ironHillsTraits() && (stats[PLAYER_NUM]->type != GOATMAN))
 			|| stats[PLAYER_NUM]->getEffectActive(EFF_WITHDRAWAL) )
 		{
 			my->char_drunk++;
@@ -12896,9 +12905,9 @@ void actPlayer(Entity* my)
 						|| ((PLAYER_ATTACK == MONSTER_POSE_MAGIC_WINDUP1 || PLAYER_ATTACK == MONSTER_POSE_MAGIC_WINDUP2) && showEquipment)
 						|| (insectoidLevitating && PLAYER_ATTACK == 0 && PLAYER_ATTACKTIME == 0) )
 					{
-						entity->sprite += 2 * (stats[PLAYER_NUM]->weapon != NULL);
+						if ( entity->sprite != IronHills::part("armright") ) { entity->sprite += 2 * (stats[PLAYER_NUM]->weapon != NULL); }
 
-						if ( stats[PLAYER_NUM]->weapon == nullptr
+						if ( stats[PLAYER_NUM]->weapon == nullptr && entity->sprite != IronHills::part("armright")
 							&& (insectoidLevitating || ((PLAYER_ATTACK == MONSTER_POSE_MAGIC_WINDUP1 || PLAYER_ATTACK == MONSTER_POSE_MAGIC_WINDUP2) && showEquipment)) )
 						{
 							entity->sprite += 2;
@@ -13055,7 +13064,7 @@ void actPlayer(Entity* my)
 								bendArm = true;
 							}
 						}
-						entity->sprite += 2 * (bendArm);
+						if ( entity->sprite != IronHills::part("armleft") ) { entity->sprite += 2 * (bendArm); }
 					}
 					if ( multiplayer == SERVER )
 					{
@@ -15062,6 +15071,7 @@ void Entity::playerLevelEntrySpeechSecond()
 
 bool Entity::isPlayerHeadSprite(const int sprite)
 {
+	if ( sprite >= 0 && sprite == IronHills::part("head") ) { return true; }
 	return Overhaul::playerHeadModel(sprite);
 }
 
@@ -15074,6 +15084,7 @@ Monster getMonsterFromPlayerRace(int playerRace)
 {
 	switch ( playerRace )
 	{
+		case RACE_IRON_HILLS_DWARF:
 		case RACE_HUMAN:
 			return HUMAN;
 			break;
@@ -15147,6 +15158,16 @@ void Entity::setDefaultPlayerModel(int playernum, Monster playerRace, int limbTy
 		return;
 	}
 
+	if ( playerRace == HUMAN && stats[playernum]->playerRace == RACE_IRON_HILLS_DWARF
+		&& !players[playernum]->entity->effectPolymorph )
+	{
+		const char* part = limbType == LIMB_HUMANOID_TORSO ? "torso" :
+			limbType == LIMB_HUMANOID_RIGHTLEG ? "legright" :
+			limbType == LIMB_HUMANOID_LEFTLEG ? "legleft" :
+			limbType == LIMB_HUMANOID_RIGHTARM ? "armright" :
+			limbType == LIMB_HUMANOID_LEFTARM ? "armleft" : nullptr;
+		if ( part && IronHills::part(part) >= 0 ) { sprite = IronHills::part(part); return; }
+	}
 	int playerAppearance = stats[playernum]->stat_appearance;
 	if ( players[playernum] && players[playernum]->entity && players[playernum]->entity->effectPolymorph > NUMMONSTERS )
 	{

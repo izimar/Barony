@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Log)
+param([string]$Log, [switch]$StartupOnly)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $valid = & "$PSScriptRoot\Validate-Content.ps1" -CheckSchemas
@@ -118,10 +118,12 @@ try {
     $newClass = "$source\definitions\classes\tinker.json"
     $lock = "$source\ids.lock.json"
     $baseLock = Get-Content $lock -Raw
+    $existingNumbers = @((($baseLock | ConvertFrom-Json).classes.PSObject.Properties | ForEach-Object { [int]$_.Value }))
+    $nextClass = ($existingNumbers | Measure-Object -Maximum).Maximum + 1
     Set-Content $newClass ($originalClass.Replace('"id": "captain"','"id": "tinker"')) -Encoding ASCII
     Assert-Rejected { & $check -CheckSchemas } 'No number in ids.lock.json'
     $listing = & $check -WarningAction SilentlyContinue
-    if ((Get-Content $lock -Raw | ConvertFrom-Json).classes.tinker -ne 28 -or $listing.Files -cnotcontains 'ids.lock.json' -or
+    if ((Get-Content $lock -Raw | ConvertFrom-Json).classes.tinker -ne $nextClass -or $listing.Files -cnotcontains 'ids.lock.json' -or
         $listing.RallyClasses -cnotcontains 'tinker') { throw 'The new class was not numbered.' }
     Remove-Item -LiteralPath $newClass
     if ((& $check).Files -cnotcontains 'ids.lock.json') { throw 'A retired number broke the package.' }
@@ -255,6 +257,13 @@ if ($Log) {
     $counts = "files=$($valid.Files.Count), definitions=$($valid.Definitions.Count), Lua scripts=$(@($valid.Files -clike 'lua/*').Count), native abilities=$($valid.NativeAbilities.Count)"
     if (!($lines | Where-Object { $_.Contains($marker) -and $_.Contains($counts) })) {
         throw "Runtime discovery differs from the verified inventory. Expected $counts"
+    }
+    # The smoke test exits at the main menu. Gameplay modifiers are applied when a
+    # run starts, so their later read cannot be observed during startup alone.
+    if ($StartupOnly) {
+        if (!($lines -match 'Barony version: v5\.0\.2\b')) { throw 'Unexpected game version in startup log.' }
+        Write-Host 'PASS: package mounted at startup; gameplay modifiers require a run to verify.'
+        return
     }
     $reads = @($lines -match 'Successfully read json file ')
     $expected = $valid.File.Replace('\','/')
