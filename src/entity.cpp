@@ -23394,26 +23394,19 @@ void Entity::checkGroundForItems()
 bool Entity::canWieldItem(const Item& item) const
 {
 	Stat* myStats = getStats();
-	if ( !myStats )
+	if ( !myStats || !Overhaul::wieldsItems(myStats->type) )
 	{
 		return false;
 	}
 
-	switch ( myStats->type )
+	// an ally of a particular class takes only that class' gear
+	if ( !Overhaul::wieldsAnyClass(myStats->type)
+		&& monsterAllyIndex >= 0 && (monsterAllyClass != ALLY_CLASS_MIXED || item.interactNPCUid == getUID()) )
 	{
-		case GOBLIN:
-			return goblinCanWieldItem(item);
-		case HUMAN:
-			return humanCanWieldItem(item);
-		case GOATMAN:
-			return goatmanCanWieldItem(item);
-		case AUTOMATON:
-			return automatonCanWieldItem(item);
-		case SHADOW:
-			return shadowCanWieldItem(item);
-		default:
-			return false;
+		return monsterAllyEquipmentInClass(item);
 	}
+
+	return Overhaul::wields(myStats->type, item); // "wields" in the species record
 }
 
 bool Entity::monsterAddNearbyItemToInventory(Stat* myStats, int rangeToFind, int maxInventoryItems, Entity* forcePickupItem)
@@ -24002,26 +23995,8 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 
 	switch ( myStats->type )
 	{
-		case GOBLIN:
-			if ( !goblinCanWieldItem(item) )
-			{
-				return false;
-			}
-			break;
-		case HUMAN:
-			if ( !humanCanWieldItem(item) )
-			{
-				return false;
-			}
-			break;
-		case GOATMAN:
-			if ( !goatmanCanWieldItem(item) )
-			{
-				return false;
-			}
-			break;
 		case AUTOMATON:
-			if ( !automatonCanWieldItem(item) )
+			if ( !canWieldItem(item) )
 			{
 				if ( item.interactNPCUid == getUID() )
 				{
@@ -24041,17 +24016,6 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 					}
 					return true; //Can pick up all items automaton can't equip, because recycler.
 				}
-			}
-			break;
-		case GNOME:
-		case KOBOLD:
-		case INCUBUS:
-		case INSECTOID:
-		case SKELETON:
-		case VAMPIRE:
-			if ( !monsterAllyEquipmentInClass(item) )
-			{
-				return false;
 			}
 			break;
 		case SLIME:
@@ -24077,7 +24041,12 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 			return false;
 			break;
 		default:
-			return false;
+			// "wants_wielded_items" or "wants_class_items" in the species record
+			if ( !(Overhaul::wantsWieldedItems(myStats->type) && canWieldItem(item))
+				&& !(Overhaul::wantsClassItems(myStats->type) && monsterAllyEquipmentInClass(item)) )
+			{
+				return false;
+			}
 			break;
 	}
 

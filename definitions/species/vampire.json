@@ -49,5 +49,6 @@
   "smite_weak": true,
   "female_model": 1137,
   "charm_difficulty": 5,
-  "player_race": {"spares": ["vampire"], "friends": ["vampire"]}
+  "player_race": {"spares": ["vampire"], "friends": ["vampire"]},
+  "wants_class_items": true
 }

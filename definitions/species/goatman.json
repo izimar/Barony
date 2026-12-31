@@ -46,5 +46,8 @@
   "immune": ["greasy", "magic_grease"],
   "female_model": 1029,
   "charm_difficulty": 2,
-  "player_race": {"spares": ["goatman"], "friends": ["goatman"]}
+  "player_race": {"spares": ["goatman"], "friends": ["goatman"]},
+  "wants_wielded_items": true,
+  "wields": ["weapon", "armor", "thrown", "quiver", "potion_booze", "potion_healing"],
+  "wears_no": ["hat", "helm"]
 }

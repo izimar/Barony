@@ -36,5 +36,7 @@
   "female_model": 1007,
   "charm_difficulty": 1,
   "spell_immune": ["demon_illusion"],
-  "player_race": {"humans_hostile": false, "spares": ["incubus", "succubus"], "friends_if_allied": ["shopkeeper"], "friends": ["human"]}
+  "player_race": {"humans_hostile": false, "spares": ["incubus", "succubus"], "friends_if_allied": ["shopkeeper"], "friends": ["human"]},
+  "wields": ["weapon", "armor", "magicstaff", "thrown", "quiver"],
+  "wears_no": ["hat"]
 }

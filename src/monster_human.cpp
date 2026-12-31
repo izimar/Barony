@@ -521,42 +521,6 @@ void humanMoveBodyparts(Entity* my, Stat* myStats, double dist)
 	Overhaul::Motions::humanoid(my, myStats, dist, HUMAN, hooks);
 }
 
-bool Entity::humanCanWieldItem(const Item& item) const
-{
-	Stat* myStats = getStats();
-	if ( !myStats )
-	{
-		return false;
-	}
-
-	if ( monsterAllyIndex >= 0 && (monsterAllyClass != ALLY_CLASS_MIXED || item.interactNPCUid == getUID()) )
-	{
-		return monsterAllyEquipmentInClass(item);
-	}
-
-	switch ( itemCategory(&item) )
-	{
-		case WEAPON:
-			return true;
-		case ARMOR:
-			return true;
-		case MAGICSTAFF:
-			return false;
-		case THROWN:
-			return false;
-		case TOOL:
-			if ( itemTypeIsQuiver(item.type) )
-			{
-				return true;
-			}
-			break;
-		default:
-			return false;
-	}
-
-	return false;
-}
-
 void Entity::humanSetLimbsClient(int bodypart)
 {
 	int skinColor = 0;

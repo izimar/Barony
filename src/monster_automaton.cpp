@@ -1097,50 +1097,6 @@ void automatonMoveBodyparts(Entity* my, Stat* myStats, double dist)
 	}
 }
 
-bool Entity::automatonCanWieldItem(const Item& item) const
-{
-	Stat* myStats = getStats();
-	if ( !myStats )
-	{
-		return false;
-	}
-
-	if ( monsterAllyIndex >= 0 && (monsterAllyClass != ALLY_CLASS_MIXED || item.interactNPCUid == getUID()) )
-	{
-		return monsterAllyEquipmentInClass(item);
-	}
-
-	switch ( itemCategory(&item) )
-	{
-		case WEAPON:
-			return true;
-		case ARMOR:
-			{
-				int equipType = checkEquipType(&item);
-				if ( equipType == TYPE_HAT )
-				{
-					return false; //No can wear hats, beep boop
-				}
-				return true;
-			}
-		case THROWN:
-			return true;
-		case TOOL:
-			if ( itemTypeIsQuiver(item.type) )
-			{
-				return true;
-			}
-			break;
-		case MAGICSTAFF:
-			return true;
-		default:
-			return false;
-	}
-
-	return false;
-}
-
-
 void Entity::automatonRecycleItem()
 {
 	Stat* myStats = getStats();

@@ -172,6 +172,28 @@ struct Spells
 };
 Spells spells[NUMMONSTERS];
 
+struct Wielding
+{
+	bool anyClass = false, classItems = false, wieldedItems = false;
+	std::vector<std::string> takes, wearsNo;
+};
+Wielding wielding[NUMMONSTERS];
+
+void applyWielding(int type, const rapidjson::Value& record)
+{
+	Wielding& hands = wielding[type];
+	const std::pair<const char*, std::vector<std::string>*> lists[] = { { "wields", &hands.takes }, { "wears_no", &hands.wearsNo } };
+	for ( const auto& list : lists )
+	{
+		if ( !record.HasMember(list.first) ) { continue; }
+		list.second->clear();
+		for ( const auto& name : record[list.first].GetArray() ) { list.second->push_back(name.GetString()); }
+	}
+	if ( record.HasMember("wields_any_class") ) { hands.anyClass = record["wields_any_class"].GetBool(); }
+	if ( record.HasMember("wants_wielded_items") ) { hands.wieldedItems = record["wants_wielded_items"].GetBool(); }
+	if ( record.HasMember("wants_class_items") ) { hands.classItems = record["wants_class_items"].GetBool(); }
+}
+
 struct Allegiance
 {
 	bool neverHostile = false, hostileToPlayers = false, humansHostile = true;
@@ -234,6 +256,7 @@ void applySpells(int type, const rapidjson::Value& record)
 void applyTables(int type, const rapidjson::Value& record)
 {
 	applySpells(type, record);
+	applyWielding(type, record);
 	applyAllegiance(type, record);
 	if ( record.HasMember("inventory_drop_one_in") )
 	{
@@ -404,6 +427,7 @@ void loadSpeciesTables()
 	std::fill(&walking[0][0], &walking[0][0] + 2 * NUMMONSTERS, Walking());
 	std::fill(std::begin(inventoryDrops), std::end(inventoryDrops), 0);
 	std::fill(std::begin(spells), std::end(spells), Spells());
+	std::fill(std::begin(wielding), std::end(wielding), Wielding());
 	std::fill(std::begin(allegiances), std::end(allegiances), Allegiance());
 	std::fill(std::begin(femaleModels), std::end(femaleModels), 0);
 	for ( auto& immunity : immunities ) { immunity.reset(); }
@@ -485,6 +509,41 @@ bool raceIsFriend(int race, int other, bool otherwise)
 	if ( (other == HUMAN || other == SHOPKEEPER) && side.humansHostile ) { return false; }
 	if ( side.friendsIfAllied[other] ) { return monsterally[other][race]; }
 	return side.friends[other] || (!side.notFriends[other] && otherwise);
+}
+
+bool wieldsItems(int type) { return type >= 0 && type < NUMMONSTERS && !wielding[type].takes.empty(); }
+bool wieldsAnyClass(int type) { return type >= 0 && type < NUMMONSTERS && wielding[type].anyClass; }
+bool wantsWieldedItems(int type) { return type >= 0 && type < NUMMONSTERS && wielding[type].wieldedItems; }
+bool wantsClassItems(int type) { return type >= 0 && type < NUMMONSTERS && wielding[type].classItems; }
+
+bool wields(int type, const Item& item)
+{
+	if ( type < 0 || type >= NUMMONSTERS ) { return false; }
+	const Wielding& hands = wielding[type];
+	const auto listed = [](const std::vector<std::string>& list, const char* name)
+	{
+		return std::find(list.begin(), list.end(), name) != list.end();
+	};
+	const Category category = itemCategory(&item);
+	if ( category == ARMOR )
+	{
+		const int slot = checkEquipType(&item);
+		const char* const part = slot == TYPE_HAT ? "hat" : slot == TYPE_HELM ? "helm" : slot == TYPE_SHIELD ? "shield" : "";
+		if ( *part && listed(hands.wearsNo, part) ) { return false; }
+		if ( listed(hands.takes, "armor") || (*part && listed(hands.takes, part)) ) { return true; }
+	}
+	else if ( (category == WEAPON && listed(hands.takes, "weapon")) || (category == MAGICSTAFF && listed(hands.takes, "magicstaff"))
+		|| (category == THROWN && listed(hands.takes, "thrown"))
+		|| (category == TOOL && itemTypeIsQuiver(item.type) && listed(hands.takes, "quiver")) )
+	{
+		return true;
+	}
+	for ( const auto& name : hands.takes )
+	{
+		const auto id = ItemTooltips.itemNameStringToItemID.find(name);
+		if ( id != ItemTooltips.itemNameStringToItemID.end() && id->second == item.type ) { return true; }
+	}
+	return false;
 }
 
 bool rollsAsleep(BaronyRNG& rng, int type)

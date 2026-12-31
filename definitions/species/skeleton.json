@@ -36,5 +36,6 @@
   "immune": ["curse_flesh"],
   "smite_weak": true,
   "female_model": 1103,
-  "player_race": {"spares": ["ghoul"], "friends": ["ghoul"]}
+  "player_race": {"spares": ["ghoul"], "friends": ["ghoul"]},
+  "wants_class_items": true
 }

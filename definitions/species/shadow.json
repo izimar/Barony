@@ -51,5 +51,7 @@
   "charm_difficulty": 666,
   "spell_immune": ["steal_weapon", "demon_illusion", "disarm"],
   "equips_items": false,
-  "calmed_by_masks": ["mask_spooky"]
+  "calmed_by_masks": ["mask_spooky"],
+  "wields": ["weapon", "thrown", "shield"],
+  "wields_any_class": true
 }

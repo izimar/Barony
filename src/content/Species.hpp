@@ -5,6 +5,7 @@ class BaronyRNG;
 
 // The stock species' starting numbers: definitions/species/*.json, compiled in. A content
 // package replaces a species' whole record with a definitions/species file of the same ID.
+class Item;
 namespace Overhaul
 {
 // Keys a record may set, shared by the loader's validation and the code that applies them.
@@ -119,6 +120,15 @@ bool calmedByMask(int type, int mask);
 // is what stands where the record says nothing.
 bool raceIsEnemy(int race, int other, bool bySwornTable);
 bool raceIsFriend(int race, int other, bool otherwise);
+
+// The record's "wields" (categories "weapon", "armor", "magicstaff", "thrown", "quiver", "shield",
+// or item names), "wears_no" (armor "hat", "helm" or "shield"), "wields_any_class",
+// "wants_wielded_items" and "wants_class_items".
+bool wieldsItems(int type);
+bool wields(int type, const Item& item);
+bool wieldsAnyClass(int type);
+bool wantsClassItems(int type);
+bool wantsWieldedItems(int type);
 
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);

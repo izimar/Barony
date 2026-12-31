@@ -41,5 +41,7 @@
   "sleep": {"one_in": 8, "turns": 1800, "extra": 1800},
   "female_model": 1039,
   "charm_difficulty": 1,
-  "player_race": {"spares": ["goblin", "gremlin"], "friends": ["goblin"]}
+  "player_race": {"spares": ["goblin", "gremlin"], "friends": ["goblin"]},
+  "wants_wielded_items": true,
+  "wields": ["weapon", "armor", "magicstaff", "thrown", "quiver"]
 }
