@@ -53,6 +53,7 @@ const EventType eventTypes[] = {
 	{ "monster_attack", { "monster", "variant" } },
 	{ "monster_think", { "monster", "variant" } },
 	{ "monster_recover", { "monster", "variant" } },
+	{ "monster_strike", { "monster", "variant" } },
 	{ "monster_spawn", { "monster", "variant" } },
 };
 
@@ -530,6 +531,76 @@ int leader(lua_State* L)
 	UnitState unused;
 	const uint32_t id = checkUnit(L, state, 1, unused);
 	return pushUnitOrNil(L, state.world->leader(id));
+}
+
+// unit:afflict(effect, ticks [, source])
+int afflict(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* const effect = luaL_checkstring(L, 2);
+	const int ticks = static_cast<int>(luaL_checkinteger(L, 3));
+	const uint32_t source = lua_isnoneornil(L, 4) ? 0 : checkUnit(L, state, 4, unused);
+	state.world->afflict(id, effect, ticks, source);
+	return 0;
+}
+// unit:strengthen(effect, strength, ticks, source); false if it did not take
+int strengthen(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* const effect = luaL_checkstring(L, 2);
+	const int strength = static_cast<int>(luaL_checkinteger(L, 3));
+	const int ticks = static_cast<int>(luaL_checkinteger(L, 4));
+	const uint32_t source = lua_isnoneornil(L, 5) ? 0 : checkUnit(L, state, 5, unused);
+	lua_pushboolean(L, state.world->strengthen(id, effect, strength, ticks, source));
+	return 1;
+}
+int effectTicks(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	lua_pushinteger(L, state.world->effectTicks(id, luaL_checkstring(L, 2)));
+	return 1;
+}
+// unit:tell(line [, line_when_spiders_are_filtered])
+int tell(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const int line = static_cast<int>(luaL_checkinteger(L, 2));
+	state.world->tell(id, line, static_cast<int>(luaL_optinteger(L, 3, line)));
+	return 0;
+}
+int gore(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const int sprite = static_cast<int>(luaL_checkinteger(L, 2));
+	const lua_Integer count = luaL_optinteger(L, 3, 1);
+	state.world->gore(id, sprite, static_cast<int>(count < 0 ? 0 : count > 16 ? 16 : count));
+	return 0;
+}
+int sparkle(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	state.world->sparkle(id, static_cast<int>(luaL_checkinteger(L, 2)));
+	return 0;
+}
+int stealArmor(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	state.world->stealArmor(id, checkUnit(L, state, 2, unused));
+	return 0;
 }
 
 // unit:followed(): its leader, or else whoever summoned it
@@ -1090,6 +1161,14 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "perform") ) { pushFunction(L, state, perform); }
 	else if ( !std::strcmp(key, "in_stance") ) { pushFunction(L, state, inStance); }
 	else if ( !std::strcmp(key, "followed") ) { pushFunction(L, state, followed); }
+	else if ( !std::strcmp(key, "afflict") ) { pushFunction(L, state, afflict); }
+	else if ( !std::strcmp(key, "strengthen") ) { pushFunction(L, state, strengthen); }
+	else if ( !std::strcmp(key, "effect_ticks") ) { pushFunction(L, state, effectTicks); }
+	else if ( !std::strcmp(key, "tell") ) { pushFunction(L, state, tell); }
+	else if ( !std::strcmp(key, "gore") ) { pushFunction(L, state, gore); }
+	else if ( !std::strcmp(key, "sparkle") ) { pushFunction(L, state, sparkle); }
+	else if ( !std::strcmp(key, "steal_armor") ) { pushFunction(L, state, stealArmor); }
+	else if ( !std::strcmp(key, "is_player") ) { lua_pushboolean(L, unit.player); }
 	else if ( !std::strcmp(key, "strafe") ) { lua_pushinteger(L, unit.strafe); }
 	else if ( !std::strcmp(key, "cooldown") ) { lua_pushinteger(L, state.world->cooldown(id)); }
 	else if ( !std::strcmp(key, "set_cooldown") ) { pushFunction(L, state, setCooldown); }
@@ -1295,8 +1374,12 @@ int dispatch(lua_State* L)
 	setText(L, "set", call.event.set);
 	setText(L, "type", call.event.type);
 	if ( call.event.name == "monster_attack" || call.event.name == "monster_think"
-		|| call.event.name == "monster_recover" )
+		|| call.event.name == "monster_recover" || call.event.name == "monster_strike" )
 	{
+		lua_pushboolean(L, call.event.graze);
+		lua_setfield(L, -2, "graze");
+		lua_pushboolean(L, call.event.charged);
+		lua_setfield(L, -2, "charged");
 		lua_pushboolean(L, call.event.spellbook);
 		lua_setfield(L, -2, "spellbook");
 		setText(L, "monster", call.event.monster);

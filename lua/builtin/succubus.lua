@@ -21,3 +21,8 @@ on("monster_think", { monster = "succubus" }, function(e)
     act:skip_attack()
   end)
 end, 100) -- after content handlers, so content can act first
+
+-- A succubus's touch can strip a piece of armor, and then it is gone.
+on("monster_strike", { monster = "succubus" }, function(e)
+  if not e.graze then e.unit:steal_armor(e.target) end
+end, 100)

@@ -19,3 +19,18 @@ on("monster_attack", { monster = "spider" }, function(e)
     act:skip_attack()
   end)
 end, 100) -- after content handlers, so content can act first
+
+-- A spider's bite poisons. A player in a spider's shape needs a fully charged strike.
+on("monster_strike", { monster = "spider" }, function(e)
+  local unit, target = e.unit, e.target
+  if e.graze then
+    if unit.is_player then return end
+    target:afflict("poisoned", math.max(200, 300 - target:stat("con_total") * 20))
+    target:tell(686, 4089) -- the second line when spiders are filtered
+    return
+  end
+  if unit.is_player and not e.charged then return end
+  target:afflict("poisoned", math.max(200, 600 - target:stat("con_total") * 20), unit)
+  target:tell(686, 4089)
+  target:gore(211, 3)
+end, 100)

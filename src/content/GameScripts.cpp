@@ -120,12 +120,26 @@ class GameWorld : public Scripting::World
 	}
 
 	BaronyRNG* spawnRng = nullptr; // the spawning monster's own generator
+public:
+	Strike strike; // what the strike now being handled did
+private:
 
 	static Item** slotOf(Stat& stats, int slot)
 	{
 		Item** const slots[] = { &stats.weapon, &stats.shield, &stats.mask, &stats.helmet, &stats.gloves,
 			&stats.shoes, &stats.breastplate, &stats.cloak, &stats.amulet, &stats.ring };
 		return slot >= 0 && slot < static_cast<int>(sizeof(slots) / sizeof(slots[0])) ? slots[slot] : nullptr;
+	}
+
+	static int effectIndex(const char* name)
+	{
+		int index = 0;
+		for ( const char* const known : speciesEffectNames )
+		{
+			if ( !std::strcmp(known, name) ) { return index; }
+			++index;
+		}
+		return -1;
 	}
 
 	static Sint32* statField(Stat& stats, const char* name)
@@ -298,6 +312,7 @@ public:
 	bool stat(uint32_t id, const char* name, int& value) override
 	{
 		const Unit found = find(id);
+		if ( found.entity && !std::strcmp(name, "con_total") ) { value = found.entity->getCON(); return true; }
 		Sint32* const field = found.stats ? statField(*found.stats, name) : nullptr;
 		if ( !field ) { return false; }
 		value = *field;
@@ -324,6 +339,7 @@ public:
 		out.classId = found.player >= 0 ? className(found.player) : "";
 		out.monster = found.player < 0 ? monstertypename[found.stats->type] : "";
 		out.creature = monstertypename[found.stats->type];
+		out.player = (id & playerSlot) != 0;
 		out.name = found.stats->name;
 		if ( found.entity && !(id & playerSlot) )
 		{
@@ -532,6 +548,68 @@ public:
 		// A cursed weapon stays in hand, except that casters always reach their spellbook.
 		const bool book = node && itemCategory(static_cast<Item*>(node->element)) == SPELLBOOK;
 		return node && swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, stack, book);
+	}
+
+	void afflict(uint32_t id, const char* name, int ticks, uint32_t source) override
+	{
+		const Unit found = find(id);
+		const int effect = effectIndex(name);
+		if ( !found.entity || effect < 0 ) { return; }
+		found.stats->setEffectActive(effect, 1);
+		found.stats->EFFECTS_TIMERS[effect] = ticks;
+		strike.inflicted = true;
+		if ( effect == EFF_POISONED )
+		{
+			strike.poisoned = true;
+			const Unit by = find(source);
+			if ( by.entity ) { found.stats->poisonKiller = by.entity->getUID(); }
+		}
+		if ( id & playerSlot ) { serverUpdateEffects(found.entity->skill[2]); }
+	}
+
+	bool strengthen(uint32_t id, const char* name, int strength, int ticks, uint32_t source) override
+	{
+		const Unit found = find(id);
+		const int effect = effectIndex(name);
+		return found.entity && effect >= 0
+			&& found.entity->setEffect(effect, static_cast<Uint8>(strength), ticks, false, true, false);
+	}
+
+	int effectTicks(uint32_t id, const char* name) override
+	{
+		const Unit found = find(id);
+		const int effect = effectIndex(name);
+		return found.stats && effect >= 0 ? found.stats->EFFECTS_TIMERS[effect] : 0;
+	}
+
+	void tell(uint32_t id, int line, int filtered) override
+	{
+		const Unit found = find(id);
+		if ( found.entity && (id & playerSlot) )
+		{
+			messagePlayer(found.entity->skill[2], MESSAGE_COMBAT, Language::get(arachnophobia_filter ? filtered : line));
+		}
+	}
+
+	void gore(uint32_t id, int sprite, int count) override
+	{
+		const Unit found = find(id);
+		for ( int i = 0; found.entity && i < count; ++i )
+		{
+			serverSpawnGibForClient(spawnGib(found.entity, sprite));
+		}
+	}
+
+	void sparkle(uint32_t id, int sprite) override
+	{
+		const Unit found = find(id);
+		if ( found.entity ) { spawnMagicEffectParticles(found.entity->x, found.entity->y, found.entity->z, sprite); }
+	}
+
+	void stealArmor(uint32_t id, uint32_t victim) override
+	{
+		const Unit thief = find(id), other = find(victim);
+		if ( thief.entity && other.entity ) { thief.entity->stealArmorFrom(*other.entity); }
 	}
 
 	bool inStance(uint32_t id, const char* name) override
@@ -930,6 +1008,19 @@ static Scripting::Event monsterEvent(const char* name, Entity& monster, Stat& st
 	event.spellbook = stat.weapon && itemCategory(stat.weapon) == SPELLBOOK;
 	event.ranged = monster.hasRangedWeapon() && !event.spellbook;
 	return event;
+}
+
+Strike monsterStrike(Entity& attacker, Stat& stat, Entity& victim, bool graze, bool charged)
+{
+	if ( !ready() || !victim.getStats() ) { return Strike(); }
+	Scripting::Event event = monsterEvent("monster_strike", attacker, stat, 0.0);
+	event.unit = unitId(attacker);
+	event.target = unitId(victim);
+	event.graze = graze;
+	event.charged = charged;
+	world.strike = Strike();
+	session.fire(event);
+	return world.strike;
 }
 
 bool monsterAttack(Entity& monster, Stat& stat, double distance, bool& slam, bool& skip)

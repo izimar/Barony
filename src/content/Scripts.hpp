@@ -18,6 +18,7 @@ struct UnitState
 	double x = 0, y = 0;      // in tiles
 	const char* monster = ""; // species name, static storage; empty for players
 	const char* creature = ""; // what body it has, players included
+	bool player = false;
 	const char* name = "";     // a monster's own name, often empty
 	int strafe = 0;            // the circling a stance or species drives
 };
@@ -82,6 +83,14 @@ public:
 	virtual bool hasItem(uint32_t, const char*) { return false; } // carried, not in hand
 	virtual bool perform(uint32_t, const char*) { return false; } // an engine-run attack
 	virtual bool inStance(uint32_t, const char*) { return false; }
+	// Status effects as a blow leaves them. afflict sets one outright; strengthen may be resisted.
+	virtual void afflict(uint32_t, const char*, int, uint32_t) {}
+	virtual bool strengthen(uint32_t, const char*, int, int, uint32_t) { return false; }
+	virtual int effectTicks(uint32_t, const char*) { return 0; }
+	virtual void tell(uint32_t, int, int) {}        // a numbered game message to a player
+	virtual void gore(uint32_t, int, int) {}        // gibs of a sprite
+	virtual void sparkle(uint32_t, int) {}
+	virtual void stealArmor(uint32_t, uint32_t) {}
 	virtual void teleportNear(uint32_t, uint32_t) {} // the monster blinks to a few tiles from the other
 	virtual int cooldown(uint32_t id) = 0; // ticks left before the next special
 	virtual void setCooldown(uint32_t id, int ticks) = 0;
@@ -132,6 +141,8 @@ struct Event
 	uint32_t target = 0;  // spell_hit
 	int power = 100;      // spell_hit: the caster's spell power as a percentage
 	std::string monster;  // monster_attack and monster_think: species name
+	bool graze = false;   // monster_strike: the blow did no harm
+	bool charged = false; // monster_strike: a player's fully charged one
 	std::string variant;  // and the content enemy it is, empty for a stock one
 	// monster_think also has a target
 	double distance = 0;  // monster_attack: tiles to the target

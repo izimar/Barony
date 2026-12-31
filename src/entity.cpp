@@ -9942,6 +9942,104 @@ void getItemsOnTile(int x, int y, list_t** list)
 	//return return_val;
 }
 
+// A piece of the victim's armor goes into the thief's pack, and the thief teleports away.
+void Entity::stealArmorFrom(Entity& victim)
+{
+	Stat* const myStats = getStats();
+	Stat* const hitstats = victim.getStats();
+	if ( !myStats || !hitstats ) { return; }
+	const int playerhit = victim.behavior == &actPlayer ? victim.skill[2] : -1;
+
+	Item* armor = nullptr;
+	int armornum = 0;
+	if ( behavior == &actPlayer 
+		|| (victim.behavior == &actMonster
+			&& ( (victim.monsterAllySummonRank != 0 && hitstats->type == SKELETON)
+			|| victim.monsterIsTinkeringCreation())) )
+	{
+		armor = nullptr;
+	}
+	else
+	{
+		if ( !monsterAllyGetPlayerLeader() )
+		{
+			if ( currentlevel >= 10 )
+			{
+				armornum = hitstats->pickRandomEquippedItem(&armor, true, false, false, false);
+			}
+			else
+			{
+				if ( local_rng.rand() % 4 == 0 )
+				{
+					armornum = hitstats->pickRandomEquippedItem(&armor, true, false, false, false);
+				}
+			}
+		}
+		else
+		{
+			if ( local_rng.rand() % 8 == 0 )
+			{
+				armornum = hitstats->pickRandomEquippedItem(&armor, true, false, false, false);
+			}
+		}
+	}
+	if ( armor != nullptr )
+	{
+		int startCount = armor->count;
+		int qty = 1;
+		if ( itemTypeIsQuiver(armor->type) )
+		{
+			qty = armor->count;
+			armor->count = 0;
+		}
+		else
+		{
+			armor->count--;
+		}
+		messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(688), armor->getName());
+		Item* stolenArmor = newItem(armor->type, armor->status, armor->beatitude, qty, armor->appearance, armor->identified, &myStats->inventory);
+		stolenArmor->ownerUid = victim.getUID();
+		if ( playerhit > 0 && multiplayer == SERVER && !players[playerhit]->isLocalPlayer() )
+		{
+			strcpy((char*)net_packet->data, "STLA");
+			net_packet->data[4] = armornum;
+			SDLNet_Write32(static_cast<Uint32>(armor->type), &net_packet->data[5]);
+			SDLNet_Write32(static_cast<Uint32>(armor->status), &net_packet->data[9]);
+			SDLNet_Write32(static_cast<Uint32>(armor->beatitude), &net_packet->data[13]);
+			SDLNet_Write32(static_cast<Uint32>(startCount), &net_packet->data[17]);
+			SDLNet_Write32(static_cast<Uint32>(armor->appearance), &net_packet->data[21]);
+			net_packet->data[25] = armor->identified;
+			net_packet->address.host = net_clients[playerhit - 1].host;
+			net_packet->address.port = net_clients[playerhit - 1].port;
+			net_packet->len = 26;
+			sendPacketSafe(net_sock, -1, net_packet, playerhit - 1);
+		}
+
+		if ( armor->count <= 0 )
+		{
+			Item** slot = itemSlot(hitstats, armor);
+			if ( slot )
+			{
+				*slot = NULL;
+			}
+			if ( armor->node )
+			{
+				list_RemoveNode(armor->node);
+			}
+			else
+			{
+				free(armor);
+			}
+		}
+
+		teleportRandom();
+
+		// the succubus loses interest after this
+		monsterState = 0;
+		monsterTarget = 0;
+	}
+}
+
 /*-------------------------------------------------------------------------------
 
 Entity::attack
@@ -14327,166 +14425,14 @@ void Entity::attack(int pose, int charge, Entity* target)
 						|| hitstats->getEffectActive(EFF_FEAR) 
 						|| hitstats->getEffectActive(EFF_COWARDICE) ) && local_rng.rand() % 4 == 0 )
 					{
-						switch ( myStats->type )
+#ifndef EDITOR
+						// what a species' own blow does is lua/builtin's monster_strike
+						const bool charged = behavior == &actPlayer && charge >= Stat::getMaxAttackCharge(myStats) - 3;
+						if ( Overhaul::GameScripts::monsterStrike(*this, *myStats, *hit.entity, false, charged).poisoned )
 						{
-						case SCORPION:
-							hitstats->setEffectActive(EFF_PARALYZED, 1);
-							hitstats->EFFECTS_TIMERS[EFF_PARALYZED] = std::max(50, 150 - hit.entity->getCON() * 5);
-							messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(684));
-							messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(685));
-							serverUpdateEffects(playerhit);
-							break;
-						case SCARAB:
-							if ( myStats->getAttribute("SCARAB_GREATER_CURSE") != "" )
-							{
-								if ( hit.entity->setEffect(EFF_WEAKNESS, (Uint8)5, hitstats->EFFECTS_TIMERS[EFF_WEAKNESS] + 30 * TICKS_PER_SECOND,
-									false, true, false) )
-								{
-									messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(6964));
-									spawnMagicEffectParticles(hit.entity->x, hit.entity->y, hit.entity->z, 2367);
-								}
-							}
-							else
-							{
-								if ( hit.entity->setEffect(EFF_WEAKNESS, (Uint8)2, hitstats->EFFECTS_TIMERS[EFF_WEAKNESS] + 15 * TICKS_PER_SECOND,
-									false, true, false) )
-								{
-									messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(6963));
-									spawnMagicEffectParticles(hit.entity->x, hit.entity->y, hit.entity->z, 2367);
-								}
-							}
-							break;
-						case SPIDER:
-						{
-							bool applyPoison = true;
-							if ( behavior == &actPlayer )
-							{
-								if ( charge >= Stat::getMaxAttackCharge(myStats) - 3 ) // fully charged strike injects venom.
-								{
-									applyPoison = true;
-								}
-								else
-								{
-									applyPoison = false;
-								}
-							}
-							if ( applyPoison )
-							{
-								playerPoisonedTarget = true;
-								hitstats->setEffectActive(EFF_POISONED, 1);
-								hitstats->EFFECTS_TIMERS[EFF_POISONED] = std::max(200, 600 - hit.entity->getCON() * 20);
-								hitstats->poisonKiller = getUID();
-								if ( arachnophobia_filter ) {
-									messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(4089));
-								}
-								else {
-									messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(686));
-								}
-								//messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(687));
-								serverUpdateEffects(playerhit);
-								for ( int tmp = 0; tmp < 3; ++tmp )
-								{
-									Entity* gib = spawnGib(hit.entity, 211);
-									serverSpawnGibForClient(gib);
-								}
-							}
-							break;
+							playerPoisonedTarget = true;
 						}
-						case SUCCUBUS:
-						{
-							Item* armor = nullptr;
-							int armornum = 0;
-							if ( behavior == &actPlayer 
-								|| (hit.entity->behavior == &actMonster
-									&& ( (hit.entity->monsterAllySummonRank != 0 && hitstats->type == SKELETON)
-									|| hit.entity->monsterIsTinkeringCreation())) )
-							{
-								armor = nullptr;
-							}
-							else
-							{
-								if ( !monsterAllyGetPlayerLeader() )
-								{
-									if ( currentlevel >= 10 )
-									{
-										armornum = hitstats->pickRandomEquippedItem(&armor, true, false, false, false);
-									}
-									else
-									{
-										if ( local_rng.rand() % 4 == 0 )
-										{
-											armornum = hitstats->pickRandomEquippedItem(&armor, true, false, false, false);
-										}
-									}
-								}
-								else
-								{
-									if ( local_rng.rand() % 8 == 0 )
-									{
-										armornum = hitstats->pickRandomEquippedItem(&armor, true, false, false, false);
-									}
-								}
-							}
-							if ( armor != nullptr )
-							{
-								int startCount = armor->count;
-								int qty = 1;
-								if ( itemTypeIsQuiver(armor->type) )
-								{
-									qty = armor->count;
-									armor->count = 0;
-								}
-								else
-								{
-									armor->count--;
-								}
-								messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(688), armor->getName());
-								Item* stolenArmor = newItem(armor->type, armor->status, armor->beatitude, qty, armor->appearance, armor->identified, &myStats->inventory);
-								stolenArmor->ownerUid = hit.entity->getUID();
-								if ( playerhit > 0 && multiplayer == SERVER && !players[playerhit]->isLocalPlayer() )
-								{
-									strcpy((char*)net_packet->data, "STLA");
-									net_packet->data[4] = armornum;
-									SDLNet_Write32(static_cast<Uint32>(armor->type), &net_packet->data[5]);
-									SDLNet_Write32(static_cast<Uint32>(armor->status), &net_packet->data[9]);
-									SDLNet_Write32(static_cast<Uint32>(armor->beatitude), &net_packet->data[13]);
-									SDLNet_Write32(static_cast<Uint32>(startCount), &net_packet->data[17]);
-									SDLNet_Write32(static_cast<Uint32>(armor->appearance), &net_packet->data[21]);
-									net_packet->data[25] = armor->identified;
-									net_packet->address.host = net_clients[playerhit - 1].host;
-									net_packet->address.port = net_clients[playerhit - 1].port;
-									net_packet->len = 26;
-									sendPacketSafe(net_sock, -1, net_packet, playerhit - 1);
-								}
-
-								if ( armor->count <= 0 )
-								{
-									Item** slot = itemSlot(hitstats, armor);
-									if ( slot )
-									{
-										*slot = NULL;
-									}
-									if ( armor->node )
-									{
-										list_RemoveNode(armor->node);
-									}
-									else
-									{
-										free(armor);
-									}
-								}
-
-								teleportRandom();
-
-								// the succubus loses interest after this
-								monsterState = 0;
-								monsterTarget = 0;
-							}
-							break;
-						}
-						default:
-							break;
-						}
+#endif
 
 						if ( myStats->weapon && myStats->weapon->type == BRANCH_STAFF && !shapeshifted )
 						{
@@ -14514,54 +14460,12 @@ void Entity::attack(int pose, int charge, Entity* target)
 						// special chance effects when damage is 0.
 						if ( local_rng.rand() % 20 == 0 )
 						{
-							switch ( myStats->type )
+#ifndef EDITOR
+							if ( Overhaul::GameScripts::monsterStrike(*this, *myStats, *hit.entity, true, false).inflicted )
 							{
-								case SCORPION:
-									hitstats->setEffectActive(EFF_PARALYZED, 1);
-									hitstats->EFFECTS_TIMERS[EFF_PARALYZED] = std::max(50, 150 - hit.entity->getCON() * 5);
-									messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(684));
-									messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(685));
-									serverUpdateEffects(playerhit);
-									statusInflicted = true;
-									break;
-								case SCARAB:
-									if ( myStats->getAttribute("SCARAB_GREATER_CURSE") != "" )
-									{
-										if ( hit.entity->setEffect(EFF_WEAKNESS, (Uint8)5, hitstats->EFFECTS_TIMERS[EFF_WEAKNESS] + 30 * TICKS_PER_SECOND,
-											false, true, false) )
-										{
-											messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(6964));
-											spawnMagicEffectParticles(hit.entity->x, hit.entity->y, hit.entity->z, 2367);
-										}
-									}
-									else
-									{
-										if ( hit.entity->setEffect(EFF_WEAKNESS, (Uint8)2, hitstats->EFFECTS_TIMERS[EFF_WEAKNESS] + 15 * TICKS_PER_SECOND,
-											false, true, false) )
-										{
-											messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(6963));
-											spawnMagicEffectParticles(hit.entity->x, hit.entity->y, hit.entity->z, 2367);
-										}
-									}
-									break;
-								case SPIDER:
-									if ( behavior != &actPlayer )
-									{
-										hitstats->setEffectActive(EFF_POISONED, 1);
-										hitstats->EFFECTS_TIMERS[EFF_POISONED] = std::max(200, 300 - hit.entity->getCON() * 20);
-										if (arachnophobia_filter) {
-										    messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(4089));
-										} else {
-										    messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(686));
-										}
-										//messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(687));
-										serverUpdateEffects(playerhit);
-										statusInflicted = true;
-									}
-									break;
-								default:
-									break;
+								statusInflicted = true;
 							}
+#endif
 						}
 					}
 

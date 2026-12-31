@@ -1191,6 +1191,7 @@ public:
 		if ( !busy ) { switchWeapons(target, dist); }
 	}
 	void switchWeapons(const Entity* target, double dist);
+	void stealArmorFrom(Entity& victim);
 	void incubusChooseWeapon(const Entity* target, double dist);
 	void shadowChooseWeapon(const Entity* target, double dist);
 	void bugbearChooseWeapon(const Entity* target, double dist);
