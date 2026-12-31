@@ -28,5 +28,6 @@
   "spell_immune": ["polymorph"],
   "polymorph_into": false,
   "never_hostile": true,
-  "tactics": {"spares_obstacles": true, "flies_after_leader": true}
+  "tactics": {"spares_obstacles": true, "flies_after_leader": true},
+  "looting": {"takes_offered": true, "carries_one": true}
 }

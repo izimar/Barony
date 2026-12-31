@@ -31,5 +31,6 @@
   "attack_poses": [
     {"weapon": "bare", "cooldown": 250, "pose": "magic2"},
     {"weapon": "bare", "pose": "melee1"}
-  ]
+  ],
+  "looting": {"devours": true}
 }

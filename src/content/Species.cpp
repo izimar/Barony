@@ -330,8 +330,28 @@ void applySenses(int type, const rapidjson::Value& record)
 	}
 }
 
+Looting lootingBy[NUMMONSTERS];
+
+void applyLooting(int type, const rapidjson::Value& record)
+{
+	if ( !record.HasMember("looting") ) { return; }
+	const rapidjson::Value& value = record["looting"];
+	Looting& found = lootingBy[type];
+	found = Looting();
+	auto flag = [&value](const char* key) { return value.HasMember(key) && value[key].GetBool(); };
+	found.recycles = flag("recycles");
+	found.devours = flag("devours");
+	found.hoards = flag("hoards");
+	found.replacesCursed = flag("replaces_cursed");
+	found.wantsJewelsUnled = flag("wants_jewels_unled");
+	found.takesOffered = flag("takes_offered");
+	found.carriesOne = flag("carries_one");
+	found.keepsHats = flag("keeps_hats");
+}
+
 void applyMovement(int type, const rapidjson::Value& record)
 {
+	applyLooting(type, record);
 	applySenses(type, record);
 	applyTactics(type, record);
 	if ( record.HasMember("windup_dex") )
@@ -544,6 +564,7 @@ void loadSpeciesTables()
 	std::fill(std::begin(shootingBy), std::end(shootingBy), Shooting()); // (movement)
 	std::fill(std::begin(tacticsBy), std::end(tacticsBy), Tactics()); // (movement)
 	std::fill(std::begin(sensesBy), std::end(sensesBy), Senses()); // (movement)
+	std::fill(std::begin(lootingBy), std::end(lootingBy), Looting()); // (movement)
 	std::fill(&windupDexBy[0][0], &windupDexBy[0][0] + 3 * NUMMONSTERS, 0); // (movement)
 	std::fill(std::begin(attackRules), std::end(attackRules), std::vector<Attacks::Rule>()); // (attackRules)
 	std::fill(std::begin(allegiances), std::end(allegiances), Allegiance());
@@ -643,6 +664,11 @@ const Senses& senses(int type)
 {
 	static const Senses none;
 	return type >= 0 && type < NUMMONSTERS ? sensesBy[type] : none;
+}
+const Looting& looting(int type)
+{
+	static const Looting none;
+	return type >= 0 && type < NUMMONSTERS ? lootingBy[type] : none;
 }
 const Shooting& shooting(int type)
 {

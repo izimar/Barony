@@ -1238,6 +1238,14 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 					|| name == "conspicuous" || name == "quarter_turns" || name == "short_rests") && entry.IsBool();
 			});
 		}
+		else if ( key == "looting" )
+		{
+			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)
+			{
+				const std::string name = member.name.GetString();
+				return member.value.IsBool() && (name == "recycles" || name == "devours" || name == "hoards" || name == "replaces_cursed" || name == "wants_jewels_unled" || name == "takes_offered" || name == "carries_one" || name == "keeps_hats");
+			});
+		}
 		else if ( key == "windup_dex" )
 		{
 			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)

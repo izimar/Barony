@@ -23250,7 +23250,7 @@ bool Entity::monsterAddNearbyItemToInventory(Stat* myStats, int rangeToFind, int
 					list_RemoveNode(entity->mynode);
 					pickedUpItemReturnValue = true;
 				}
-				else if ( myStats->type == SLIME )
+				else if ( Overhaul::looting(myStats->type).devours )
 				{
 					if ( item->identified )
 					{
@@ -23266,7 +23266,7 @@ bool Entity::monsterAddNearbyItemToInventory(Stat* myStats, int rangeToFind, int
 				}
 				else if ( shouldWield )
 				{
-					if ( (*shouldWield) && (*shouldWield)->beatitude < 0 && myStats->type != AUTOMATON )
+					if ( (*shouldWield) && (*shouldWield)->beatitude < 0 && !Overhaul::looting(myStats->type).replacesCursed )
 					{
 						if ( item && item->interactNPCUid == getUID() && forcePickupItem )
 						{
@@ -23280,7 +23280,7 @@ bool Entity::monsterAddNearbyItemToInventory(Stat* myStats, int rangeToFind, int
 						continue;
 					}
 
-					if ( myStats->type == AUTOMATON && list_Size(&myStats->inventory) < maxInventoryItems
+					if ( Overhaul::looting(myStats->type).hoards && list_Size(&myStats->inventory) < maxInventoryItems
 						&& !(item->interactNPCUid == getUID() && forcePickupItem) )
 					{
 						addItemToMonsterInventory(*shouldWield); // Automatons are hoarders, except if commanded.
@@ -23349,7 +23349,7 @@ bool Entity::monsterAddNearbyItemToInventory(Stat* myStats, int rangeToFind, int
 					Item* itemToDrop = static_cast<Item*>(replaceInventoryItem->element);
 					if ( itemToDrop )
 					{
-						if ( !(myStats->type == AUTOMATON && list_Size(&myStats->inventory) < maxInventoryItems) )
+						if ( !(Overhaul::looting(myStats->type).hoards && list_Size(&myStats->inventory) < maxInventoryItems) )
 						{
 							// Automatons are hoarders when swapping. Everything else will drop the weapon.
 							dropItemMonster(itemToDrop, this, myStats, itemToDrop->count);
@@ -23369,7 +23369,7 @@ bool Entity::monsterAddNearbyItemToInventory(Stat* myStats, int rangeToFind, int
 				else if ( list_Size(&myStats->inventory) < maxInventoryItems )
 				{
 					bool addItem = true;
-					if ( myStats->type == GYROBOT && list_Size(&myStats->inventory) >= 1 )
+					if ( Overhaul::looting(myStats->type).carriesOne && list_Size(&myStats->inventory) >= 1 )
 					{
 						node_t* inv = myStats->inventory.first;
 						Item* toStack = (Item*)inv->element;
@@ -23549,7 +23549,7 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 		return false;
 	}
 
-	if ( myStats->type == GYROBOT && item.interactNPCUid == getUID() )
+	if ( Overhaul::looting(myStats->type).takesOffered && item.interactNPCUid == getUID() )
 	{
 		return true;
 	}
@@ -23559,7 +23559,7 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 	}
 	if ( item.type == GEM_JEWEL )
 	{
-		if ( myStats->type == AUTOMATON )
+		if ( Overhaul::looting(myStats->type).wantsJewelsUnled )
 		{
 			if ( this->monsterAllyGetPlayerLeader() )
 			{
@@ -23572,61 +23572,63 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 		}
 	}
 
-	switch ( myStats->type )
+	// "looting" in the species record
+	if ( Overhaul::looting(myStats->type).recycles )
 	{
-		case AUTOMATON:
-			if ( !canWieldItem(item) )
+		if ( !canWieldItem(item) )
+		{
+			if ( item.interactNPCUid == getUID() )
 			{
-				if ( item.interactNPCUid == getUID() )
-				{
-					// item is being interacted with but we won't auto pick up on interact.
-					return false;
-				}
-				else
-				{
-					if ( item.type == ARTIFACT_ORB_BLUE
-						|| item.type == ARTIFACT_ORB_GREEN
-						|| item.type == ARTIFACT_ORB_RED
-						|| item.type == ARTIFACT_ORB_PURPLE
-						|| items[item.type].hasAttribute("UNBURNABLE")
-						|| items[item.type].hasAttribute("UNVOIDABLE") )
-					{
-						return false;
-					}
-					return true; //Can pick up all items automaton can't equip, because recycler.
-				}
-			}
-			break;
-		case SLIME:
-			if ( item.type == ARTIFACT_ORB_BLUE
-				|| item.type == ARTIFACT_ORB_GREEN
-				|| item.type == ARTIFACT_ORB_RED
-				|| item.type == ARTIFACT_ORB_PURPLE )
-			{
+				// item is being interacted with but we won't auto pick up on interact.
 				return false;
 			}
-			return true; // noms on all items.
-			break;
-		case SHOPKEEPER:
-			if ( myStats->MISC_FLAGS[STAT_FLAG_MYSTERIOUS_SHOPKEEP] > 0 )
+			else
 			{
 				if ( item.type == ARTIFACT_ORB_BLUE
 					|| item.type == ARTIFACT_ORB_GREEN
-					|| item.type == ARTIFACT_ORB_RED )
+					|| item.type == ARTIFACT_ORB_RED
+					|| item.type == ARTIFACT_ORB_PURPLE
+					|| items[item.type].hasAttribute("UNBURNABLE")
+					|| items[item.type].hasAttribute("UNVOIDABLE") )
 				{
-					return true;
+					return false;
 				}
+				return true; //Can pick up all items automaton can't equip, because recycler.
 			}
+		}
+	}
+	else if ( Overhaul::looting(myStats->type).devours )
+	{
+		if ( item.type == ARTIFACT_ORB_BLUE
+			|| item.type == ARTIFACT_ORB_GREEN
+			|| item.type == ARTIFACT_ORB_RED
+			|| item.type == ARTIFACT_ORB_PURPLE )
+		{
 			return false;
-			break;
-		default:
-			// "wants_wielded_items" or "wants_class_items" in the species record
-			if ( !(Overhaul::wantsWieldedItems(myStats->type) && canWieldItem(item))
-				&& !(Overhaul::wantsClassItems(myStats->type) && monsterAllyEquipmentInClass(item)) )
+		}
+		return true; // noms on all items.
+	}
+	else if ( myStats->type == SHOPKEEPER )
+	{
+		if ( myStats->MISC_FLAGS[STAT_FLAG_MYSTERIOUS_SHOPKEEP] > 0 )
+		{
+			if ( item.type == ARTIFACT_ORB_BLUE
+				|| item.type == ARTIFACT_ORB_GREEN
+				|| item.type == ARTIFACT_ORB_RED )
 			{
-				return false;
+				return true;
 			}
-			break;
+		}
+		return false;
+	}
+	else
+	{
+		// "wants_wielded_items" or "wants_class_items" in the species record
+		if ( !(Overhaul::wantsWieldedItems(myStats->type) && canWieldItem(item))
+			&& !(Overhaul::wantsClassItems(myStats->type) && monsterAllyEquipmentInClass(item)) )
+		{
+			return false;
+		}
 	}
 
 	switch ( itemCategory(&item) )
@@ -23647,7 +23649,7 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 				if ( myStats->weapon && itemCategory(myStats->weapon) == WEAPON )
 				{
 					//Weapon ain't better than weapon already holding. Don't want it.
-					if ( myStats->type == AUTOMATON ) // Automatons are hoarders.
+					if ( Overhaul::looting(myStats->type).hoards ) // Automatons are hoarders.
 					{
 						return true;
 					}
@@ -23684,7 +23686,7 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 				return false; //Don't want your junk.
 			}
 		case ARMOR:
-			if ( myStats->type == AUTOMATON ) // Automatons are hoarders.
+			if ( Overhaul::looting(myStats->type).hoards ) // Automatons are hoarders.
 			{
 				shouldEquip = shouldMonsterEquipThisArmor(item);
 				return true;
@@ -23775,7 +23777,7 @@ Item** Entity::shouldMonsterEquipThisArmor(const Item& item) const
 				return nullptr; //Can't swap out armor piece if current one is cursed!
 			}
 
-			if ( myStats->type == GOBLIN && myStats->helmet && checkEquipType(myStats->helmet) == TYPE_HAT )
+			if ( Overhaul::looting(myStats->type).keepsHats && myStats->helmet && checkEquipType(myStats->helmet) == TYPE_HAT )
 			{
 				return nullptr; //Goblins love hats.
 			}

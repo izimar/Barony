@@ -200,6 +200,20 @@ struct Senses
 };
 const Senses& senses(int type);
 
+// The record's "looting": what a monster does with what lies about.
+struct Looting
+{
+	bool recycles = false; // takes what it cannot wield, unless offered it
+	bool devours = false; // eats what it picks up
+	bool hoards = false; // keeps what it swaps out
+	bool replacesCursed = false; // puts away cursed gear
+	bool wantsJewelsUnled = false; // picks up jewels while it has no leader
+	bool takesOffered = false; // takes anything handed to it
+	bool carriesOne = false; // carries a single stack
+	bool keepsHats = false; // will not swap a hat for a helmet
+};
+const Looting& looting(int type);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }
