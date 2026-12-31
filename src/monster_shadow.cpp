@@ -14,6 +14,7 @@ See LICENSE for details.
 #include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "content/Bodies.hpp"
+#include "content/Motion.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -155,106 +156,43 @@ void shadowDie(Entity* my)
 
 #define SHADOWWALKSPEED .05
 
-void shadowMoveBodyparts(Entity* my, Stat* myStats, double dist)
+namespace
 {
-	node_t* node;
-	Entity* entity = NULL, *entity2 = NULL;
-	Entity* rightbody = NULL;
-	Entity* weaponarm = NULL;
-	int bodypart;
-	bool wearingring = false;
+double shadowPace = 0.0; // how far it moved this tick, for the hooks
 
-	// set invisibility //TODO: isInvisible()?
+using Overhaul::Motions::Step;
+
+// It never stands: it hovers, and drifts down to its height when still.
+bool shadowFloats(Entity&) { return true; }
+
+// The hover, and it stares its target down while it casts.
+void shadowHover(Entity& body, Stat* myStats)
+{
+	Entity* my = &body;
+	const double dist = shadowPace;
 	if ( multiplayer != CLIENT )
 	{
-		if ( myStats->ring != NULL )
-			if ( myStats->ring->type == RING_INVISIBILITY )
-			{
-				wearingring = true;
-			}
-		if ( myStats->cloak != NULL )
-			if ( myStats->cloak->type == CLOAK_INVISIBILITY )
-			{
-				wearingring = true;
-			}
-		if ( myStats->getEffectActive(EFF_INVISIBLE) || wearingring == true )
+		if ( myStats->getEffectActive(EFF_LIFT) )
 		{
-			my->flags[INVISIBLE] = true;
-			my->flags[BLOCKSIGHT] = false;
-			bodypart = 0;
-			for ( node = my->children.first; node != NULL; node = node->next )
-			{
-				if ( bodypart < 2 )
-				{
-					bodypart++;
-					continue;
-				}
-				if ( bodypart >= 7 )
-				{
-					break;
-				}
-				entity = (Entity*)node->element;
-				if ( !entity->flags[INVISIBLE] )
-				{
-					entity->flags[INVISIBLE] = true;
-					serverUpdateEntityBodypart(my, bodypart);
-				}
-				bodypart++;
-			}
+			my->z = -1.2;
+			my->monsterAnimationLimbOvershoot = ANIMATE_OVERSHOOT_NONE;
+			my->creatureHandleLiftZ();
 		}
 		else
 		{
-			my->flags[INVISIBLE] = false;
-			my->flags[BLOCKSIGHT] = true;
-			bodypart = 0;
-			for ( node = my->children.first; node != NULL; node = node->next )
-			{
-				if ( bodypart < 2 )
-				{
-					bodypart++;
-					continue;
-				}
-				if ( bodypart >= 7 )
-				{
-					break;
-				}
-				entity = (Entity*)node->element;
-				if ( entity->flags[INVISIBLE] )
-				{
-					entity->flags[INVISIBLE] = false;
-					serverUpdateEntityBodypart(my, bodypart);
-					serverUpdateEntityFlag(my, INVISIBLE);
-				}
-				bodypart++;
-			}
-		}
-
-		if ( multiplayer != CLIENT )
-		{
-			if ( myStats->getEffectActive(EFF_LIFT) )
+			my->creatureHoverZ = 0.0;
+			if ( my->monsterAnimationLimbOvershoot == ANIMATE_OVERSHOOT_NONE )
 			{
 				my->z = -1.2;
-				my->monsterAnimationLimbOvershoot = ANIMATE_OVERSHOOT_NONE;
-				my->creatureHandleLiftZ();
+				my->monsterAnimationLimbOvershoot = ANIMATE_OVERSHOOT_TO_SETPOINT;
 			}
-			else
+			if ( dist < 0.1 )
 			{
-				my->creatureHoverZ = 0.0;
-				if ( my->monsterAnimationLimbOvershoot == ANIMATE_OVERSHOOT_NONE )
-				{
-					my->z = -1.2;
-					my->monsterAnimationLimbOvershoot = ANIMATE_OVERSHOOT_TO_SETPOINT;
-				}
-				if ( dist < 0.1 )
-				{
-					// not moving, float.
-					limbAnimateWithOvershoot(my, ANIMATE_Z, 0.005, -2, 0.005, -1.2, ANIMATE_DIR_NEGATIVE);
-				}
+				// not moving, float.
+				limbAnimateWithOvershoot(my, ANIMATE_Z, 0.005, -2, 0.005, -1.2, ANIMATE_DIR_NEGATIVE);
 			}
 		}
 	}
-
-	//Shadow stares you down while he does his special ability windup, and any of his spellcasting animations.
 	if ( my->monsterAttack == MONSTER_POSE_MAGIC_WINDUP3 )
 	{
 		//Always turn to face the target.
@@ -265,647 +203,225 @@ void shadowMoveBodyparts(Entity* my, Stat* myStats, double dist)
 			my->monsterRotate();
 		}
 	}
+}
 
-	Entity* shieldarm = nullptr;
-
-	//Move bodyparts
-	for ( bodypart = 0, node = my->children.first; node != nullptr; node = node->next, bodypart++ )
+void shadowHead(Entity& body, Stat* myStats, int bodypart)
+{
+	Entity* my = &body;
+	if ( multiplayer != CLIENT && bodypart == 1 )
 	{
-		if ( bodypart < 2 )
+		// sleeping
+		if ( myStats->getEffectActive(EFF_ASLEEP) )
 		{
-			// post-swing head animation. client doesn't need to adjust the entity pitch, server will handle.
-			if ( multiplayer != CLIENT && bodypart == 1 )
+			//my->z = 2.5;
+			my->pitch = PI / 4;
+		}
+		if ( my->monsterAttack != MONSTER_POSE_MAGIC_WINDUP3 )
+		{
+			if ( my->pitch >= 0 && my->pitch < PI )
 			{
-				// sleeping
-				if ( myStats->getEffectActive(EFF_ASLEEP) )
+				limbAnimateToLimit(my, ANIMATE_PITCH, -0.1, 0, false, 0.0);
+			}
+			else
+			{
+				limbAnimateToLimit(my, ANIMATE_PITCH, 0.1, 0, false, 0.0);
+			}
+		}
+	}
+}
+
+// The left arm follows the right in a mimicked cast; the right leg and left arm otherwise trail.
+Step shadowStep(Entity& body, Entity& limb, int bodypart)
+{
+	Entity* my = &body;
+	Entity* entity = &limb;
+	const double dist = shadowPace;
+	node_t* node = list_Node(&my->children, bodypart);
+	const bool casting = (body.monsterAttack == MONSTER_POSE_MAGIC_WINDUP3 || body.monsterAttack == MONSTER_POSE_SPECIAL_WINDUP1 || body.monsterAttack == MONSTER_POSE_MAGIC_WINDUP1 || body.monsterAttack == MONSTER_POSE_MAGIC_WINDUP2 || (body.monsterAttack == MONSTER_POSE_MAGIC_CAST1));
+	if ( bodypart == LIMB_HUMANOID_LEFTARM )
+	{
+		if ( casting )
+		{
+			// leftarm follows the right arm during special mimic attack
+			// will not work when shield is visible
+			// else animate normally.
+			node_t* shieldNode = list_Node(&my->children, 8);
+			if ( shieldNode )
+			{
+				Entity* shield = (Entity*)shieldNode->element;
+				if ( shield->flags[INVISIBLE] )
 				{
-					//my->z = 2.5;
-					my->pitch = PI / 4;
-				}
-				if ( my->monsterAttack != MONSTER_POSE_MAGIC_WINDUP3 )
-				{
-					if ( my->pitch >= 0 && my->pitch < PI )
+					Entity* weaponarm = nullptr;
+					node_t* weaponarmNode = list_Node(&my->children, LIMB_HUMANOID_RIGHTARM);
+					if ( weaponarmNode )
 					{
-						limbAnimateToLimit(my, ANIMATE_PITCH, -0.1, 0, false, 0.0);
+						weaponarm = (Entity*)weaponarmNode->element;
 					}
 					else
 					{
-						limbAnimateToLimit(my, ANIMATE_PITCH, 0.1, 0, false, 0.0);
+						return Step::STOP;
 					}
+					entity->pitch = weaponarm->pitch;
+					entity->roll = -weaponarm->roll;
 				}
 			}
-			continue;
+			return Step::SKIP;
 		}
-		entity = (Entity*)node->element;
-		entity->x = my->x;
-		entity->y = my->y;
-		entity->z = my->z;
-
-		if ( (MONSTER_ATTACK == MONSTER_POSE_MAGIC_WINDUP1 ) && bodypart == LIMB_HUMANOID_RIGHTARM )
+	}
+	if ( bodypart == LIMB_HUMANOID_RIGHTLEG )
+	{
+		Entity* rightbody = nullptr;
+		// set rightbody to left leg.
+		node_t* rightbodyNode = list_Node(&my->children, LIMB_HUMANOID_LEFTLEG);
+		if ( rightbodyNode )
 		{
-			// don't let the creatures's yaw move the casting arm
+			rightbody = (Entity*)rightbodyNode->element;
 		}
 		else
 		{
-			entity->yaw = my->yaw;
+			return Step::STOP;
 		}
 
-		if ( bodypart == LIMB_HUMANOID_RIGHTLEG || bodypart == LIMB_HUMANOID_LEFTARM )
+		node_t* shieldNode = list_Node(&my->children, 8);
+		if ( shieldNode )
 		{
-			if ( bodypart == LIMB_HUMANOID_LEFTARM && 
-				(my->monsterAttack == MONSTER_POSE_MAGIC_WINDUP3
-					|| my->monsterAttack == MONSTER_POSE_SPECIAL_WINDUP1 
-					|| my->monsterAttack == MONSTER_POSE_MAGIC_WINDUP1
-					|| my->monsterAttack == MONSTER_POSE_MAGIC_WINDUP2
-					|| (my->monsterAttack == MONSTER_POSE_MAGIC_CAST1)) )
+			Entity* shield = (Entity*)shieldNode->element;
+			if ( dist > 0.1 && (bodypart != LIMB_HUMANOID_LEFTARM || shield->sprite == 0) )
 			{
-				// leftarm follows the right arm during special mimic attack
-				// will not work when shield is visible
-				// else animate normally.
-				node_t* shieldNode = list_Node(&my->children, 8);
-				if ( shieldNode )
+				// walking to destination
+				if ( !rightbody->skill[0] )
 				{
-					Entity* shield = (Entity*)shieldNode->element;
-					if ( shield->flags[INVISIBLE] )
+					entity->pitch -= dist * SHADOWWALKSPEED / 2.0;
+					if ( entity->pitch < 0 )
 					{
-						Entity* weaponarm = nullptr;
-						node_t* weaponarmNode = list_Node(&my->children, LIMB_HUMANOID_RIGHTARM);
-						if ( weaponarmNode )
+						entity->pitch = 0;
+						if ( bodypart == LIMB_HUMANOID_RIGHTLEG )
 						{
-							weaponarm = (Entity*)weaponarmNode->element;
-						}
-						else
-						{
-							return;
-						}
-						entity->pitch = weaponarm->pitch;
-						entity->roll = -weaponarm->roll;
-					}
-				}
-			}
-			else
-			{
-				if ( bodypart == LIMB_HUMANOID_RIGHTLEG )
-				{
-					Entity* rightbody = nullptr;
-					// set rightbody to left leg.
-					node_t* rightbodyNode = list_Node(&my->children, LIMB_HUMANOID_LEFTLEG);
-					if ( rightbodyNode )
-					{
-						rightbody = (Entity*)rightbodyNode->element;
-					}
-					else
-					{
-						return;
-					}
-
-					node_t* shieldNode = list_Node(&my->children, 8);
-					if ( shieldNode )
-					{
-						Entity* shield = (Entity*)shieldNode->element;
-						if ( dist > 0.1 && (bodypart != LIMB_HUMANOID_LEFTARM || shield->sprite == 0) )
-						{
-							// walking to destination
-							if ( !rightbody->skill[0] )
-							{
-								entity->pitch -= dist * SHADOWWALKSPEED / 2.0;
-								if ( entity->pitch < 0 )
-								{
-									entity->pitch = 0;
-									if ( bodypart == LIMB_HUMANOID_RIGHTLEG )
-									{
-										entity->skill[0] = 1;
-									}
-								}
-							}
-							else
-							{
-								entity->pitch += dist * SHADOWWALKSPEED / 2.0;
-								if ( entity->pitch > 3 * PI / 8.0 )
-								{
-									entity->pitch = 3 * PI / 8.0;
-									if ( bodypart == LIMB_HUMANOID_RIGHTLEG )
-									{
-										entity->skill[0] = 0;
-									}
-								}
-							}
-						}
-						else
-						{
-							// coming to a stop
-							if ( entity->pitch < PI / 4 )
-							{
-								entity->pitch += 1 / fmax(dist * .1, 10.0);
-								if ( entity->pitch > PI / 4 )
-								{
-									entity->pitch = PI / 4;
-								}
-							}
-							else if ( entity->pitch > PI / 4 )
-							{
-								entity->pitch -= 1 / fmax(dist * .1, 10.0);
-								if ( entity->pitch < PI / 4 )
-								{
-									entity->pitch = PI / 4;
-								}
-							}
+							entity->skill[0] = 1;
 						}
 					}
 				}
 				else
 				{
-					my->humanoidAnimateWalk(entity, node, bodypart, SHADOWWALKSPEED, dist, 0.4);
-				}
-			}
-		}
-		else if ( bodypart == LIMB_HUMANOID_LEFTLEG || bodypart == LIMB_HUMANOID_RIGHTARM || bodypart == LIMB_HUMANOID_CLOAK )
-		{
-			// left leg, right arm, cloak.
-			if ( bodypart == LIMB_HUMANOID_RIGHTARM )
-			{
-				weaponarm = entity;
-				if ( my->monsterAttack > 0 )
-				{
-					Entity* rightbody = nullptr;
-					// set rightbody to left leg.
-					node_t* rightbodyNode = list_Node(&my->children, LIMB_HUMANOID_LEFTLEG);
-					if ( rightbodyNode )
+					entity->pitch += dist * SHADOWWALKSPEED / 2.0;
+					if ( entity->pitch > 3 * PI / 8.0 )
 					{
-						rightbody = (Entity*)rightbodyNode->element;
-					}
-					else
-					{
-						return;
-					}
-				
-					if ( my->monsterAttack == MONSTER_POSE_MAGIC_WINDUP3 )
-					{
-						if ( my->monsterAttackTime == 0 )
+						entity->pitch = 3 * PI / 8.0;
+						if ( bodypart == LIMB_HUMANOID_RIGHTLEG )
 						{
-							// init rotations
-							weaponarm->pitch = 0;
-							my->monsterArmbended = 0;
-							my->monsterWeaponYaw = 0;
-							weaponarm->roll = 0;
-							weaponarm->skill[1] = 0;
-							createParticleDot(my);
-							// play casting sound
-							playSoundEntityLocal(my, 170, 64);
-							// monster scream
-							playSoundEntityLocal(my, MONSTER_SPOTSND, 128);
-							if ( multiplayer != CLIENT )
-							{
-								// freeze in place.
-								myStats->setEffectActive(EFF_PARALYZED, 1);
-								myStats->EFFECTS_TIMERS[EFF_PARALYZED] = 100;
-							}
-						}
-
-						limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.25, 5 * PI / 4, false, 0.0);
-						if ( multiplayer != CLIENT )
-						{
-							// move the head and weapon yaw
-							limbAnimateToLimit(my, ANIMATE_PITCH, -0.1, 14 * PI / 8, true, 0.1);
-							limbAnimateToLimit(my, ANIMATE_WEAPON_YAW, 0.25, 1 * PI / 8, false, 0.0);
-						}
-
-						if ( my->monsterAttackTime >= 3 * ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-						{
-							if ( multiplayer != CLIENT )
-							{
-								// cast spell on target.
-								Entity* target = uidToEntity(my->monsterTarget);
-								if ( target )
-								{
-									Entity* spellEntity = createParticleSapCenter(my, target, SHADOW_SPELLCAST, 624, 624);
-									if ( spellEntity )
-									{
-										playSoundEntity(target, 251, 128); // play sound on hit target.
-									}
-									my->attack(MONSTER_POSE_SPECIAL_WINDUP1, 0, nullptr);
-									my->shadowTeleportToTarget(target, 7);
-									my->setEffect(EFF_INVISIBLE, true, TICKS_PER_SECOND * 10, true);
-								}
-							}
-						}
-					}
-					else if ( my->monsterAttack == MONSTER_POSE_SPECIAL_WINDUP1 )
-					{
-						if ( my->monsterAttackTime == 0 )
-						{
-							// init rotations
-							weaponarm->skill[1] = 0;
-						}
-
-						if ( weaponarm->skill[1] == 0 && my->monsterAttackTime > 2 * ANIMATE_DURATION_WINDUP )
-						{
-							// swing and flare out arm.
-							if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.25, 1 * PI / 4, false, 0.0) && limbAnimateToLimit(weaponarm, ANIMATE_ROLL, -0.1, 30 * PI / 16, false, 0.0) )
-							{
-								weaponarm->skill[1] = 1;
-							}
-						}
-						else if ( weaponarm->skill[1] == 1 )
-						{
-							// return to neutral pitch.
-							limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.25, 0, false, 0.0);
-						}
-						if ( my->monsterAttackTime >= 4 * ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-						{
-							weaponarm->skill[0] = rightbody->skill[0];
-							weaponarm->pitch = rightbody->pitch;
-							weaponarm->roll = 0;
-							my->monsterWeaponYaw = 0;
-							my->monsterArmbended = 0;
-							my->monsterAttack = 0;
-							Entity* leftarm = nullptr;
-							node_t* leftarmNode = list_Node(&my->children, LIMB_HUMANOID_LEFTARM);
-							if ( leftarmNode )
-							{
-								leftarm = (Entity*)leftarmNode->element;
-								leftarm->roll = 0;
-							}
-						}
-					}
-					// vertical chop attack
-					else if ( my->monsterAttack == MONSTER_POSE_MAGIC_CAST1 )
-					{
-						if ( weaponarm->pitch >= 3 * PI / 2 )
-						{
-							my->monsterArmbended = 1;
-						}
-
-						if ( weaponarm->skill[1] == 0 )
-						{
-							// chop forwards
-							if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.4, PI / 3, false, 0.0) )
-							{
-								weaponarm->skill[1] = 1;
-							}
-						}
-						else if ( weaponarm->skill[1] == 1 )
-						{
-							if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.25, 7 * PI / 4, false, 0.0) )
-							{
-								weaponarm->skill[0] = rightbody->skill[0];
-								my->monsterWeaponYaw = 0;
-								weaponarm->pitch = rightbody->pitch;
-								weaponarm->roll = 0;
-								my->monsterArmbended = 0;
-								my->monsterAttack = 0;
-								Entity* leftarm = nullptr;
-								// set leftbody to right leg.
-								node_t* leftarmNode = list_Node(&my->children, LIMB_HUMANOID_RIGHTLEG);
-								if ( leftarmNode )
-								{
-									leftarm = (Entity*)leftarmNode->element;
-									leftarm->pitch = PI / 16;
-									leftarm->roll = 0;
-								}
-								else
-								{
-									return;
-								}
-							}
-						}
-					}
-					else
-					{
-						my->handleWeaponArmAttack(weaponarm);
-					}
-				}
-			}
-			else if ( bodypart == LIMB_HUMANOID_CLOAK )
-			{
-				entity->pitch = entity->fskill[0];
-			}
-
-			if ( bodypart == LIMB_HUMANOID_LEFTLEG )
-			{
-				if ( bodypart != LIMB_HUMANOID_RIGHTARM || (my->monsterAttack == 0 && my->monsterAttackTime == 0) )
-				{
-					if ( dist > 0.1 )
-					{
-						if ( entity->skill[0] )
-						{
-							entity->pitch -= dist * SHADOWWALKSPEED / 2.0;
-							if ( entity->pitch < 0 )
-							{
-								entity->skill[0] = 0;
-								entity->pitch = 0;
-							}
-						}
-						else
-						{
-							entity->pitch += dist * SHADOWWALKSPEED / 2.0;
-							if ( entity->pitch > 3 * PI / 8.0 )
-							{
-								entity->skill[0] = 1;
-								entity->pitch = 3 * PI / 8.0;
-							}
-						}
-					}
-					else
-					{
-						if ( entity->pitch < PI / 4 )
-						{
-							entity->pitch += 1 / fmax(dist * .1, 10.0);
-							if ( entity->pitch > PI / 4 )
-							{
-								entity->pitch = PI / 4;
-							}
-						}
-						else if ( entity->pitch > PI / 4 )
-						{
-							entity->pitch -= 1 / fmax(dist * .1, 10.0);
-							if ( entity->pitch < PI / 4 )
-							{
-								entity->pitch = PI / 4;
-							}
+							entity->skill[0] = 0;
 						}
 					}
 				}
 			}
 			else
 			{
-				my->humanoidAnimateWalk(entity, node, bodypart, SHADOWWALKSPEED, dist, 0.4);
-			}
-
-			if ( bodypart == LIMB_HUMANOID_CLOAK )
-			{
-				entity->fskill[0] = entity->pitch;
-				entity->roll = my->roll - fabs(entity->pitch) / 2;
-				entity->pitch = 0;
+				// coming to a stop
+				if ( entity->pitch < PI / 4 )
+				{
+					entity->pitch += 1 / fmax(dist * .1, 10.0);
+					if ( entity->pitch > PI / 4 )
+					{
+						entity->pitch = PI / 4;
+					}
+				}
+				else if ( entity->pitch > PI / 4 )
+				{
+					entity->pitch -= 1 / fmax(dist * .1, 10.0);
+					if ( entity->pitch < PI / 4 )
+					{
+						entity->pitch = PI / 4;
+					}
+				}
 			}
 		}
-		switch ( bodypart )
+	}
+	else
+	{
+		my->humanoidAnimateWalk(entity, node, bodypart, SHADOWWALKSPEED, dist, 0.4);
+	}
+
+	return Step::SKIP;
+}
+
+// Holding a shield out, its left arm also turns as it casts.
+void shadowHolds(Entity& body, Entity& limb, int bodypart)
+{
+	if ( bodypart != LIMB_HUMANOID_LEFTARM ) { return; }
+	Entity* my = &body;
+	Entity* entity = &limb;
+	// The arm's own turn while it casts.
+	if ( my->monsterAttack == MONSTER_POSE_MAGIC_WINDUP3 || my->monsterAttack == MONSTER_POSE_SPECIAL_WINDUP1 )
+	{
+		entity->yaw -= MONSTER_WEAPONYAW;
+	}
+	else if ( my->monsterAttack == MONSTER_POSE_MAGIC_WINDUP1 )
+	{
+		node_t* arm = list_Node(&my->children, LIMB_HUMANOID_RIGHTARM);
+		if ( arm ) { entity->yaw += (my->yaw - static_cast<Entity*>(arm->element)->yaw); }
+	}
+}
+
+Step shadowLeftLeg(Entity& body, Entity& limb, int bodypart)
+{
+	if ( bodypart != LIMB_HUMANOID_LEFTLEG ) { return Step::WALK; }
+	Entity* my = &body;
+	Entity* entity = &limb;
+	const double dist = shadowPace;
+	if ( bodypart != LIMB_HUMANOID_RIGHTARM || (my->monsterAttack == 0 && my->monsterAttackTime == 0) )
+	{
+		if ( dist > 0.1 )
 		{
-			// torso
-			case LIMB_HUMANOID_TORSO:
-				if ( multiplayer != CLIENT )
-				{
-					if ( myStats->breastplate == NULL || !itemModel(myStats->breastplate, false, my) )
-					{
-						entity->sprite = my->sprite == 1087 ? 1090 :
-						    (my->sprite == 1095 ? 1098 : 482);
-					}
-					else
-					{
-						entity->sprite = itemModel(myStats->breastplate, false, my);
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
-				}
-				entity->x -= .25 * cos(my->yaw);
-				entity->y -= .25 * sin(my->yaw);
-				entity->z += 2;
-				break;
-			// right leg
-			case LIMB_HUMANOID_RIGHTLEG:
-				entity->sprite = my->sprite == 1087 ? 1089 :
-				    (my->sprite == 1095 ? 1097 : 436);
-				entity->x += 1 * cos(my->yaw + PI / 2) + .25 * cos(my->yaw);
-				entity->y += 1 * sin(my->yaw + PI / 2) + .25 * sin(my->yaw);
-				entity->z += 4;
-				if ( my->z >= 2.4 && my->z <= 2.6 )
-				{
-					entity->yaw += PI / 8;
-					entity->pitch = -PI / 2;
-				}
-				break;
-			// left leg
-			case LIMB_HUMANOID_LEFTLEG:
-				entity->sprite = my->sprite == 1087 ? 1088 :
-				    (my->sprite == 1095 ? 1096 : 435);
-				entity->x -= 1 * cos(my->yaw + PI / 2) - .25 * cos(my->yaw);
-				entity->y -= 1 * sin(my->yaw + PI / 2) - .25 * sin(my->yaw);
-				entity->z += 4;
-				if ( my->z >= 2.4 && my->z <= 2.6 )
-				{
-					entity->yaw -= PI / 8;
-					entity->pitch = -PI / 2;
-				}
-				break;
-			// right arm
-			case LIMB_HUMANOID_RIGHTARM:
+			if ( entity->skill[0] )
 			{
-				node_t* weaponNode = list_Node(&my->children, LIMB_HUMANOID_WEAPON);
-				if ( weaponNode )
+				entity->pitch -= dist * SHADOWWALKSPEED / 2.0;
+				if ( entity->pitch < 0 )
 				{
-					Entity* weapon = (Entity*)weaponNode->element;
-					if ( MONSTER_ARMBENDED || (weapon->flags[INVISIBLE] && my->monsterState == MONSTER_STATE_WAIT) )
-					{
-						// if weapon invisible and I'm not attacking, relax arm.
-						entity->focalx = limbs[SHADOW][4][0] - 0.25; // 0
-						entity->focaly = limbs[SHADOW][4][1] - 0.25; // 0
-						entity->focalz = limbs[SHADOW][4][2]; // 2
-						entity->sprite = my->sprite == 1087 ? 1085 :
-						    (my->sprite == 1095 ? 1093 : 433);
-					}
-					else
-					{
-						// else flex arm.
-						entity->focalx = limbs[SHADOW][4][0];
-						entity->focaly = limbs[SHADOW][4][1];
-						entity->focalz = limbs[SHADOW][4][2];
-						entity->sprite = my->sprite == 1087 ? 1086 :
-						    (my->sprite == 1095 ? 1094 : 434);
-					}
-				}
-				entity->x += 2.5 * cos(my->yaw + PI / 2) - .20 * cos(my->yaw);
-				entity->y += 2.5 * sin(my->yaw + PI / 2) - .20 * sin(my->yaw);
-				entity->z += .5;
-				entity->yaw += MONSTER_WEAPONYAW;
-				if ( my->z >= 2.4 && my->z <= 2.6 )
-				{
+					entity->skill[0] = 0;
 					entity->pitch = 0;
 				}
-				break;
 			}
-			// left arm
-			case LIMB_HUMANOID_LEFTARM:
+			else
 			{
-				shieldarm = entity;
-				node_t* shieldNode = list_Node(&my->children, 8);
-				if ( shieldNode )
+				entity->pitch += dist * SHADOWWALKSPEED / 2.0;
+				if ( entity->pitch > 3 * PI / 8.0 )
 				{
-					Entity* shield = (Entity*)shieldNode->element;
-					if ( shield->flags[INVISIBLE] && my->monsterState == MONSTER_STATE_WAIT )
-					{
-						// if weapon invisible and I'm not attacking, relax arm.
-						entity->focalx = limbs[SHADOW][5][0] - 0.25; // 0
-						entity->focaly = limbs[SHADOW][5][1] + 0.25; // 0
-						entity->focalz = limbs[SHADOW][5][2]; // 2
-						entity->sprite = my->sprite == 1087 ? 1083 :
-						    (my->sprite == 1095 ? 1091 : 431);
-					}
-					else
-					{
-						// else flex arm.
-						entity->focalx = limbs[SHADOW][5][0];
-						entity->focaly = limbs[SHADOW][5][1];
-						entity->focalz = limbs[SHADOW][5][2];
-						entity->sprite = my->sprite == 1087 ? 1084 :
-						    (my->sprite == 1095 ? 1092 : 432);
-						if ( my->monsterAttack == MONSTER_POSE_MAGIC_WINDUP3 || my->monsterAttack == MONSTER_POSE_SPECIAL_WINDUP1 )
-						{
-							entity->yaw -= MONSTER_WEAPONYAW;
-						}
-						else if ( my->monsterAttack == MONSTER_POSE_MAGIC_WINDUP1 )
-						{
-							entity->yaw += (my->yaw - weaponarm->yaw);
-						}
-					}
+					entity->skill[0] = 1;
+					entity->pitch = 3 * PI / 8.0;
 				}
-				entity->x -= 2.5 * cos(my->yaw + PI / 2) + .20 * cos(my->yaw);
-				entity->y -= 2.5 * sin(my->yaw + PI / 2) + .20 * sin(my->yaw);
-				entity->z += .5;
-				if ( my->z >= 2.4 && my->z <= 2.6 )
-				{
-					entity->pitch = 0;
-				}
-				if ( my->monsterDefend && my->monsterAttack == 0 )
-				{
-					MONSTER_SHIELDYAW = PI / 5;
-				}
-				else
-				{
-					MONSTER_SHIELDYAW = 0;
-				}
-				entity->yaw += MONSTER_SHIELDYAW;
-				break;
 			}
-			// weapon
-			case LIMB_HUMANOID_WEAPON:
-				if ( multiplayer != CLIENT )
+		}
+		else
+		{
+			if ( entity->pitch < PI / 4 )
+			{
+				entity->pitch += 1 / fmax(dist * .1, 10.0);
+				if ( entity->pitch > PI / 4 )
 				{
-					if ( myStats->weapon == NULL || myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-					else
-					{
-						entity->sprite = itemModel(myStats->weapon);
-						if ( itemCategory(myStats->weapon) == SPELLBOOK )
-						{
-							entity->flags[INVISIBLE] = true;
-						}
-						else
-						{
-							entity->flags[INVISIBLE] = false;
-						}
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->skill[11] != entity->flags[INVISIBLE] )
-							{
-								entity->skill[11] = entity->flags[INVISIBLE];
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
+					entity->pitch = PI / 4;
 				}
-				else
+			}
+			else if ( entity->pitch > PI / 4 )
+			{
+				entity->pitch -= 1 / fmax(dist * .1, 10.0);
+				if ( entity->pitch < PI / 4 )
 				{
-					if ( entity->sprite <= 0 )
-					{
-						entity->flags[INVISIBLE] = true;
-					}
+					entity->pitch = PI / 4;
 				}
-				if ( weaponarm != nullptr )
-				{
-					my->handleHumanoidWeaponLimb(entity, weaponarm);
-				}
-				break;
-			// shield
-			case LIMB_HUMANOID_SHIELD:
-				if ( multiplayer != CLIENT )
-				{
-					if ( myStats->shield == NULL )
-					{
-						entity->flags[INVISIBLE] = true;
-						entity->sprite = 0;
-					}
-					else
-					{
-						entity->flags[INVISIBLE] = false;
-						entity->sprite = itemModel(myStats->shield);
-					}
-					if ( myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->skill[11] != entity->flags[INVISIBLE] )
-							{
-								entity->skill[11] = entity->flags[INVISIBLE];
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
-				}
-				else
-				{
-					if ( entity->sprite <= 0 )
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-				}
+			}
+		}
+	}
+
+	return Step::SKIP;
+}
+
+// Its shield hangs from the arm's turn, with its own flame.
+void shadowShield(Entity& body, Entity& shield, Entity* shieldarm)
+{
+	Entity* my = &body;
+	Entity* entity = &shield;
+	Entity* entity2 = nullptr;
+	if ( !shieldarm ) { return; }
 				entity->x -= 2.5 * cos(my->yaw + PI / 2) + .20 * cos(my->yaw);
 				entity->y -= 2.5 * sin(my->yaw + PI / 2) + .20 * sin(my->yaw);
 				entity->z += 2.5;
@@ -959,215 +475,179 @@ void shadowMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						}
 					}
 				}
-				break;
-			// cloak
-			case LIMB_HUMANOID_CLOAK:
-				if ( multiplayer != CLIENT )
-				{
-					if ( myStats->cloak == NULL || myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-					else
-					{
-						entity->flags[INVISIBLE] = false;
-						entity->sprite = itemModel(myStats->cloak);
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->skill[11] != entity->flags[INVISIBLE] )
-							{
-								entity->skill[11] = entity->flags[INVISIBLE];
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
-				}
-				else
-				{
-					if ( entity->sprite <= 0 )
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-				}
-				entity->x -= cos(my->yaw);
-				entity->y -= sin(my->yaw);
-				entity->yaw += PI / 2;
-				break;
-				// helm
-			case LIMB_HUMANOID_HELMET:
-				entity->focalx = limbs[SHADOW][9][0]; // 0
-				entity->focaly = limbs[SHADOW][9][1]; // 0
-				entity->focalz = limbs[SHADOW][9][2]; // -2
-				entity->pitch = my->pitch;
-				entity->roll = 0;
-				if ( multiplayer != CLIENT )
-				{
-					entity->sprite = itemModel(myStats->helmet);
-					if ( myStats->helmet == NULL || myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-					else
-					{
-						entity->flags[INVISIBLE] = false;
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->skill[11] != entity->flags[INVISIBLE] )
-							{
-								entity->skill[11] = entity->flags[INVISIBLE];
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
-				}
-				else
-				{
-					if ( entity->sprite <= 0 )
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-				}
-				my->setHelmetLimbOffset(entity);
-				break;
-				// mask
-			case LIMB_HUMANOID_MASK:
-				entity->focalx = limbs[SHADOW][10][0]; // 0
-				entity->focaly = limbs[SHADOW][10][1]; // 0
-				entity->focalz = limbs[SHADOW][10][2]; // .25
-				entity->pitch = my->pitch;
-				entity->roll = PI / 2;
-				if ( multiplayer != CLIENT )
-				{
-					if ( myStats->mask == nullptr || myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-					else
-					{
-						entity->flags[INVISIBLE] = false;
-					}
-					if ( myStats->mask != NULL )
-					{
-						if ( myStats->mask->type == TOOL_GLASSES )
-						{
-							entity->sprite = 165; // GlassesWorn.vox
-						}
-						else if ( myStats->mask->type == MONOCLE )
-						{
-							entity->sprite = 1196; // monocleWorn.vox
-						}
-						else
-						{
-							entity->sprite = itemModel(myStats->mask);
-						}
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->skill[11] != entity->flags[INVISIBLE] )
-							{
-								entity->skill[11] = entity->flags[INVISIBLE];
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
-				}
-				else
-				{
-					if ( entity->sprite <= 0 )
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-				}
-				if ( entity->sprite != 165 && entity->sprite != 1196 )
-				{
-					entity->focalx = limbs[SHADOW][10][0] + .35; // .35
-					entity->focaly = limbs[SHADOW][10][1] - 2; // -2
-					entity->focalz = limbs[SHADOW][10][2]; // .25
-				}
-				else
-				{
-					entity->focalx = limbs[SHADOW][10][0] + .25; // .25
-					entity->focaly = limbs[SHADOW][10][1] - 2.25; // -2.25
-					entity->focalz = limbs[SHADOW][10][2]; // .25
-				}
-				break;
-		}
-	}
-	// rotate shield a bit
-	node_t* shieldNode = list_Node(&my->children, 8);
-	if ( shieldNode )
+}
+
+// Teleporting, striking from the shadows and mimicked casts, else the usual attacks.
+bool shadowArm(Entity& body, Stat* myStats, Entity& arm)
+{
+	Entity* my = &body;
+	Entity* weaponarm = &arm;
+	Entity* rightbody = nullptr;
+	// set rightbody to left leg.
+	node_t* rightbodyNode = list_Node(&my->children, LIMB_HUMANOID_LEFTLEG);
+	if ( rightbodyNode )
 	{
-		Entity* shieldEntity = (Entity*)shieldNode->element;
-		if ( shieldEntity->sprite != items[TOOL_TORCH].index && shieldEntity->sprite != items[TOOL_LANTERN].index && shieldEntity->sprite != items[TOOL_CRYSTALSHARD].index )
-		{
-			shieldEntity->yaw -= PI / 6;
-		}
-	}
-	if ( MONSTER_ATTACK > 0 && MONSTER_ATTACK <= MONSTER_POSE_MAGIC_CAST3 )
-	{
-		MONSTER_ATTACKTIME++;
-	}
-	else if ( MONSTER_ATTACK == 0 )
-	{
-		MONSTER_ATTACKTIME = 0;
+		rightbody = (Entity*)rightbodyNode->element;
 	}
 	else
 	{
-		// do nothing, don't reset attacktime or increment it.
+		return false;
 	}
+
+	if ( my->monsterAttack == MONSTER_POSE_MAGIC_WINDUP3 )
+	{
+		if ( my->monsterAttackTime == 0 )
+		{
+			// init rotations
+			weaponarm->pitch = 0;
+			my->monsterArmbended = 0;
+			my->monsterWeaponYaw = 0;
+			weaponarm->roll = 0;
+			weaponarm->skill[1] = 0;
+			createParticleDot(my);
+			// play casting sound
+			playSoundEntityLocal(my, 170, 64);
+			// monster scream
+			playSoundEntityLocal(my, MONSTER_SPOTSND, 128);
+			if ( multiplayer != CLIENT )
+			{
+				// freeze in place.
+				myStats->setEffectActive(EFF_PARALYZED, 1);
+				myStats->EFFECTS_TIMERS[EFF_PARALYZED] = 100;
+			}
+		}
+
+		limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.25, 5 * PI / 4, false, 0.0);
+		if ( multiplayer != CLIENT )
+		{
+			// move the head and weapon yaw
+			limbAnimateToLimit(my, ANIMATE_PITCH, -0.1, 14 * PI / 8, true, 0.1);
+			limbAnimateToLimit(my, ANIMATE_WEAPON_YAW, 0.25, 1 * PI / 8, false, 0.0);
+		}
+
+		if ( my->monsterAttackTime >= 3 * ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
+		{
+			if ( multiplayer != CLIENT )
+			{
+				// cast spell on target.
+				Entity* target = uidToEntity(my->monsterTarget);
+				if ( target )
+				{
+					Entity* spellEntity = createParticleSapCenter(my, target, SHADOW_SPELLCAST, 624, 624);
+					if ( spellEntity )
+					{
+						playSoundEntity(target, 251, 128); // play sound on hit target.
+					}
+					my->attack(MONSTER_POSE_SPECIAL_WINDUP1, 0, nullptr);
+					my->shadowTeleportToTarget(target, 7);
+					my->setEffect(EFF_INVISIBLE, true, TICKS_PER_SECOND * 10, true);
+				}
+			}
+		}
+	}
+	else if ( my->monsterAttack == MONSTER_POSE_SPECIAL_WINDUP1 )
+	{
+		if ( my->monsterAttackTime == 0 )
+		{
+			// init rotations
+			weaponarm->skill[1] = 0;
+		}
+
+		if ( weaponarm->skill[1] == 0 && my->monsterAttackTime > 2 * ANIMATE_DURATION_WINDUP )
+		{
+			// swing and flare out arm.
+			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.25, 1 * PI / 4, false, 0.0) && limbAnimateToLimit(weaponarm, ANIMATE_ROLL, -0.1, 30 * PI / 16, false, 0.0) )
+			{
+				weaponarm->skill[1] = 1;
+			}
+		}
+		else if ( weaponarm->skill[1] == 1 )
+		{
+			// return to neutral pitch.
+			limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.25, 0, false, 0.0);
+		}
+		if ( my->monsterAttackTime >= 4 * ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
+		{
+			weaponarm->skill[0] = rightbody->skill[0];
+			weaponarm->pitch = rightbody->pitch;
+			weaponarm->roll = 0;
+			my->monsterWeaponYaw = 0;
+			my->monsterArmbended = 0;
+			my->monsterAttack = 0;
+			Entity* leftarm = nullptr;
+			node_t* leftarmNode = list_Node(&my->children, LIMB_HUMANOID_LEFTARM);
+			if ( leftarmNode )
+			{
+				leftarm = (Entity*)leftarmNode->element;
+				leftarm->roll = 0;
+			}
+		}
+	}
+	// vertical chop attack
+	else if ( my->monsterAttack == MONSTER_POSE_MAGIC_CAST1 )
+	{
+		if ( weaponarm->pitch >= 3 * PI / 2 )
+		{
+			my->monsterArmbended = 1;
+		}
+
+		if ( weaponarm->skill[1] == 0 )
+		{
+			// chop forwards
+			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.4, PI / 3, false, 0.0) )
+			{
+				weaponarm->skill[1] = 1;
+			}
+		}
+		else if ( weaponarm->skill[1] == 1 )
+		{
+			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.25, 7 * PI / 4, false, 0.0) )
+			{
+				weaponarm->skill[0] = rightbody->skill[0];
+				my->monsterWeaponYaw = 0;
+				weaponarm->pitch = rightbody->pitch;
+				weaponarm->roll = 0;
+				my->monsterArmbended = 0;
+				my->monsterAttack = 0;
+				Entity* leftarm = nullptr;
+				// set leftbody to right leg.
+				node_t* leftarmNode = list_Node(&my->children, LIMB_HUMANOID_RIGHTLEG);
+				if ( leftarmNode )
+				{
+					leftarm = (Entity*)leftarmNode->element;
+					leftarm->pitch = PI / 16;
+					leftarm->roll = 0;
+				}
+				else
+				{
+					return false;
+				}
+			}
+		}
+	}
+	else
+	{
+		my->handleWeaponArmAttack(weaponarm);
+	}
+
+	return true;
+}
+}
+
+void shadowMoveBodyparts(Entity* my, Stat* myStats, double dist)
+{
+	// The models and stride are "motion" in definitions/bodies/shadow.json, the limbs' places its "mounts".
+	shadowPace = dist;
+	Overhaul::Motions::Hooks hooks;
+	hooks.frozen = shadowFloats;
+	hooks.before = shadowHover;
+	hooks.root = shadowHead;
+	hooks.step = shadowStep;
+	hooks.sideStep = shadowLeftLeg;
+	hooks.weaponArm = shadowArm;
+	hooks.bentArm = shadowHolds;
+	hooks.shield = shadowShield;
+	Overhaul::Motions::humanoid(my, myStats, dist, SHADOW, hooks);
 }
 
 void Entity::shadowSpecialAbility(bool initialMimic)

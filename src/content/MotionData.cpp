@@ -267,7 +267,9 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 				}
 			}
 		}
+		else if ( key == "quiver_model" && field.IsBool() ) { motion.quiverModel = field.GetBool(); }
 		else if ( key == "quiver_by_head" && field.IsBool() ) { motion.quiverByHead = field.GetBool(); }
+		else if ( key == "mask_offsets" && field.IsBool() ) { motion.maskOffsets = field.GetBool(); }
 		else if ( key == "shaman_fit" && field.IsBool() ) { motion.shamanFit = field.GetBool(); }
 		else if ( key == "steady_special" && field.IsBool() ) { motion.steadySpecial = field.GetBool(); }
 		else if ( key == "limb_z" )

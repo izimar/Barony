@@ -420,16 +420,16 @@ bool automatonArm(Entity& body, Stat* myStats, Entity& arm)
 	return true;
 }
 
-Step automatonRightArm(Entity& body, Entity& limb)
+Step automatonRightArm(Entity& body, Entity& limb, int part)
 {
-	if ( body.monsterSpecialState != AUTOMATON_MALFUNCTION_RUN ) { return Step::WALK; }
+	if ( part == LIMB_HUMANOID_LEFTLEG || body.monsterSpecialState != AUTOMATON_MALFUNCTION_RUN ) { return Step::WALK; }
 	limbAnimateToLimit(&limb, ANIMATE_PITCH, -0.1, 13 * PI / 8, true, 0.1);
 	return Step::SKIP;
 }
 
 Step automatonStep(Entity& body, Entity& limb, int part)
 {
-	return part == LIMB_HUMANOID_LEFTARM ? automatonRightArm(body, limb) : Step::WALK;
+	return part == LIMB_HUMANOID_LEFTARM ? automatonRightArm(body, limb, part) : Step::WALK;
 }
 }
 
@@ -443,7 +443,7 @@ void automatonMoveBodyparts(Entity* my, Stat* myStats, double dist)
 	hooks.root = automatonTimer;
 	hooks.placed = automatonPlanted;
 	hooks.weaponArm = automatonArm;
-	hooks.armStep = automatonRightArm;
+	hooks.sideStep = automatonRightArm;
 	hooks.step = automatonStep;
 	Overhaul::Motions::humanoid(my, myStats, dist, AUTOMATON, hooks);
 }

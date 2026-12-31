@@ -330,9 +330,9 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				entity->pitch = entity->fskill[0];
 			}
 
-			const bool placedArm = bodypart == LIMB_HUMANOID_RIGHTARM && hooks.armStep
-				&& hooks.armStep(*my, *entity) == Step::SKIP;
-			if ( !placedArm )
+			const bool placed = (bodypart == LIMB_HUMANOID_RIGHTARM || bodypart == LIMB_HUMANOID_LEFTLEG)
+				&& hooks.sideStep && hooks.sideStep(*my, *entity, bodypart) == Step::SKIP;
+			if ( !placed )
 			{
 				my->humanoidAnimateWalk(entity, node, bodypart, motion->walkSpeed, dist, motion->footstep);
 			}
@@ -411,7 +411,11 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				const bool right = bodypart == LIMB_HUMANOID_RIGHTLEG;
 				const MotionPart& part = right ? motion->rightLeg : motion->leftLeg;
 				if ( motion->legPivots ) { pivot(entity, species, right ? 2 : 3); }
-				if ( has(part.model) )
+				if ( has(part.model) && part.everywhere )
+				{
+					entity->sprite = ownModel(part.model, *my, myStats);
+				}
+				else if ( has(part.model) )
 				{
 					if ( multiplayer != CLIENT )
 					{
@@ -480,7 +484,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 					{
 						entity->flags[INVISIBLE] = false;
 						entity->sprite = itemModel(myStats->shield);
-						if ( itemTypeIsQuiver(myStats->shield->type) )
+						if ( motion->quiverModel && itemTypeIsQuiver(myStats->shield->type) )
 						{
 							if ( motion->quiverByHead ) { entity->handleQuiverThirdPersonModel(*myStats, my->sprite); }
 							else { entity->handleQuiverThirdPersonModel(*myStats); }
@@ -599,7 +603,8 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 					my->setHelmetLimbOffset(entity);
 					my->setHelmetLimbOffsetWithMask(helmet, entity);
 				}
-				else if ( EquipmentModelOffsets.modelOffsetExists(static_cast<Monster>(species), entity->sprite, my->sprite) )
+				else if ( motion->maskOffsets
+					&& EquipmentModelOffsets.modelOffsetExists(static_cast<Monster>(species), entity->sprite, my->sprite) )
 				{
 					my->setHelmetLimbOffset(entity);
 					my->setHelmetLimbOffsetWithMask(helmet, entity);

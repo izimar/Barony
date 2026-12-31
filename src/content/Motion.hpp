@@ -20,8 +20,8 @@ struct Hooks
 	void (*before)(Entity& body, Stat* stats) = nullptr;
 	// After a limb is put at the body's position, before it moves.
 	void (*placed)(Entity& body, Entity& limb, int part) = nullptr;
-	// Before the right arm steps, after its attack. SKIP leaves it where this put it.
-	Step (*armStep)(Entity& body, Entity& limb) = nullptr;
+	// The same before the right arm and left leg step, after the arm's attack.
+	Step (*sideStep)(Entity& body, Entity& limb, int part) = nullptr;
 	// Called for each of the two children that are not limbs, before the limbs move.
 	void (*root)(Entity& body, Stat* stats, int child) = nullptr;
 	// Just before the host applies levitation to the stance just set.

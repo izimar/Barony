@@ -77,7 +77,9 @@ struct Motion
 	bool shortItems = false;   // the breastplate uses its model for short creatures
 	bool glassesFit = true;    // glasses and monocles have their own place
 	bool shamanFit = true;     // and the shaman mask is placed like a hat
+	bool maskOffsets = true;   // as is a mask the item data places
 	bool quiverByHead = false; // the head model picks the quiver's model
+	bool quiverModel = true;   // a quiver on the back takes its worn model
 	std::vector<std::pair<int, double>> sleepZByHead; // other asleep heights by head model
 	std::vector<std::pair<int, double>> standZByHead; // and standing
 	std::vector<int> shortItemHeads; // these heads wear the short creature's breastplate model
