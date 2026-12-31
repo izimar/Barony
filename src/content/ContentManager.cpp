@@ -1121,7 +1121,7 @@ bool validNames(const rapidjson::Value& names, bool top)
 	{
 		const std::string key = member->name.GetString();
 		const rapidjson::Value& value = member->value;
-		const bool ok = key == "name" || key == "plural" || key == "injury"
+		const bool ok = key == "name" || key == "plural" || key == "injury" || key == "obituary"
 			? wholeNumber(value, 0, 100000) || (value.IsString() && value.GetStringLength() > 0 && value.GetStringLength() < 64)
 			: key == "arachnophobia" && top && validNames(value, false);
 		if ( !ok ) { return false; }

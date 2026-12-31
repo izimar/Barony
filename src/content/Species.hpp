@@ -34,8 +34,9 @@ void loadSpeciesTables();
 // whose members override the others.
 void applySounds(Entity& monster, Stat* stats, int type, const char* variant = nullptr);
 
-// A species' name (which 0), plural (1) or injury word (2) from the record's "names": the literal
-// text if it gives any, else the language line. False when the record has none.
+// A species' name (which 0), plural (1), injury word (2) or the death message for those it kills
+// (3) from the record's "names": the literal text if it gives any, else the language line. False
+// when the record has none.
 bool speciesWord(int type, int which, bool arachnophobia, const char*& text, int& line);
 
 // The record's "sleep": whether a new monster rolls to start asleep (one in "one_in"; no roll

@@ -44,7 +44,7 @@
   "sounds": {"spot": 282, "spot_count": 3, "idle": 276, "idle_count": 3},
   "enemies": ["human", "minotaur", "sentrybot", "spellbot", "gyrobot", "dummybot"],
   "allies": ["ghoul", "skeleton", "imp", "demon", "succubus", "lich", "devil", "incubus", "vampire", "shadow", "goatman", "lichice", "lichfire", "revenant_skull"],
-  "names": {"name": 2003, "plural": 2053, "injury": 2103},
+  "names": {"obituary": 2153, "name": 2003, "plural": 2053, "injury": 2103},
   "models": [445, 702, 1826],
   "death": {"gibs": [{"models": [{"offset": 0}, {"offset": 1}, {"offset": 2}, {"offset": 3}, {"offset": 4}, {"offset": 5}], "poof": true}, {"count": 6}], "blood": true, "sound": [279, 3, 128]},
   "smite_weak": true

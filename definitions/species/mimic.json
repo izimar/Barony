@@ -22,7 +22,7 @@
   "sounds": {"spot": 619, "spot_count": 3, "idle": -1, "idle_count": 1},
   "enemies": ["human", "rat", "goblin", "slime", "ghoul", "skeleton", "scorpion", "gnome", "succubus", "kobold", "scarab", "incubus", "vampire", "insectoid", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
   "allies": ["mimic", "minimimic"],
-  "names": {"name": 106, "plural": 127, "injury": 148},
+  "names": {"obituary": 2166, "name": 106, "plural": 127, "injury": 148},
   "models": [1247, 1792],
   "death": {"gibs": [{"count": 5}], "blood": true, "splinters": {"count": 10, "model": 187}, "sound": [625, 3, 64], "also_sound": [177, 1, 64]},
   "immune": ["greasy", "confused", "curse_flesh"]

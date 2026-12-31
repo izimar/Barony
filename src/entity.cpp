@@ -362,170 +362,37 @@ void Entity::killedByMonsterObituary(Entity* victim, bool fromSpell)
 	else
 	{
 		hitstats->killer = KilledBy::MONSTER;
-		switch ( myStats->type )
+		if ( myStats->type == SHOPKEEPER )
 		{
-			case HUMAN:
-				victim->setObituary(Language::get(1511));
-				break;
-			case RAT:
-				victim->setObituary(Language::get(1512));
-				break;
-			case GOBLIN:
-				victim->setObituary(Language::get(1513));
-				break;
-			case SLIME:
-				victim->setObituary(Language::get(1514));
-				break;
-			case TROLL:
-				victim->setObituary(Language::get(1515));
-				break;
-			case SPIDER:
-			    if (arachnophobia_filter) {
-				    victim->setObituary(Language::get(4090));
-			    } else {
-				    victim->setObituary(Language::get(1516));
-			    }
-				break;
-			case GHOUL:
-				victim->setObituary(Language::get(1517));
-				break;
-			case SKELETON:
-				victim->setObituary(Language::get(1518));
-				break;
-			case SCORPION:
-				victim->setObituary(Language::get(1519));
-				break;
-			case CREATURE_IMP:
-				victim->setObituary(Language::get(1520));
-				break;
-			case GNOME:
-				victim->setObituary(Language::get(1521));
-				break;
-			case DEMON:
-				victim->setObituary(Language::get(1522));
-				break;
-			case SUCCUBUS:
-				victim->setObituary(Language::get(1523));
-				break;
-			case LICH:
-				victim->setObituary(Language::get(1524));
-				break;
-			case MINOTAUR:
-				victim->setObituary(Language::get(1525));
-				break;
-			case DEVIL:
-				victim->setObituary(Language::get(1526));
-				break;
-			case SHOPKEEPER:
-				if ( victim->behavior == &actPlayer )
+			if ( victim->behavior == &actPlayer )
+			{
+				if ( hitstats->type != HUMAN )
 				{
-					if ( hitstats->type != HUMAN )
-					{
-						snprintf(hitstats->obituary, 127, Language::get(3244), getMonsterLocalizedPlural(hitstats->type).c_str(), myStats->name);
-						hitstats->killer = KilledBy::TRESPASSING;
-					}
-					else
-					{
-						victim->setObituary(Language::get(1527)); // attempts a robbery.
-						hitstats->killer = KilledBy::ATTEMPTED_ROBBERY;
-					}
+					snprintf(hitstats->obituary, 127, Language::get(3244), getMonsterLocalizedPlural(hitstats->type).c_str(), myStats->name);
+					hitstats->killer = KilledBy::TRESPASSING;
 				}
 				else
 				{
 					victim->setObituary(Language::get(1527)); // attempts a robbery.
 					hitstats->killer = KilledBy::ATTEMPTED_ROBBERY;
 				}
-				break;
-			case KOBOLD:
-				victim->setObituary(Language::get(2150));
-				break;
-			case SCARAB:
-				victim->setObituary(Language::get(2151));
-				break;
-			case CRYSTALGOLEM:
-				victim->setObituary(Language::get(2152));
-				break;
-			case INCUBUS:
-				victim->setObituary(Language::get(2153));
-				break;
-			case VAMPIRE:
-				victim->setObituary(Language::get(2154));
-				break;
-			case SHADOW:
-				victim->setObituary(Language::get(2155));
-				break;
-			case COCKATRICE:
-				victim->setObituary(Language::get(2156));
-				break;
-			case INSECTOID:
-				victim->setObituary(Language::get(2157));
-				break;
-			case GOATMAN:
-				victim->setObituary(Language::get(2158));
-				break;
-			case AUTOMATON:
-				victim->setObituary(Language::get(2159));
-				break;
-			case LICH_ICE:
-				victim->setObituary(Language::get(2160));
-				break;
-			case LICH_FIRE:
-				victim->setObituary(Language::get(2161));
-				break;
-			case SENTRYBOT:
-				victim->setObituary(Language::get(2162));
-				break;
-			case SPELLBOT:
-				victim->setObituary(Language::get(2163));
-				break;
-			case GYROBOT:
-				victim->setObituary(Language::get(2164));
-				break;
-			case DUMMYBOT:
-				victim->setObituary(Language::get(2165));
-				break;
-			case MIMIC:
-				victim->setObituary(Language::get(2166));
-				break;
-			case BAT_SMALL:
-				victim->setObituary(Language::get(6254));
-				break;
-			case BUGBEAR:
-				victim->setObituary(Language::get(6255));
-				break;
-			case REVENANT_SKULL:
-				victim->setObituary(Language::get(6669));
-				break;
-			case MINIMIMIC:
-				victim->setObituary(Language::get(6670));
-				break;
-			case MONSTER_ADORCISED_WEAPON:
-				victim->setObituary(Language::get(6672));
-				break;
-			case FLAME_ELEMENTAL:
-				victim->setObituary(Language::get(6671));
-				break;
-			case MOTH_SMALL:
-				victim->setObituary(Language::get(6698));
-				break;
-			case EARTH_ELEMENTAL:
-				victim->setObituary(Language::get(6737));
-				break;
-			case DRYAD:
-				victim->setObituary(Language::get(6738));
-				break;
-			case GREMLIN:
-				victim->setObituary(Language::get(6739));
-				break;
-			case MYCONID:
-				victim->setObituary(Language::get(6740));
-				break;
-			case SALAMANDER:
-				victim->setObituary(Language::get(6741));
-				break;
-			default:
-				victim->setObituary(Language::get(1500));
-				break;
+			}
+			else
+			{
+				victim->setObituary(Language::get(1527)); // attempts a robbery.
+				hitstats->killer = KilledBy::ATTEMPTED_ROBBERY;
+			}
+		}
+		else
+		{
+			// names.obituary in the species record
+			const char* text = nullptr;
+			int line = -1;
+			if ( !Overhaul::speciesWord(myStats->type, 3, arachnophobia_filter, text, line) )
+			{
+				line = 1500;
+			}
+			victim->setObituary(text ? text : Language::get(line));
 		}
 	}
 	hitstats->killer_monster = myStats->type;

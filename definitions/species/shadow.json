@@ -43,7 +43,7 @@
   "enemies": ["human", "sentrybot", "spellbot", "gyrobot", "dummybot"],
   "allies": ["devil", "incubus", "vampire", "shadow", "lichice", "lichfire"],
   "death": {"gibs": [{"count": 5}], "blood": 681, "sound": [316, 2, 128]},
-  "names": {"name": 2005, "plural": 2055, "injury": 2105},
+  "names": {"obituary": 2155, "name": 2005, "plural": 2055, "injury": 2105},
   "models": [481, 1087, 1095],
   "immune": ["stasis", "disoriented", "rooted", "penance", "command", "fear", "cowardice", "curse_flesh"],
   "smite_weak": true,

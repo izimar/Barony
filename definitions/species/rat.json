@@ -26,6 +26,6 @@
   "enemies": ["human", "goblin", "slime", "bat", "spider", "ghoul", "skeleton", "gnome", "minotaur", "crystalgolem", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
   "allies": ["rat", "kobold", "scarab"],
   "death": {"gibs": [{"count": 1, "model": "self", "poof": true, "level_pitch": true}, {"count": 5}], "blood": true, "sound": [30, 1, 64]},
-  "names": {"name": 92, "plural": 113, "injury": 134},
+  "names": {"obituary": 1512, "name": 92, "plural": 113, "injury": 134},
   "models": [131, 265, 814, 1043, 1044, 1063, 1064, 1065, 1066, 1067, 1068, 1069, 1070, 1071, 1072, 1073, 1074]
 }

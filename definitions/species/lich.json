@@ -25,7 +25,7 @@
   "sounds": {"spot": 120, "spot_count": 3, "idle": -1, "idle_count": 1},
   "enemies": ["human", "gnome", "shopkeeper", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot"],
   "allies": ["ghoul", "skeleton", "lich", "incubus", "vampire", "insectoid", "lichice", "lichfire", "revenant_skull"],
-  "names": {"name": 107, "plural": 128, "injury": 149},
+  "names": {"obituary": 1524, "name": 107, "plural": 128, "injury": 149},
   "models": [274],
   "immune": ["greasy", "confused", "stasis", "asleep", "paralyzed", "pacify", "knockback", "blind", "webbed", "lift", "disoriented", "rooted", "penance", "command", "fear", "cowardice", "curse_flesh"],
   "smite_weak": true,

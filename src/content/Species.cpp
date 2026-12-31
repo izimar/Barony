@@ -117,15 +117,15 @@ struct Word
 	int line = -1;
 	std::string text;
 };
-Word words[NUMMONSTERS][2][3]; // [arachnophobia][name, plural, injury]
+Word words[NUMMONSTERS][2][4]; // [arachnophobia][name, plural, injury, obituary]
 
 void applyNames(int type, const rapidjson::Value& record)
 {
 	if ( !record.HasMember("names") ) { return; }
-	const char* const keys[] = { "name", "plural", "injury" };
+	const char* const keys[] = { "name", "plural", "injury", "obituary" };
 	const auto apply = [&](const rapidjson::Value& names, int set)
 	{
-		for ( int which = 0; which < 3; ++which )
+		for ( int which = 0; which < 4; ++which )
 		{
 			if ( !names.HasMember(keys[which]) ) { continue; }
 			const rapidjson::Value& value = names[keys[which]];
@@ -338,7 +338,7 @@ void loadSpeciesTables()
 
 bool speciesWord(int type, int which, bool arachnophobia, const char*& text, int& line)
 {
-	if ( type < 0 || type >= NUMMONSTERS || which < 0 || which > 2 ) { return false; }
+	if ( type < 0 || type >= NUMMONSTERS || which < 0 || which > 3 ) { return false; }
 	const Word& word = words[type][arachnophobia ? 1 : 0][which];
 	text = word.text.empty() ? nullptr : word.text.c_str();
 	line = word.line;
