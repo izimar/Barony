@@ -1195,6 +1195,16 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 			});
 		}
 		else if ( key == "inventory_drop_one_in" ) { ok = wholeNumber(value, 0, 1000); }
+		else if ( key == "weapon_switching" )
+		{
+			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)
+			{
+				const std::string name = member.name.GetString();
+				return name == "ranged" || name == "keeps_spellbook" ? member.value.IsBool()
+					: (name == "stows" || name == "unless_named") && member.value.IsString()
+						&& member.value.GetStringLength() < 64;
+			});
+		}
 		else if ( key == "water_walking" || key == "lava_walking" )
 		{
 			ok = value.IsBool() || (value.IsArray() && value.Size() <= 32 && std::all_of(value.Begin(), value.End(),

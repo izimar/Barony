@@ -49,5 +49,6 @@
   "player_race": {"spares": ["goatman"], "friends": ["goatman"]},
   "wants_wielded_items": true,
   "wields": ["weapon", "armor", "thrown", "quiver", "potion_booze", "potion_healing"],
-  "wears_no": ["hat", "helm"]
+  "wears_no": ["hat", "helm"],
+  "weapon_switching": {"ranged": true, "keeps_spellbook": true, "stows": "magicstaff_slow"}
 }

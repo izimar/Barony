@@ -10027,6 +10027,40 @@ timeToGoAgain:
 	}
 }
 
+// Melee up close and, for those that shoot, ranged otherwise: the record's "weapon_switching".
+void Entity::switchWeapons(const Entity* target, double dist)
+{
+	Stat* myStats = getStats();
+	if ( !myStats ) { return; }
+	const Overhaul::WeaponSwitching& hands = Overhaul::weaponSwitching(myStats->type);
+	if ( !hands.switches || (hands.keepsSpellbook && myStats->weapon && itemCategory(myStats->weapon) == SPELLBOOK)
+		|| (!hands.unlessNamed.empty() && !strncmp(myStats->name, hands.unlessNamed.c_str(), hands.unlessNamed.size())) )
+	{
+		return;
+	}
+
+	if ( monsterInMeleeRange(target, dist) )
+	{
+		if ( myStats->weapon && isMeleeWeapon(*myStats->weapon) ) { return; }
+		node_t* const weaponNode = getMeleeWeaponItemNodeInInventory(myStats);
+		if ( !weaponNode )
+		{
+			if ( !hands.stows.empty() && myStats->weapon && hands.stows == itemNameStrings[myStats->weapon->type + 2] )
+			{
+				monsterUnequipSlotFromCategory(myStats, &myStats->weapon, itemCategory(myStats->weapon));
+			}
+			return; // fists
+		}
+		// If that fails, a ranged weapon will still do at close quarters.
+		if ( swapMonsterWeaponWithInventoryItem(this, myStats, weaponNode, false, false) ) { return; }
+	}
+
+	if ( hands.ranged && (!myStats->weapon || isMeleeWeapon(*myStats->weapon)) )
+	{
+		swapMonsterWeaponWithInventoryItem(this, myStats, getRangedWeaponItemNodeInInventory(myStats, true), false, false);
+	}
+}
+
 void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 {
 	Stat* hitstats = nullptr;
@@ -11170,7 +11204,7 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					// spray magic
 					if ( monsterSpecialState == SLIME_CAST )
 					{
-						// special handled in slimeChooseWeapon()
+						// chosen in lua/builtin
 						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SLIME_SPRAY;
 					}
 					break;
@@ -11194,7 +11228,7 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					// magic
 					if ( monsterSpecialState == MOTH_CAST )
 					{
-						// special handled in mothChooseWeapon()
+						// chosen in lua/builtin
 						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MOTH_CAST;
 					}
 					break;
@@ -11203,7 +11237,7 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					if ( (monsterSpecialState >= MONSTER_D_SPECIAL_CAST1
 						&& monsterSpecialState <= MONSTER_D_SPECIAL_CAST3) )
 					{
-						// special handled in monsterDChooseWeapon()
+						// chosen in lua/builtin
 						if ( monsterSpecialState == MONSTER_D_SPECIAL_CAST2 )
 						{
 							monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MONSTER_D_PUSH;
@@ -11215,7 +11249,7 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					}
 					break;
 				case MYCONID:
-					// special handled in monsterMChooseWeapon()
+					// chosen in lua/builtin
 					if ( (monsterSpecialState >= MONSTER_M_SPECIAL_CAST1
 						&& monsterSpecialState <= MONSTER_M_SPECIAL_CAST3) )
 					{
@@ -11230,7 +11264,7 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					}
 					break;
 				case GREMLIN:
-					// special handled in monsterGChooseWeapon()
+					// chosen in lua/builtin
 					if ( monsterSpecialState == MONSTER_G_SPECIAL_CAST1 )
 					{
 						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MONSTER_G_CAST;
@@ -11298,7 +11332,7 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 				case SHADOW:
 					if ( monsterSpecialState == SHADOW_TELEPORT_ONLY )
 					{
-						// special handled in shadowChooseWeapon(), teleport code in path state.
+						// chosen in lua/builtin, teleport code in path state.
 						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SHADOW_TELEPORT;
 						break;
 					}

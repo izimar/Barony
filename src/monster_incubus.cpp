@@ -474,60 +474,6 @@ void Entity::incubusChooseWeapon(const Entity* target, double dist)
 		}
 		return;
 	}
-
-	Stat *myStats = getStats();
-	if ( !myStats )
-	{
-		return;
-	}
-
-	if ( !strncmp(myStats->name, "inner demon", strlen("inner demon")) )
-	{
-		return;
-	}
-
-	// The incubus' specials are lua/builtin/incubus.lua.
-	bool inMeleeRange = monsterInMeleeRange(target, dist);
-
-	if ( inMeleeRange )
-	{
-		//Switch to a melee weapon if not already wielding one. Unless monster special state is overriding the AI.
-		if ( !myStats->weapon || !isMeleeWeapon(*myStats->weapon) )
-		{
-			node_t* weaponNode = getMeleeWeaponItemNodeInInventory(myStats);
-			if ( !weaponNode )
-			{
-				return; //Resort to fists.
-			}
-
-			bool swapped = swapMonsterWeaponWithInventoryItem(this, myStats, weaponNode, false, false);
-			if ( !swapped )
-			{
-				//Don't return so that monsters will at least equip ranged weapons in melee range if they don't have anything else.
-			}
-			else
-			{
-				return;
-			}
-		}
-		else
-		{
-			return;
-		}
-	}
-
-	//Switch to a thrown weapon or a ranged weapon.
-	if ( !myStats->weapon || isMeleeWeapon(*myStats->weapon) )
-	{
-		node_t *weaponNode = getRangedWeaponItemNodeInInventory(myStats, true);
-		if ( !weaponNode )
-		{
-			return; //Nothing available
-		}
-		bool swapped = swapMonsterWeaponWithInventoryItem(this, myStats, weaponNode, false, false);
-		return;
-	}
-	return;
 }
 
 void Entity::incubusTeleportToTarget(const Entity* target)

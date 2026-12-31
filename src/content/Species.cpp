@@ -179,6 +179,8 @@ struct Wielding
 };
 Wielding wielding[NUMMONSTERS];
 
+WeaponSwitching switching[NUMMONSTERS];
+
 void applyWielding(int type, const rapidjson::Value& record)
 {
 	Wielding& hands = wielding[type];
@@ -253,8 +255,22 @@ void applySpells(int type, const rapidjson::Value& record)
 	}
 }
 
+void applyWeaponSwitching(int type, const rapidjson::Value& record)
+{
+	if ( !record.HasMember("weapon_switching") ) { return; }
+	const rapidjson::Value& value = record["weapon_switching"];
+	WeaponSwitching& hands = switching[type];
+	hands = WeaponSwitching();
+	hands.switches = true;
+	if ( value.HasMember("ranged") ) { hands.ranged = value["ranged"].GetBool(); }
+	if ( value.HasMember("keeps_spellbook") ) { hands.keepsSpellbook = value["keeps_spellbook"].GetBool(); }
+	if ( value.HasMember("stows") ) { hands.stows = value["stows"].GetString(); }
+	if ( value.HasMember("unless_named") ) { hands.unlessNamed = value["unless_named"].GetString(); }
+}
+
 void applyTables(int type, const rapidjson::Value& record)
 {
+	applyWeaponSwitching(type, record);
 	applySpells(type, record);
 	applyWielding(type, record);
 	applyAllegiance(type, record);
@@ -428,6 +444,7 @@ void loadSpeciesTables()
 	std::fill(std::begin(inventoryDrops), std::end(inventoryDrops), 0);
 	std::fill(std::begin(spells), std::end(spells), Spells());
 	std::fill(std::begin(wielding), std::end(wielding), Wielding());
+	std::fill(std::begin(switching), std::end(switching), WeaponSwitching());
 	std::fill(std::begin(allegiances), std::end(allegiances), Allegiance());
 	std::fill(std::begin(femaleModels), std::end(femaleModels), 0);
 	for ( auto& immunity : immunities ) { immunity.reset(); }
@@ -512,6 +529,11 @@ bool raceIsFriend(int race, int other, bool otherwise)
 }
 
 bool wieldsItems(int type) { return type >= 0 && type < NUMMONSTERS && !wielding[type].takes.empty(); }
+const WeaponSwitching& weaponSwitching(int type)
+{
+	static const WeaponSwitching none;
+	return type >= 0 && type < NUMMONSTERS ? switching[type] : none;
+}
 bool wieldsAnyClass(int type) { return type >= 0 && type < NUMMONSTERS && wielding[type].anyClass; }
 bool wantsWieldedItems(int type) { return type >= 0 && type < NUMMONSTERS && wielding[type].wieldedItems; }
 bool wantsClassItems(int type) { return type >= 0 && type < NUMMONSTERS && wielding[type].classItems; }

@@ -1156,19 +1156,12 @@ public:
 			return; // don't change weapons while feared.
 		}
 
+		// a special holding something keeps it
+		const bool busy = monsterSpecialState != 0;
 		switch ( myStats->type )
 		{
-			case GOATMAN:
-				goatmanChooseWeapon(target, dist);
-				break;
-			case INSECTOID:
-				insectoidChooseWeapon(target, dist);
-				break;
 			case INCUBUS:
 				incubusChooseWeapon(target, dist);
-				break;
-			case VAMPIRE:
-				vampireChooseWeapon(target, dist);
 				break;
 			case SHADOW:
 				shadowChooseWeapon(target, dist);
@@ -1195,11 +1188,10 @@ public:
 			default:
 				break;
 		}
+		if ( !busy ) { switchWeapons(target, dist); }
 	}
-	void goatmanChooseWeapon(const Entity* target, double dist);
-	void insectoidChooseWeapon(const Entity* target, double dist);
+	void switchWeapons(const Entity* target, double dist);
 	void incubusChooseWeapon(const Entity* target, double dist);
-	void vampireChooseWeapon(const Entity* target, double dist);
 	void shadowChooseWeapon(const Entity* target, double dist);
 	void bugbearChooseWeapon(const Entity* target, double dist);
 	void monsterDChooseWeapon(const Entity* target, double dist);

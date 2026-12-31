@@ -52,5 +52,6 @@
   "spell_immune": ["demon_illusion"],
   "player_race": {"spares": ["succubus", "incubus"], "friends": ["succubus", "incubus"]},
   "calmed_by_masks": ["mask_masquerade", "mask_mouth_rose"],
-  "wants_class_items": true
+  "wants_class_items": true,
+  "weapon_switching": {"ranged": true, "unless_named": "inner demon"}
 }

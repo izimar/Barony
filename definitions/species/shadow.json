@@ -53,5 +53,6 @@
   "equips_items": false,
   "calmed_by_masks": ["mask_spooky"],
   "wields": ["weapon", "thrown", "shield"],
-  "wields_any_class": true
+  "wields_any_class": true,
+  "weapon_switching": {}
 }

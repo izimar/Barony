@@ -53,5 +53,6 @@
   "female_model": 1057,
   "charm_difficulty": 2,
   "player_race": {"spares": ["scarab", "insectoid", "scorpion"], "friends": ["scarab", "insectoid", "scorpion"]},
-  "wants_class_items": true
+  "wants_class_items": true,
+  "weapon_switching": {"ranged": true}
 }

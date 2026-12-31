@@ -1,4 +1,6 @@
 #pragma once
+
+#include <string>
 class Entity;
 class Stat;
 class BaronyRNG;
@@ -129,6 +131,16 @@ bool wields(int type, const Item& item);
 bool wieldsAnyClass(int type);
 bool wantsClassItems(int type);
 bool wantsWieldedItems(int type);
+
+// The record's "weapon_switching": the monster takes a melee weapon up close and, with "ranged", a
+// ranged one away from its target. "keeps_spellbook" leaves a held spellbook be, "stows" names an
+// item put away when there is no melee weapon, "unless_named" the start of names it does not apply to.
+struct WeaponSwitching
+{
+	bool switches = false, ranged = false, keepsSpellbook = false;
+	std::string stows, unlessNamed;
+};
+const WeaponSwitching& weaponSwitching(int type);
 
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);

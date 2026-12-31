@@ -50,5 +50,6 @@
   "female_model": 1137,
   "charm_difficulty": 5,
   "player_race": {"spares": ["vampire"], "friends": ["vampire"]},
-  "wants_class_items": true
+  "wants_class_items": true,
+  "weapon_switching": {"ranged": true}
 }
