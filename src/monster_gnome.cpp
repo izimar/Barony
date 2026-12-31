@@ -45,16 +45,16 @@ void initGnome(Entity* my, Stat* myStats)
 	{
 		if ( gnome_type.find("gnome2F") != std::string::npos )
 		{
-			my->initMonster(1430);
+			my->initMonster(Overhaul::Bodies::model(GNOME, "head_gnome2f", 0));
 		}
 		else
 		{
-			my->initMonster(1426);
+			my->initMonster(Overhaul::Bodies::model(GNOME, "head_gnome2", 0));
 		}
 	}
 	else
 	{
-		my->initMonster(295); //Sprite 295 = Gnome head model
+		my->initMonster(Overhaul::Bodies::model(GNOME, "head", 0));
 	}
 	my->z = 2.25;
 
@@ -130,11 +130,11 @@ void initGnome(Entity* my, Stat* myStats)
 
 					if ( gnome_type.find("gnome2F") != std::string::npos )
 					{
-						my->sprite = 1430;
+						my->sprite = Overhaul::Bodies::model(GNOME, "head_gnome2f", 0);
 					}
 					else
 					{
-						my->sprite = 1426;
+						my->sprite = Overhaul::Bodies::model(GNOME, "head_gnome2", 0);
 					}
 					myStats->setAttribute("gnome_type", gnome_type);
 				}

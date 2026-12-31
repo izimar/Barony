@@ -504,124 +504,21 @@ void humanMoveBodyparts(Entity* my, Stat* myStats, double dist)
 
 void Entity::humanSetLimbsClient(int bodypart)
 {
-	int skinColor = 0;
-	int sex = MALE;
-
-	// get the skinColor/sex from the head sprite.
-
-	if ( (sprite >= 113 && sprite < 118) 
-		|| (sprite >= 125 && sprite < 130) 
-		|| (sprite >= 332 && sprite < 334) )
-	{
-		skinColor = 0; // light.
-		if ( (sprite >= 125 && sprite < 130)
-			|| sprite == 333 )
-		{
-			sex = FEMALE;
-		}
-	}
-	else if ( (sprite >= 341 && sprite < 347)
-		|| (sprite >= 354 && sprite < 360) )
-	{
-		skinColor = 1; // medium.
-		if ( sprite >= 354 && sprite < 360 )
-		{
-			sex = FEMALE;
-		}
-	}
-	else if ( (sprite >= 367 && sprite < 373)
-		|| (sprite >= 380 && sprite < 386) )
-	{
-		skinColor = 2; // dark.
-		if ( sprite >= 380 && sprite < 386 )
-		{
-			sex = FEMALE;
-		}
-	}
-
-	node_t* limbNode = list_Node(&this->children, bodypart);
-	Entity* limb = nullptr;
-	if ( limbNode )
-	{
-		limb = (Entity*)limbNode->element;
-	}
-
-	if ( !limb )
-	{
-		return;
-	}
-
+	// A client is not told what skin and sex a human is, so it reads them from the head's model:
+	// "models" in definitions/bodies/human.json.
+	const char* name = nullptr;
 	switch ( bodypart )
 	{
-		case LIMB_HUMANOID_TORSO:
-			switch ( skinColor )
-			{
-				case 1:
-					limb->sprite = 334 + 13 * sex;
-					break;
-				case 2:
-					limb->sprite = 360 + 13 * sex;
-					break;
-				default:
-					limb->sprite = 106 + 12 * sex;
-					break;
-			}
-			break;
-		case LIMB_HUMANOID_RIGHTLEG:
-			switch ( skinColor )
-			{
-				case 1:
-					limb->sprite = 335 + 13 * sex;
-					break;
-				case 2:
-					limb->sprite = 361 + 13 * sex;
-					break;
-				default:
-					limb->sprite = 107 + 12 * sex;
-					break;
-			}
-			break;
-		case LIMB_HUMANOID_LEFTLEG:
-			switch ( skinColor )
-			{
-				case 1:
-					limb->sprite = 336 + 13 * sex;
-					break;
-				case 2:
-					limb->sprite = 362 + 13 * sex;
-					break;
-				default:
-					limb->sprite = 108 + 12 * sex;
-					break;
-			}
-			break;
-		case LIMB_HUMANOID_RIGHTARM:
-			switch ( skinColor )
-			{
-				case 1:
-					limb->sprite = 337 + 13 * sex;
-					break;
-				case 2:
-					limb->sprite = 363 + 13 * sex;
-					break;
-				default:
-					limb->sprite = 109 + 12 * sex;
-					break;
-			}
-			break;
-		case LIMB_HUMANOID_LEFTARM:
-			switch ( skinColor )
-			{
-				case 1:
-					limb->sprite = 338 + 13 * sex;
-					break;
-				case 2:
-					limb->sprite = 364 + 13 * sex;
-					break;
-				default:
-					limb->sprite = 110 + 12 * sex;
-					break;
-			}
-			break;
+		case LIMB_HUMANOID_TORSO: name = "torso"; break;
+		case LIMB_HUMANOID_RIGHTLEG: name = "right_leg"; break;
+		case LIMB_HUMANOID_LEFTLEG: name = "left_leg"; break;
+		case LIMB_HUMANOID_RIGHTARM: name = "right_arm"; break;
+		case LIMB_HUMANOID_LEFTARM: name = "left_arm"; break;
+		default: return;
+	}
+	node_t* limbNode = list_Node(&this->children, bodypart);
+	if ( limbNode && limbNode->element )
+	{
+		static_cast<Entity*>(limbNode->element)->sprite = Overhaul::Bodies::model(HUMAN, name, sprite);
 	}
 }

@@ -83,5 +83,6 @@
       "right_arm": {"model": {"default": 299, "by_head": {"1426": 1434, "1430": 1434}}, "bent": {"default": 300, "by_head": {"1426": 1435, "1430": 1435}}, "wears": true, "client_defaults": [299, 1434], "bend": [1, 0.25, -0.75]},
       "left_arm": {"model": {"default": 301, "by_head": {"1426": 1436, "1430": 1436}}, "bent": {"default": 302, "by_head": {"1426": 1437, "1430": 1437}}, "wears": true, "client_defaults": [301, 1436], "bend": [1, -0.25, -0.75]}
     }
-  }
+  },
+  "models": {"head": 295, "head_gnome2": 1426, "head_gnome2f": 1430}
 }
