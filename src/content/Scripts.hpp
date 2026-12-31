@@ -39,6 +39,7 @@ struct SlotState
 	bool enabled = false; // the map's editor settings let spawn rolls fill it
 	const char* category = ""; // static storage
 	bool ranged = false, melee = false;
+	int count = 0;
 };
 
 // What scripts can reach in the game. Scripts hold unit ids, never pointers.
@@ -76,6 +77,8 @@ public:
 	virtual bool pose(uint32_t, const char*) { return true; }
 	virtual void attackNow(uint32_t) {} // its next attack is due at once
 	virtual bool posed(uint32_t) { return true; } // still in the stance pose() put it in
+	virtual bool hasItem(uint32_t, const char*) { return false; } // carried, not in hand
+	virtual bool perform(uint32_t, const char*) { return false; } // an engine-run attack
 	virtual void teleportNear(uint32_t, uint32_t) {} // the monster blinks to a few tiles from the other
 	virtual int cooldown(uint32_t id) = 0; // ticks left before the next special
 	virtual void setCooldown(uint32_t id, int ticks) = 0;

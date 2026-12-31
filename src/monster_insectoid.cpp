@@ -455,44 +455,7 @@ void Entity::insectoidChooseWeapon(const Entity* target, double dist)
 		return;
 	}*/
 
-	int specialRoll = -1;
-	int bonusFromHP = 0;
-
-	// throwing weapons
-	// occurs less often against fellow monsters.
-	if ( monsterSpecialTimer == 0 && (ticks % 10 == 0) && monsterAttack == 0 )
-	{
-		specialRoll = local_rng.rand() % (40 + 40 * (target != nullptr && target->behavior == &actMonster));
-		//messagePlayer(0, "rolled: %d", specialRoll);
-		if ( myStats->HP <= myStats->MAXHP * 0.6 )
-		{
-			bonusFromHP += 1; // +5% chance if on low health
-		}
-		if ( myStats->HP <= myStats->MAXHP * 0.3 )
-		{
-			bonusFromHP += 1; // +extra 5% chance if on lower health
-		}
-		if ( specialRoll < (1 + bonusFromHP) ) // +5% base
-		{
-			node_t* node = itemNodeInInventory(myStats, -1, THROWN);
-			if ( node != nullptr )
-			{
-				bool swapped = swapMonsterWeaponWithInventoryItem(this, myStats, node, true, true);
-				if ( swapped )
-				{
-					if ( myStats->weapon->count > 1 )
-					{
-						monsterSpecialState = INSECTOID_DOUBLETHROW_FIRST + local_rng.rand() % 2; // 50% for double throw.
-					}
-					else
-					{
-						monsterSpecialState = INSECTOID_DOUBLETHROW_SECOND;
-					}
-				}
-				return;
-			}
-		}
-	}
+	// The insectoid's specials are lua/builtin/insectoid.lua.
 
 	bool inMeleeRange = monsterInMeleeRange(target, dist);
 

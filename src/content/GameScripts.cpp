@@ -11,6 +11,7 @@
 #include "../magic/magic.hpp"
 #include "GameScripts.hpp"
 #include "../mod_tools.hpp"
+#include <unordered_map>
 #include "Species.hpp"
 #include "Enemies.hpp"
 #include "Scripts.hpp"
@@ -158,6 +159,7 @@ public:
 			ITEM_SLOT_BOOTS, ITEM_SLOT_ARMOR, ITEM_SLOT_CLOAK, ITEM_SLOT_AMULET, ITEM_SLOT_RING };
 		out.enabled = found.stats->EDITOR_ITEMS[editor[slot]] == 1;
 		const Item* const item = *held;
+		out.count = item ? item->count : 0;
 		if ( !item ) { return; }
 		out.filled = true;
 		const int category = itemCategory(item);
@@ -519,23 +521,50 @@ public:
 
 	bool pose(uint32_t id, const char* name) override
 	{
-		// Arm poses clients animate: the free hand follows the one that casts.
-		const int state = !*name ? 0 : !std::strcmp(name, "both_arms") ? VAMPIRE_CAST_DRAIN : -1;
+		// Stances clients animate: both_arms (the free hand follows the one that casts), an
+		// insectoid's acid spray and its throws.
+		const int state = !*name ? 0 : !std::strcmp(name, "both_arms") ? VAMPIRE_CAST_DRAIN
+			: !std::strcmp(name, "acid") ? INSECTOID_ACID : !std::strcmp(name, "double_throw") ? INSECTOID_DOUBLETHROW_FIRST
+			: !std::strcmp(name, "single_throw") ? INSECTOID_DOUBLETHROW_SECOND : -1;
 		if ( state < 0 ) { return false; }
 		const Unit found = monster(id);
-		// ending a stance leaves alone whatever has since replaced it
-		if ( found.entity && (state || found.entity->monsterSpecialState == VAMPIRE_CAST_DRAIN) )
+		const auto stance = stances.find(id);
+		// Ending a stance leaves alone whatever has since replaced it. A double throw ends as a single one.
+		const bool mine = found.entity && stance != stances.end() && (found.entity->monsterSpecialState == stance->second
+			|| (stance->second == INSECTOID_DOUBLETHROW_FIRST && found.entity->monsterSpecialState == INSECTOID_DOUBLETHROW_SECOND));
+		if ( found.entity && (state || mine) )
 		{
 			found.entity->monsterSpecialState = state;
 			serverUpdateEntitySkill(found.entity, 33);
 		}
+		if ( state ) { stances[id] = state; }
+		else { stances.erase(id); }
 		return true;
 	}
+
+	std::unordered_map<uint32_t, int> stances; // what each scripted stance set
 
 	bool posed(uint32_t id) override
 	{
 		const Unit found = monster(id);
-		return found.entity && found.entity->monsterSpecialState == VAMPIRE_CAST_DRAIN;
+		const auto stance = stances.find(id);
+		return found.entity && stance != stances.end() && found.entity->monsterSpecialState == stance->second;
+	}
+
+	bool hasItem(uint32_t id, const char* name) override
+	{
+		const Unit found = monster(id);
+		const auto item = ItemTooltips.itemNameStringToItemID.find(name);
+		return found.entity && item != ItemTooltips.itemNameStringToItemID.end()
+			&& itemNodeInInventory(found.stats, item->second, static_cast<Category>(-1));
+	}
+
+	bool perform(uint32_t id, const char* name) override
+	{
+		if ( std::strcmp(name, "magic_windup3") ) { return false; }
+		const Unit found = monster(id);
+		if ( found.entity ) { found.entity->attack(MONSTER_POSE_MAGIC_WINDUP3, 0, nullptr); }
+		return true;
 	}
 
 	void teleportNear(uint32_t id, uint32_t target) override
@@ -903,7 +932,7 @@ bool monsterThink(Entity& monster, Stat& stat, Entity* target, double distance)
 	Scripting::Event event = monsterEvent("monster_think", monster, stat, distance);
 	if ( target && target->getStats() ) { event.target = unitId(*target); }
 	session.fire(event);
-	return session.acting(id) || monster.monsterSpecialState; // a teleport counts too
+	return session.acting(id) || monster.monsterSpecialState || monster.monsterAttack; // or a teleport or attack
 }
 
 void cancelActions() { session.cancelActions(); }

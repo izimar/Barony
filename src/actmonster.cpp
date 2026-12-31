@@ -11296,47 +11296,6 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 						}
 					}
 					break;
-				case INSECTOID:
-					if ( monsterSpecialState == INSECTOID_DOUBLETHROW_FIRST || monsterSpecialState == INSECTOID_DOUBLETHROW_SECOND )
-					{
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INSECTOID_THROW;
-						break;
-					}
-
-					// spray acid
-					if ( dist < STRIKERANGE * 2 )
-					{
-						specialRoll = local_rng.rand() % 20;
-						enemiesNearby = std::min(numTargetsAroundEntity(this, STRIKERANGE * 2, PI, MONSTER_TARGET_ENEMY), 4);
-						//messagePlayer(0, "insectoid roll %d", specialRoll);
-						if ( myStats->HP <= myStats->MAXHP * 0.8 )
-						{
-							bonusFromHP = 4; // +20% chance if on low health
-						}
-						if ( specialRoll < (enemiesNearby * 2 + bonusFromHP) ) // +10% for each enemy, capped at 40%
-						{
-							node = itemNodeInInventory(myStats, -1, SPELLBOOK);
-							if ( node != nullptr )
-							{
-								monsterSpecialState = INSECTOID_ACID;
-								swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-								this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INSECTOID_ACID;
-								serverUpdateEntitySkill(this, 33); // for clients to handle animation
-							}
-							else
-							{
-								if ( myStats->weapon && itemCategory(myStats->weapon) == SPELLBOOK )
-								{
-									monsterSpecialState = INSECTOID_ACID;
-									this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INSECTOID_ACID;
-									serverUpdateEntitySkill(this, 33); // for clients to handle animation
-								}
-							}
-							break;
-						}
-					}
-					// throwing weapon special handled in insectoidChooseWeapon()
-					break;
 				case INCUBUS:
 					if ( monsterSpecialState == INCUBUS_TELEPORT )
 					{
@@ -11345,11 +11304,7 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					}
 					break;
 				case SHADOW:
-					if ( monsterSpecialState == SHADOW_SPELLCAST )
-					{
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SHADOW_SPELLCAST;
-					}
-					else if ( monsterSpecialState == SHADOW_TELEPORT_ONLY )
+					if ( monsterSpecialState == SHADOW_TELEPORT_ONLY )
 					{
 						// special handled in shadowChooseWeapon(), teleport code in path state.
 						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SHADOW_TELEPORT;
@@ -11453,70 +11408,12 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 						deinitSuccess = true;
 					}
 					break;
-				case INSECTOID:
-					if ( monsterSpecialState == INSECTOID_ACID || forceDeinit )
-					{
-						monsterSpecialState = 0;
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						shouldAttack = false;
-						serverUpdateEntitySkill(this, 33); // for clients to handle animation
-						deinitSuccess = true;
-					}
-					else if ( monsterSpecialState == INSECTOID_DOUBLETHROW_SECOND )
-					{
-						monsterSpecialState = 0;
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, THROWN);
-						}
-						shouldAttack = false;
-						serverUpdateEntitySkill(this, 33); // for clients to handle animation
-						deinitSuccess = true;
-					}
-					break;
 				case COCKATRICE:
 					monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
 					deinitSuccess = true;
 					break;
 				case INCUBUS:
 					// The two teleport states are cleared in incubusChooseWeapon.
-					break;
-				case SHADOW:
-					if ( monsterSpecialState == SHADOW_SPELLCAST || forceDeinit ) //TODO: This code is destroying spells?
-					{
-						//TODO: Nope, this code isn't destroying spells. Something *before* this code is.
-						//messagePlayer(clientnum, "[DEBUG: handleMonsterSpecialAttack()] Resolving shadow's spellcast.");
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						/*Item *spellbook = newItem(static_cast<ItemType>(0), static_cast<Status>(0), 0, 1, local_rng.rand(), 0, &myStats->inventory);
-						copyItem(spellbook, myStats->weapon);
-						dropItemMonster(myStats->weapon, this, myStats, 1);*/
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SHADOW_SPELLCAST;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
 					break;
 				case MYCONID:
 					if ( (monsterSpecialState >= MONSTER_M_SPECIAL_CAST1

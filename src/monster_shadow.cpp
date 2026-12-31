@@ -1489,68 +1489,8 @@ void Entity::shadowChooseWeapon(const Entity* target, double dist)
 		return;
 	}
 
-	int specialRoll = -1;
-
+	// The shadow's specials are lua/builtin/shadow.lua.
 	bool inMeleeRange = monsterInMeleeRange(target, dist);
-
-	if ( monsterSpecialTimer == 0 && (ticks % 10 == 0) && monsterAttack == 0 )
-	{
-		//messagePlayer(clientnum, "Preliminary special check.");
-		Stat* targetStats = target->getStats();
-		if ( !targetStats )
-		{
-			return;
-		}
-
-		/* THIS NEEDS TO BE ELSEWHERE, TO BE CALLED CONSTANTLY TO ALLOW SHADOW TO TELEPORT IF NO PATH/ DISTANCE IS TOO GREAT */
-
-		// occurs less often against fellow monsters.
-		specialRoll = local_rng.rand() % (20 + 50 * (target->behavior == &actMonster));
-
-		int requiredRoll = 10;
-
-		// check the roll
-		if ( specialRoll < requiredRoll )
-		//if ( local_rng.rand() % 150 )
-		{
-			//messagePlayer(clientnum, "Rolled the special!");
-			node_t* node = nullptr;
-			bool telemimic  = (local_rng.rand() % 4 == 0); //By default, 25% chance it'll telepotty instead of casting a spell.
-			if ( monsterState != MONSTER_STATE_ATTACK )
-			{
-				//If it's hunting down the player, always want it to teleport and find them.
-				telemimic = true;
-				//messagePlayer(clientnum, "Forcing tele-mimic!");
-			}
-
-			if ( telemimic )
-			{
-				//Do the tele-mimic-invisibility special ability.
-				//messagePlayer(clientnum, "Executing telemimic.");
-				//monsterShadowInitialMimic = 0; //False!
-				monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SHADOW_TELEMIMICINVISI_ATTACK;
-				attack(MONSTER_POSE_MAGIC_WINDUP3, 0, nullptr);
-				return;
-			}
-
-			//messagePlayer(clientnum, "Defaulting to spell.");
-			node = chooseAttackSpellbookFromInventory();
-			if ( node != nullptr )
-			{
-				//messagePlayer(clientnum, "Shadow equipped a spell!");
-				swapMonsterWeaponWithInventoryItem(this, myStats, node, true, true);
-				monsterSpecialState = SHADOW_SPELLCAST;
-				serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-				monsterHitTime = HITRATE * 2; // force immediate attack
-				return;
-			}
-			else
-			{
-				//Always set the cooldown, even if didn't cast anything.
-				monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SHADOW_SPELLCAST;
-			}
-		}
-	}
 
 	if ( inMeleeRange ) //Shadows are paunchy people, they don't like to shoost much.
 	{

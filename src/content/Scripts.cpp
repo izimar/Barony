@@ -950,6 +950,34 @@ int actPosed(lua_State* L)
 	lua_pushboolean(L, action.posed && state.world->posed(unit));
 	return 1;
 }
+// unit:count(slot): how many are in that stack
+int slotCount(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	SlotState out;
+	state.world->slot(id, checkSlot(L, 2), out);
+	lua_pushinteger(L, out.filled ? out.count : 0);
+	return 1;
+}
+int hasItem(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	lua_pushboolean(L, state.world->hasItem(id, luaL_checkstring(L, 2)));
+	return 1;
+}
+int perform(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* name = luaL_checkstring(L, 2);
+	if ( !state.world->perform(id, name) ) { return luaL_error(L, "unknown attack %s", name); }
+	return 0;
+}
 // unit:teleport_near(target)
 int teleportNear(lua_State* L)
 {
@@ -1038,6 +1066,9 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "creature") ) { lua_pushstring(L, unit.creature); }
 	else if ( !std::strcmp(key, "name") ) { lua_pushstring(L, unit.name); }
 	else if ( !std::strcmp(key, "teleport_near") ) { pushFunction(L, state, teleportNear); }
+	else if ( !std::strcmp(key, "count") ) { pushFunction(L, state, slotCount); }
+	else if ( !std::strcmp(key, "has_item") ) { pushFunction(L, state, hasItem); }
+	else if ( !std::strcmp(key, "perform") ) { pushFunction(L, state, perform); }
 	else if ( !std::strcmp(key, "cooldown") ) { lua_pushinteger(L, state.world->cooldown(id)); }
 	else if ( !std::strcmp(key, "set_cooldown") ) { pushFunction(L, state, setCooldown); }
 	else if ( !std::strcmp(key, "act") ) { pushFunction(L, state, act); }
