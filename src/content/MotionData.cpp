@@ -105,6 +105,7 @@ bool readPart(const rapidjson::Value& value, MotionPart& part, bool arm)
 		else if ( key == "everywhere" && field.IsBool() ) { ok = true; part.everywhere = field.GetBool(); }
 		else if ( key == "scale" ) { ok = number(field, 8, part.scale) && part.scale > 0.0; }
 		else if ( key == "armored_width" ) { ok = number(field, 8, part.armoredWidth) && part.armoredWidth > 0.0; }
+		else if ( key == "armored_depth" ) { ok = number(field, 8, part.armoredDepth) && part.armoredDepth > 0.0; }
 		else if ( key == "client_defaults" && field.IsArray() && field.Size() <= 16 )
 		{
 			ok = true;
@@ -252,6 +253,7 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 				}
 			}
 		}
+		else if ( key == "steady_special" && field.IsBool() ) { motion.steadySpecial = field.GetBool(); }
 		else if ( key == "limb_z" )
 		{
 			if ( !number(field, 16, motion.limbZ) ) { return false; }

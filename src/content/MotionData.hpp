@@ -38,6 +38,7 @@ struct MotionPart
 	bool everywhere = false; // clients set the model too, rather than waiting for the host
 	double scale = 0.0;      // torso: its size, 0 to leave it
 	double armoredWidth = 0.0; // torso: its width and depth under a breastplate, 0 to leave them
+	double armoredDepth = 0.0; // torso: just the depth
 	// A client keeps the last model the host sent, unless it is one of these.
 	std::vector<int> clientDefaults;
 	// Arms.
@@ -69,6 +70,7 @@ struct Motion
 	double limbZ = 0.0;        // the humanoid limbs, down to the cloak, sit this much lower
 	double armoredBack = 0.0;  // further back still, for a cloak over an armored torso
 	bool legPivots = false;    // and the legs'
+	bool steadySpecial = false; // the body's turning leaves the casting arm during a special windup too
 	bool shortItems = false;   // the breastplate uses its model for short creatures
 	bool glassesFit = true;    // glasses and monocles have their own place
 	double helmetScale = 0.0;  // 0 to leave the helmet the size its placement gives it

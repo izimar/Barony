@@ -237,31 +237,36 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 		}
 
 		// sleeping
-		if ( myStats->getEffectActive(EFF_ASLEEP) )
+		const auto frozen = [&hooks, my] { return hooks.frozen && hooks.frozen(*my); };
+		if ( !frozen() )
 		{
-			my->z = motion->sleepZ;
-			if ( motion->tiltsAsleep ) { my->pitch = motion->sleepPitch; }
-		}
-		else
-		{
-			my->z = motion->standZ;
-			if ( motion->level == Motion::LEVEL_ALWAYS || (motion->level == Motion::LEVEL_IDLE && my->monsterAttack == 0) )
+			if ( myStats->getEffectActive(EFF_ASLEEP) )
 			{
-				my->pitch = 0;
+				my->z = motion->sleepZ;
+				if ( motion->tiltsAsleep ) { my->pitch = motion->sleepPitch; }
 			}
+			else
+			{
+				my->z = motion->standZ;
+				if ( motion->level == Motion::LEVEL_ALWAYS || (motion->level == Motion::LEVEL_IDLE && my->monsterAttack == 0) )
+				{
+					my->pitch = 0;
+				}
+			}
+			if ( motion->levitate != 0.0 && isLevitating(myStats) )
+			{
+				my->z -= motion->levitate; // floating
+			}
+			if ( hooks.beforeLift ) { hooks.beforeLift(*my, myStats); }
 		}
-		if ( motion->levitate != 0.0 && isLevitating(myStats) )
-		{
-			my->z -= motion->levitate; // floating
-		}
-		if ( hooks.beforeLift ) { hooks.beforeLift(*my, myStats); }
-		my->creatureHandleLiftZ();
+		if ( !frozen() ) { my->creatureHandleLiftZ(); }
 		if ( hooks.stance ) { hooks.stance(*my, myStats); }
 	}
 
 	Entity* shieldarm = nullptr;
 	Entity* helmet = nullptr;
 	Entity* torso = nullptr;
+	if ( hooks.before ) { hooks.before(*my, myStats); }
 
 	//Move bodyparts
 	for ( bodypart = 0, node = my->children.first; node != nullptr; node = node->next, bodypart++ )
@@ -276,8 +281,11 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 		entity->y = my->y;
 		entity->z = my->z;
 		if ( bodypart <= LIMB_HUMANOID_CLOAK ) { entity->z += motion->limbZ; }
+		if ( hooks.placed ) { hooks.placed(*my, *entity, bodypart); }
 		// don't let the creature's yaw move the casting arm
-		if ( !(my->monsterAttack == MONSTER_POSE_MAGIC_WINDUP1 && bodypart == LIMB_HUMANOID_RIGHTARM) )
+		if ( !((my->monsterAttack == MONSTER_POSE_MAGIC_WINDUP1
+				|| (motion->steadySpecial && my->monsterAttack == MONSTER_POSE_SPECIAL_WINDUP1))
+			&& bodypart == LIMB_HUMANOID_RIGHTARM) )
 		{
 			entity->yaw = my->yaw;
 		}
@@ -307,7 +315,12 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				entity->pitch = entity->fskill[0];
 			}
 
-			my->humanoidAnimateWalk(entity, node, bodypart, motion->walkSpeed, dist, motion->footstep);
+			const bool placedArm = bodypart == LIMB_HUMANOID_RIGHTARM && hooks.armStep
+				&& hooks.armStep(*my, *entity) == Step::SKIP;
+			if ( !placedArm )
+			{
+				my->humanoidAnimateWalk(entity, node, bodypart, motion->walkSpeed, dist, motion->footstep);
+			}
 
 			if ( bodypart == LIMB_HUMANOID_CLOAK )
 			{
@@ -360,6 +373,13 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 						entity->scalex = part.armoredWidth;
 						entity->scaley = part.armoredWidth;
 					}
+				}
+				if ( part.armoredDepth > 0.0 )
+				{
+					const bool wide = multiplayer != CLIENT
+						? myStats->breastplate != nullptr && itemModel(myStats->breastplate, motion->shortItems, my)
+						: armored(part, entity->sprite);
+					if ( wide ) { entity->scaley = part.armoredDepth; }
 				}
 				attach(my, entity, species, LIMB_HUMANOID_TORSO, *motion);
 				if ( part.scale > 0.0 )

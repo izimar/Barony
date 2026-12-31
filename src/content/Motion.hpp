@@ -14,6 +14,14 @@ enum class Step { WALK, SKIP, STOP };
 // What only one species does. Any may be null.
 struct Hooks
 {
+	// Whether the body is past standing, lying down or floating, as when it is breaking down.
+	bool (*frozen)(Entity& body) = nullptr;
+	// Every tick on every peer, after the stance and before any limb.
+	void (*before)(Entity& body, Stat* stats) = nullptr;
+	// After a limb is put at the body's position, before it moves.
+	void (*placed)(Entity& body, Entity& limb, int part) = nullptr;
+	// Before the right arm steps, after its attack. SKIP leaves it where this put it.
+	Step (*armStep)(Entity& body, Entity& limb) = nullptr;
 	// Called for each of the two children that are not limbs, before the limbs move.
 	void (*root)(Entity& body, Stat* stats, int child) = nullptr;
 	// Just before the host applies levitation to the stance just set.

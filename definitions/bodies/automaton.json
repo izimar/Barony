@@ -65,5 +65,18 @@
     "weapon_longbow": {"move": [-0.1, 0.25, -1.25], "focal": [0, 0, 1.25]},
     "weapon_compound": {"move": [-0.1, 0.25, -1.25], "focal": [0, 0, 1.25]},
     "weapon_default": {"focal": [0, -0.05, 0]}
+  },
+  "motion": {
+    "walk": {"speed": 0.13, "footstep": 0.1},
+    "stance": {"asleep_z": 2, "asleep_pitch": 0.25, "z": -0.5, "level": "always"},
+    "monocle": [0, 0],
+    "steady_special": true,
+    "parts": {
+      "torso": {"model": 468, "wears": true, "armored_depth": 0.8},
+      "right_leg": {"model": 474, "wears": true},
+      "left_leg": {"model": 473, "wears": true},
+      "right_arm": {"model": 471, "bent": 472, "bend": [1.5, 0.25, -1], "relax_when": "no_attack"},
+      "left_arm": {"model": 469, "bent": 470, "bend": [1.5, -0.25, -1], "relax_when": "empty"}
+    }
   }
 }
