@@ -47,5 +47,8 @@
   "models": [481, 1087, 1095],
   "immune": ["stasis", "disoriented", "rooted", "penance", "command", "fear", "cowardice", "curse_flesh"],
   "smite_weak": true,
-  "boss": true
+  "boss": true,
+  "charm_difficulty": 666,
+  "spell_immune": ["steal_weapon", "demon_illusion", "disarm"],
+  "equips_items": false
 }

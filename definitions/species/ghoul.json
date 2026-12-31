@@ -32,5 +32,7 @@
   "death": {"gibs": [{"models": [246, 247, 248, 249, 250, 251], "poof": true}, {"count": 4}], "blood": 212, "sound": [145, 1, 128], "variants": {"1017": [{"models": [1015, 1016, 1017, 1018, 1019, 1020], "poof": true}, {"count": 4}]}},
   "names": {"obituary": 1517, "name": 98, "plural": 119, "injury": 140},
   "models": [246, 1017],
-  "smite_weak": true
+  "smite_weak": true,
+  "charm_difficulty": 1,
+  "equips_items": false
 }

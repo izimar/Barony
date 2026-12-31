@@ -30,5 +30,8 @@
   "names": {"obituary": 1520, "name": 101, "plural": 122, "injury": 143},
   "models": [289, 827],
   "sleep": {"one_in": 4, "turns": 1800, "extra": 3600},
-  "smite_weak": true
+  "smite_weak": true,
+  "charm_difficulty": 2,
+  "spell_immune": ["demon_illusion"],
+  "equips_items": false
 }

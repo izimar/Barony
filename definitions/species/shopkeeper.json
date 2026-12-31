@@ -37,5 +37,7 @@
   "death": {"gibs": [{"models": [217, 218, 219, 220, 221, 222], "poof": true}, {"count": 4}], "blood": true},
   "immune": ["asleep", "paralyzed", "knockback", "webbed", "disoriented", "rooted", "penance", "command"],
   "boss": true,
-  "inventory_drop_one_in": 2
+  "inventory_drop_one_in": 2,
+  "spell_immune": ["steal_weapon", "polymorph"],
+  "polymorph_into": false
 }

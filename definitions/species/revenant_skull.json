@@ -29,5 +29,7 @@
   "models": [1796],
   "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true},
   "immune": ["curse_flesh"],
-  "smite_weak": true
+  "smite_weak": true,
+  "spell_immune": ["polymorph", "demon_illusion"],
+  "polymorph_into": false
 }

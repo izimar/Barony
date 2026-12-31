@@ -30,5 +30,8 @@
   "models": [304],
   "immune": ["greasy", "confused", "stasis", "asleep", "paralyzed", "pacify", "knockback", "blind", "webbed", "lift", "disoriented", "rooted", "penance", "command", "fear", "cowardice", "curse_flesh"],
   "smite_weak": true,
-  "boss": true
+  "boss": true,
+  "charm_difficulty": 666,
+  "spell_immune": ["steal_weapon", "polymorph", "demon_illusion", "disarm"],
+  "polymorph_into": false
 }

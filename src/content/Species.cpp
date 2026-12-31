@@ -164,8 +164,38 @@ struct Walking
 Walking walking[2][NUMMONSTERS]; // water, lava
 int inventoryDrops[NUMMONSTERS];
 
+struct Spells
+{
+	unsigned immune = 0; // bits in the order of speciesSpellNames
+	int charm = 0;
+	bool into = true, equips = true;
+};
+Spells spells[NUMMONSTERS];
+
+void applySpells(int type, const rapidjson::Value& record)
+{
+	Spells& spell = spells[type];
+	if ( record.HasMember("charm_difficulty") ) { spell.charm = record["charm_difficulty"].GetInt(); }
+	if ( record.HasMember("polymorph_into") ) { spell.into = record["polymorph_into"].GetBool(); }
+	if ( record.HasMember("equips_items") ) { spell.equips = record["equips_items"].GetBool(); }
+	if ( record.HasMember("spell_immune") )
+	{
+		spell.immune = 0;
+		for ( const auto& name : record["spell_immune"].GetArray() )
+		{
+			int bit = 0;
+			for ( const char* known : speciesSpellNames )
+			{
+				if ( !strcmp(name.GetString(), known) ) { spell.immune |= 1u << bit; }
+				++bit;
+			}
+		}
+	}
+}
+
 void applyTables(int type, const rapidjson::Value& record)
 {
+	applySpells(type, record);
 	if ( record.HasMember("inventory_drop_one_in") )
 	{
 		inventoryDrops[type] = record["inventory_drop_one_in"].GetInt();
@@ -334,6 +364,7 @@ void loadSpeciesTables()
 	std::fill(std::begin(sleeps), std::end(sleeps), Sleep());
 	std::fill(&walking[0][0], &walking[0][0] + 2 * NUMMONSTERS, Walking());
 	std::fill(std::begin(inventoryDrops), std::end(inventoryDrops), 0);
+	std::fill(std::begin(spells), std::end(spells), Spells());
 	std::fill(std::begin(femaleModels), std::end(femaleModels), 0);
 	for ( auto& immunity : immunities ) { immunity.reset(); }
 	std::fill(std::begin(weakToSmite), std::end(weakToSmite), false);
@@ -377,6 +408,15 @@ int inventoryDropOneIn(int type)
 {
 	return type >= 0 && type < NUMMONSTERS ? inventoryDrops[type] : 0;
 }
+
+bool spellImmune(int type, SpellImmunity spell)
+{
+	return type >= 0 && type < NUMMONSTERS && (spells[type].immune & (1u << static_cast<int>(spell)));
+}
+
+int charmDifficulty(int type) { return type >= 0 && type < NUMMONSTERS ? spells[type].charm : 0; }
+bool polymorphsInto(int type) { return type >= 0 && type < NUMMONSTERS && spells[type].into; }
+bool equipsItems(int type) { return type < 0 || type >= NUMMONSTERS || spells[type].equips; }
 
 bool rollsAsleep(BaronyRNG& rng, int type)
 {

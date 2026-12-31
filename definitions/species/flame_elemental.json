@@ -24,5 +24,8 @@
   "names": {"obituary": 6671, "name": 6581, "plural": 6590, "injury": 6599},
   "models": [1804],
   "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true},
-  "immune": ["curse_flesh"]
+  "immune": ["curse_flesh"],
+  "charm_difficulty": 2,
+  "spell_immune": ["polymorph", "demon_illusion"],
+  "polymorph_into": false
 }

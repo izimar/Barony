@@ -1157,6 +1157,16 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		else if ( key == "sounds" ) { ok = validSounds(value, true); }
 		else if ( key == "death" ) { ok = validDeath(value); }
 		else if ( key == "names" ) { ok = validNames(value, true); }
+		else if ( key == "charm_difficulty" ) { ok = wholeNumber(value, 0, 666); }
+		else if ( key == "polymorph_into" || key == "equips_items" ) { ok = value.IsBool(); }
+		else if ( key == "spell_immune" )
+		{
+			ok = value.IsArray() && std::all_of(value.Begin(), value.End(), [](const rapidjson::Value& name)
+			{
+				return name.IsString() && std::any_of(std::begin(speciesSpellNames), std::end(speciesSpellNames),
+					[&name](const char* known) { return !strcmp(known, name.GetString()); });
+			});
+		}
 		else if ( key == "inventory_drop_one_in" ) { ok = wholeNumber(value, 0, 1000); }
 		else if ( key == "water_walking" || key == "lava_walking" )
 		{

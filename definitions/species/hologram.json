@@ -24,5 +24,7 @@
   "models": [1803],
   "xp": {"no_kill_xp": true, "no_victor_xp": true},
   "death": {"gibs": [], "smoke": 1.0},
-  "immune": ["curse_flesh"]
+  "immune": ["curse_flesh"],
+  "charm_difficulty": 666,
+  "polymorph_into": false
 }

@@ -103,6 +103,14 @@ bool walksOnLava(int type, int sprite);
 // 0 when every item is.
 int inventoryDropOneIn(int type);
 
+// The record's "spell_immune" names, in the order of speciesSpellNames.
+enum class SpellImmunity { StealWeapon, Polymorph, DemonIllusion, Disarm, DemonTaunt };
+constexpr const char* speciesSpellNames[] = { "steal_weapon", "polymorph", "demon_illusion", "disarm", "demon_taunt" };
+bool spellImmune(int type, SpellImmunity spell);
+int charmDifficulty(int type);  // "charm_difficulty"; 666 never
+bool polymorphsInto(int type);  // unless "polymorph_into" is false
+bool equipsItems(int type);     // unless "equips_items" is false: what polymorph hands gear between
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }

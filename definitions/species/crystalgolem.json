@@ -41,5 +41,7 @@
   "names": {"obituary": 2152, "name": 2002, "plural": 2052, "injury": 2102},
   "models": [475],
   "sleep": {"one_in": 8, "turns": 1800, "extra": 3600},
-  "immune": ["curse_flesh"]
+  "immune": ["curse_flesh"],
+  "charm_difficulty": 5,
+  "equips_items": false
 }

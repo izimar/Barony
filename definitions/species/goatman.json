@@ -44,5 +44,6 @@
   "models": [463, 734, 768, 1025, 1029],
   "sleep": {"one_in": 8, "turns": 1800, "extra": 1800},
   "immune": ["greasy", "magic_grease"],
-  "female_model": 1029
+  "female_model": 1029,
+  "charm_difficulty": 2
 }

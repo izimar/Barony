@@ -30,5 +30,8 @@
   "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true},
   "death": {"gibs": [], "smoke": 1.0},
   "immune": ["curse_flesh"],
-  "smite_weak": true
+  "smite_weak": true,
+  "charm_difficulty": 2,
+  "spell_immune": ["polymorph", "demon_illusion"],
+  "polymorph_into": false
 }

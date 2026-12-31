@@ -29,5 +29,7 @@
   "allies": ["rat", "spider", "scorpion", "devil", "scarab", "insectoid"],
   "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 2}], "blood": 212, "sound": [308, 2, 64]},
   "names": {"obituary": 2151, "name": 2001, "plural": 2051, "injury": 2101},
-  "models": [429, 430, 1075, 1078, 1079]
+  "models": [429, 430, 1075, 1078, 1079],
+  "charm_difficulty": 1,
+  "equips_items": false
 }

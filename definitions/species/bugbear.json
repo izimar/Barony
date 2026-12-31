@@ -35,5 +35,7 @@
   "allies": ["gnome", "kobold", "crystalgolem"],
   "death": {"gibs": [{"models": [1412, 1413, 1414, 1415, 1416, 1417], "poof": true}, {"count": 6}], "blood": true, "sound": [676, 3, 128]},
   "names": {"obituary": 6255, "name": 6256, "plural": 6257, "injury": 6258},
-  "models": [1412]
+  "models": [1412],
+  "charm_difficulty": 2,
+  "equips_items": false
 }

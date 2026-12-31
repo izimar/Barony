@@ -26,5 +26,7 @@
     {"level": 5, "hp": 75, "con": 3, "per": 8},
     {"level": 10, "hp": 125, "con": 6, "per": 12},
     {"level": 15, "hp": 150, "con": 9, "per": 16}
-  ]
+  ],
+  "spell_immune": ["polymorph"],
+  "polymorph_into": false
 }

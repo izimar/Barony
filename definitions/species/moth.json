@@ -24,5 +24,8 @@
   "names": {"obituary": 6698, "name": 6583, "plural": 6592, "injury": 6601},
   "models": [1819, 1822],
   "death": {"gibs": [{"models": [{"offset": 0}, {"offset": 1}, {"offset": 2}], "poof": true}], "blood": true, "sound": [670, 2, 128]},
-  "immune": ["curse_flesh"]
+  "immune": ["curse_flesh"],
+  "charm_difficulty": 2,
+  "spell_immune": ["polymorph", "demon_illusion"],
+  "polymorph_into": false
 }

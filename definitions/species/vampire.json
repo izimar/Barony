@@ -47,5 +47,6 @@
   "names": {"obituary": 2154, "name": 2004, "plural": 2054, "injury": 2104},
   "models": [437, 718, 756, 1136, 1137],
   "smite_weak": true,
-  "female_model": 1137
+  "female_model": 1137,
+  "charm_difficulty": 5
 }

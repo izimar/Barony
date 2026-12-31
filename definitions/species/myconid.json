@@ -30,5 +30,7 @@
   "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 8}], "blood": true, "sound": [745, 2, 128]},
   "names": {"obituary": 6740, "name": 6359, "plural": 6363, "injury": 6367},
   "models": [1519, 1520, 1997, 1998],
-  "female_model": 1520
+  "female_model": 1520,
+  "charm_difficulty": 2,
+  "polymorph_into": false
 }

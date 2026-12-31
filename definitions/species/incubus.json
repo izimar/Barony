@@ -47,5 +47,7 @@
   "names": {"obituary": 2153, "name": 2003, "plural": 2053, "injury": 2103},
   "models": [445, 702, 1826],
   "death": {"gibs": [{"models": [{"offset": 0}, {"offset": 1}, {"offset": 2}, {"offset": 3}, {"offset": 4}, {"offset": 5}], "poof": true}, {"count": 6}], "blood": true, "sound": [279, 3, 128]},
-  "smite_weak": true
+  "smite_weak": true,
+  "charm_difficulty": 2,
+  "spell_immune": ["demon_illusion"]
 }

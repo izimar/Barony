@@ -19,5 +19,7 @@
   "sight": 256,
   "blood": "red",
   "damage_taken": {"sword": 1, "mace": 1, "axe": 1, "polearm": 1, "ranged": 1, "magic": 1, "unarmed": 1},
-  "names": {"name": 6588, "plural": 6597, "injury": 6606}
+  "names": {"name": 6588, "plural": 6597, "injury": 6606},
+  "charm_difficulty": 666,
+  "polymorph_into": false
 }

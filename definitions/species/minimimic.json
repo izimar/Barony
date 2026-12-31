@@ -24,5 +24,8 @@
   "names": {"obituary": 6670, "name": 6569, "plural": 6571, "injury": 6573},
   "models": [1794],
   "death": {"gibs": [{"count": 5}], "blood": true, "splinters": {"count": 10, "model": 187}, "sound": [625, 3, 64], "also_sound": [177, 1, 64]},
-  "immune": ["greasy", "confused", "curse_flesh"]
+  "immune": ["greasy", "confused", "curse_flesh"],
+  "charm_difficulty": 666,
+  "spell_immune": ["polymorph", "demon_illusion"],
+  "polymorph_into": false
 }

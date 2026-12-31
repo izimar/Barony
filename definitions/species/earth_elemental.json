@@ -28,5 +28,8 @@
   "models": [1871, 1876],
   "immune": ["curse_flesh"],
   "water_walking": true,
-  "lava_walking": true
+  "lava_walking": true,
+  "charm_difficulty": 2,
+  "spell_immune": ["polymorph", "demon_illusion"],
+  "polymorph_into": false
 }

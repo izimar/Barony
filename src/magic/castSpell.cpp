@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "../content/GameScripts.hpp"
+#include "../content/Species.hpp"
 #include "../main.hpp"
 #include "../game.hpp"
 #include "../stat.hpp"
@@ -5599,8 +5600,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 								{
 									doEffect = false;
 								}
-								else if ( targetStats->type == LICH || targetStats->type == LICH_FIRE || targetStats->type == LICH_ICE || targetStats->type == DEVIL
-									|| targetStats->type == SHADOW )
+								else if ( Overhaul::spellImmune(targetStats->type, Overhaul::SpellImmunity::Disarm) )
 								{
 									doEffect = false;
 								}
