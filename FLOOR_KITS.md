@@ -41,7 +41,7 @@ All choices use the map seed. Every peer needs the same package.
 | `wall_gap` | How far, from 0 to 7, chests, props and breakables stand from the walls beside them. Match how far the rock stands in front of the wall tiles. 16 is one tile. |
 | `rooms` | Level set whose treasure rooms are used, such as `mine`. |
 | `room_ceiling` | Ceiling tile for attached rooms that have none. Needed when the level uses a sky. |
-| `pieces` | `id`, `role`, `open`, `lit` and `weight`. `open` lists the open sides as `e`, `s`, `w` and `n`. `weight`, 1 when left out, is how often a piece is picked among those that fit. |
+| `pieces` | `id`, `role`, `open`, `view`, `lit` and `weight`. `open` lists the open sides as `e`, `s`, `w` and `n`. `view` lists closed sides that look out, such as through a hole in the wall. The piece is only used where nothing or a `fill` piece lies behind them, and another piece must cover the same `open`. `weight`, 1 when left out, is how often a piece is picked among those that fit. |
 | `props` | `count` objects, each picked from `sprites`, placed in corners. |
 | `traps` | Scenery and room for native traps. See below. |
 
@@ -67,7 +67,7 @@ Two side pieces that stand next to each other, face the same way and have a role
 - Tiles named in a map script count from the piece's own corner, so each turn needs its own numbers.
 - Solid tiles are walls for light, sight and movement. Scenery covers them.
 - Close the rock all the way up. Draw every face next to open space, not only those seen from a few spots, or the sky shows through.
-- Decide first whether the floor shows sky. If not, set the empty level's skybox to 247, which is plain black. Tile 246 is only transparent inside a level and shows as a bright sky here.
+- Decide first whether the floor shows sky. If not, set the empty level's skybox to 247, which is plain black. Tile 246 is only transparent inside a level and shows as a bright sky here. Dark floors still get their bats with 247.
 - A blank marker (sprite 0) keeps random contents off its tile. On a wall tile it keeps traps off that wall.
 - Wall tile 246 blocks movement but not light or sight. Use it for open drops. Traps never hang on it.
 - To make a wall that a pickaxe or digging magic can open, leave the empty level's no-dig flag off and put a no-dig marker (sprite 216) on every other wall that a player can reach. Cover the wall with a floor decoration (sprite 127) whose sixth value is 8. The engine removes it when the wall behind it is dug.

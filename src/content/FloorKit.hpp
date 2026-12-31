@@ -20,6 +20,7 @@ struct Piece
 	std::string id;    // maps/<kit>/<id>_<turn>.lmp, one file for each quarter turn it is used in
 	std::string role;  // start, exit, path, door, fill or a side role named by the kit
 	int open = 0;      // openings before turning
+	int view = 0;      // closed sides that must not have a room behind them, before turning
 	int weight = 1;    // how often it is picked among the pieces that fit
 	bool lit = false;  // also has <id>_<turn>_lit.lmp for stretches that need a light
 };
