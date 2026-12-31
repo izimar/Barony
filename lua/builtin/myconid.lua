@@ -25,3 +25,21 @@ on("monster_think", { monster = "myconid" }, function(e)
     act:skip_attack()
   end)
 end, 100) -- after content handlers, so content can act first
+
+-- The attack after a spell is readied casts it; the one after that only ends the stance.
+local recovery = { spores_near = 300, spores_far = 550 }
+on("monster_attack", { monster = "myconid" }, function(e)
+  local unit = e.unit
+  if unit.cooldown > 0 then return end
+  for stance, ticks in pairs(recovery) do
+    if unit:in_stance(stance) then
+      unit:act(function(act)
+        act:pose(stance)
+        unit:set_cooldown(ticks)
+        act:wait_for_attack()
+        act:skip_attack()
+      end)
+      return
+    end
+  end
+end, 100)

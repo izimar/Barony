@@ -36,3 +36,8 @@ on("monster_think", { monster = "shadow" }, function(e)
     act:skip_attack()
   end)
 end, 100) -- after content handlers, so content can act first
+
+-- the rest after a blink starts with the next attack
+on("monster_attack", { monster = "shadow" }, function(e)
+  if e.unit.cooldown == 0 and e.unit:in_stance("teleport") then e.unit:set_cooldown(300) end
+end, 100)

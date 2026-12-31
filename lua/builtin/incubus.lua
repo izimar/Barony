@@ -59,3 +59,8 @@ on("monster_think", { monster = "incubus" }, function(e)
     use(unit, potion, 500, nil, true)
   end
 end, 100) -- after content handlers, so content can act first
+
+-- the rest after a blink starts with the next attack
+on("monster_attack", { monster = "incubus" }, function(e)
+  if e.unit.cooldown == 0 and e.unit:in_stance("teleport") then e.unit:set_cooldown(200) end
+end, 100)

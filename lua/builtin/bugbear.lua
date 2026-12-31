@@ -12,7 +12,7 @@ local function choose(e)
 
   local leader = unit.leader
   -- not while the leader has only just raised its guard, and only half the time after
-  if leader and leader:in_stance("defense")
+  if leader and leader:in_stance("defensive_stance")
     and (math.random(0, 1) ~= 0 or leader.cooldown >= 450) then
     return
   end

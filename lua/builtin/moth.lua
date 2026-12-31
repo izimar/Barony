@@ -15,3 +15,18 @@ local function choose(e)
 end
 on("monster_think", { monster = "moth" }, choose, 100) -- after content handlers
 on("monster_recover", { monster = "moth" }, choose, 100) -- and late in a swing
+
+-- The attack after a spell is readied casts it; the one after that only ends the stance.
+on("monster_attack", { monster = "moth" }, function(e)
+  local unit = e.unit
+  if unit.cooldown > 0 then return end
+  if unit:in_stance("moth_flight") then
+    unit:act(function(act)
+      act:pose("moth_flight")
+      unit:set_cooldown(250)
+      act:wait_for_attack()
+      act:skip_attack()
+    end)
+    return
+  end
+end, 100)

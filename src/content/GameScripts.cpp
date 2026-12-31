@@ -528,23 +528,37 @@ public:
 		return node && swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, stack, book);
 	}
 
+	// What a stance's name sets monsterSpecialState to; numbers mean different things by species.
+	static int stanceState(int type, const char* name)
+	{
+		const std::pair<const char*, int> stances[] = {
+			{ "both_arms", VAMPIRE_CAST_DRAIN }, { "acid", INSECTOID_ACID }, { "web", SPIDER_CAST },
+			{ "double_throw", INSECTOID_DOUBLETHROW_FIRST }, { "single_throw", INSECTOID_DOUBLETHROW_SECOND },
+			{ "special_throw", MONSTER_M_SPECIAL_THROW }, { "slime_spray", SLIME_CAST }, { "moth_flight", MOTH_CAST },
+			{ "far_cast", MONSTER_D_SPECIAL_CAST1 }, { "push", MONSTER_D_SPECIAL_CAST2 },
+			{ "near_cast", MONSTER_D_SPECIAL_CAST3 }, { "spores_near", MONSTER_M_SPECIAL_CAST1 },
+			{ "spores_far", MONSTER_M_SPECIAL_CAST3 }, { "frenzy", MONSTER_G_SPECIAL_CAST1 },
+			{ "defensive_stance", BUGBEAR_DEFENSE },
+			{ "teleport", type == SHADOW ? SHADOW_TELEPORT_ONLY : INCUBUS_TELEPORT } };
+		for ( const auto& stance : stances )
+		{
+			if ( !std::strcmp(stance.first, name) ) { return stance.second; }
+		}
+		return 0;
+	}
+
 	bool inStance(uint32_t id, const char* name) override
 	{
-		const Unit found = find(id);
-		return found.entity && found.stats->type == BUGBEAR && !std::strcmp(name, "defense")
-			&& found.entity->monsterSpecialState == BUGBEAR_DEFENSE;
+		const Unit found = monster(id);
+		return found.entity && found.entity->monsterSpecialState
+			&& found.entity->monsterSpecialState == stanceState(found.stats->type, name);
 	}
 
 	bool pose(uint32_t id, const char* name) override
 	{
-		// Stances clients animate: both_arms (the free hand follows the one that casts), an
-		// insectoid's acid spray and its throws.
-		const int state = !*name ? 0 : !std::strcmp(name, "both_arms") ? VAMPIRE_CAST_DRAIN
-			: !std::strcmp(name, "acid") ? INSECTOID_ACID : !std::strcmp(name, "double_throw") ? INSECTOID_DOUBLETHROW_FIRST
-			: !std::strcmp(name, "single_throw") ? INSECTOID_DOUBLETHROW_SECOND
-			: !std::strcmp(name, "special_throw") ? MONSTER_M_SPECIAL_THROW : -1; // gremlins' too
-		if ( state < 0 ) { return false; }
 		const Unit found = monster(id);
+		const int state = !*name || !found.stats ? 0 : stanceState(found.stats->type, name);
+		if ( *name && !state ) { return false; }
 		const auto stance = stances.find(id);
 		// Ending a stance leaves alone whatever has since replaced it. A double throw ends as a single one.
 		const bool mine = found.entity && stance != stances.end() && (found.entity->monsterSpecialState == stance->second
@@ -585,11 +599,7 @@ public:
 			if ( found.entity ) { found.entity->attack(MONSTER_POSE_MAGIC_WINDUP3, 0, nullptr); }
 			return true;
 		}
-		const int state = !std::strcmp(name, "slime_spray") ? SLIME_CAST : !std::strcmp(name, "moth_flight") ? MOTH_CAST
-			: !std::strcmp(name, "far_cast") ? MONSTER_D_SPECIAL_CAST1 : !std::strcmp(name, "push") ? MONSTER_D_SPECIAL_CAST2
-			: !std::strcmp(name, "near_cast") ? MONSTER_D_SPECIAL_CAST3 : !std::strcmp(name, "defensive_stance") ? BUGBEAR_DEFENSE
-			: !std::strcmp(name, "spores_near") ? MONSTER_M_SPECIAL_CAST1 : !std::strcmp(name, "spores_far") ? MONSTER_M_SPECIAL_CAST3
-			: !std::strcmp(name, "frenzy") ? MONSTER_G_SPECIAL_CAST1 : 0;
+		const int state = found.stats ? stanceState(found.stats->type, name) : stanceState(NOTHING, name);
 		if ( state && found.entity )
 		{
 			found.entity->monsterSpecialState = state;

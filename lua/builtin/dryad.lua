@@ -24,3 +24,21 @@ on("monster_think", { monster = "dryad" }, function(e)
     end
   end
 end, 100) -- after content handlers, so content can act first
+
+-- The attack after a spell is readied casts it; the one after that only ends the stance.
+local recovery = { far_cast = 250, push = 75, near_cast = 250 }
+on("monster_attack", { monster = "dryad" }, function(e)
+  local unit = e.unit
+  if unit.cooldown > 0 then return end
+  for stance, ticks in pairs(recovery) do
+    if unit:in_stance(stance) then
+      unit:act(function(act)
+        act:pose(stance)
+        unit:set_cooldown(ticks)
+        act:wait_for_attack()
+        act:skip_attack()
+      end)
+      return
+    end
+  end
+end, 100)
