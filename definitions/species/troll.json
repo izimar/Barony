@@ -32,5 +32,6 @@
   "models": [204, 817, 1132],
   "sleep": {"one_in": 4, "turns": 1800, "extra": 3600},
   "charm_difficulty": 1,
-  "equips_items": false
+  "equips_items": false,
+  "player_race": {"spares": ["troll", "gnome"], "friends": ["troll"]}
 }

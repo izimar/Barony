@@ -45,5 +45,6 @@
   "sleep": {"one_in": 8, "turns": 1800, "extra": 1800},
   "immune": ["greasy", "magic_grease"],
   "female_model": 1029,
-  "charm_difficulty": 2
+  "charm_difficulty": 2,
+  "player_race": {"spares": ["goatman"], "friends": ["goatman"]}
 }

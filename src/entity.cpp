@@ -18758,7 +18758,7 @@ bool Entity::checkEnemy(Entity* your)
 		}
 	}
 
-	if ( myStats->type == GYROBOT )
+	if ( Overhaul::neverHostile(myStats->type) )
 	{
 		return false;
 	}
@@ -18942,321 +18942,37 @@ bool Entity::checkEnemy(Entity* your)
 			{
 				result = ShopkeeperPlayerHostility.isPlayerEnemy(this->skill[2]);
 			}
-			else if ( myStats->type == BAT_SMALL && your->behavior == &actPlayer )
+			else if ( Overhaul::hostileToPlayers(myStats->type) && your->behavior == &actPlayer )
 			{
 				result = true;
 			}
-			else if ( yourStats->type == BAT_SMALL && behavior == &actPlayer )
+			else if ( Overhaul::hostileToPlayers(yourStats->type) && behavior == &actPlayer )
 			{
 				result = true;
 			}
 			else if ( behavior == &actPlayer && myStats->type != HUMAN )
 			{
-				result = swornenemies[HUMAN][yourStats->type];
-				if ( (yourStats->type == HUMAN || yourStats->type == SHOPKEEPER) 
-					&& !(myStats->type == AUTOMATON || myStats->type == DRYAD || myStats->type == MYCONID || myStats->type == SALAMANDER
-						|| myStats->type == GNOME) )
-				{
-					// enemies.
-					result = true;
-				}
-				else
-				{
-					switch ( myStats->type )
-					{
-						case SKELETON:
-							if ( yourStats->type == GHOUL )
-							{
-								result = false;
-							}
-							break;
-						case RAT:
-							if ( yourStats->type == RAT )
-							{
-								result = false;
-							}
-							break;
-						case SPIDER:
-							if ( yourStats->type == SPIDER
-								|| yourStats->type == SCARAB || yourStats->type == SCORPION )
-							{
-								result = false;
-							}
-							break;
-						case TROLL:
-							if ( yourStats->type == TROLL )
-							{
-								result = false;
-							}
-							if ( yourStats->type == GNOME )
-							{
-								result = false;
-							}
-							break;
-						case CREATURE_IMP:
-							if ( yourStats->type == CREATURE_IMP )
-							{
-								result = false;
-							}
-							break;
-						case GOBLIN:
-							if ( yourStats->type == GOBLIN )
-							{
-								result = false;
-							}
-							if ( yourStats->type == GREMLIN )
-							{
-								result = false;
-							}
-							break;
-						case GOATMAN:
-							if ( yourStats->type == GOATMAN )
-							{
-								result = false;
-							}
-							break;
-						case INCUBUS:
-						case SUCCUBUS:
-							if ( yourStats->type == SUCCUBUS || yourStats->type == INCUBUS )
-							{
-								result = false;
-							}
-							break;
-						case INSECTOID:
-							if ( yourStats->type == SCARAB || yourStats->type == INSECTOID || yourStats->type == SCORPION )
-							{
-								result = false;
-							}
-							break;
-						case VAMPIRE:
-							if ( yourStats->type == VAMPIRE )
-							{
-								result = false;
-							}
-							break;
-						case AUTOMATON:
-							if ( yourStats->type == INCUBUS || yourStats->type == SUCCUBUS )
-							{
-								result = false;
-							}
-							break;
-						case MYCONID:
-							if ( yourStats->type == MYCONID )
-							{
-								result = false;
-							}
-							if ( yourStats->type == AUTOMATON )
-							{
-								result = true;
-							}
-							break;
-						case DRYAD:
-							if ( yourStats->type == DRYAD )
-							{
-								result = false;
-							}
-							if ( yourStats->type == AUTOMATON )
-							{
-								result = true;
-							}
-							break;
-						case SALAMANDER:
-							if ( yourStats->type == SALAMANDER )
-							{
-								result = false;
-							}
-							break;
-						case GREMLIN:
-							if ( yourStats->type == GREMLIN )
-							{
-								result = false;
-							}
-							if ( yourStats->type == GOBLIN )
-							{
-								result = false;
-							}
-							if ( yourStats->type == AUTOMATON )
-							{
-								result = true;
-							}
-							break;
-						case GNOME:
-							if ( yourStats->type == TROLL )
-							{
-								result = false;
-							}
-							break;
-						default:
-							break;
-					}
-				}
+				// "player_race" in the species record
+				result = Overhaul::raceIsEnemy(myStats->type, yourStats->type, swornenemies[HUMAN][yourStats->type]);
 			}
 			else if ( behavior == &actMonster && your->behavior == &actPlayer && yourStats->type != HUMAN )
 			{
-				result = swornenemies[myStats->type][HUMAN];
-				if ( (myStats->type == HUMAN || myStats->type == SHOPKEEPER) && 
-					!(yourStats->type == AUTOMATON || yourStats->type == DRYAD || yourStats->type == MYCONID || yourStats->type == SALAMANDER
-						|| yourStats->type == GNOME) )
-				{
-					// enemies.
-					result = true;
-				}
-				else
-				{
-					switch ( yourStats->type )
-					{
-						case SKELETON:
-							if ( myStats->type == GHOUL )
-							{
-								result = false;
-							}
-							break;
-						case RAT:
-							if ( myStats->type == RAT )
-							{
-								result = false;
-							}
-							break;
-						case SPIDER:
-							if ( myStats->type == SPIDER
-								|| myStats->type == SCARAB || myStats->type == SCORPION )
-							{
-								result = false;
-							}
-							break;
-						case TROLL:
-							if ( myStats->type == TROLL )
-							{
-								result = false;
-							}
-							if ( myStats->type == GNOME )
-							{
-								result = false;
-							}
-							break;
-						case CREATURE_IMP:
-							if ( myStats->type == CREATURE_IMP )
-							{
-								result = false;
-							}
-							break;
-						case GOBLIN:
-							if ( myStats->type == GOBLIN )
-							{
-								result = false;
-							}
-							if ( myStats->type == GREMLIN )
-							{
-								result = false;
-							}
-							break;
-						case GOATMAN:
-							if ( myStats->type == GOATMAN )
-							{
-								result = false;
-							}
-							break;
-						case INCUBUS:
-						case SUCCUBUS:
-							if ( myStats->type == SUCCUBUS || myStats->type == INCUBUS )
-							{
-								result = false;
-							}
-							break;
-						case INSECTOID:
-							if ( myStats->type == SCARAB 
-								|| myStats->type == INSECTOID || myStats->type == SCORPION )
-							{
-								result = false;
-							}
-							break;
-						case VAMPIRE:
-							if ( myStats->type == VAMPIRE )
-							{
-								result = false;
-							}
-							break;
-						case AUTOMATON:
-							if ( myStats->type == INCUBUS || myStats->type == SUCCUBUS )
-							{
-								result = false;
-							}
-							break;
-						case MYCONID:
-							if ( myStats->type == MYCONID )
-							{
-								result = false;
-							}
-							if ( myStats->type == AUTOMATON )
-							{
-								result = true;
-							}
-							break;
-						case DRYAD:
-							if ( myStats->type == DRYAD )
-							{
-								result = false;
-							}
-							if ( myStats->type == AUTOMATON )
-							{
-								result = true;
-							}
-							break;
-						case SALAMANDER:
-							if ( myStats->type == SALAMANDER )
-							{
-								result = false;
-							}
-							break;
-						case GREMLIN:
-							if ( myStats->type == GREMLIN )
-							{
-								result = false;
-							}
-							if ( myStats->type == GOBLIN )
-							{
-								result = false;
-							}
-							if ( myStats->type == AUTOMATON )
-							{
-								result = true;
-							}
-							break;
-						case GNOME:
-							if ( myStats->type == TROLL )
-							{
-								result = false;
-							}
-							break;
-						default:
-							break;
-					}
-				}
+				// "player_race" in the species record
+				result = Overhaul::raceIsEnemy(yourStats->type, myStats->type, swornenemies[myStats->type][HUMAN]);
 			}
 
 			if ( result )
 			{
+				// some disguises calm those who see them ("calmed_by_masks" in the species record)
 				if ( !(behavior == &actPlayer && effectShapeshift != NOTHING)
-					&& myStats->mask && (myStats->mask->type == MASK_MASQUERADE || myStats->mask->type == MASK_MOUTH_ROSE)
-					&& (yourStats->type == INCUBUS || yourStats->type == SUCCUBUS) && your->behavior == &actMonster )
+					&& myStats->mask && your->behavior == &actMonster
+					&& Overhaul::calmedByMask(yourStats->type, myStats->mask->type) )
 				{
 					result = false;
 				}
 				else if ( !(your->behavior == &actPlayer && your->effectShapeshift != NOTHING)
-					&& yourStats->mask && (yourStats->mask->type == MASK_MASQUERADE || yourStats->mask->type == MASK_MOUTH_ROSE)
-					&& (myStats->type == INCUBUS || myStats->type == SUCCUBUS) && behavior == &actMonster )
-				{
-					result = false;
-				}
-				else if ( !(behavior == &actPlayer && effectShapeshift != NOTHING)
-					&& myStats->mask && myStats->mask->type == MASK_SPOOKY
-					&& (yourStats->type == GHOUL || yourStats->type == SHADOW) && your->behavior == &actMonster )
-				{
-					result = false;
-				}
-				else if ( !(your->behavior == &actPlayer && your->effectShapeshift != NOTHING)
-					&& yourStats->mask && yourStats->mask->type == MASK_SPOOKY
-					&& (myStats->type == GHOUL || myStats->type == SHADOW) && behavior == &actMonster )
+					&& yourStats->mask && behavior == &actMonster
+					&& Overhaul::calmedByMask(myStats->type, yourStats->mask->type) )
 				{
 					result = false;
 				}
@@ -19388,7 +19104,7 @@ bool Entity::checkFriend(Entity* your)
 		return true;
 	}
 
-	if ( myStats->type == GYROBOT )
+	if ( Overhaul::neverHostile(myStats->type) )
 	{
 		return true;
 	}
@@ -19565,257 +19281,13 @@ bool Entity::checkFriend(Entity* your)
 			}
 			else if ( behavior == &actPlayer && myStats->type != HUMAN )
 			{
-				result = monsterally[HUMAN][yourStats->type];
-				if ( (yourStats->type == HUMAN || yourStats->type == SHOPKEEPER) 
-					&& !(myStats->type == AUTOMATON || myStats->type == DRYAD || myStats->type == MYCONID || myStats->type == SALAMANDER
-						|| myStats->type == GNOME) )
-				{
-					result = false;
-				}
-				else
-				{
-					result = false;
-					switch ( myStats->type )
-					{
-						case SKELETON:
-							if ( yourStats->type == GHOUL )
-							{
-								result = true;
-							}
-							break;
-						case RAT:
-							if ( yourStats->type == RAT )
-							{
-								result = true;
-							}
-							break;
-						case SPIDER:
-							if ( yourStats->type == SPIDER || yourStats->type == SCARAB || yourStats->type == SCORPION )
-							{
-								result = true;
-							}
-							break;
-						case TROLL:
-							if ( yourStats->type == TROLL )
-							{
-								result = true;
-							}
-							break;
-						case CREATURE_IMP:
-							if ( yourStats->type == CREATURE_IMP )
-							{
-								result = true;
-							}
-							break;
-						case GOBLIN:
-							if ( yourStats->type == GOBLIN )
-							{
-								result = true;
-							}
-							break;
-						case GOATMAN:
-							if ( yourStats->type == GOATMAN )
-							{
-								result = true;
-							}
-							break;
-						case INCUBUS:
-						case SUCCUBUS:
-							if ( yourStats->type == SUCCUBUS || yourStats->type == INCUBUS )
-							{
-								result = true;
-							}
-							break;
-						case INSECTOID:
-							if ( yourStats->type == SCARAB 
-								|| yourStats->type == INSECTOID || yourStats->type == SCORPION )
-							{
-								result = true;
-							}
-							break;
-						case VAMPIRE:
-							if ( yourStats->type == VAMPIRE )
-							{
-								result = true;
-							}
-							break;
-						case AUTOMATON:
-							if ( yourStats->type == SHOPKEEPER )
-							{
-								result = monsterally[SHOPKEEPER][AUTOMATON];
-							}
-							else if ( yourStats->type == HUMAN )
-							{
-								result = true;
-							}
-							break;
-						case MYCONID:
-							if ( yourStats->type == MYCONID )
-							{
-								result = true;
-							}
-							if ( yourStats->type == AUTOMATON )
-							{
-								result = false;
-							}
-							break;
-						case DRYAD:
-							if ( yourStats->type == DRYAD )
-							{
-								result = true;
-							}
-							if ( yourStats->type == AUTOMATON )
-							{
-								result = false;
-							}
-							break;
-						case SALAMANDER:
-							if ( yourStats->type == SALAMANDER )
-							{
-								result = true;
-							}
-							break;
-						case GREMLIN:
-							if ( yourStats->type == GREMLIN )
-							{
-								result = true;
-							}
-							if ( yourStats->type == AUTOMATON )
-							{
-								result = false;
-							}
-							break;
-						default:
-							break;
-					}
-				}
+				// "player_race" in the species record
+				result = Overhaul::raceIsFriend(myStats->type, yourStats->type, false);
 			}
 			else if ( behavior == &actMonster && your->behavior == &actPlayer && yourStats->type != HUMAN )
 			{
-				result = monsterally[myStats->type][HUMAN];
-				if ( (myStats->type == HUMAN || myStats->type == SHOPKEEPER)
-					&& !(yourStats->type == AUTOMATON || yourStats->type == DRYAD || yourStats->type == MYCONID || yourStats->type == SALAMANDER
-						|| yourStats->type == GNOME) )
-				{
-					result = false;
-				}
-				else
-				{
-					switch ( yourStats->type )
-					{
-						case SKELETON:
-							if ( myStats->type == GHOUL )
-							{
-								result = true;
-							}
-							break;
-						case RAT:
-							if ( myStats->type == RAT )
-							{
-								result = true;
-							}
-							break;
-						case SPIDER:
-							if ( myStats->type == SPIDER
-								|| myStats->type == SCARAB || myStats->type == SCORPION )
-							{
-								result = true;
-							}
-							break;
-						case TROLL:
-							if ( myStats->type == TROLL )
-							{
-								result = true;
-							}
-							break;
-						case CREATURE_IMP:
-							if ( myStats->type == CREATURE_IMP )
-							{
-								result = true;
-							}
-							break;
-						case GOBLIN:
-							if ( myStats->type == GOBLIN )
-							{
-								result = true;
-							}
-							break;
-						case GOATMAN:
-							if ( myStats->type == GOATMAN )
-							{
-								result = true;
-							}
-							break;
-						case INCUBUS:
-						case SUCCUBUS:
-							if ( myStats->type == SUCCUBUS || myStats->type == INCUBUS )
-							{
-								result = true;
-							}
-							break;
-						case INSECTOID:
-							if ( myStats->type == SCARAB 
-								|| myStats->type == INSECTOID || myStats->type == SCORPION )
-							{
-								result = true;
-							}
-							break;
-						case VAMPIRE:
-							if ( myStats->type == VAMPIRE )
-							{
-								result = true;
-							}
-							break;
-						case AUTOMATON:
-							if ( myStats->type == SHOPKEEPER )
-							{
-								result = monsterally[SHOPKEEPER][AUTOMATON];
-							}
-							else if ( myStats->type == HUMAN )
-							{
-								result = true;
-							}
-							break;
-						case MYCONID:
-							if ( myStats->type == MYCONID )
-							{
-								result = true;
-							}
-							if ( myStats->type == AUTOMATON )
-							{
-								result = false;
-							}
-							break;
-						case DRYAD:
-							if ( myStats->type == DRYAD )
-							{
-								result = true;
-							}
-							if ( myStats->type == AUTOMATON )
-							{
-								result = false;
-							}
-							break;
-						case SALAMANDER:
-							if ( myStats->type == SALAMANDER )
-							{
-								result = true;
-							}
-							break;
-						case GREMLIN:
-							if ( myStats->type == GREMLIN )
-							{
-								result = true;
-							}
-							if ( myStats->type == AUTOMATON )
-							{
-								result = false;
-							}
-							break;
-						default:
-							break;
-					}
-				}
+				// "player_race" in the species record
+				result = Overhaul::raceIsFriend(yourStats->type, myStats->type, monsterally[myStats->type][HUMAN]);
 			}
 		}
 	}

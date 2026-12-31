@@ -48,5 +48,6 @@
   "models": [437, 718, 756, 1136, 1137],
   "smite_weak": true,
   "female_model": 1137,
-  "charm_difficulty": 5
+  "charm_difficulty": 5,
+  "player_race": {"spares": ["vampire"], "friends": ["vampire"]}
 }

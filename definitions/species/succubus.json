@@ -31,5 +31,7 @@
   "models": [190, 710, 1126],
   "smite_weak": true,
   "charm_difficulty": 1,
-  "spell_immune": ["demon_illusion"]
+  "spell_immune": ["demon_illusion"],
+  "player_race": {"spares": ["succubus", "incubus"], "friends": ["succubus", "incubus"]},
+  "calmed_by_masks": ["mask_masquerade", "mask_mouth_rose"]
 }

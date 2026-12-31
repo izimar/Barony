@@ -35,5 +35,6 @@
   "models": [467, 742, 770, 1007],
   "female_model": 1007,
   "charm_difficulty": 1,
-  "spell_immune": ["demon_illusion"]
+  "spell_immune": ["demon_illusion"],
+  "player_race": {"humans_hostile": false, "spares": ["incubus", "succubus"], "friends_if_allied": ["shopkeeper"], "friends": ["human"]}
 }

@@ -50,5 +50,6 @@
   "boss": true,
   "charm_difficulty": 666,
   "spell_immune": ["steal_weapon", "demon_illusion", "disarm"],
-  "equips_items": false
+  "equips_items": false,
+  "calmed_by_masks": ["mask_spooky"]
 }

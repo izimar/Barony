@@ -172,6 +172,44 @@ struct Spells
 };
 Spells spells[NUMMONSTERS];
 
+struct Allegiance
+{
+	bool neverHostile = false, hostileToPlayers = false, humansHostile = true;
+	std::vector<std::string> masks;
+	std::bitset<NUMMONSTERS> spares, attacks, friends, notFriends, friendsIfAllied;
+};
+Allegiance allegiances[NUMMONSTERS];
+
+void applyAllegiance(int type, const rapidjson::Value& record)
+{
+	Allegiance& side = allegiances[type];
+	if ( record.HasMember("never_hostile") ) { side.neverHostile = record["never_hostile"].GetBool(); }
+	if ( record.HasMember("hostile_to_players") ) { side.hostileToPlayers = record["hostile_to_players"].GetBool(); }
+	if ( record.HasMember("calmed_by_masks") )
+	{
+		side.masks.clear();
+		for ( const auto& mask : record["calmed_by_masks"].GetArray() ) { side.masks.push_back(mask.GetString()); }
+	}
+	if ( !record.HasMember("player_race") ) { return; }
+	const rapidjson::Value& race = record["player_race"];
+	side.humansHostile = !race.HasMember("humans_hostile") || race["humans_hostile"].GetBool();
+	const std::pair<const char*, std::bitset<NUMMONSTERS>*> lists[] = { { "spares", &side.spares },
+		{ "attacks", &side.attacks }, { "friends", &side.friends },
+		{ "not_friends", &side.notFriends }, { "friends_if_allied", &side.friendsIfAllied } };
+	for ( const auto& list : lists )
+	{
+		list.second->reset();
+		if ( !race.HasMember(list.first) ) { continue; }
+		for ( const auto& name : race[list.first].GetArray() )
+		{
+			for ( int other = 0; other < NUMMONSTERS; ++other )
+			{
+				if ( !strcmp(monstertypename[other], name.GetString()) ) { list.second->set(other); }
+			}
+		}
+	}
+}
+
 void applySpells(int type, const rapidjson::Value& record)
 {
 	Spells& spell = spells[type];
@@ -196,6 +234,7 @@ void applySpells(int type, const rapidjson::Value& record)
 void applyTables(int type, const rapidjson::Value& record)
 {
 	applySpells(type, record);
+	applyAllegiance(type, record);
 	if ( record.HasMember("inventory_drop_one_in") )
 	{
 		inventoryDrops[type] = record["inventory_drop_one_in"].GetInt();
@@ -365,6 +404,7 @@ void loadSpeciesTables()
 	std::fill(&walking[0][0], &walking[0][0] + 2 * NUMMONSTERS, Walking());
 	std::fill(std::begin(inventoryDrops), std::end(inventoryDrops), 0);
 	std::fill(std::begin(spells), std::end(spells), Spells());
+	std::fill(std::begin(allegiances), std::end(allegiances), Allegiance());
 	std::fill(std::begin(femaleModels), std::end(femaleModels), 0);
 	for ( auto& immunity : immunities ) { immunity.reset(); }
 	std::fill(std::begin(weakToSmite), std::end(weakToSmite), false);
@@ -417,6 +457,35 @@ bool spellImmune(int type, SpellImmunity spell)
 int charmDifficulty(int type) { return type >= 0 && type < NUMMONSTERS ? spells[type].charm : 0; }
 bool polymorphsInto(int type) { return type >= 0 && type < NUMMONSTERS && spells[type].into; }
 bool equipsItems(int type) { return type < 0 || type >= NUMMONSTERS || spells[type].equips; }
+
+bool neverHostile(int type) { return type >= 0 && type < NUMMONSTERS && allegiances[type].neverHostile; }
+bool hostileToPlayers(int type) { return type >= 0 && type < NUMMONSTERS && allegiances[type].hostileToPlayers; }
+
+bool calmedByMask(int type, int mask)
+{
+	if ( type < 0 || type >= NUMMONSTERS ) { return false; }
+	for ( const auto& name : allegiances[type].masks )
+	{
+		const auto item = ItemTooltips.itemNameStringToItemID.find(name);
+		if ( item != ItemTooltips.itemNameStringToItemID.end() && item->second == mask ) { return true; }
+	}
+	return false;
+}
+
+bool raceIsEnemy(int race, int other, bool bySwornTable)
+{
+	const Allegiance& side = allegiances[race];
+	if ( (other == HUMAN || other == SHOPKEEPER) && side.humansHostile ) { return true; }
+	return side.attacks[other] || (!side.spares[other] && bySwornTable);
+}
+
+bool raceIsFriend(int race, int other, bool otherwise)
+{
+	const Allegiance& side = allegiances[race];
+	if ( (other == HUMAN || other == SHOPKEEPER) && side.humansHostile ) { return false; }
+	if ( side.friendsIfAllied[other] ) { return monsterally[other][race]; }
+	return side.friends[other] || (!side.notFriends[other] && otherwise);
+}
 
 bool rollsAsleep(BaronyRNG& rng, int type)
 {

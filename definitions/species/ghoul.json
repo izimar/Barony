@@ -34,5 +34,6 @@
   "models": [246, 1017],
   "smite_weak": true,
   "charm_difficulty": 1,
-  "equips_items": false
+  "equips_items": false,
+  "calmed_by_masks": ["mask_spooky"]
 }

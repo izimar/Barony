@@ -34,5 +34,6 @@
   "models": [1485, 1486, 1514, 1515, 1963, 1964, 1992, 1993],
   "female_model": 1486,
   "charm_difficulty": 2,
-  "polymorph_into": false
+  "polymorph_into": false,
+  "player_race": {"humans_hostile": false, "spares": ["dryad"], "attacks": ["automaton"], "friends": ["dryad"], "not_friends": ["automaton"]}
 }

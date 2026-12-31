@@ -45,5 +45,6 @@
   "models": [1569, 1570, 2047, 2048],
   "female_model": 1570,
   "charm_difficulty": 1,
-  "polymorph_into": false
+  "polymorph_into": false,
+  "player_race": {"spares": ["gremlin", "goblin"], "attacks": ["automaton"], "friends": ["gremlin"], "not_friends": ["automaton"]}
 }

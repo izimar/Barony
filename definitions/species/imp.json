@@ -33,5 +33,6 @@
   "smite_weak": true,
   "charm_difficulty": 2,
   "spell_immune": ["demon_illusion"],
-  "equips_items": false
+  "equips_items": false,
+  "player_race": {"spares": ["imp"], "friends": ["imp"]}
 }

@@ -51,5 +51,6 @@
   "models": [455, 726, 760, 1057],
   "sleep": {"one_in": 8, "turns": 1800, "extra": 1800},
   "female_model": 1057,
-  "charm_difficulty": 2
+  "charm_difficulty": 2,
+  "player_race": {"spares": ["scarab", "insectoid", "scorpion"], "friends": ["scarab", "insectoid", "scorpion"]}
 }

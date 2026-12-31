@@ -1157,6 +1157,27 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		else if ( key == "sounds" ) { ok = validSounds(value, true); }
 		else if ( key == "death" ) { ok = validDeath(value); }
 		else if ( key == "names" ) { ok = validNames(value, true); }
+		else if ( key == "never_hostile" || key == "hostile_to_players" ) { ok = value.IsBool(); }
+		else if ( key == "calmed_by_masks" )
+		{
+			ok = value.IsArray() && value.Size() <= 16 && std::all_of(value.Begin(), value.End(),
+				[](const rapidjson::Value& mask) { return mask.IsString() && mask.GetStringLength() < 64; });
+		}
+		else if ( key == "player_race" )
+		{
+			ok = value.IsObject();
+			for ( auto entry = ok ? value.MemberBegin() : value.MemberEnd(); ok && entry != value.MemberEnd(); ++entry )
+			{
+				const std::string part = entry->name.GetString();
+				if ( part == "humans_hostile" ) { ok = entry->value.IsBool(); continue; }
+				ok = (part == "spares" || part == "attacks" || part == "friends" || part == "not_friends"
+					|| part == "friends_if_allied")
+					&& entry->value.IsArray() && std::all_of(entry->value.Begin(), entry->value.End(), [](const rapidjson::Value& other)
+					{
+						return other.IsString() && speciesNames.count(other.GetString());
+					});
+			}
+		}
 		else if ( key == "charm_difficulty" ) { ok = wholeNumber(value, 0, 666); }
 		else if ( key == "polymorph_into" || key == "equips_items" ) { ok = value.IsBool(); }
 		else if ( key == "spell_immune" )

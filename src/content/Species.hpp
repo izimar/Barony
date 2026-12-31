@@ -111,6 +111,15 @@ int charmDifficulty(int type);  // "charm_difficulty"; 666 never
 bool polymorphsInto(int type);  // unless "polymorph_into" is false
 bool equipsItems(int type);     // unless "equips_items" is false: what polymorph hands gear between
 
+// The record's "never_hostile", "hostile_to_players" and "calmed_by_masks" (item names).
+bool neverHostile(int type);
+bool hostileToPlayers(int type);
+bool calmedByMask(int type, int mask);
+// Its "player_race": how a player of this species stands with another monster. The last argument
+// is what stands where the record says nothing.
+bool raceIsEnemy(int race, int other, bool bySwornTable);
+bool raceIsFriend(int race, int other, bool otherwise);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }

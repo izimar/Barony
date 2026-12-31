@@ -32,5 +32,6 @@
   "models": [1519, 1520, 1997, 1998],
   "female_model": 1520,
   "charm_difficulty": 2,
-  "polymorph_into": false
+  "polymorph_into": false,
+  "player_race": {"humans_hostile": false, "spares": ["myconid"], "attacks": ["automaton"], "friends": ["myconid"], "not_friends": ["automaton"]}
 }
