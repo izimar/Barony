@@ -61,5 +61,6 @@
     {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "tactics": {"brave_when_led": "_melee"}
+  "tactics": {"brave_when_led": "_melee"},
+  "follower": {"tier": 1, "takes_food": true, "uses_world": true, "takes_items": true}
 }

@@ -349,8 +349,24 @@ void applyLooting(int type, const rapidjson::Value& record)
 	found.keepsHats = flag("keeps_hats");
 }
 
+Follower followerBy[NUMMONSTERS];
+
+void applyFollower(int type, const rapidjson::Value& record)
+{
+	if ( !record.HasMember("follower") ) { return; }
+	const rapidjson::Value& value = record["follower"];
+	Follower& found = followerBy[type];
+	found = Follower();
+	auto flag = [&value](const char* key) { return value.HasMember(key) && value[key].GetBool(); };
+	found.takesFood = flag("takes_food");
+	found.usesWorld = flag("uses_world");
+	found.takesItems = flag("takes_items");
+	if ( value.HasMember("tier") ) { found.tier = value["tier"].GetInt(); }
+}
+
 void applyMovement(int type, const rapidjson::Value& record)
 {
+	applyFollower(type, record);
 	applyLooting(type, record);
 	applySenses(type, record);
 	applyTactics(type, record);
@@ -565,6 +581,7 @@ void loadSpeciesTables()
 	std::fill(std::begin(tacticsBy), std::end(tacticsBy), Tactics()); // (movement)
 	std::fill(std::begin(sensesBy), std::end(sensesBy), Senses()); // (movement)
 	std::fill(std::begin(lootingBy), std::end(lootingBy), Looting()); // (movement)
+	std::fill(std::begin(followerBy), std::end(followerBy), Follower()); // (movement)
 	std::fill(&windupDexBy[0][0], &windupDexBy[0][0] + 3 * NUMMONSTERS, 0); // (movement)
 	std::fill(std::begin(attackRules), std::end(attackRules), std::vector<Attacks::Rule>()); // (attackRules)
 	std::fill(std::begin(allegiances), std::end(allegiances), Allegiance());
@@ -669,6 +686,11 @@ const Looting& looting(int type)
 {
 	static const Looting none;
 	return type >= 0 && type < NUMMONSTERS ? lootingBy[type] : none;
+}
+const Follower& follower(int type)
+{
+	static const Follower none;
+	return type >= 0 && type < NUMMONSTERS ? followerBy[type] : none;
 }
 const Shooting& shooting(int type)
 {

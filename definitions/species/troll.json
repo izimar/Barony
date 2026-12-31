@@ -36,5 +36,6 @@
   "player_race": {"spares": ["troll", "gnome"], "friends": ["troll"]},
   "attack_poses": [
     {"weapon": "bare", "pose": "melee1"}
-  ]
+  ],
+  "follower": {"tier": 1, "takes_food": true}
 }

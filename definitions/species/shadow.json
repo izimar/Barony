@@ -67,5 +67,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "tactics": {"retreat": "never"},
-  "senses": {"sees_in_dark": true, "bodies_block_sight": true}
+  "senses": {"sees_in_dark": true, "bodies_block_sight": true},
+  "follower": {"tier": 3}
 }

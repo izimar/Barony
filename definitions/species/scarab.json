@@ -35,5 +35,6 @@
   "attack_poses": [
     {"weapon": "bare", "sprites": [1078, 1079], "pose": "swing_vertical"},
     {"weapon": "bare", "pose": "melee1"}
-  ]
+  ],
+  "follower": {"tier": 1, "takes_food": true}
 }

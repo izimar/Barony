@@ -63,5 +63,6 @@
     {"weapon": "axe_mace_whip", "pose": ["melee1", "melee2"]},
     {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
     {"weapon": "bare", "pose": "melee1"}
-  ]
+  ],
+  "follower": {"takes_food": true, "uses_world": true, "takes_items": true}
 }

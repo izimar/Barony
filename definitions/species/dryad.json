@@ -51,5 +51,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "shooting": {"variants": {"watcher": {"distance": 64, "strafing_distance": 24}}},
-  "tactics": {"any_range_stances": ["far_cast", "push", "near_cast"]}
+  "tactics": {"any_range_stances": ["far_cast", "push", "near_cast"]},
+  "follower": {"tier": 2}
 }

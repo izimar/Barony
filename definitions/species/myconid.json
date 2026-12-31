@@ -49,5 +49,6 @@
     {"weapon": "bare", "cooldown": 550, "pose": "special1"},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "tactics": {"retreat": "never", "any_range_stances": ["spores_near", "spores_far"]}
+  "tactics": {"retreat": "never", "any_range_stances": ["spores_near", "spores_far"]},
+  "follower": {"tier": 2}
 }

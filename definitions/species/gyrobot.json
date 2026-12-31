@@ -29,5 +29,6 @@
   "polymorph_into": false,
   "never_hostile": true,
   "tactics": {"spares_obstacles": true, "flies_after_leader": true},
-  "looting": {"takes_offered": true, "carries_one": true}
+  "looting": {"takes_offered": true, "carries_one": true},
+  "follower": {"uses_world": true, "takes_items": true}
 }

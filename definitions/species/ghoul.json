@@ -40,5 +40,6 @@
     {"weapon": "spellbook", "pose": "melee1"},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "senses": {"looks": "never"}
+  "senses": {"looks": "never"},
+  "follower": {"tier": 1}
 }

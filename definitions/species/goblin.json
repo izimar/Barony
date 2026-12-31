@@ -55,5 +55,6 @@
     {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "looting": {"keeps_hats": true}
+  "looting": {"keeps_hats": true},
+  "follower": {"tier": 1, "takes_food": true, "uses_world": true, "takes_items": true}
 }

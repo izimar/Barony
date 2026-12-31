@@ -214,6 +214,16 @@ struct Looting
 };
 const Looting& looting(int type);
 
+// The record's "follower": the monster as a player's ally.
+struct Follower
+{
+	int tier = 0;           // how much leadership its commands ask for, 0 to 3
+	bool takesFood = false; // can be told to eat
+	bool usesWorld = false; // can be told to use things
+	bool takesItems = false; // can be told to pick things up, unless summoned
+};
+const Follower& follower(int type);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }

@@ -33,5 +33,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "tactics": {"presses_webbed": true, "backs_away": "not_during_special"},
-  "senses": {"wide_view": true, "looks": "when_led"}
+  "senses": {"wide_view": true, "looks": "when_led"},
+  "follower": {"takes_food": true}
 }

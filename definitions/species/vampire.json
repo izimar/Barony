@@ -65,5 +65,6 @@
     {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "tactics": {"retreat": "never", "backs_away": "not_during_special"}
+  "tactics": {"retreat": "never", "backs_away": "not_during_special"},
+  "follower": {"tier": 3, "takes_items": true}
 }

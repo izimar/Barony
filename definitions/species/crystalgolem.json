@@ -46,5 +46,6 @@
   "equips_items": false,
   "attack_poses": [
     {"weapon": "bare", "pose": ["melee1", "melee2"]}
-  ]
+  ],
+  "follower": {"tier": 3}
 }

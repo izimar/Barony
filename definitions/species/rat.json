@@ -32,5 +32,6 @@
   "player_race": {"spares": ["rat"], "friends": ["rat"]},
   "attack_poses": [
     {"weapon": "bare", "pose": "melee1"}
-  ]
+  ],
+  "follower": {"takes_food": true}
 }
