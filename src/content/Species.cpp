@@ -270,8 +270,42 @@ void applyWeaponSwitching(int type, const rapidjson::Value& record)
 
 std::vector<Attacks::Rule> attackRules[NUMMONSTERS];
 
+Shooting shootingBy[NUMMONSTERS];
+int windupDexBy[NUMMONSTERS][3];
+
+void applyMovement(int type, const rapidjson::Value& record)
+{
+	if ( record.HasMember("windup_dex") )
+	{
+		for ( int i = 0; i < 3; ++i )
+		{
+			const char* const names[] = { "melee1", "melee2", "melee3" };
+			const rapidjson::Value& value = record["windup_dex"];
+			windupDexBy[type][i] = value.HasMember(names[i]) ? value[names[i]].GetInt() : 0;
+		}
+	}
+	if ( !record.HasMember("shooting") ) { return; }
+	const rapidjson::Value& value = record["shooting"];
+	Shooting& found = shootingBy[type];
+	found = Shooting();
+	if ( value.HasMember("distance") )
+	{
+		found.distance = value["distance"].IsString() ? -1 : value["distance"].GetInt();
+	}
+	if ( !value.HasMember("variants") ) { return; }
+	for ( auto it = value["variants"].MemberBegin(); it != value["variants"].MemberEnd(); ++it )
+	{
+		Shooting::Variant variant;
+		variant.name = it->name.GetString();
+		variant.distance = it->value["distance"].GetInt();
+		variant.strafing = it->value.HasMember("strafing_distance") ? it->value["strafing_distance"].GetInt() : variant.distance;
+		found.variants.push_back(variant);
+	}
+}
+
 void applyTables(int type, const rapidjson::Value& record)
 {
+	applyMovement(type, record);
 	if ( record.HasMember("attack_poses") ) { Attacks::parse(record["attack_poses"], &attackRules[type]); }
 	applyWeaponSwitching(type, record);
 	applySpells(type, record);
@@ -448,6 +482,8 @@ void loadSpeciesTables()
 	std::fill(std::begin(spells), std::end(spells), Spells());
 	std::fill(std::begin(wielding), std::end(wielding), Wielding());
 	std::fill(std::begin(switching), std::end(switching), WeaponSwitching());
+	std::fill(std::begin(shootingBy), std::end(shootingBy), Shooting()); // (movement)
+	std::fill(&windupDexBy[0][0], &windupDexBy[0][0] + 3 * NUMMONSTERS, 0); // (movement)
 	std::fill(std::begin(attackRules), std::end(attackRules), std::vector<Attacks::Rule>()); // (attackRules)
 	std::fill(std::begin(allegiances), std::end(allegiances), Allegiance());
 	std::fill(std::begin(femaleModels), std::end(femaleModels), 0);
@@ -536,6 +572,15 @@ const std::vector<Attacks::Rule>& attackPoses(int type)
 {
 	static const std::vector<Attacks::Rule> none;
 	return type >= 0 && type < NUMMONSTERS ? attackRules[type] : none;
+}
+const Shooting& shooting(int type)
+{
+	static const Shooting none;
+	return type >= 0 && type < NUMMONSTERS ? shootingBy[type] : none;
+}
+int windupDex(int type, int windup)
+{
+	return type >= 0 && type < NUMMONSTERS && windup >= 1 && windup <= 3 ? windupDexBy[type][windup - 1] : 0;
 }
 const WeaponSwitching& weaponSwitching(int type)
 {

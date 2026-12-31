@@ -147,6 +147,19 @@ const WeaponSwitching& weaponSwitching(int type);
 // The record's "attack_poses"; see AttackData.hpp.
 const std::vector<Attacks::Rule>& attackPoses(int type);
 
+// The record's "shooting": how close the monster must be to fire. "distance" replaces what the weapon
+// would give, "variants" (by monster_d_type) apply armed or not, "strafing_distance" while strafing.
+struct Shooting
+{
+	int distance = 0; // 0: by weapon; -1: as far as it sees
+	struct Variant { std::string name; int distance = 0, strafing = 0; };
+	std::vector<Variant> variants;
+};
+const Shooting& shooting(int type);
+
+// The record's "windup_dex": extra dexterity to move by during melee windup 1, 2 or 3.
+int windupDex(int type, int windup);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }

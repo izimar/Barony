@@ -13489,9 +13489,9 @@ int Entity::monsterGetDexterityForMovement()
 		{
 			myDex += 30;
 		}
-		if ( myStats->type == MIMIC && monsterAttack == MONSTER_POSE_MELEE_WINDUP1 )
+		if ( monsterAttack >= MONSTER_POSE_MELEE_WINDUP1 && monsterAttack <= MONSTER_POSE_MELEE_WINDUP3 )
 		{
-			myDex += 3;
+			myDex += Overhaul::windupDex(myStats->type, monsterAttack - MONSTER_POSE_MELEE_WINDUP1 + 1);
 		}
 	}
 	return myDex;
@@ -13743,18 +13743,13 @@ void Entity::monsterGenerateQuiverItem(Stat* myStats, bool lesserMonster)
 int Entity::getMonsterEffectiveDistanceOfRangedWeapon(Item* weapon)
 {
 	int distance = 160;
-	if ( Stat* myStats = getStats() )
+	if ( const Stat* myStats = getStats() )
 	{
-		if ( myStats->type == DRYAD )
+		for ( const auto& variant : Overhaul::shooting(myStats->type).variants )
 		{
-			if ( myStats->getAttribute("monster_d_type") == "watcher" )
+			if ( myStats->getAttribute("monster_d_type") == variant.name )
 			{
-				distance = 64;
-				if ( monsterStrafeDirection > 0 && monsterSpecialState == 0 )
-				{
-					distance = STRIKERANGE;
-				}
-				return distance;
+				return monsterStrafeDirection > 0 && monsterSpecialState == 0 ? variant.strafing : variant.distance;
 			}
 		}
 	}
@@ -13764,13 +13759,11 @@ int Entity::getMonsterEffectiveDistanceOfRangedWeapon(Item* weapon)
 		return distance;
 	}
 
-	if ( getMonsterTypeFromSprite() == SENTRYBOT )
+	const int spriteType = getMonsterTypeFromSprite();
+	const int own = Overhaul::shooting(spriteType).distance;
+	if ( own )
 	{
-		return sightranges[SENTRYBOT];
-	}
-	else if ( getMonsterTypeFromSprite() == SPELLBOT )
-	{
-		return sightranges[SPELLBOT];
+		return own < 0 ? static_cast<int>(sightranges[spriteType]) : own;
 	}
 
 	switch ( weapon->type )

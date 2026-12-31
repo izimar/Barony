@@ -31,5 +31,6 @@
   "polymorph_into": false,
   "attack_poses": [
     {"weapon": "held", "pose": "ranged1"}
-  ]
+  ],
+  "shooting": {"distance": "sight"}
 }

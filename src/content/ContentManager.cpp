@@ -1196,6 +1196,33 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		}
 		else if ( key == "inventory_drop_one_in" ) { ok = wholeNumber(value, 0, 1000); }
 		else if ( key == "attack_poses" ) { ok = Attacks::parse(value, nullptr); }
+		else if ( key == "windup_dex" )
+		{
+			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)
+			{
+				const std::string name = member.name.GetString();
+				return (name == "melee1" || name == "melee2" || name == "melee3") && wholeNumber(member.value, -100, 100);
+			});
+		}
+		else if ( key == "shooting" )
+		{
+			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)
+			{
+				const std::string name = member.name.GetString();
+				if ( name == "distance" )
+				{
+					return wholeNumber(member.value, 1, 4096)
+						|| (member.value.IsString() && !strcmp(member.value.GetString(), "sight"));
+				}
+				return name == "variants" && member.value.IsObject() && std::all_of(member.value.MemberBegin(),
+					member.value.MemberEnd(), [](const auto& variant)
+				{
+					const rapidjson::Value& range = variant.value;
+					return range.IsObject() && range.HasMember("distance") && wholeNumber(range["distance"], 1, 4096)
+						&& (!range.HasMember("strafing_distance") || wholeNumber(range["strafing_distance"], 1, 4096));
+				});
+			});
+		}
 		else if ( key == "weapon_switching" )
 		{
 			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)

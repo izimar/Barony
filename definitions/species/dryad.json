@@ -49,5 +49,6 @@
     {"weapon": "bare", "cooldown": 250, "pose": "ranged3"},
     {"weapon": "bare", "cooldown": 75, "pose": "magic1"},
     {"weapon": "bare", "pose": "melee1"}
-  ]
+  ],
+  "shooting": {"variants": {"watcher": {"distance": 64, "strafing_distance": 24}}}
 }

@@ -30,5 +30,6 @@
   "polymorph_into": false,
   "attack_poses": [
     {"weapon": "held", "pose": "magic1"}
-  ]
+  ],
+  "shooting": {"distance": "sight"}
 }
