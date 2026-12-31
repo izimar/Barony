@@ -51,5 +51,6 @@
   ],
   "tactics": {"retreat": "never", "any_range_stances": ["spores_near", "spores_far"]},
   "follower": {"tier": 2, "leads": ["myconid"]},
-  "player_head": {"male": 1998, "female": 1997}
+  "player_head": {"male": 1998, "female": 1997},
+  "walks_through_unallied": ["human"]
 }

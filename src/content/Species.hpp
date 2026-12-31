@@ -125,6 +125,10 @@ constexpr const char* speciesCollisionNames[] = { "over_pits", "through_creature
 	"over_furniture", "missiles_pass", "no_ground", "sight_passes", "through_everyone" };
 bool collides(int type, Collides what);
 
+// The record's "walks_through": species whose creatures a player of this one walks through.
+// Those in "walks_through_unallied" only when the two species are not allies.
+bool walksThrough(int type, int other, bool allied);
+
 // The record's "inventory_drop_one_in": each carried item is left behind only one time in this many.
 // 0 when every item is.
 int inventoryDropOneIn(int type);

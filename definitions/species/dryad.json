@@ -53,5 +53,6 @@
   "shooting": {"variants": {"watcher": {"distance": 64, "strafing_distance": 24}}},
   "tactics": {"any_range_stances": ["far_cast", "push", "near_cast"]},
   "follower": {"tier": 2, "leads": ["dryad"]},
-  "player_head": {"male": 1963, "female": 1992, "also": [1964, 1993]}
+  "player_head": {"male": 1963, "female": 1992, "also": [1964, 1993]},
+  "walks_through_unallied": ["human"]
 }

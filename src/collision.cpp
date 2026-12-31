@@ -1314,11 +1314,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 						{
 							continue;
 						}
-						if ( yourStats->type == TROLL && myStats->type == GNOME )
-						{
-							continue;
-						}
-						if ( yourStats->type == GOBLIN && myStats->type == GREMLIN )
+						if ( Overhaul::walksThrough(myStats->type, yourStats->type, true) )
 						{
 							continue;
 						}
@@ -1357,16 +1353,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 					{
 						continue;
 					}
-					if ( yourStats->type == TROLL && myStats->type == GNOME )
-					{
-						continue;
-					}
-					if ( yourStats->type == GOBLIN && myStats->type == GREMLIN )
-					{
-						continue;
-					}
-					if ( yourStats->type == HUMAN
-						&& (myStats->type == GNOME || myStats->type == MYCONID || myStats->type == DRYAD || myStats->type == SALAMANDER) )
+					if ( Overhaul::walksThrough(myStats->type, yourStats->type, false) )
 					{
 						continue;
 					}
@@ -1454,16 +1441,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 				else if ( my->behavior == &actPlayer && myStats && entity->behavior == &actMonster )
 				{
 					Monster yourType = entity->getMonsterTypeFromSprite();
-					if ( yourType == TROLL && myStats->type == GNOME )
-					{
-						continue;
-					}
-					if ( yourType == GOBLIN && myStats->type == GREMLIN )
-					{
-						continue;
-					}
-					if ( yourType == HUMAN
-						&& (myStats->type == GNOME || myStats->type == MYCONID || myStats->type == DRYAD || myStats->type == SALAMANDER) )
+					if ( Overhaul::walksThrough(myStats->type, yourType, false) )
 					{
 						continue;
 					}

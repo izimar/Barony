@@ -155,6 +155,7 @@ constexpr int numEffectNames = static_cast<int>(sizeof(speciesEffectNames) / siz
 std::bitset<numEffectNames> immunities[NUMMONSTERS];
 bool weakToSmite[NUMMONSTERS], bosses[NUMMONSTERS];
 unsigned collisions[NUMMONSTERS]; // a bit for each of speciesCollisionNames
+std::vector<std::string> passable[2][NUMMONSTERS]; // walks_through, walks_through_unallied
 
 int femaleModels[NUMMONSTERS];
 PlayerHead playerHeads[NUMMONSTERS];
@@ -489,6 +490,13 @@ void applyTables(int type, const rapidjson::Value& record)
 	}
 	if ( record.HasMember("smite_weak") ) { weakToSmite[type] = record["smite_weak"].GetBool(); }
 	if ( record.HasMember("boss") ) { bosses[type] = record["boss"].GetBool(); }
+	for ( int unallied = 0; unallied < 2; ++unallied )
+	{
+		const char* const key = unallied ? "walks_through_unallied" : "walks_through";
+		if ( !record.HasMember(key) ) { continue; }
+		passable[unallied][type].clear();
+		for ( const auto& name : record[key].GetArray() ) { passable[unallied][type].push_back(name.GetString()); }
+	}
 	if ( record.HasMember("collision") )
 	{
 		collisions[type] = 0;
@@ -655,6 +663,7 @@ void loadSpeciesTables()
 	std::fill(std::begin(weakToSmite), std::end(weakToSmite), false);
 	std::fill(std::begin(bosses), std::end(bosses), false);
 	std::fill(std::begin(collisions), std::end(collisions), 0u);
+	for ( auto& lists : passable ) { for ( auto& list : lists ) { list.clear(); } }
 	std::fill(&ranks[0][0], &ranks[0][0] + NUMMONSTERS * 4, RankStats());
 	std::fill(std::begin(experience), std::end(experience), XpRules());
 	monsterSprites[NOTHING] = { 0 };
@@ -869,6 +878,18 @@ bool walks(const Walking& walk, int type, int sprite)
 bool collides(int type, Collides what)
 {
 	return type >= 0 && type < NUMMONSTERS && (collisions[type] & (1u << static_cast<int>(what)));
+}
+bool walksThrough(int type, int other, bool allied)
+{
+	if ( type < 0 || type >= NUMMONSTERS || other <= 0 || other >= NUMMONSTERS ) { return false; }
+	for ( int unallied = 0; unallied < (allied ? 1 : 2); ++unallied )
+	{
+		for ( const auto& name : passable[unallied][type] )
+		{
+			if ( name == monstertypename[other] ) { return true; }
+		}
+	}
+	return false;
 }
 bool walksOnWater(int type, int sprite) { return type >= 0 && type < NUMMONSTERS && walks(walking[0][type], type, sprite); }
 bool walksOnLava(int type, int sprite) { return type >= 0 && type < NUMMONSTERS && walks(walking[1][type], type, sprite); }
