@@ -27,5 +27,9 @@
   "names": {"obituary": 1516, "name": 97, "plural": 118, "injury": 139, "arachnophobia": {"obituary": 4090, "name": 102, "plural": 123, "injury": 144}},
   "models": [267, 997, 823, 1001, 1118, 1189],
   "equips_items": false,
-  "player_race": {"spares": ["spider", "scarab", "scorpion"], "friends": ["spider", "scarab", "scorpion"]}
+  "player_race": {"spares": ["spider", "scarab", "scorpion"], "friends": ["spider", "scarab", "scorpion"]},
+  "attack_poses": [
+    {"weapon": "spellbook", "pose": "magic1"},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

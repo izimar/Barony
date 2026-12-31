@@ -44,5 +44,11 @@
   "models": [413],
   "immune": ["asleep", "paralyzed", "pacify"],
   "charm_difficulty": 666,
-  "equips_items": false
+  "equips_items": false,
+  "attack_poses": [
+    {"weapon": "spellbook", "cooldown": 250, "pose": "magic2"},
+    {"weapon": "spellbook", "pose": "magic1"},
+    {"weapon": "bare", "cooldown": 100, "pose": "melee3"},
+    {"weapon": "bare", "pose": ["melee1", "melee2"]}
+  ]
 }

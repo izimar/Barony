@@ -20456,8 +20456,7 @@ int Entity::getAttackPose() const
 	}
 
 	int pose = 0;
-
-	if ( myStats->weapon != nullptr )
+	if ( myStats->weapon != nullptr && (myStats->type == LICH_FIRE || myStats->type == LICH_ICE) )
 	{
 		if ( myStats->type == LICH_FIRE )
 		{
@@ -20535,387 +20534,63 @@ int Entity::getAttackPose() const
 					break;
 			}
 		}
-		else if ( myStats->type == SENTRYBOT )
-		{
-			pose = MONSTER_POSE_RANGED_WINDUP1;
-		}
-		else if ( myStats->type == SPELLBOT )
-		{
-			pose = MONSTER_POSE_MAGIC_WINDUP1;
-		}
-		else if ( myStats->type == REVENANT_SKULL 
-			|| myStats->type == MONSTER_ADORCISED_WEAPON 
-			|| myStats->type == FLAME_ELEMENTAL
-			|| myStats->type == EARTH_ELEMENTAL
-			|| myStats->type == MOTH_SMALL )
-		{
-			pose = MONSTER_POSE_MELEE_WINDUP1;
-		}
-		else if ( myStats->type == MIMIC || myStats->type == MINIMIMIC )
-		{
-			pose = MONSTER_POSE_MELEE_WINDUP1;
-			if ( monsterSpecialState == MIMIC_MAGIC )
-			{
-				pose = MONSTER_POSE_MIMIC_MAGIC1;
-			}
-		}
-		else if ( myStats->type == DRYAD 
-			&& (this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_D
-			|| this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_D_PUSH) )
-		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_D )
-			{
-				pose = MONSTER_POSE_RANGED_WINDUP3;
-			}
-			else
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP1;
-			}
-		}
-		else if ( myStats->type == MYCONID
-			&& (this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_SHORT
-			|| this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_LONG) )
-		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_SHORT )
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP1;
-			}
-			else if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_LONG )
-			{
-				pose = MONSTER_POSE_SPECIAL_WINDUP1;
-			}
-		}
-		else if ( myStats->type == GREMLIN
-			&& this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_G_CAST )
-		{
-			pose = MONSTER_POSE_MAGIC_WINDUP1;
-		}
-		else if ( itemCategory(myStats->weapon) == MAGICSTAFF )
-		{
-			if ( myStats->type == KOBOLD || myStats->type == AUTOMATON 
-				|| myStats->type == GOATMAN || myStats->type == INSECTOID 
-				|| myStats->type == INCUBUS || myStats->type == VAMPIRE
-				|| myStats->type == HUMAN || myStats->type == GOBLIN
-				|| myStats->type == SKELETON || myStats->type == GNOME
-				|| myStats->type == SUCCUBUS || myStats->type == SHOPKEEPER
-				|| myStats->type == DRYAD || myStats->type == MYCONID
-				|| myStats->type == SALAMANDER || myStats->type == GREMLIN
-				|| myStats->type == SHADOW )
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP1;
-			}
-			else
-			{
-				pose = 3;  // jab
-			}
-		}
-		else if ( itemCategory(myStats->weapon) == SPELLBOOK )
-		{
-			if ( myStats->type == INSECTOID && this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_INSECTOID_ACID )
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP3;
-			}
-			else if ( myStats->type == INCUBUS && this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_INCUBUS_STEAL )
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP3;
-			}
-			else if ( myStats->type == COCKATRICE && this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_COCKATRICE_STONE )
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP2;
-			}
-			else if ( myStats->type == VAMPIRE )
-			{
-				if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_VAMPIRE_DRAIN )
-				{
-					pose = MONSTER_POSE_VAMPIRE_DRAIN;
-				}
-				else if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_VAMPIRE_AURA )
-				{
-					pose = MONSTER_POSE_VAMPIRE_AURA_CHARGE;
-				}
-				else
-				{
-					pose = MONSTER_POSE_MAGIC_WINDUP1;
-				}
-			}
-			else if ( myStats->type == KOBOLD || myStats->type == AUTOMATON 
-				|| myStats->type == GOATMAN || myStats->type == INSECTOID 
-				|| myStats->type == COCKATRICE || myStats->type == INCUBUS 
-				|| myStats->type == VAMPIRE || myStats->type == HUMAN
-				|| myStats->type == GOBLIN || myStats->type == SKELETON 
-				|| myStats->type == GNOME || myStats->type == SUCCUBUS
-				|| myStats->type == SPIDER
-				|| myStats->type == CRAB
-				|| myStats->type == SHOPKEEPER || myStats->type == SHADOW )
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP1;
-			}
-			else if ( myStats->type == DEMON || myStats->type == CREATURE_IMP || myStats->type == GHOUL )
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP1;
-			}
-			else
-			{
-				pose = 1;  // vertical swing
-			}
-		}
-		else if ( itemCategory(myStats->weapon) == POTION )
-		{
-			if ( myStats->type == GOATMAN )
-			{
-				pose = MONSTER_POSE_RANGED_WINDUP3; // drunk or thrown
-			}
-			else if ( myStats->type == GREMLIN )
-			{
-				if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_G_THROW )
-				{
-					pose = MONSTER_POSE_RANGED_WINDUP3;
-				}
-			}
-			else if ( myStats->type == INCUBUS )
-			{
-				if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_INCUBUS_CONFUSION )
-				{
-					pose = MONSTER_POSE_SPECIAL_WINDUP1;
-				}
-			}
-			else
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP1;
-			}
-		}
-		else if ( this->hasRangedWeapon(true) && myStats->weapon )
-		{
-			if ( myStats->type == KOBOLD || myStats->type == AUTOMATON 
-				|| myStats->type == GOATMAN || myStats->type == INSECTOID 
-				|| myStats->type == INCUBUS || myStats->type == VAMPIRE
-				|| myStats->type == HUMAN || myStats->type == GOBLIN 
-				|| myStats->type == SKELETON || myStats->type == GNOME
-				|| myStats->type == SUCCUBUS || myStats->type == SHOPKEEPER
-				|| myStats->type == BUGBEAR 
-				|| myStats->type == DRYAD || myStats->type == MYCONID
-				|| myStats->type == SALAMANDER || myStats->type == GREMLIN
-
-				|| myStats->type == SHADOW )
-			{
-				if ( myStats->weapon->type == CROSSBOW || myStats->weapon->type == HEAVY_CROSSBOW 
-					|| myStats->weapon->type == BLACKIRON_CROSSBOW )
-				{
-					pose = MONSTER_POSE_RANGED_WINDUP1;
-				}
-				else if ( itemCategory(myStats->weapon) == THROWN )
-				{
-					if ( myStats->type == INSECTOID )
-					{
-						if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_INSECTOID_THROW )
-						{
-							pose = MONSTER_POSE_RANGED_WINDUP3;
-						}
-						else
-						{
-							pose = MONSTER_POSE_MELEE_WINDUP1;
-						}
-					}
-					else if ( myStats->type == MYCONID )
-					{
-						if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_THROW )
-						{
-							pose = MONSTER_POSE_RANGED_WINDUP3;
-						}
-					}
-					else if ( myStats->type == GREMLIN )
-					{
-						if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_G_THROW )
-						{
-							pose = MONSTER_POSE_RANGED_WINDUP3;
-						}
-					}
-					else
-					{
-						pose = MONSTER_POSE_MELEE_WINDUP1;
-					}
-				}
-				else
-				{
-					pose = MONSTER_POSE_RANGED_WINDUP2;
-				}
-			}
-			else
-			{
-				pose = 0;
-			}
-		}
-		else
-		{
-			if ( myStats->type == KOBOLD || myStats->type == AUTOMATON 
-				|| myStats->type == GOATMAN || myStats->type == INSECTOID 
-				|| myStats->type == INCUBUS || myStats->type == VAMPIRE
-				|| myStats->type == HUMAN || myStats->type == GOBLIN
-				|| myStats->type == SKELETON || myStats->type == GNOME
-				|| myStats->type == SUCCUBUS || myStats->type == SHOPKEEPER
-				|| myStats->type == BUGBEAR
-				|| myStats->type == DRYAD || myStats->type == MYCONID
-				|| myStats->type == SALAMANDER || myStats->type == GREMLIN
-				|| myStats->type == SHADOW )
-			{
-				if ( getWeaponSkill(myStats->weapon) == PRO_AXE || getWeaponSkill(myStats->weapon) == PRO_MACE
-					|| myStats->weapon->type == TOOL_WHIP )
-				{
-					if ( myStats->weapon->type == STEEL_FLAIL )
-					{
-						if ( local_rng.rand() % 5 == 0 )
-						{
-							pose = MONSTER_POSE_FLAIL_SWING_WINDUP;
-						}
-						else
-						{
-							pose = MONSTER_POSE_MELEE_WINDUP1;
-						}
-					}
-					else
-					{
-						// axes and maces don't stab
-						pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2;
-					}
-				}
-				else
-				{
-					pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 3;
-				}
-			}
-			else
-			{
-				pose = local_rng.rand() % 3 + 1;
-			}
-		}
+		return pose;
 	}
-	// fists
-	else
+
+	// Everything else follows the species record's "attack_poses".
+	using Overhaul::Attacks::Held;
+	Held held = Held::Bare;
+	if ( const Item* const weapon = myStats->weapon )
 	{
-	    const auto type = myStats->type;
-		if ( myStats->type == SLIME && this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_SLIME_SPRAY )
+		if ( itemCategory(weapon) == MAGICSTAFF ) { held = Held::Magicstaff; }
+		else if ( itemCategory(weapon) == SPELLBOOK ) { held = Held::Spellbook; }
+		else if ( itemCategory(weapon) == POTION ) { held = Held::Potion; }
+		else if ( hasRangedWeapon(true) )
 		{
-			pose = MONSTER_POSE_MAGIC_WINDUP2;
+			held = weapon->type == CROSSBOW || weapon->type == HEAVY_CROSSBOW || weapon->type == BLACKIRON_CROSSBOW
+				? Held::Crossbow : itemCategory(weapon) == THROWN ? Held::Thrown : Held::Bow;
 		}
-		else if ( (myStats->type == REVENANT_SKULL 
-			|| myStats->type == MONSTER_ADORCISED_WEAPON 
-			|| myStats->type == FLAME_ELEMENTAL) && this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_SKULL_CAST )
+		else if ( getWeaponSkill(weapon) == PRO_AXE || getWeaponSkill(weapon) == PRO_MACE || weapon->type == TOOL_WHIP )
 		{
-			pose = MONSTER_POSE_MAGIC_WINDUP1;
+			held = weapon->type == STEEL_FLAIL ? Held::Flail : Held::AxeMaceWhip;
 		}
-		else if ( myStats->type == DRYAD && (this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_D
-			|| this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_D_PUSH) )
-		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_D )
-			{
-				pose = MONSTER_POSE_RANGED_WINDUP3;
-			}
-			else
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP1;
-			}
-		}
-		else if ( myStats->type == MYCONID && (this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_SHORT
-			|| this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_LONG) )
-		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_SHORT )
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP1;
-			}
-			else if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_LONG )
-			{
-				pose = MONSTER_POSE_SPECIAL_WINDUP1;
-			}
-		}
-		else if ( myStats->type == GREMLIN && this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_G_CAST )
-		{
-			pose = MONSTER_POSE_MAGIC_WINDUP1;
-		}
-		else if (type == KOBOLD || type == AUTOMATON ||
-			type == GOATMAN || type == INSECTOID ||
-			type == INCUBUS || type == VAMPIRE ||
-			type == HUMAN || type == GOBLIN ||
-			type == GHOUL || type == SKELETON ||
-			type == GNOME || type == DEMON ||
-			type == CREATURE_IMP || type == SUCCUBUS ||
-			type == SHOPKEEPER || type == MINOTAUR ||
-			type == SHADOW || type == RAT || type == SPIDER || type == CRAB ||
-			type == MIMIC || type == MINIMIMIC ||
-			type == BAT_SMALL ||
-			type == DRYAD || type == MYCONID ||
-			type == SALAMANDER || type == GREMLIN ||
-			type == REVENANT_SKULL || type == MONSTER_ADORCISED_WEAPON ||
-			type == FLAME_ELEMENTAL ||
-			type == SLIME || (type == SCARAB && sprite != 1078 && sprite != 1079))
-		{
-			pose = MONSTER_POSE_MELEE_WINDUP1;
-			if ( (type == MIMIC || type == MINIMIMIC) && monsterSpecialState == MIMIC_MAGIC )
-			{
-				pose = MONSTER_POSE_MIMIC_MAGIC1;
-			}
-		}
-		else if ( myStats->type == CRYSTALGOLEM )
-		{
-			pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2; // the slam comes from a script
-		}
-		else if ( myStats->type == COCKATRICE )
-		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_COCKATRICE_ATK )
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP3;
-			}
-			else
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2;
-			}
-		}
-		else if ( myStats->type == TROLL )
-		{
-			pose = MONSTER_POSE_MELEE_WINDUP1;
-		}
-		else if ( myStats->type == BUGBEAR )
-		{
-			pose = MONSTER_POSE_MELEE_WINDUP1;
-		}
-		else if ( myStats->type == MOTH_SMALL )
-		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MOTH_CAST )
-			{
-				pose = mothGetAttackPose(const_cast<Entity*>(this), MONSTER_POSE_MAGIC_WINDUP1);
-			}
-			else
-			{
-				pose = mothGetAttackPose(const_cast<Entity*>(this), MONSTER_POSE_MELEE_WINDUP1);
-			}
-		}
-		else if ( myStats->type == EARTH_ELEMENTAL )
-		{
-			switch ( local_rng.rand() % 4 )
-			{
-			case 0:
-				pose = MONSTER_POSE_MELEE_WINDUP1;
-				break;
-			case 1:
-				pose = MONSTER_POSE_MELEE_WINDUP2;
-				break;
-			case 2:
-				pose = MONSTER_POSE_MELEE_WINDUP3;
-				break;
-			case 3:
-				pose = MONSTER_POSE_RANGED_WINDUP1;
-				break;
-			default:
-				pose = MONSTER_POSE_MELEE_WINDUP1;
-				break;
-			}
-		}
-		else
-		{
-			pose = 1;
-		}
+		else { held = Held::Blade; }
 	}
 
-	return pose;
+	static const int poses[] = { 0, 1, 2, 3, MONSTER_POSE_MELEE_WINDUP1, MONSTER_POSE_MELEE_WINDUP2,
+		MONSTER_POSE_MELEE_WINDUP3, MONSTER_POSE_MAGIC_WINDUP1, MONSTER_POSE_MAGIC_WINDUP2,
+		MONSTER_POSE_MAGIC_WINDUP3, MONSTER_POSE_RANGED_WINDUP1, MONSTER_POSE_RANGED_WINDUP2,
+		MONSTER_POSE_RANGED_WINDUP3, MONSTER_POSE_SPECIAL_WINDUP1, MONSTER_POSE_FLAIL_SWING_WINDUP,
+		MONSTER_POSE_VAMPIRE_DRAIN, MONSTER_POSE_VAMPIRE_AURA_CHARGE, MONSTER_POSE_MIMIC_MAGIC1,
+		MONSTER_POSE_MAGIC_WINDUP1, MONSTER_POSE_MELEE_WINDUP1 };
+	static_assert(sizeof(poses) / sizeof(poses[0]) == sizeof(Overhaul::Attacks::poseNames) / sizeof(Overhaul::Attacks::poseNames[0]),
+		"one value for each pose name");
+	const int found = Overhaul::Attacks::choose(Overhaul::attackPoses(myStats->type), held, monsterSpecialTimer, sprite,
+		[this, myStats](const char* stance)
+		{
+			const int state = monsterStanceState(myStats->type, stance);
+			return state && monsterSpecialState == state;
+		},
+		[](int count) { return local_rng.rand() % count; });
+	if ( found >= 0 )
+	{
+		const bool moth = !std::strcmp(Overhaul::Attacks::poseNames[found], "moth_magic")
+			|| !std::strcmp(Overhaul::Attacks::poseNames[found], "moth_melee");
+		return moth ? mothGetAttackPose(const_cast<Entity*>(this), poses[found]) : poses[found];
+	}
+
+	// what a species does unless its record says otherwise
+	switch ( held )
+	{
+		case Held::Bare:
+		case Held::Spellbook: return 1; // vertical swing
+		case Held::Magicstaff: return 3; // jab
+		case Held::Potion: return MONSTER_POSE_MELEE_WINDUP1;
+		case Held::Crossbow:
+		case Held::Thrown:
+		case Held::Bow: return 0;
+		default: return local_rng.rand() % 3 + 1;
+	}
 }
 
 bool Entity::hasRangedWeapon(bool ignoreMonsterNPCType) const

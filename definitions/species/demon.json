@@ -31,5 +31,9 @@
   "smite_weak": true,
   "charm_difficulty": 2,
   "spell_immune": ["demon_illusion"],
-  "equips_items": false
+  "equips_items": false,
+  "attack_poses": [
+    {"weapon": "spellbook", "pose": "melee1"},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

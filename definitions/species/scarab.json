@@ -31,5 +31,9 @@
   "names": {"obituary": 2151, "name": 2001, "plural": 2051, "injury": 2101},
   "models": [429, 430, 1075, 1078, 1079],
   "charm_difficulty": 1,
-  "equips_items": false
+  "equips_items": false,
+  "attack_poses": [
+    {"weapon": "bare", "sprites": [1078, 1079], "pose": "swing_vertical"},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

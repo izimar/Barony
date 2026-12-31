@@ -31,5 +31,10 @@
   "immune": ["curse_flesh"],
   "smite_weak": true,
   "spell_immune": ["polymorph", "demon_illusion"],
-  "polymorph_into": false
+  "polymorph_into": false,
+  "attack_poses": [
+    {"weapon": "held", "pose": "melee1"},
+    {"weapon": "bare", "cooldown": 250, "pose": "magic1"},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

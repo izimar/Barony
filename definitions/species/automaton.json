@@ -38,5 +38,16 @@
   "spell_immune": ["demon_illusion"],
   "player_race": {"humans_hostile": false, "spares": ["incubus", "succubus"], "friends_if_allied": ["shopkeeper"], "friends": ["human"]},
   "wields": ["weapon", "armor", "magicstaff", "thrown", "quiver"],
-  "wears_no": ["hat"]
+  "wears_no": ["hat"],
+  "attack_poses": [
+    {"weapon": "magicstaff", "pose": "melee1"},
+    {"weapon": "spellbook", "pose": "magic1"},
+    {"weapon": "crossbow", "pose": "ranged1"},
+    {"weapon": "thrown", "pose": "melee1"},
+    {"weapon": "ranged", "pose": "ranged2"},
+    {"weapon": "flail", "pose": ["flail", "melee1", "melee1", "melee1", "melee1"]},
+    {"weapon": "axe_mace_whip", "pose": ["melee1", "melee2"]},
+    {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

@@ -35,5 +35,9 @@
   "smite_weak": true,
   "charm_difficulty": 1,
   "equips_items": false,
-  "calmed_by_masks": ["mask_spooky"]
+  "calmed_by_masks": ["mask_spooky"],
+  "attack_poses": [
+    {"weapon": "spellbook", "pose": "melee1"},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

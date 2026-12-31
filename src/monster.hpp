@@ -11,6 +11,9 @@
 
 #pragma once
 
+#include <cstring>
+#include <utility>
+
 #include "stat.hpp"
 #include "json.hpp"
 
@@ -1046,3 +1049,22 @@ extern MimicGenerator mimic_generator;
 bool monsterDebugModels(Entity* my, real_t* dist);
 
 extern double sightranges[NUMMONSTERS];
+
+// What a stance's name sets monsterSpecialState to; numbers mean different things by species.
+inline int monsterStanceState(int type, const char* name)
+{
+	const std::pair<const char*, int> stances[] = {
+		{ "both_arms", VAMPIRE_CAST_DRAIN }, { "acid", INSECTOID_ACID }, { "web", SPIDER_CAST },
+		{ "double_throw", INSECTOID_DOUBLETHROW_FIRST }, { "single_throw", INSECTOID_DOUBLETHROW_SECOND },
+		{ "special_throw", MONSTER_M_SPECIAL_THROW }, { "slime_spray", SLIME_CAST }, { "moth_flight", MOTH_CAST },
+		{ "far_cast", MONSTER_D_SPECIAL_CAST1 }, { "push", MONSTER_D_SPECIAL_CAST2 },
+		{ "near_cast", MONSTER_D_SPECIAL_CAST3 }, { "spores_near", MONSTER_M_SPECIAL_CAST1 },
+		{ "spores_far", MONSTER_M_SPECIAL_CAST3 }, { "frenzy", MONSTER_G_SPECIAL_CAST1 },
+		{ "defensive_stance", BUGBEAR_DEFENSE }, { "mimic_magic", MIMIC_MAGIC },
+		{ "teleport", type == SHADOW ? SHADOW_TELEPORT_ONLY : INCUBUS_TELEPORT } };
+	for ( const auto& stance : stances )
+	{
+		if ( !strcmp(stance.first, name) ) { return stance.second; }
+	}
+	return 0;
+}

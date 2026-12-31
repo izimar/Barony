@@ -28,5 +28,8 @@
     {"level": 15, "hp": 150, "con": 9, "per": 16}
   ],
   "spell_immune": ["polymorph"],
-  "polymorph_into": false
+  "polymorph_into": false,
+  "attack_poses": [
+    {"weapon": "held", "pose": "ranged1"}
+  ]
 }

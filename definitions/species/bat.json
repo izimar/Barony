@@ -28,5 +28,8 @@
   "charm_difficulty": 666,
   "spell_immune": ["polymorph"],
   "polymorph_into": false,
-  "hostile_to_players": true
+  "hostile_to_players": true,
+  "attack_poses": [
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

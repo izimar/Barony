@@ -39,5 +39,16 @@
   "boss": true,
   "inventory_drop_one_in": 2,
   "spell_immune": ["steal_weapon", "polymorph"],
-  "polymorph_into": false
+  "polymorph_into": false,
+  "attack_poses": [
+    {"weapon": "magicstaff", "pose": "melee1"},
+    {"weapon": "spellbook", "pose": "magic1"},
+    {"weapon": "crossbow", "pose": "ranged1"},
+    {"weapon": "thrown", "pose": "melee1"},
+    {"weapon": "ranged", "pose": "ranged2"},
+    {"weapon": "flail", "pose": ["flail", "melee1", "melee1", "melee1", "melee1"]},
+    {"weapon": "axe_mace_whip", "pose": ["melee1", "melee2"]},
+    {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

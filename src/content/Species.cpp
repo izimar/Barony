@@ -268,8 +268,11 @@ void applyWeaponSwitching(int type, const rapidjson::Value& record)
 	if ( value.HasMember("unless_named") ) { hands.unlessNamed = value["unless_named"].GetString(); }
 }
 
+std::vector<Attacks::Rule> attackRules[NUMMONSTERS];
+
 void applyTables(int type, const rapidjson::Value& record)
 {
+	if ( record.HasMember("attack_poses") ) { Attacks::parse(record["attack_poses"], &attackRules[type]); }
 	applyWeaponSwitching(type, record);
 	applySpells(type, record);
 	applyWielding(type, record);
@@ -445,6 +448,7 @@ void loadSpeciesTables()
 	std::fill(std::begin(spells), std::end(spells), Spells());
 	std::fill(std::begin(wielding), std::end(wielding), Wielding());
 	std::fill(std::begin(switching), std::end(switching), WeaponSwitching());
+	std::fill(std::begin(attackRules), std::end(attackRules), std::vector<Attacks::Rule>()); // (attackRules)
 	std::fill(std::begin(allegiances), std::end(allegiances), Allegiance());
 	std::fill(std::begin(femaleModels), std::end(femaleModels), 0);
 	for ( auto& immunity : immunities ) { immunity.reset(); }
@@ -528,6 +532,11 @@ bool raceIsFriend(int race, int other, bool otherwise)
 	return side.friends[other] || (!side.notFriends[other] && otherwise);
 }
 
+const std::vector<Attacks::Rule>& attackPoses(int type)
+{
+	static const std::vector<Attacks::Rule> none;
+	return type >= 0 && type < NUMMONSTERS ? attackRules[type] : none;
+}
 const WeaponSwitching& weaponSwitching(int type)
 {
 	static const WeaponSwitching none;

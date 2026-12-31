@@ -1,6 +1,8 @@
 #pragma once
 
 #include <string>
+#include <vector>
+#include "AttackData.hpp"
 class Entity;
 class Stat;
 class BaronyRNG;
@@ -141,6 +143,9 @@ struct WeaponSwitching
 	std::string stows, unlessNamed;
 };
 const WeaponSwitching& weaponSwitching(int type);
+
+// The record's "attack_poses"; see AttackData.hpp.
+const std::vector<Attacks::Rule>& attackPoses(int type);
 
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);

@@ -31,5 +31,15 @@
   "female_model": 1537,
   "charm_difficulty": 2,
   "polymorph_into": false,
-  "player_race": {"humans_hostile": false, "spares": ["salamander"], "friends": ["salamander"]}
+  "player_race": {"humans_hostile": false, "spares": ["salamander"], "friends": ["salamander"]},
+  "attack_poses": [
+    {"weapon": "magicstaff", "pose": "melee1"},
+    {"weapon": "crossbow", "pose": "ranged1"},
+    {"weapon": "thrown", "pose": "melee1"},
+    {"weapon": "ranged", "pose": "ranged2"},
+    {"weapon": "flail", "pose": ["flail", "melee1", "melee1", "melee1", "melee1"]},
+    {"weapon": "axe_mace_whip", "pose": ["melee1", "melee2"]},
+    {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

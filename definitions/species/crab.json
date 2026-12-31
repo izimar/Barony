@@ -9,5 +9,9 @@
   "enemies": ["human", "rat", "goblin", "troll", "ghoul", "scorpion", "imp", "gnome", "demon", "devil", "shopkeeper", "kobold", "crystalgolem", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot"],
   "allies": ["spider", "crab", "scarab", "insectoid"],
   "names": {"name": 102, "plural": 123, "injury": 144},
-  "polymorph_into": false
+  "polymorph_into": false,
+  "attack_poses": [
+    {"weapon": "spellbook", "pose": "magic1"},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

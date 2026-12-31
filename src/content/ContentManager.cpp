@@ -1195,6 +1195,7 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 			});
 		}
 		else if ( key == "inventory_drop_one_in" ) { ok = wholeNumber(value, 0, 1000); }
+		else if ( key == "attack_poses" ) { ok = Attacks::parse(value, nullptr); }
 		else if ( key == "weapon_switching" )
 		{
 			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)

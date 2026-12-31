@@ -46,5 +46,20 @@
   "female_model": 1570,
   "charm_difficulty": 1,
   "polymorph_into": false,
-  "player_race": {"spares": ["gremlin", "goblin"], "attacks": ["automaton"], "friends": ["gremlin"], "not_friends": ["automaton"]}
+  "player_race": {"spares": ["gremlin", "goblin"], "attacks": ["automaton"], "friends": ["gremlin"], "not_friends": ["automaton"]},
+  "attack_poses": [
+    {"weapon": "held", "cooldown": 550, "pose": "magic1"},
+    {"weapon": "magicstaff", "pose": "melee1"},
+    {"weapon": "potion", "cooldown": 500, "pose": "ranged3"},
+    {"weapon": "potion", "pose": "none"},
+    {"weapon": "crossbow", "pose": "ranged1"},
+    {"weapon": "thrown", "cooldown": 500, "pose": "ranged3"},
+    {"weapon": "thrown", "pose": "none"},
+    {"weapon": "ranged", "pose": "ranged2"},
+    {"weapon": "flail", "pose": ["flail", "melee1", "melee1", "melee1", "melee1"]},
+    {"weapon": "axe_mace_whip", "pose": ["melee1", "melee2"]},
+    {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
+    {"weapon": "bare", "cooldown": 550, "pose": "magic1"},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

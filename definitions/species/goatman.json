@@ -50,5 +50,17 @@
   "wants_wielded_items": true,
   "wields": ["weapon", "armor", "thrown", "quiver", "potion_booze", "potion_healing"],
   "wears_no": ["hat", "helm"],
-  "weapon_switching": {"ranged": true, "keeps_spellbook": true, "stows": "magicstaff_slow"}
+  "weapon_switching": {"ranged": true, "keeps_spellbook": true, "stows": "magicstaff_slow"},
+  "attack_poses": [
+    {"weapon": "magicstaff", "pose": "melee1"},
+    {"weapon": "spellbook", "pose": "magic1"},
+    {"weapon": "potion", "pose": "ranged3"},
+    {"weapon": "crossbow", "pose": "ranged1"},
+    {"weapon": "thrown", "pose": "melee1"},
+    {"weapon": "ranged", "pose": "ranged2"},
+    {"weapon": "flail", "pose": ["flail", "melee1", "melee1", "melee1", "melee1"]},
+    {"weapon": "axe_mace_whip", "pose": ["melee1", "melee2"]},
+    {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

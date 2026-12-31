@@ -27,5 +27,11 @@
   "immune": ["greasy", "confused", "curse_flesh"],
   "charm_difficulty": 666,
   "spell_immune": ["polymorph", "demon_illusion"],
-  "polymorph_into": false
+  "polymorph_into": false,
+  "attack_poses": [
+    {"weapon": "held", "state": "mimic_magic", "pose": "mimic_magic"},
+    {"weapon": "held", "pose": "melee1"},
+    {"weapon": "bare", "state": "mimic_magic", "pose": "mimic_magic"},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

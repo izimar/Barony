@@ -37,5 +37,14 @@
   "names": {"obituary": 6255, "name": 6256, "plural": 6257, "injury": 6258},
   "models": [1412],
   "charm_difficulty": 2,
-  "equips_items": false
+  "equips_items": false,
+  "attack_poses": [
+    {"weapon": "crossbow", "pose": "ranged1"},
+    {"weapon": "thrown", "pose": "melee1"},
+    {"weapon": "ranged", "pose": "ranged2"},
+    {"weapon": "flail", "pose": ["flail", "melee1", "melee1", "melee1", "melee1"]},
+    {"weapon": "axe_mace_whip", "pose": ["melee1", "melee2"]},
+    {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

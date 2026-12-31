@@ -33,5 +33,8 @@
   "sleep": {"one_in": 4, "turns": 1800, "extra": 3600},
   "charm_difficulty": 1,
   "equips_items": false,
-  "player_race": {"spares": ["troll", "gnome"], "friends": ["troll"]}
+  "player_race": {"spares": ["troll", "gnome"], "friends": ["troll"]},
+  "attack_poses": [
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

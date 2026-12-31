@@ -33,5 +33,16 @@
   "charm_difficulty": 1,
   "spell_immune": ["demon_illusion"],
   "player_race": {"spares": ["succubus", "incubus"], "friends": ["succubus", "incubus"]},
-  "calmed_by_masks": ["mask_masquerade", "mask_mouth_rose"]
+  "calmed_by_masks": ["mask_masquerade", "mask_mouth_rose"],
+  "attack_poses": [
+    {"weapon": "magicstaff", "pose": "melee1"},
+    {"weapon": "spellbook", "pose": "magic1"},
+    {"weapon": "crossbow", "pose": "ranged1"},
+    {"weapon": "thrown", "pose": "melee1"},
+    {"weapon": "ranged", "pose": "ranged2"},
+    {"weapon": "flail", "pose": ["flail", "melee1", "melee1", "melee1", "melee1"]},
+    {"weapon": "axe_mace_whip", "pose": ["melee1", "melee2"]},
+    {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

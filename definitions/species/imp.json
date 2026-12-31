@@ -34,5 +34,9 @@
   "charm_difficulty": 2,
   "spell_immune": ["demon_illusion"],
   "equips_items": false,
-  "player_race": {"spares": ["imp"], "friends": ["imp"]}
+  "player_race": {"spares": ["imp"], "friends": ["imp"]},
+  "attack_poses": [
+    {"weapon": "spellbook", "pose": "melee1"},
+    {"weapon": "bare", "pose": "melee1"}
+  ]
 }

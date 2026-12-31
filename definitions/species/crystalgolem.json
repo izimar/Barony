@@ -43,5 +43,8 @@
   "sleep": {"one_in": 8, "turns": 1800, "extra": 3600},
   "immune": ["curse_flesh"],
   "charm_difficulty": 5,
-  "equips_items": false
+  "equips_items": false,
+  "attack_poses": [
+    {"weapon": "bare", "pose": ["melee1", "melee2"]}
+  ]
 }
