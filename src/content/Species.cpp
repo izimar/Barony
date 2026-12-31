@@ -748,11 +748,13 @@ bool hostileToPlayers(int type) { return type >= 0 && type < NUMMONSTERS && alle
 bool calmedByMask(int type, int mask)
 {
 	if ( type < 0 || type >= NUMMONSTERS ) { return false; }
+#ifndef EDITOR // the editor has no item tables, and no monsters to dress
 	for ( const auto& name : allegiances[type].masks )
 	{
 		const auto item = ItemTooltips.itemNameStringToItemID.find(name);
 		if ( item != ItemTooltips.itemNameStringToItemID.end() && item->second == mask ) { return true; }
 	}
+#endif
 	return false;
 }
 
@@ -837,11 +839,13 @@ bool wields(int type, const Item& item)
 	{
 		return true;
 	}
+#ifndef EDITOR // the editor has no item tables, and no monsters to dress
 	for ( const auto& name : hands.takes )
 	{
 		const auto id = ItemTooltips.itemNameStringToItemID.find(name);
 		if ( id != ItemTooltips.itemNameStringToItemID.end() && id->second == item.type ) { return true; }
 	}
+#endif
 	return false;
 }
 
