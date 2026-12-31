@@ -132,7 +132,7 @@ std::string checkMixedKits()
 		"pieces":[{"id":"a","role":"path","open":"ew","weight":3},{"id":"b","role":"path","open":"es"},{"id":"c","role":"path","open":"ewn"},
 		{"id":"d","role":"path","open":"eswn"},{"id":"e","role":"path","open":"ew"},{"id":"f","role":"start","open":"e"},{"id":"g","role":"exit","open":"e"},
 		{"id":"h","role":"shaft","open":"e"},{"id":"i","role":"vault","open":"e"},{"id":"j","role":"house","open":"e"},{"id":"k","role":"tower","open":"e"},
-		{"id":"l","role":"fill"}]})";
+		{"id":"l","role":"fill"},{"id":"m","role":"path","open":"es","view":"n"}]})";
 	const auto parse = [](const std::string& json, kits::Kit& kit)
 	{
 		rapidjson::Document doc;
@@ -147,7 +147,8 @@ std::string checkMixedKits()
 	const char* const edits[][3] = { { "\"kind\":\"treasure\"", "\"kind\":\"cellar\"", "kind must be" }, { "\"kind\":\"treasure\"", "\"kind\":\"secret\"", "used once" },
 		{ "\"role\":\"vault\"}]", "\"role\":\"house\"}]", "roles of their own" }, { "\"most\":4", "\"most\":2", "allow fewer" }, { "\"role\":\"tower\",\"most\"", "\"role\":\"house\",\"most\"", "used twice" },
 		{ "\"roles\":[\"house\",\"vault\"]", "\"roles\":[\"hut\"]", "no hut" }, { "\"last_row\":7", "\"last_row\":8", "last_row" }, { "\"model\":30001", "\"model\":5", "model" },
-		{ "\"open\":\"eswn\"", "\"open\":\"esn\"", "ewsn" }, { "\"role\":\"fill\"", "\"role\":\"fill\",\"open\":\"e\"", "cannot open" }, { "\"weight\":3},{\"id\":\"b\"", "\"weight\":0},{\"id\":\"b\"", "weight" } };
+		{ "\"open\":\"eswn\"", "\"open\":\"esn\"", "ewsn" }, { "\"role\":\"fill\"", "\"role\":\"fill\",\"open\":\"e\"", "cannot open" }, { "\"weight\":3},{\"id\":\"b\"", "\"weight\":0},{\"id\":\"b\"", "weight" },
+		{ "\"view\":\"n\"", "\"view\":\"s\"", "view must" }, { "\"open\":\"es\"}", "\"open\":\"es\",\"view\":\"w\"}", "path shapes" } };
 	for ( const auto& edit : edits )
 	{
 		std::string changed = text;
@@ -177,7 +178,7 @@ std::string checkMixedKits()
 	};
 	const std::vector<std::vector<std::string>> wanted{ {}, { "secret" }, { "secret", "treasure" } };
 	std::set<std::string> shapes, mixes;
-	int joined = 0, common = 0, rare = 0;
+	int joined = 0, views = 0, common = 0, rare = 0;
 	for ( unsigned seed = 0; seed < 1500; ++seed )
 	{
 		const auto& guests = wanted[seed % wanted.size()];
@@ -206,6 +207,13 @@ std::string checkMixedKits()
 				if ( !cell.guest.empty() ) { found.push_back(cell.guest); }
 				const auto* guest = cell.guest.empty() ? nullptr : kit.guest(cell.guest);
 				if ( guest ? guest->role != cell.role : cell.role == "shaft" || cell.role == "vault" ) { return "guest in the wrong piece"; }
+				for ( int d = 0; d < 4; ++d )
+				{
+					if ( !(kits::turned(kit.pieces[cell.piece].view, cell.turn) >> d & 1) ) { continue; }
+					const int x = n % 6 + kits::dx[d], y = n / 6 + kits::dy[d];
+					if ( plan.inside(x, y) && plan.at(x, y).role != "fill" ) { return "a view onto another piece"; }
+					++views;
+				}
 				if ( cell.role == "path" && kit.pieces[cell.piece].open == 5 ) { ++(cell.piece == 0 ? common : rare); }
 				for ( int d = 0; d < 4; ++d )
 				{
@@ -227,6 +235,7 @@ std::string checkMixedKits()
 		if ( shape != again ) { return "seed gave two mixed floors"; }
 		shapes.insert(shape);
 	}
+	if ( !views ) { return "no piece with a view was used"; }
 	if ( !joined || mixes.size() < 6 ) { return "no variety in mixed floors"; }
 	if ( common < rare * 2.7 || common > rare * 3.3 ) { return "weight 3 gave " + std::to_string(common) + " to " + std::to_string(rare); }
 	std::cout << "floor kit, mixed: " << shapes.size() << " different floors from 1500 seeds, " << mixes.size() << " mixes\n";

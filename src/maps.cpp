@@ -6402,7 +6402,8 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 		}
 	}
 
-	if ( darkmap && map.skybox == 0 )
+	const int blackBackdrop = 247; // floor kits close their caves with this instead of a ceiling
+	if ( darkmap && (map.skybox == 0 || (floorKit && map.skybox == blackBackdrop)) )
 	{
 		std::vector<std::map<int, std::vector<int>>> batAreasGood;
 		std::vector<std::map<int, std::vector<int>>> batAreasOk;

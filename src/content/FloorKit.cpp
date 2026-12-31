@@ -225,11 +225,12 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 		for ( const auto& item : list->GetArray() )
 		{
 			Piece piece;
-			std::string open;
+			std::string open, view;
 			Reader reader(item, "kit.pieces", error);
 			reader.name("id", piece.id);
 			reader.name("role", piece.role);
 			reader.name("open", open, piece.role != "fill");
+			reader.name("view", view, false);
 			reader.flag("lit", piece.lit);
 			reader.integer("weight", piece.weight, 1, 100, false);
 			reader.done();
@@ -240,10 +241,17 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 				if ( bit == std::string::npos || piece.open >> bit & 1 ) { reader.fail("open must use each of e, s, w and n once at most"); break; }
 				piece.open |= 1 << bit;
 			}
+			for ( const char side : view )
+			{
+				const auto bit = std::string("eswn").find(side);
+				if ( bit == std::string::npos || (piece.open | piece.view) >> bit & 1 || piece.role == "fill" ) { reader.fail("view must use closed sides of a piece that is not fill, once each"); break; }
+				piece.view |= 1 << bit;
+			}
 			if ( !ids.insert(piece.id).second ) { reader.fail("id " + piece.id + " is used twice"); }
 			if ( piece.role == "fill" ) { if ( piece.open ) { reader.fail(piece.id + " fills an unused place, so it cannot open"); } }
 			else if ( piece.role != "path" && piece.open != 1 ) { reader.fail(piece.id + " must open to e only"); }
-			for ( int turn = 0; turn < 4; ++turn ) { shapes[piece.role].insert(turned(piece.open, turn)); }
+			// A piece with a view may not fit, so it cannot be the only one of its shape.
+			for ( int turn = 0; turn < 4 && !piece.view; ++turn ) { shapes[piece.role].insert(turned(piece.open, turn)); }
 			kit.pieces.push_back(piece);
 		}
 	}
@@ -572,22 +580,30 @@ bool attempt(const Kit& kit, const Needs& needs, const Pick& pick, Plan& result)
 		}
 	}
 
-	for ( auto& cell : plan.cells )
+	for ( size_t at = 0; at < plan.cells.size(); ++at )
 	{
+		Cell& cell = plan.cells[at];
 		if ( cell.role.empty() ) { continue; }
+		int clear = 0; // sides with nothing behind them
+		for ( int d = 0; d < 4; ++d )
+		{
+			const int x = static_cast<int>(at) % plan.columns + dx[d], y = static_cast<int>(at) / plan.columns + dy[d];
+			if ( !plan.inside(x, y) || plan.at(x, y).role.empty() || plan.at(x, y).role == "fill" ) { clear |= 1 << d; }
+		}
+		if ( cell.out >= 0 ) { clear &= ~(1 << cell.out); }
 		std::vector<std::pair<int, int>> fits;
 		int weight = 0;
 		for ( size_t n = 0; n < kit.pieces.size(); ++n )
 		{
 			for ( int turn = 0; turn < 4; ++turn )
 			{
-				if ( kit.pieces[n].role == cell.role && turned(kit.pieces[n].open, turn) == cell.mask ) { fits.push_back({ static_cast<int>(n), turn }); weight += kit.pieces[n].weight; }
+				if ( kit.pieces[n].role == cell.role && turned(kit.pieces[n].open, turn) == cell.mask && !(turned(kit.pieces[n].view, turn) & ~clear) ) { fits.push_back({ static_cast<int>(n), turn }); weight += kit.pieces[n].weight; }
 			}
 		}
 		if ( fits.empty() ) { return false; }
-		int at = pick(weight);
+		int chosen = pick(weight);
 		size_t n = 0;
-		while ( at >= kit.pieces[fits[n].first].weight ) { at -= kit.pieces[fits[n++].first].weight; }
+		while ( chosen >= kit.pieces[fits[n].first].weight ) { chosen -= kit.pieces[fits[n++].first].weight; }
 		cell.piece = fits[n].first;
 		cell.turn = fits[n].second;
 	}

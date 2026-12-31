@@ -3,7 +3,9 @@
 ## 0.10.0 · Unreleased
 
 - Floor kits can keep chosen furnishings from being scattered on their floor with `leave_out`. See [floor kits](FLOOR_KITS.md).
-- Pair schema 16 with engine API 14. Lobby protocol 16. Kits without the new setting make the same floors as before.
+- Floor kit pieces can have a `view`: closed sides that look out, such as through a hole in the wall. Such a piece is only used where nothing lies behind them.
+- Pair schema 17 with engine API 15. Lobby protocol 17. Kits without the new settings make the same floors as before, except for the bats below.
+- Dark floors of a floor kit with a black backdrop get their bats, as floors without a backdrop do.
 
 ## 0.9.0 · Unreleased
 
