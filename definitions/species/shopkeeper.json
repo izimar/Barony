@@ -36,5 +36,6 @@
   "sleep": {"one_in": 20, "turns": 1800, "extra": 3600},
   "death": {"gibs": [{"models": [217, 218, 219, 220, 221, 222], "poof": true}, {"count": 4}], "blood": true},
   "immune": ["asleep", "paralyzed", "knockback", "webbed", "disoriented", "rooted", "penance", "command"],
-  "boss": true
+  "boss": true,
+  "inventory_drop_one_in": 2
 }

@@ -99,6 +99,10 @@ int femaleModel(int type);
 bool walksOnWater(int type, int sprite);
 bool walksOnLava(int type, int sprite);
 
+// The record's "inventory_drop_one_in": each carried item is left behind only one time in this many.
+// 0 when every item is.
+int inventoryDropOneIn(int type);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }

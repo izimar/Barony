@@ -1157,6 +1157,7 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		else if ( key == "sounds" ) { ok = validSounds(value, true); }
 		else if ( key == "death" ) { ok = validDeath(value); }
 		else if ( key == "names" ) { ok = validNames(value, true); }
+		else if ( key == "inventory_drop_one_in" ) { ok = wholeNumber(value, 0, 1000); }
 		else if ( key == "water_walking" || key == "lava_walking" )
 		{
 			ok = value.IsBool() || (value.IsArray() && value.Size() <= 32 && std::all_of(value.Begin(), value.End(),

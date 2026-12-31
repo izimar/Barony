@@ -3535,10 +3535,10 @@ void actMonster(Entity* my)
 			for ( int c = item->count; c > 0; c-- )
 			{
 				bool wasDroppable = item->isDroppable;
-				if ( myStats->type == SHOPKEEPER )
+				if ( const int oneIn = Overhaul::inventoryDropOneIn(myStats->type) )
 				{
 					auto& rng = my->entity_rng ? *my->entity_rng : local_rng;
-					if ( rng.rand() % 2 && !items[item->type].hasAttribute("UNVOIDABLE") )
+					if ( rng.rand() % oneIn && !items[item->type].hasAttribute("UNVOIDABLE") )
 					{
 						item->isDroppable = false; // sometimes don't drop inventory
 					}

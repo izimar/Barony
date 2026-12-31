@@ -162,9 +162,14 @@ struct Walking
 	std::vector<std::string> skins;
 };
 Walking walking[2][NUMMONSTERS]; // water, lava
+int inventoryDrops[NUMMONSTERS];
 
 void applyTables(int type, const rapidjson::Value& record)
 {
+	if ( record.HasMember("inventory_drop_one_in") )
+	{
+		inventoryDrops[type] = record["inventory_drop_one_in"].GetInt();
+	}
 	for ( int ground = 0; ground < 2; ++ground )
 	{
 		const char* const key = ground ? "lava_walking" : "water_walking";
@@ -328,6 +333,7 @@ void loadSpeciesTables()
 	for ( auto& models : monsterSprites ) { models.clear(); }
 	std::fill(std::begin(sleeps), std::end(sleeps), Sleep());
 	std::fill(&walking[0][0], &walking[0][0] + 2 * NUMMONSTERS, Walking());
+	std::fill(std::begin(inventoryDrops), std::end(inventoryDrops), 0);
 	std::fill(std::begin(femaleModels), std::end(femaleModels), 0);
 	for ( auto& immunity : immunities ) { immunity.reset(); }
 	std::fill(std::begin(weakToSmite), std::end(weakToSmite), false);
@@ -365,6 +371,11 @@ bool speciesWord(int type, int which, bool arachnophobia, const char*& text, int
 	text = word.text.empty() ? nullptr : word.text.c_str();
 	line = word.line;
 	return text || line >= 0;
+}
+
+int inventoryDropOneIn(int type)
+{
+	return type >= 0 && type < NUMMONSTERS ? inventoryDrops[type] : 0;
 }
 
 bool rollsAsleep(BaronyRNG& rng, int type)
