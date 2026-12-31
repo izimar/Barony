@@ -19,6 +19,8 @@ struct UnitState
 	const char* monster = ""; // species name, static storage; empty for players
 	const char* creature = ""; // what body it has, players included
 	const char* name = "";     // a monster's own name, often empty
+	uint32_t leader = 0;       // who it follows
+	int strafe = 0;            // the circling a stance or species drives
 };
 
 // An item a script asks for by internal name.
@@ -40,6 +42,7 @@ struct SlotState
 	const char* category = ""; // static storage
 	bool ranged = false, melee = false;
 	int count = 0;
+	const char* name = ""; // the item's, static storage
 };
 
 // What scripts can reach in the game. Scripts hold unit ids, never pointers.
@@ -79,6 +82,7 @@ public:
 	virtual bool posed(uint32_t) { return true; } // still in the stance pose() put it in
 	virtual bool hasItem(uint32_t, const char*) { return false; } // carried, not in hand
 	virtual bool perform(uint32_t, const char*) { return false; } // an engine-run attack
+	virtual bool inStance(uint32_t, const char*) { return false; }
 	virtual void teleportNear(uint32_t, uint32_t) {} // the monster blinks to a few tiles from the other
 	virtual int cooldown(uint32_t id) = 0; // ticks left before the next special
 	virtual void setCooldown(uint32_t id, int ticks) = 0;

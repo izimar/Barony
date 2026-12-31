@@ -956,75 +956,7 @@ void Entity::bugbearChooseWeapon(const Entity* target, double dist)
 		}
 		return;
 	}
-
-	if ( monsterSpecialTimer == 0
-		&& (ticks % 10 == 0)
-		&& (dist < STRIKERANGE * 2 || hasRangedWeapon()) )
-	{
-		Stat* targetStats = target->getStats();
-		if ( !targetStats )
-		{
-			return;
-		}
-
-		int specialRoll = -1;
-		int bonusFromHP = 0;
-		specialRoll = local_rng.rand() % 40;
-		if ( myStats->HP <= myStats->MAXHP * 0.8 )
-		{
-			bonusFromHP += 2; // +% chance if on low health
-		}
-		if ( myStats->HP <= myStats->MAXHP * 0.4 )
-		{
-			bonusFromHP += 3; // +extra % chance if on lower health
-		}
-
-		int requiredRoll = (2 + bonusFromHP);
-
-		if ( dist < STRIKERANGE )
-		{
-			requiredRoll += 5;
-		}
-
-		if ( specialRoll < requiredRoll )
-		{
-			Entity* leader = nullptr;
-			if ( myStats->leader_uid != 0 )
-			{
-				leader = uidToEntity(myStats->leader_uid);
-			}
-			else if ( parent != 0 )
-			{
-				leader = uidToEntity(parent);
-			}
-
-			if ( leader && leader->monsterSpecialState == BUGBEAR_DEFENSE )
-			{
-				if ( local_rng.rand() % 2 != 0 || leader->monsterSpecialTimer >= MONSTER_SPECIAL_COOLDOWN_BUGBEAR - TICKS_PER_SECOND )
-				{
-					return;
-				}
-			}
-
-			monsterSpecialState = BUGBEAR_DEFENSE;
-			monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_BUGBEAR;
-
-			if ( leader )
-			{
-				if ( leader->monsterStrafeDirection != 0 )
-				{
-					if ( local_rng.rand() % 2 == 0 )
-					{
-						monsterStrafeDirection = 0;
-						return;
-					}
-				}
-			}
-
-			setBugbearStrafeDir(true);
-			//monsterStrafeDirection = -1 + ((local_rng.rand() % 2 == 0) ? 2 : 0);
-		}
-	}
+	// Raising its guard is lua/builtin/bugbear.lua.
 }
 
 void Entity::setBugbearStrafeDir(bool forceDirection)

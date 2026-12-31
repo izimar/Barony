@@ -160,6 +160,7 @@ public:
 		out.enabled = found.stats->EDITOR_ITEMS[editor[slot]] == 1;
 		const Item* const item = *held;
 		out.count = item ? item->count : 0;
+		if ( item ) { out.name = itemNameStrings[item->type + 2]; }
 		if ( !item ) { return; }
 		out.filled = true;
 		const int category = itemCategory(item);
@@ -180,7 +181,7 @@ public:
 
 	bool hasRangedWeapon(uint32_t id) override
 	{
-		const Unit found = monster(id);
+		const Unit found = find(id);
 		return found.entity && found.entity->hasRangedWeapon();
 	}
 
@@ -315,6 +316,13 @@ public:
 		out.monster = found.player < 0 ? monstertypename[found.stats->type] : "";
 		out.creature = monstertypename[found.stats->type];
 		out.name = found.stats->name;
+		if ( found.entity && !(id & playerSlot) )
+		{
+			Entity* const leader = found.stats->leader_uid ? uidToEntity(found.stats->leader_uid)
+				: found.entity->parent ? uidToEntity(found.entity->parent) : nullptr;
+			out.leader = leader && leader->getStats() ? unitId(*leader) : 0;
+			out.strafe = found.entity->monsterStrafeDirection;
+		}
 		out.x = found.entity ? found.entity->x / 16.0 : 0.0;
 		out.y = found.entity ? found.entity->y / 16.0 : 0.0;
 		return true;
@@ -519,6 +527,13 @@ public:
 		return node && swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, stack, book);
 	}
 
+	bool inStance(uint32_t id, const char* name) override
+	{
+		const Unit found = find(id);
+		return found.entity && found.stats->type == BUGBEAR && !std::strcmp(name, "defense")
+			&& found.entity->monsterSpecialState == BUGBEAR_DEFENSE;
+	}
+
 	bool pose(uint32_t id, const char* name) override
 	{
 		// Stances clients animate: both_arms (the free hand follows the one that casts), an
@@ -568,8 +583,27 @@ public:
 			if ( found.entity ) { found.entity->attack(MONSTER_POSE_MAGIC_WINDUP3, 0, nullptr); }
 			return true;
 		}
-		const int state = !std::strcmp(name, "slime_spray") ? SLIME_CAST : !std::strcmp(name, "moth_flight") ? MOTH_CAST : 0;
-		if ( state && found.entity ) { found.entity->monsterSpecialState = state; }
+		const int state = !std::strcmp(name, "slime_spray") ? SLIME_CAST : !std::strcmp(name, "moth_flight") ? MOTH_CAST
+			: !std::strcmp(name, "far_cast") ? MONSTER_D_SPECIAL_CAST1 : !std::strcmp(name, "push") ? MONSTER_D_SPECIAL_CAST2
+			: !std::strcmp(name, "near_cast") ? MONSTER_D_SPECIAL_CAST3 : !std::strcmp(name, "defensive_stance") ? BUGBEAR_DEFENSE : 0;
+		if ( state && found.entity )
+		{
+			found.entity->monsterSpecialState = state;
+			if ( !std::strcmp(name, "defensive_stance") )
+			{
+				// Circle, unless the leader is already circling and the toss says to stand.
+				Entity* const leader = found.stats->leader_uid ? uidToEntity(found.stats->leader_uid)
+					: found.entity->parent ? uidToEntity(found.entity->parent) : nullptr;
+				if ( leader && leader->monsterStrafeDirection != 0 && local_rng.rand() % 2 == 0 )
+				{
+					found.entity->monsterStrafeDirection = 0;
+				}
+				else
+				{
+					found.entity->setBugbearStrafeDir(true);
+				}
+			}
+		}
 		return state != 0;
 	}
 

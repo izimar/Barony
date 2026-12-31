@@ -1502,54 +1502,7 @@ void Entity::monsterDChooseWeapon(const Entity* target, double dist)
 		}
 	}
 
-	if ( monsterSpecialState != 0 || monsterSpecialTimer != 0 || monsterAttack != 0 )
-	{
-		return;
-	}
-
-	int roll = 4;
-	if ( target && target->hasRangedWeapon() && dist > TOUCHRANGE * 1.5 )
-	{
-		roll = 2;
-	}
-
-	if ( local_rng.rand() % roll == 0 
-		&& monsterStrafeDirection <= 0
-		&& dist > TOUCHRANGE 
-		&& myStats && myStats->getAttribute("monster_d_type") == "watcher" )
-	{
-		monsterSpecialState = MONSTER_D_SPECIAL_CAST1;
-	}
-	else
-	{
-		if ( myStats && myStats->weapon && myStats->weapon->type == BRANCH_STAFF )
-		{
-			if ( dist < 48.0 )
-			{
-				int roll = 5;
-				if ( target && dist < TOUCHRANGE )
-				{
-					roll = 3;
-				}
-				if ( local_rng.rand() % roll == 0 )
-				{
-					monsterSpecialState = MONSTER_D_SPECIAL_CAST2; // push
-				}
-			}
-		}
-
-		if ( monsterSpecialState == 0 )
-		{
-			if ( target && dist < 64.0 )
-			{
-				int roll = 5;
-				if ( local_rng.rand() % roll == 0 )
-				{
-					monsterSpecialState = MONSTER_D_SPECIAL_CAST3;
-				}
-			}
-		}
-	}
+	// The spells it readies are lua/builtin/dryad.lua.
 }
 
 //void Entity::goatmanChooseWeapon(const Entity* target, double dist)

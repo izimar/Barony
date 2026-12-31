@@ -365,7 +365,7 @@ int holds(lua_State* L)
 	const SlotState slot = readSlot(L, self(L));
 	const char* const kind = luaL_checkstring(L, 3);
 	lua_pushboolean(L, slot.filled && (!std::strcmp(kind, "ranged") ? slot.ranged
-		: !std::strcmp(kind, "melee") ? slot.melee : !std::strcmp(kind, slot.category)));
+		: !std::strcmp(kind, "melee") ? slot.melee : !std::strcmp(kind, slot.category) || !std::strcmp(kind, slot.name)));
 	return 1;
 }
 
@@ -979,6 +979,14 @@ int perform(lua_State* L)
 	if ( !state.world->perform(id, name) ) { return luaL_error(L, "unknown attack %s", name); }
 	return 0;
 }
+int inStance(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	lua_pushboolean(L, state.world->inStance(id, luaL_checkstring(L, 2)));
+	return 1;
+}
 // unit:teleport_near(target)
 int teleportNear(lua_State* L)
 {
@@ -1070,6 +1078,9 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "count") ) { pushFunction(L, state, slotCount); }
 	else if ( !std::strcmp(key, "has_item") ) { pushFunction(L, state, hasItem); }
 	else if ( !std::strcmp(key, "perform") ) { pushFunction(L, state, perform); }
+	else if ( !std::strcmp(key, "in_stance") ) { pushFunction(L, state, inStance); }
+	else if ( !std::strcmp(key, "leader") ) { pushUnitOrNil(L, unit.leader); }
+	else if ( !std::strcmp(key, "strafe") ) { lua_pushinteger(L, unit.strafe); }
 	else if ( !std::strcmp(key, "cooldown") ) { lua_pushinteger(L, state.world->cooldown(id)); }
 	else if ( !std::strcmp(key, "set_cooldown") ) { pushFunction(L, state, setCooldown); }
 	else if ( !std::strcmp(key, "act") ) { pushFunction(L, state, act); }
