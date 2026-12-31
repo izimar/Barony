@@ -61,7 +61,7 @@ void initMonsterG(Entity* my, Stat* myStats)
 		{
 			if ( myStats->sex == FEMALE )
 			{
-				my->sprite = 1570;
+				my->sprite = Overhaul::femaleModel(GREMLIN);
 			}
 			if ( !myStats->leader_uid )
 			{

@@ -153,8 +153,11 @@ constexpr int numEffectNames = static_cast<int>(sizeof(speciesEffectNames) / siz
 std::bitset<numEffectNames> immunities[NUMMONSTERS];
 bool weakToSmite[NUMMONSTERS], bosses[NUMMONSTERS];
 
+int femaleModels[NUMMONSTERS];
+
 void applyTables(int type, const rapidjson::Value& record)
 {
+	if ( record.HasMember("female_model") ) { femaleModels[type] = record["female_model"].GetInt(); }
 	if ( record.HasMember("immune") )
 	{
 		immunities[type].reset();
@@ -303,6 +306,7 @@ void loadSpeciesTables()
 	gibtype[NOTHING] = 0; // not a creature, so it has no record
 	for ( auto& models : monsterSprites ) { models.clear(); }
 	std::fill(std::begin(sleeps), std::end(sleeps), Sleep());
+	std::fill(std::begin(femaleModels), std::end(femaleModels), 0);
 	for ( auto& immunity : immunities ) { immunity.reset(); }
 	std::fill(std::begin(weakToSmite), std::end(weakToSmite), false);
 	std::fill(std::begin(bosses), std::end(bosses), false);
@@ -383,6 +387,8 @@ int editorMonster(int sprite)
 	}
 	return NOTHING;
 }
+
+int femaleModel(int type) { return type >= 0 && type < NUMMONSTERS ? femaleModels[type] : 0; }
 
 #ifndef EDITOR
 void die(Entity& my, int type)

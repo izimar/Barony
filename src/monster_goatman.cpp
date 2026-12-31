@@ -55,7 +55,7 @@ void initGoatman(Entity* my, Stat* myStats)
 		{
 		    if (myStats->sex == FEMALE)
 		    {
-		        my->sprite = 1029;
+		        my->sprite = Overhaul::femaleModel(GOATMAN);
 		    }
 			if ( strstr(map.name, "Hell") )
 			{

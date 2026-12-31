@@ -62,7 +62,7 @@ void initMonsterD(Entity* my, Stat* myStats)
 		{
 		    if (myStats->sex == FEMALE)
 		    {
-		        my->sprite = 1486;
+		        my->sprite = Overhaul::femaleModel(DRYAD);
 		    }
 			if ( !myStats->leader_uid )
 			{

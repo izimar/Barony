@@ -42,5 +42,6 @@
   "allies": ["gremlin"],
   "death": {"gibs": [{"models": [295, 296, 297, 298, 299, 300], "poof": true}, {"count": 4}], "blood": true, "sound": [733, 3, 128]},
   "names": {"name": 6361, "plural": 6365, "injury": 6369},
-  "models": [1569, 1570, 2047, 2048]
+  "models": [1569, 1570, 2047, 2048],
+  "female_model": 1570
 }

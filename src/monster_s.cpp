@@ -57,7 +57,7 @@ void initMonsterS(Entity* my, Stat* myStats)
 		{
 			if ( myStats->sex == FEMALE )
 			{
-				my->sprite = 1537;
+				my->sprite = Overhaul::femaleModel(SALAMANDER);
 			}
 			if ( !myStats->leader_uid )
 			{

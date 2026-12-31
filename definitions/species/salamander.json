@@ -27,5 +27,6 @@
   "allies": ["salamander"],
   "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 8}], "blood": true, "sound": [856, 4, 128]},
   "names": {"name": 6360, "plural": 6364, "injury": 6368},
-  "models": [1536, 1538, 1540, 1537, 1539, 1541, 2014, 2015, 2016, 2017, 2018, 2019]
+  "models": [1536, 1538, 1540, 1537, 1539, 1541, 2014, 2015, 2016, 2017, 2018, 2019],
+  "female_model": 1537
 }

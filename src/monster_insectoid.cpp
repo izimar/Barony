@@ -46,7 +46,7 @@ void initInsectoid(Entity* my, Stat* myStats)
 		if ( myStats != nullptr )
 		{
 		    if (myStats->sex == FEMALE) {
-		        my->sprite = 1057;
+		        my->sprite = Overhaul::femaleModel(INSECTOID);
 		    }
 			if ( !strncmp(map.name, "Sokoban", 7) || !strncmp(map.name, "The Labyrinth", 13) )
 			{

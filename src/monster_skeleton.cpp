@@ -51,7 +51,7 @@ void initSkeleton(Entity* my, Stat* myStats)
 		{
 		    if ( myStats->sex == FEMALE )
 		    {
-		        my->sprite = 1103;
+		        my->sprite = Overhaul::femaleModel(SKELETON);
 		    }
 			if ( !myStats->leader_uid )
 			{

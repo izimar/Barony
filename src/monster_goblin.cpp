@@ -49,7 +49,7 @@ void initGoblin(Entity* my, Stat* myStats)
 		{
 		    if (myStats->sex == FEMALE)
 		    {
-		        my->sprite = 1039;
+		        my->sprite = Overhaul::femaleModel(GOBLIN);
 		    }
 			if ( !myStats->leader_uid )
 			{

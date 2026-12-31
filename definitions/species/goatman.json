@@ -43,5 +43,6 @@
   "names": {"name": 2008, "plural": 2058, "injury": 2108},
   "models": [463, 734, 768, 1025, 1029],
   "sleep": {"one_in": 8, "turns": 1800, "extra": 1800},
-  "immune": ["greasy", "magic_grease"]
+  "immune": ["greasy", "magic_grease"],
+  "female_model": 1029
 }

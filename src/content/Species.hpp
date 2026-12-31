@@ -91,6 +91,9 @@ bool isBoss(int type);
 // The species a map editor sprite stands for, from the built-in records' "sprites"; 0 if none.
 int editorMonster(int sprite);
 
+// The head model of a female, from the record's "female_model"; 0 if it has none.
+int femaleModel(int type);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }

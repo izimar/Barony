@@ -49,7 +49,7 @@ void initVampire(Entity* my, Stat* myStats)
 		{
 		    if (myStats->sex == FEMALE)
 		    {
-		        my->sprite = 1137;
+		        my->sprite = Overhaul::femaleModel(VAMPIRE);
 		    }
 		    if ( !strncmp(map.name, "The Ruins", 9) )
 		    {

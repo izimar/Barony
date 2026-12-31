@@ -46,5 +46,6 @@
   "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 12}], "blood": true, "sound": [325, 4, 128]},
   "names": {"name": 2004, "plural": 2054, "injury": 2104},
   "models": [437, 718, 756, 1136, 1137],
-  "smite_weak": true
+  "smite_weak": true,
+  "female_model": 1137
 }

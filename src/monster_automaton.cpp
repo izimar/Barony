@@ -47,7 +47,7 @@ void initAutomaton(Entity* my, Stat* myStats)
 		{
 	        if (myStats->sex == FEMALE)
 	        {
-	            my->sprite = 1007;
+	            my->sprite = Overhaul::femaleModel(AUTOMATON);
 	        }
 			if ( my->monsterStoreType == 1 )
 			{

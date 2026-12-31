@@ -34,5 +34,6 @@
   "names": {"name": 99, "plural": 120, "injury": 141},
   "models": [229, 686, 1049, 1103, 1107],
   "immune": ["curse_flesh"],
-  "smite_weak": true
+  "smite_weak": true,
+  "female_model": 1103
 }

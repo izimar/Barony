@@ -1157,6 +1157,7 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		else if ( key == "sounds" ) { ok = validSounds(value, true); }
 		else if ( key == "death" ) { ok = validDeath(value); }
 		else if ( key == "names" ) { ok = validNames(value, true); }
+		else if ( key == "female_model" ) { ok = wholeNumber(value, 1, 100000); }
 		else if ( key == "smite_weak" || key == "boss" ) { ok = value.IsBool(); }
 		else if ( key == "immune" )
 		{
