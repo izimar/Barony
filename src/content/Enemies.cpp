@@ -268,7 +268,27 @@ const EnemyDefinition* of(uint32_t uid)
 {
 	checkFloor();
 	const auto found = variants.find(uid);
-	return found == variants.end() ? nullptr : &package().enemies[found->second];
+	if ( found == variants.end() ) { return nullptr; }
+	const EnemyDefinition& enemy = package().enemies[found->second];
+	// Records outlive their monsters, for death sounds and gibs. Should another monster
+	// turn up under the same UID, it must not look or sound like the dead one.
+	Entity* const monster = uidToEntity(uid);
+	if ( !monster || monster->behavior != &actMonster ) { return &enemy; }
+	if ( multiplayer == CLIENT )
+	{
+		const Monster species = monster->getMonsterTypeFromSprite();
+		return species != NOTHING && enemy.base != monstertypename[species] ? nullptr : &enemy;
+	}
+	Stat* const stat = monster->getStats();
+	if ( !stat ) { return &enemy; }
+	if ( stat->getAttribute(attribute) != enemy.id )
+	{
+		printlog("[Content] uid %u was a %s and is now another %s; forgetting the variant",
+			uid, enemy.id.c_str(), monstertypename[stat->type]);
+		variants.erase(found);
+		return nullptr;
+	}
+	return of(*stat);
 }
 }
 }
