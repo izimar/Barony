@@ -253,6 +253,15 @@ public:
 		return other->behavior == &actMonster ? other->getUID() : 0;
 	}
 
+	uint32_t followed(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		if ( !found.entity ) { return 0; }
+		Entity* const other = found.stats->leader_uid ? uidToEntity(found.stats->leader_uid)
+			: found.entity->parent ? uidToEntity(found.entity->parent) : nullptr;
+		return other && other->getStats() ? unitId(*other) : 0;
+	}
+
 	uint32_t summonFollower(uint32_t id, const char* kind, bool mutual) override
 	{
 		const Unit found = monster(id);
@@ -318,9 +327,6 @@ public:
 		out.name = found.stats->name;
 		if ( found.entity && !(id & playerSlot) )
 		{
-			Entity* const leader = found.stats->leader_uid ? uidToEntity(found.stats->leader_uid)
-				: found.entity->parent ? uidToEntity(found.entity->parent) : nullptr;
-			out.leader = leader && leader->getStats() ? unitId(*leader) : 0;
 			out.strafe = found.entity->monsterStrafeDirection;
 		}
 		out.x = found.entity ? found.entity->x / 16.0 : 0.0;

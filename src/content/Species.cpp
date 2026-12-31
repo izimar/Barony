@@ -179,8 +179,6 @@ struct Wielding
 };
 Wielding wielding[NUMMONSTERS];
 
-WeaponSwitching switching[NUMMONSTERS];
-
 void applyWielding(int type, const rapidjson::Value& record)
 {
 	Wielding& hands = wielding[type];
@@ -254,6 +252,8 @@ void applySpells(int type, const rapidjson::Value& record)
 		}
 	}
 }
+
+WeaponSwitching switching[NUMMONSTERS];
 
 void applyWeaponSwitching(int type, const rapidjson::Value& record)
 {
@@ -528,12 +528,12 @@ bool raceIsFriend(int race, int other, bool otherwise)
 	return side.friends[other] || (!side.notFriends[other] && otherwise);
 }
 
-bool wieldsItems(int type) { return type >= 0 && type < NUMMONSTERS && !wielding[type].takes.empty(); }
 const WeaponSwitching& weaponSwitching(int type)
 {
 	static const WeaponSwitching none;
 	return type >= 0 && type < NUMMONSTERS ? switching[type] : none;
 }
+bool wieldsItems(int type) { return type >= 0 && type < NUMMONSTERS && !wielding[type].takes.empty(); }
 bool wieldsAnyClass(int type) { return type >= 0 && type < NUMMONSTERS && wielding[type].anyClass; }
 bool wantsWieldedItems(int type) { return type >= 0 && type < NUMMONSTERS && wielding[type].wieldedItems; }
 bool wantsClassItems(int type) { return type >= 0 && type < NUMMONSTERS && wielding[type].classItems; }

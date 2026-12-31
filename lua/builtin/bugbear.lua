@@ -10,7 +10,7 @@ local function choose(e)
   if e.distance < 1.5 then needed = needed + 5 end
   if math.random(0, 39) >= needed then return end
 
-  local leader = unit.leader
+  local leader = unit:followed()
   -- not while the leader has only just raised its guard, and only half the time after
   if leader and leader:in_stance("defensive_stance")
     and (math.random(0, 1) ~= 0 or leader.cooldown >= 450) then

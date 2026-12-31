@@ -532,6 +532,15 @@ int leader(lua_State* L)
 	return pushUnitOrNil(L, state.world->leader(id));
 }
 
+// unit:followed(): its leader, or else whoever summoned it
+int followed(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	return pushUnitOrNil(L, state.world->followed(id));
+}
+
 // unit:summon_follower(monster, partner): a new monster beside this one, following it.
 int summonFollower(lua_State* L)
 {
@@ -1080,7 +1089,7 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "has_item") ) { pushFunction(L, state, hasItem); }
 	else if ( !std::strcmp(key, "perform") ) { pushFunction(L, state, perform); }
 	else if ( !std::strcmp(key, "in_stance") ) { pushFunction(L, state, inStance); }
-	else if ( !std::strcmp(key, "leader") ) { pushUnitOrNil(L, unit.leader); }
+	else if ( !std::strcmp(key, "followed") ) { pushFunction(L, state, followed); }
 	else if ( !std::strcmp(key, "strafe") ) { lua_pushinteger(L, unit.strafe); }
 	else if ( !std::strcmp(key, "cooldown") ) { lua_pushinteger(L, state.world->cooldown(id)); }
 	else if ( !std::strcmp(key, "set_cooldown") ) { pushFunction(L, state, setCooldown); }

@@ -19,7 +19,6 @@ struct UnitState
 	const char* monster = ""; // species name, static storage; empty for players
 	const char* creature = ""; // what body it has, players included
 	const char* name = "";     // a monster's own name, often empty
-	uint32_t leader = 0;       // who it follows
 	int strafe = 0;            // the circling a stance or species drives
 };
 
@@ -106,6 +105,7 @@ public:
 	virtual uint32_t bookLook(const char*) { return 0; } // the look that makes a readable book this title
 	virtual bool hasLeader(uint32_t) { return false; }
 	virtual uint32_t leader(uint32_t) { return 0; } // 0 when the leader cannot be found
+	virtual uint32_t followed(uint32_t id) { return leader(id); } // or else whoever summoned it
 	virtual uint32_t summonFollower(uint32_t, const char*, bool) { return 0; } // mutual: the two are partners
 	virtual bool stat(uint32_t, const char*, int&) { return false; }
 	virtual bool setStat(uint32_t, const char*, int) { return false; }
