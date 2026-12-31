@@ -12973,29 +12973,12 @@ bool Entity::monsterAllyEquipmentInClass(const Item& item) const
 	if ( monsterAllyIndex >= 0 && monsterAllyIndex < MAXPLAYERS )
 	{
 		// player ally.
-		bool hats = true;
-		bool helm = true;
-		bool gloves = false;
-		bool breastplate = true;
-		if ( myStats->type == HUMAN || myStats->type == VAMPIRE )
-		{
-			gloves = true;
-		}
-		if ( myStats->type == GOATMAN || myStats->type == GNOME || myStats->type == INCUBUS 
-			|| myStats->type == SUCCUBUS || myStats->type == INSECTOID || myStats->type == VAMPIRE
-			|| myStats->type == KOBOLD )
-		{
-			hats = false;
-			helm = false;
-		}
-		if ( myStats->type == VAMPIRE )
-		{
-			breastplate = false;
-		}
-		if ( myStats->type == AUTOMATON )
-		{
-			hats = false;
-		}
+		// "ally_gear" in the species record
+		const Overhaul::AllyGear& gear = Overhaul::allyGear(myStats->type);
+		const bool hats = gear.hats;
+		const bool helm = gear.helms;
+		const bool gloves = gear.gloves;
+		const bool breastplate = gear.breastplates;
 
 		if ( item.interactNPCUid == getUID() )
 		{
@@ -13005,7 +12988,7 @@ bool Entity::monsterAllyEquipmentInClass(const Item& item) const
 				case ARMOR:
 					if ( checkEquipType(&item) == TYPE_HAT )
 					{
-						if ( myStats->type == KOBOLD && 
+						if ( gear.hoods && 
 							(item.type == HAT_HOOD
 								|| item.type == HAT_HOOD_SILVER
 								|| item.type == HAT_HOOD_RED
@@ -13109,26 +13092,10 @@ bool Entity::monsterAllyEquipmentInClass(const Item& item) const
 					return false;
 					break;
 				case THROWN:
-					if ( myStats->type == GOATMAN )
-					{
-						return true;
-					}
-					return false;
+					return gear.rangedThrows;
 					break;
 				case POTION:
-					if ( myStats->type == GOATMAN )
-					{
-						switch ( item.type )
-						{
-							case POTION_BOOZE:
-								return true;
-							case POTION_HEALING:
-								return true;
-							default:
-								return false;
-						}
-					}
-					return false;
+					return gear.rangedDrinks(item.type);
 					break;
 				case TOOL:
 					if ( itemTypeIsQuiver(item.type) )

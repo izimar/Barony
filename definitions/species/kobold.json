@@ -61,5 +61,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "follower": {"tier": 2, "takes_food": true, "uses_world": true, "takes_items": true},
-  "traits": ["hunting_prey", "small_target"]
+  "traits": ["hunting_prey", "small_target"],
+  "ally_gear": {"hats": false, "helms": false, "hoods": true}
 }

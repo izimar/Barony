@@ -157,6 +157,7 @@ bool weakToSmite[NUMMONSTERS], bosses[NUMMONSTERS];
 unsigned collisions[NUMMONSTERS]; // a bit for each of speciesCollisionNames
 std::vector<std::string> passable[2][NUMMONSTERS]; // walks_through, walks_through_unallied
 unsigned traits[NUMMONSTERS]; // a bit for each of speciesTraitNames
+AllyGear allyGears[NUMMONSTERS];
 
 int femaleModels[NUMMONSTERS];
 PlayerHead playerHeads[NUMMONSTERS];
@@ -507,6 +508,22 @@ void applyTables(int type, const rapidjson::Value& record)
 			if ( trait >= 0 ) { traits[type] |= 1u << trait; }
 		}
 	}
+	if ( record.HasMember("ally_gear") )
+	{
+		const rapidjson::Value& value = record["ally_gear"];
+		AllyGear& gear = allyGears[type] = AllyGear();
+		const std::pair<const char*, bool*> flags[] = { { "hats", &gear.hats }, { "helms", &gear.helms },
+			{ "gloves", &gear.gloves }, { "breastplates", &gear.breastplates }, { "hoods", &gear.hoods },
+			{ "ranged_throws", &gear.rangedThrows } };
+		for ( const auto& flag : flags )
+		{
+			if ( value.HasMember(flag.first) ) { *flag.second = value[flag.first].GetBool(); }
+		}
+		if ( value.HasMember("ranged_drinks") )
+		{
+			for ( const auto& name : value["ranged_drinks"].GetArray() ) { gear.rangedPotions.push_back(name.GetString()); }
+		}
+	}
 	if ( record.HasMember("collision") )
 	{
 		collisions[type] = 0;
@@ -674,6 +691,7 @@ void loadSpeciesTables()
 	std::fill(std::begin(bosses), std::end(bosses), false);
 	std::fill(std::begin(collisions), std::end(collisions), 0u);
 	std::fill(std::begin(traits), std::end(traits), 0u);
+	std::fill(std::begin(allyGears), std::end(allyGears), AllyGear());
 	for ( auto& lists : passable ) { for ( auto& list : lists ) { list.clear(); } }
 	std::fill(&ranks[0][0], &ranks[0][0] + NUMMONSTERS * 4, RankStats());
 	std::fill(std::begin(experience), std::end(experience), XpRules());
@@ -905,6 +923,19 @@ bool walksThrough(int type, int other, bool allied)
 bool hasTrait(int type, Trait trait)
 {
 	return type >= 0 && type < NUMMONSTERS && (traits[type] & (1u << static_cast<int>(trait)));
+}
+const AllyGear& allyGear(int type)
+{
+	static const AllyGear usual;
+	return type >= 0 && type < NUMMONSTERS ? allyGears[type] : usual;
+}
+bool AllyGear::rangedDrinks(int itemType) const
+{
+	for ( const auto& name : rangedPotions )
+	{
+		if ( name == itemNameStrings[itemType + 2] ) { return true; }
+	}
+	return false;
 }
 bool walksOnWater(int type, int sprite) { return type >= 0 && type < NUMMONSTERS && walks(walking[0][type], type, sprite); }
 bool walksOnLava(int type, int sprite) { return type >= 0 && type < NUMMONSTERS && walks(walking[1][type], type, sprite); }

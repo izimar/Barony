@@ -67,5 +67,6 @@
   ],
   "tactics": {"retreat": "never", "backs_away": "not_during_special"},
   "follower": {"tier": 3, "takes_items": true, "leads": ["vampire"]},
-  "player_head": {"male": 718, "female": 756}
+  "player_head": {"male": 718, "female": 756},
+  "ally_gear": {"gloves": true, "breastplates": false, "hats": false, "helms": false}
 }

@@ -66,5 +66,6 @@
   "player_head": {"male": 2213, "female": 2214},
   "walks_through": ["troll"],
   "walks_through_unallied": ["human"],
-  "traits": ["small_target"]
+  "traits": ["small_target"],
+  "ally_gear": {"hats": false, "helms": false}
 }

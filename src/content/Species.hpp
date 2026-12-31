@@ -125,6 +125,17 @@ constexpr const char* speciesCollisionNames[] = { "over_pits", "through_creature
 	"over_furniture", "missiles_pass", "no_ground", "sight_passes", "through_everyone" };
 bool collides(int type, Collides what);
 
+// The record's "ally_gear": what a player's follower of the species wears.
+struct AllyGear
+{
+	bool hats = true, helms = true, gloves = false, breastplates = true;
+	bool hoods = false;        // takes a hood it is told to, though it wears no other hat
+	bool rangedThrows = false; // a ranged ally uses thrown weapons
+	std::vector<std::string> rangedPotions; // and these potions
+	bool rangedDrinks(int itemType) const;
+};
+const AllyGear& allyGear(int type);
+
 // The record's "traits" names, in the order of speciesTraitNames: how the species is treated
 // by what hits it.
 enum class Trait { IgnoresHitAlerts, HuntingPrey, SmallTarget, NoFlanking };

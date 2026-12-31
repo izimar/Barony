@@ -64,5 +64,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "follower": {"tier": 2, "takes_food": true, "uses_world": true, "takes_items": true, "joins_legends": true, "leads": ["goatman"]},
-  "player_head": {"male": 734, "female": 768}
+  "player_head": {"male": 734, "female": 768},
+  "ally_gear": {"hats": false, "helms": false, "ranged_throws": true, "ranged_drinks": ["potion_booze", "potion_healing"]}
 }

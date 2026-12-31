@@ -1353,6 +1353,24 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 			ok = value.IsArray() && value.Size() <= 64 && std::all_of(value.Begin(), value.End(),
 				[](const rapidjson::Value& name) { return name.IsString(); });
 		}
+		else if ( key == "ally_gear" )
+		{
+			ok = value.IsObject();
+			for ( auto it = ok ? value.MemberBegin() : decltype(value.MemberBegin())(); ok && it != value.MemberEnd(); ++it )
+			{
+				const std::string name = it->name.GetString();
+				if ( name == "ranged_drinks" )
+				{
+					ok = it->value.IsArray() && it->value.Size() <= 64 && std::all_of(it->value.Begin(), it->value.End(),
+						[](const rapidjson::Value& item) { return item.IsString(); });
+				}
+				else
+				{
+					ok = (name == "hats" || name == "helms" || name == "gloves" || name == "breastplates" || name == "hoods"
+						|| name == "ranged_throws") && it->value.IsBool();
+				}
+			}
+		}
 		else if ( key == "traits" )
 		{
 			ok = value.IsArray() && value.Size() <= 16 && std::all_of(value.Begin(), value.End(), [](const rapidjson::Value& name)
