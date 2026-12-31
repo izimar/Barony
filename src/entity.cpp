@@ -20813,6 +20813,42 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 		}
 	}
 
+	// Numbers for each case are "held" in the species' body record.
+	auto held = [this, monsterType](const char* name) -> const Overhaul::HeldAdjust*
+	{
+		const Overhaul::HeldAdjust* const adjust = Overhaul::Bodies::held(monsterType, name);
+		if ( !adjust || (!adjust->heads.empty()
+			&& std::find(adjust->heads.begin(), adjust->heads.end(), this->sprite) == adjust->heads.end()) )
+		{
+			return nullptr;
+		}
+		return adjust;
+	};
+	// Moves are along the arm's heading.
+	auto apply = [&held, weaponLimb, weaponArmLimb](const char* name)
+	{
+		const Overhaul::HeldAdjust* const adjust = held(name);
+		if ( !adjust ) { return; }
+		weaponLimb->x += adjust->move[0] * cos(weaponArmLimb->yaw + PI / 2) + adjust->move[1] * cos(weaponArmLimb->yaw);
+		weaponLimb->y += adjust->move[0] * sin(weaponArmLimb->yaw + PI / 2) + adjust->move[1] * sin(weaponArmLimb->yaw);
+		weaponLimb->z += adjust->move[2];
+		weaponLimb->focalx += adjust->focal[0];
+		weaponLimb->focaly += adjust->focal[1];
+		weaponLimb->focalz += adjust->focal[2];
+		weaponLimb->yaw += adjust->turn;
+		weaponLimb->roll += adjust->roll;
+		weaponLimb->pitch += adjust->tilt;
+	};
+	auto pivot = [weaponLimb, monsterType](int index)
+	{
+		weaponLimb->focalx = limbs[monsterType][index][0];
+		weaponLimb->focaly = limbs[monsterType][index][1];
+		weaponLimb->focalz = limbs[monsterType][index][2];
+	};
+	// An entry naming the limbs.txt offsets a chop follows, for creatures with their own.
+	const Overhaul::HeldAdjust* const chop = held("weapon_chop_limb");
+	const int chopLimb = chop ? chop->moveLimb : -1;
+
 	if ( weaponLimb->flags[INVISIBLE] == false || weaponLimb->flags[INVISIBLE_DITHER] ) //TODO: isInvisible()?
 	{
 		if ( weaponLimb->sprite == items[SHORTBOW].index
@@ -20887,9 +20923,9 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 				{
 					// cos(weaponArmLimb->pitch)) * cos(weaponArmLimb->yaw) allows forward/back motion dependent on the arm rotation.
 					real_t forward = 3.0;
-					if ( monsterType == BUGBEAR )
+					if ( chopLimb >= 0 )
 					{
-						forward = limbs[BUGBEAR][18][0];
+						forward = limbs[monsterType][chopLimb][0];
 					}
 
 					weaponLimb->x = weaponArmLimb->x + (forward * cos(weaponArmLimb->pitch)) * cos(weaponArmLimb->yaw);
@@ -20898,26 +20934,26 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 					if ( weaponArmLimb->pitch < PI / 3 )
 					{
 						// adjust the z point halfway through swing.
-						if ( monsterType == BUGBEAR )
+						if ( chopLimb >= 0 )
 						{
 							weaponLimb->z = weaponArmLimb->z;
-							weaponLimb->z += limbs[BUGBEAR][18][1] * sin(weaponArmLimb->pitch * 2);
+							weaponLimb->z += limbs[monsterType][chopLimb][1] * sin(weaponArmLimb->pitch * 2);
 						}
 						else
 						{
 							weaponLimb->z = weaponArmLimb->z + 1.5 - 2 * cos(weaponArmLimb->pitch / 2);
 						}
-						if ( monsterType == INCUBUS || monsterType == SUCCUBUS )
+						if ( const Overhaul::HeldAdjust* const raised = held("weapon_chop_raised") )
 						{
-							weaponLimb->z += 2;
+							weaponLimb->z += raised->move[2];
 						}
 					}
 					else
 					{
-						if ( monsterType == BUGBEAR )
+						if ( chopLimb >= 0 )
 						{
 							weaponLimb->z = weaponArmLimb->z;
-							weaponLimb->z += limbs[BUGBEAR][18][2] * sin(weaponArmLimb->pitch * 2);
+							weaponLimb->z += limbs[monsterType][chopLimb][2] * sin(weaponArmLimb->pitch * 2);
 						}
 						else
 						{
@@ -20931,26 +20967,25 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 						{
 							limbAnimateToLimit(weaponLimb, ANIMATE_PITCH, 0.5, PI * 0.5, false, 0);
 						}
-						if ( monsterType == INCUBUS || monsterType == SUCCUBUS )
+						if ( const Overhaul::HeldAdjust* const through = held("weapon_chop_through") )
 						{
-							weaponLimb->z += 1.25;
+							weaponLimb->z += through->move[2];
 						}
 					}
 				}
-				// hold sword with pitch aligned to arm rotation.
 				else
 				{
 					weaponLimb->x = weaponArmLimb->x + .5 * cos(weaponArmLimb->yaw) * (neutralPose);
 					weaponLimb->y = weaponArmLimb->y + .5 * sin(weaponArmLimb->yaw) * (neutralPose);
 					weaponLimb->z = weaponArmLimb->z - .5;
-					if ( monsterType == BUGBEAR )
+					if ( chopLimb >= 0 )
 					{
 						weaponLimb->z = weaponArmLimb->z;
 					}
 					weaponLimb->pitch = weaponArmLimb->pitch + .25 * (neutralPose);
-					if ( monsterType == INCUBUS || monsterType == SUCCUBUS )
+					if ( const Overhaul::HeldAdjust* const rest = held("weapon_chop_rest") )
 					{
-						weaponLimb->z += 1;
+						weaponLimb->z += rest->move[2];
 					}
 				}
 			}
@@ -20960,7 +20995,7 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 				weaponLimb->y = weaponArmLimb->y + .5 * sin(weaponArmLimb->yaw) * (neutralPose);
 				weaponLimb->z = weaponArmLimb->z - .5 * (neutralPose);
 				weaponLimb->pitch = weaponArmLimb->pitch + .25 * (neutralPose);
-				if ( monsterType == BUGBEAR )
+				if ( held("weapon_bent_follow") )
 				{
 					if ( !isPlayer && this->monsterArmbended )
 					{
@@ -20984,7 +21019,7 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 	weaponLimb->yaw = weaponArmLimb->yaw;
 	bool isPotion = false;
 
-	if ( myAttack == MONSTER_POSE_RANGED_WINDUP3 && monsterType == GOATMAN && !isPlayer )
+	if ( myAttack == MONSTER_POSE_RANGED_WINDUP3 && !isPlayer && held("weapon_windup_roll") )
 	{
 		// specific for potion throwing goatmen.
 		limbAnimateToLimit(weaponLimb, ANIMATE_ROLL, 0.25, 1 * PI / 4, false, 0.0);
@@ -21085,499 +21120,154 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 		weaponLimb->scalez = 0.8;
 	}
 
-	if ( isPlayer && monsterType == CREATURE_IMP )
+	const Sint32 model = weaponLimb->sprite;
+	const bool whip = model == items[TOOL_WHIP].index || model == items[TOOL_WHIP].index + 1;
+	const bool bomb = model >= items[TOOL_BOMB].index && model <= items[TOOL_TELEPORT_BOMB].index;
+	const bool shortbow = model == items[SHORTBOW].index || model == items[BONE_SHORTBOW].index;
+	const bool heavyBow = model == items[LONGBOW].index || model == items[BRANCH_BOW].index
+		|| model == items[BRANCH_BOW_INFECTED].index;
+	const bool longbow = heavyBow || model == items[ARTIFACT_BOW].index;
+
+	const Overhaul::HeldAdjust* const own = isPlayer ? held("weapon_player_pivot") : nullptr;
+	if ( own )
 	{
-		weaponLimb->focalx = limbs[monsterType][9][0];
-		weaponLimb->focaly = limbs[monsterType][9][1];
-		weaponLimb->focalz = limbs[monsterType][9][2];
-		weaponLimb->pitch += .5 + limbs[monsterType][10][0];
+		if ( own->focalLimb >= 0 ) { pivot(own->focalLimb); }
+		weaponLimb->pitch += own->tilt + (own->moveLimb >= 0 ? limbs[monsterType][own->moveLimb][0] : 0);
 	}
 	else if ( !armBended )
 	{
-		weaponLimb->focalx = limbs[monsterType][6][0]; // 2.5
-		weaponLimb->focaly = limbs[monsterType][6][1]; // 0
-		weaponLimb->focalz = limbs[monsterType][6][2]; // -.5
+		pivot(6); // 2.5, 0, -.5
 
 		if ( isPlayer && isPotion )
 		{
-			weaponLimb->focalz += 1;
-			if ( monsterType == INCUBUS || monsterType == SUCCUBUS )
-			{
-				weaponLimb->focaly += 1;
-				weaponLimb->focalz -= 1.5;
-			}
+			apply("weapon_potion");
 		}
-		else if ( weaponLimb->sprite == items[BOOMERANG].index )
+		else if ( model == items[BOOMERANG].index )
 		{
-			weaponLimb->focalx += 2;
-			weaponLimb->focaly += 0.25;
-			weaponLimb->focalz += 0;
-			weaponLimb->x += -1.2 * cos(weaponArmLimb->yaw + PI / 2) + -.6 * cos(weaponArmLimb->yaw);
-			weaponLimb->y += -1.2 * sin(weaponArmLimb->yaw + PI / 2) + -.6 * sin(weaponArmLimb->yaw);
-			weaponLimb->z += 0.25;
-			switch ( monsterType )
-			{
-				case SKELETON:
-				case AUTOMATON:
-				case GOATMAN:
-				case INSECTOID:
-				case GOBLIN:
-				case DRYAD:
-				case MYCONID:
-				case SALAMANDER:
-				case GREMLIN:
-				case GNOME:
-					weaponLimb->x += 0.5 * cos(weaponArmLimb->yaw + PI / 2);
-					weaponLimb->y += 0.5 * sin(weaponArmLimb->yaw + PI / 2);
-					break;
-				case INCUBUS:
-				case SUCCUBUS:
-					weaponLimb->x += 1.75 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-					weaponLimb->y += 1.75 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-					weaponLimb->z += 0;
-
-					weaponLimb->focalx += -0.75;
-					weaponLimb->focaly += 1;
-					weaponLimb->focalz += 0;
-					break;
-				default:
-					break;
-			}
+			apply("weapon_boomerang");
 		}
-		else if ( weaponLimb->sprite == items[TOOL_WHIP].index || weaponLimb->sprite == items[TOOL_WHIP].index + 1 )
+		else if ( whip )
 		{
-			weaponLimb->focalx += 1;
-			weaponLimb->focalz += 1.5;
+			apply("weapon_whip");
 		}
-		else if ( weaponLimb->sprite == items[TOOL_GYROBOT].index )
+		else if ( model == items[TOOL_GYROBOT].index )
 		{
-			weaponLimb->focalz += 1;
+			apply("weapon_gyrobot");
 		}
-		else if ( weaponLimb->sprite >= items[TOOL_BOMB].index && weaponLimb->sprite <= items[TOOL_TELEPORT_BOMB].index )
+		else if ( bomb )
 		{
-			weaponLimb->focalz += 2;
-			if ( monsterType == SKELETON )
-			{
-				weaponLimb->focalx -= 0.25;
-				weaponLimb->focaly += 0.1;
-			}
-			else if ( monsterType == AUTOMATON )
-			{
-				weaponLimb->focaly += 0.5;
-				weaponLimb->focalz -= 1;
-			}
+			apply("weapon_bomb");
 		}
-		else if ( weaponLimb->sprite == items[CROSSBOW].index 
-			|| weaponLimb->sprite == items[HEAVY_CROSSBOW].index
-			|| weaponLimb->sprite == items[BLACKIRON_CROSSBOW].index )
+		else if ( model == items[CROSSBOW].index
+			|| model == items[HEAVY_CROSSBOW].index
+			|| model == items[BLACKIRON_CROSSBOW].index )
 		{
-			weaponLimb->focalx += 2.1;
-			weaponLimb->focaly -= 0.1;
+			apply("weapon_crossbow");
 		}
-		else if ( weaponLimb->sprite == items[SHORTBOW].index || weaponLimb->sprite == items[ARTIFACT_BOW].index
-			|| weaponLimb->sprite == items[LONGBOW].index || weaponLimb->sprite == items[BRANCH_BOW].index
-			|| weaponLimb->sprite == items[BRANCH_BOW_INFECTED].index
-			|| weaponLimb->sprite == items[COMPOUND_BOW].index
-			|| weaponLimb->sprite == items[BONE_SHORTBOW].index )
+		else if ( shortbow || longbow || model == items[COMPOUND_BOW].index )
 		{
-			if ( weaponLimb->sprite == items[SHORTBOW].index
-				|| weaponLimb->sprite == items[BONE_SHORTBOW].index )
+			apply(shortbow ? "weapon_shortbow" : longbow ? "weapon_longbow" : "weapon_compound");
+			if ( heavyBow )
 			{
-				switch ( monsterType )
-				{
-					case HUMAN:
-					case VAMPIRE:
-					case SHOPKEEPER:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1.25;
-						weaponLimb->focalx += -0.5;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.75;
-						break;
-					case GOBLIN:
-					case GOATMAN:
-					case INSECTOID:
-					case SUCCUBUS:
-					case INCUBUS:
-					case DRYAD:
-					case MYCONID:
-					case SALAMANDER:
-					case GREMLIN:
-					case GNOME:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					case SKELETON:
-					case AUTOMATON:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.5 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.5 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1;
-						weaponLimb->focalx += -0.5;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1;
-						break;
-					default:
-						break;
-				}
+				apply("weapon_longbow_long");
 			}
-			else if ( weaponLimb->sprite == items[ARTIFACT_BOW].index
-				|| weaponLimb->sprite == items[LONGBOW].index
-				|| weaponLimb->sprite == items[BRANCH_BOW].index
-				|| weaponLimb->sprite == items[BRANCH_BOW_INFECTED].index )
-			{
-				switch ( monsterType )
-				{
-					case HUMAN:
-					case VAMPIRE:
-					case SHOPKEEPER:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.75 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.75 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1.25;
-						weaponLimb->focalx += -0.5;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.75;
-						if ( weaponLimb->sprite == items[LONGBOW].index
-							|| weaponLimb->sprite == items[BRANCH_BOW].index
-							|| weaponLimb->sprite == items[BRANCH_BOW_INFECTED].index )
-						{
-							weaponLimb->x += -0.25 * cos(weaponArmLimb->yaw);
-							weaponLimb->y += -0.25 * sin(weaponArmLimb->yaw);
-							weaponLimb->z += 0.25;
-							weaponLimb->focalx += 0.5;
-							weaponLimb->focaly += 0;
-							weaponLimb->focalz += -0.5;
-						}
-						break;
-					case GOBLIN:
-					case GOATMAN:
-					case INSECTOID:
-					case DRYAD:
-					case MYCONID:
-					case SALAMANDER:
-					case GREMLIN:
-					case GNOME:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.5 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.5 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					case SUCCUBUS:
-					case INCUBUS:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					case SKELETON:
-					case AUTOMATON:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1.25;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					default:
-						break;
-				}
-				if ( weaponLimb->sprite == items[LONGBOW].index
-					|| weaponLimb->sprite == items[BRANCH_BOW].index
-					|| weaponLimb->sprite == items[BRANCH_BOW_INFECTED].index )
-				{
-					// this applies to all offsets for all monsters.
-					weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.75 * cos(weaponArmLimb->yaw);
-					weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.75 * sin(weaponArmLimb->yaw);
-					weaponLimb->z += 0.25;
-					weaponLimb->focalx += -.75;
-					weaponLimb->focaly += 0;
-					weaponLimb->focalz += 0;
-				}
-			}
-			else if ( weaponLimb->sprite == items[COMPOUND_BOW].index )
-			{
-				switch ( monsterType )
-				{
-					case HUMAN:
-					case VAMPIRE:
-					case SHOPKEEPER:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.f * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.f * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1.25;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.75;
-						break;
-					case GOBLIN:
-					case GOATMAN:
-					case INSECTOID:
-					case DRYAD:
-					case MYCONID:
-					case SALAMANDER:
-					case GREMLIN:
-					case GNOME:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.5 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.5 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					case SUCCUBUS:
-					case INCUBUS:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					case SKELETON:
-					case AUTOMATON:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1.25;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					default:
-						break;
-				}
-			}
-			/*weaponLimb->x += limbs[HUMAN][12][0] * cos(weaponArmLimb->yaw + PI / 2) + limbs[HUMAN][12][1] * cos(weaponArmLimb->yaw);
-			weaponLimb->y += limbs[HUMAN][12][0] * sin(weaponArmLimb->yaw + PI / 2) + limbs[HUMAN][12][1] * sin(weaponArmLimb->yaw);
-			weaponLimb->z += limbs[HUMAN][12][2];
-			weaponLimb->focalx += limbs[HUMAN][11][0];
-			weaponLimb->focaly += limbs[HUMAN][11][1];
-			weaponLimb->focalz += limbs[HUMAN][11][2];*/
 		}
 		else
 		{
-			switch ( monsterType )
+			if ( const Overhaul::HeldAdjust* const rest = held("weapon_default") )
 			{
-				case SUCCUBUS:
-				case INCUBUS:
-				case HUMAN:
-				case VAMPIRE:
-				case AUTOMATON:
-				case INSECTOID:
-				case GOBLIN:
-				case DRYAD:
-				case MYCONID:
-				case SALAMANDER:
-				case GREMLIN:
-				case GNOME:
-					weaponLimb->focaly -= 0.05; // minor z-fighting fix.
-					break;
-				default:
-					break;
-			}
-
-			if ( monsterType == DRYAD || monsterType == MYCONID || monsterType == SALAMANDER || monsterType == GREMLIN
-				|| monsterType == GNOME )
-			{
-				weaponLimb->x += limbs[monsterType][17][0] * cos(weaponArmLimb->yaw + PI / 2) + limbs[monsterType][17][1] * cos(weaponArmLimb->yaw);
-				weaponLimb->y += limbs[monsterType][17][0] * sin(weaponArmLimb->yaw + PI / 2) + limbs[monsterType][17][1] * sin(weaponArmLimb->yaw);
-				weaponLimb->z += limbs[monsterType][17][2];
-
-				weaponLimb->focalx += 0.5;
-				weaponLimb->focalz -= 0.5;
+				if ( rest->moveLimb >= 0 )
+				{
+					const float* const offset = limbs[monsterType][rest->moveLimb];
+					weaponLimb->x += offset[0] * cos(weaponArmLimb->yaw + PI / 2) + offset[1] * cos(weaponArmLimb->yaw);
+					weaponLimb->y += offset[0] * sin(weaponArmLimb->yaw + PI / 2) + offset[1] * sin(weaponArmLimb->yaw);
+					weaponLimb->z += offset[2];
+				}
+				apply("weapon_default");
 			}
 		}
 	}
 	else
 	{
-		if ( monsterType == INCUBUS || monsterType == SUCCUBUS )
+		pivot(6);
+		apply(isPlayer && held("weapon_bent_player") ? "weapon_bent_player" : "weapon_bent");
+		if ( isPlayer && isPotion )
 		{
-			weaponLimb->focalx = limbs[monsterType][6][0] + 2; // 3.5
-			weaponLimb->focaly = limbs[monsterType][6][1]; // 0
-			weaponLimb->focalz = limbs[monsterType][6][2] - 3.5; // -2.5
-			if ( isPlayer && isPotion )
-			{
-				weaponLimb->focalz += 4.5;
-			}
-		}
-		else if ( isPlayer && monsterType == HUMAN )
-		{
-			weaponLimb->focalx = limbs[monsterType][6][0] + 1.5;
-			weaponLimb->focaly = limbs[monsterType][6][1];
-			weaponLimb->focalz = limbs[monsterType][6][2] - 2;
-			if ( isPlayer && isPotion )
-			{
-				weaponLimb->focalz += 3;
-			}
-		}
-		else
-		{
-			weaponLimb->focalx = limbs[monsterType][6][0] + 1; // 3.5
-			weaponLimb->focaly = limbs[monsterType][6][1]; // 0
-			weaponLimb->focalz = limbs[monsterType][6][2] - 2; // -2.5
-			if ( isPlayer && isPotion )
-			{
-				weaponLimb->focalz += 3;
-			}
+			apply("weapon_bent_potion");
 		}
 
-		if ( weaponLimb->sprite == items[BOOMERANG].index )
+		if ( model == items[BOOMERANG].index )
 		{
-			weaponLimb->focalx += 2;
-			weaponLimb->focaly += 0.25;
-			weaponLimb->focalz += 2;
-			weaponLimb->x += -1.2 * cos(weaponArmLimb->yaw + PI / 2) + -.1 * cos(weaponArmLimb->yaw);
-			weaponLimb->y += -1.2 * sin(weaponArmLimb->yaw + PI / 2) + -.1 * sin(weaponArmLimb->yaw);
-			weaponLimb->z += 0.25;
-			switch ( monsterType )
-			{
-				case SKELETON:
-				case AUTOMATON:
-				case GOATMAN:
-				case INSECTOID:
-				case GOBLIN:
-				case DRYAD:
-				case MYCONID:
-				case SALAMANDER:
-				case GREMLIN:
-				case GNOME:
-					weaponLimb->x += 0.5 * cos(weaponArmLimb->yaw + PI / 2);
-					weaponLimb->y += 0.5 * sin(weaponArmLimb->yaw + PI / 2);
-					break;
-				case INCUBUS:
-				case SUCCUBUS:
-					weaponLimb->x += 1.75 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-					weaponLimb->y += 1.75 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-					weaponLimb->z += 0;
-
-					weaponLimb->focalx += -0.75;
-					weaponLimb->focaly += 1;
-					weaponLimb->focalz += 1.5;
-					break;
-				default:
-					break;
-			}
+			apply("weapon_bent_boomerang");
 		}
-		else if ( weaponLimb->sprite == items[TOOL_WHIP].index + 1 )
+		else if ( model == items[TOOL_WHIP].index + 1 )
 		{
-			weaponLimb->focalx += 5.5;
-			weaponLimb->focalz += 3.5;
+			apply("weapon_bent_whip_out");
 		}
-		else if ( weaponLimb->sprite == items[TOOL_WHIP].index )
+		else if ( model == items[TOOL_WHIP].index )
 		{
-			weaponLimb->focalx += 1.5;
-			weaponLimb->focalz += 2.5;
+			apply("weapon_bent_whip");
 		}
-		else if ( weaponLimb->sprite == items[TOOL_GYROBOT].index )
+		else if ( model == items[TOOL_GYROBOT].index )
 		{
-			weaponLimb->focalz += 1;
+			apply("weapon_bent_gyrobot");
 		}
-		else if ( weaponLimb->sprite >= items[TOOL_BOMB].index && weaponLimb->sprite <= items[TOOL_TELEPORT_BOMB].index )
+		else if ( bomb )
 		{
-			weaponLimb->focalz += 2;
+			apply("weapon_bent_bomb");
 		}
 
 		weaponLimb->yaw -= sin(weaponArmLimb->roll) * PI / 2;
 		weaponLimb->pitch += cos(weaponArmLimb->roll) * PI / 2;
 
-		if ( weaponLimb->sprite == items[STEEL_FLAIL].index + 1 )
+		if ( model == items[STEEL_FLAIL].index + 1 )
 		{
-			weaponLimb->x += 3.25 * cos(weaponArmLimb->yaw);
-			weaponLimb->y += 3.25 * sin(weaponArmLimb->yaw);
-
-			// overwrite the focals since this animation is fixed positioned
-			weaponLimb->focalx = -2;
-			weaponLimb->focaly = 2.25;
-			weaponLimb->focalz = 0.5;
-
-			weaponLimb->pitch += 4.75 * PI / 8;
-			//weaponLimb->roll += 0.0 * PI / 8;
-			weaponLimb->yaw += -1.5 * PI / 8;
-
-			switch ( monsterType )
-			{
-			case SKELETON:
-				weaponLimb->x += -0.25 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-				weaponLimb->y += -0.25 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-				break;
-			case SUCCUBUS:
-			case INCUBUS:
-				weaponLimb->x += -0.25 * cos(weaponArmLimb->yaw + PI / 2) + 0.5 * cos(weaponArmLimb->yaw);
-				weaponLimb->y += -0.25 * sin(weaponArmLimb->yaw + PI / 2) + 0.5 * sin(weaponArmLimb->yaw);
-				weaponLimb->z += 0.5;
-				break;
-			default:
-				break;
-			}
+			weaponLimb->focalx = 0;
+			weaponLimb->focaly = 0;
+			weaponLimb->focalz = 0;
+			apply("weapon_bent_flail");
 		}
 	}
 
-
-	if ( weaponLimb->sprite == items[BOLAS].index )
+	// Some things sit differently in any hand.
+	const Sint32 carried = weaponLimb->sprite;
+	if ( carried == items[BOLAS].index )
 	{
-		weaponLimb->focalx += 0.25;
-		weaponLimb->focalz += 2.75;
-		weaponLimb->focaly += -0.5;
+		apply("weapon_bolas");
 	}
-	else if ( weaponLimb->sprite == items[GREASE_BALL].index
-		|| weaponLimb->sprite == items[DUST_BALL].index 
-		|| weaponLimb->sprite == items[SLOP_BALL].index )
+	else if ( carried == items[GREASE_BALL].index
+		|| carried == items[DUST_BALL].index
+		|| carried == items[SLOP_BALL].index )
 	{
-		weaponLimb->focalz += 1;
+		apply("weapon_ball");
 	}
-	else if ( weaponLimb->sprite == items[BLACKIRON_DART].index )
+	else if ( carried == items[BLACKIRON_DART].index )
 	{
-		weaponLimb->focalx += 1.0;
-		weaponLimb->focalz += 1.5;
+		apply("weapon_dart");
 	}
-	else if ( weaponLimb->sprite == items[SILVER_PLUMBATA].index )
+	else if ( carried == items[SILVER_PLUMBATA].index )
 	{
-		weaponLimb->focalx += 1.5;
-		weaponLimb->focalz += 1.0;
+		apply("weapon_plumbata");
 	}
-	else if ( weaponLimb->sprite == items[SHILLELAGH_MACE].index )
+	else if ( carried == items[SHILLELAGH_MACE].index )
 	{
-		weaponLimb->focalx += 0.5;
-		weaponLimb->focalz -= 1.0;
+		apply("weapon_shillelagh");
 	}
-	else if ( weaponLimb->sprite == items[CLAYMORE_SWORD].index 
-		|| weaponLimb->sprite == items[SILVER_SWORD].index )
+	else if ( carried == items[CLAYMORE_SWORD].index
+		|| carried == items[SILVER_SWORD].index )
 	{
-		weaponLimb->focalz -= 0.5;
+		apply("weapon_greatsword");
 	}
-	else if ( weaponLimb->sprite == items[STEEL_FALSHION].index )
+	else if ( carried == items[STEEL_FALSHION].index )
 	{
-		weaponLimb->focalz -= 1.0;
+		apply("weapon_falshion");
 	}
-	else if ( weaponLimb->sprite == items[SILVER_AXE].index || weaponLimb->sprite == items[SILVER_GLAIVE].index )
+	else if ( carried == items[SILVER_AXE].index || carried == items[SILVER_GLAIVE].index )
 	{
-		weaponLimb->focalx += 0.5;
+		apply("weapon_silver_polearm");
 	}
 
-	if ( monsterType == DRYAD )
-	{
-		if ( sprite == 1514 || sprite == 1515 || sprite == 1992 || sprite == 1993 )
-		{
-			// short arm move weapon closer
-			weaponLimb->x += -0.5 * cos(weaponArmLimb->yaw + PI / 2);
-			weaponLimb->y += -0.5 * sin(weaponArmLimb->yaw + PI / 2);
-		}
-	}
-	else if ( monsterType == MYCONID )
-	{
-		if ( sprite == 1520 || sprite == 1998 )
-		{
-			// short arm move weapon closer
-			weaponLimb->x += -0.5 * cos(weaponArmLimb->yaw + PI / 2);
-			weaponLimb->y += -0.5 * sin(weaponArmLimb->yaw + PI / 2);
-		}
-	}
+	apply("weapon_head"); // particular head models hold things elsewhere
 
 	if ( isPlayer && myAttack == MONSTER_POSE_MAGIC_WINDUP1 && weaponLimb->ticks % 10 == 0 )
 	{
@@ -21597,17 +21287,11 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 			{
 				gib->z += 1.0;
 			}
-			if ( monsterType == CREATURE_IMP )
+			if ( const Overhaul::HeldAdjust* const spark = held("weapon_spark") )
 			{
-				gib->z += 3.0;
-				gib->x += 3.5 * cos(weaponArmLimb->yaw);
-				gib->y += 3.5 * sin(weaponArmLimb->yaw);
-			}
-			else if ( monsterType == TROLL )
-			{
-				gib->z += 2.0;
-				gib->x += 2.5 * cos(weaponArmLimb->yaw);
-				gib->y += 2.5 * sin(weaponArmLimb->yaw);
+				gib->z += spark->move[2];
+				gib->x += spark->move[1] * cos(weaponArmLimb->yaw);
+				gib->y += spark->move[1] * sin(weaponArmLimb->yaw);
 			}
 			gib->scalex = 0.25f; //MAKE 'EM SMALL PLEASE!
 			gib->scaley = 0.25f;

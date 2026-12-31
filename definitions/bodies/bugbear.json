@@ -11,6 +11,8 @@
     {"model": -1, "tint": true, "gear": true, "pivot": 7}
   ],
   "held": {
-    "base": {"move_limb": 19, "arm_pitch": true}
+    "base": {"move_limb": 19, "arm_pitch": true},
+    "weapon_chop_limb": {"move_limb": 18},
+    "weapon_bent_follow": {}
   }
 }

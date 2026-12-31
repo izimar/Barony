@@ -49,5 +49,11 @@
       "left_arm": {"model": 219, "bent": 112, "relax_when": "not_attacking", "bend": [0.75, 0, -0.75]}
     }
   },
-  "headgear": {"offsets": {"phrygian": [-0.5, -3.25, 2.25], "hood": [-0.5, -2.5, 2.25], "wizard": [0, -4.75, 2.25], "fez": [0, -4.35, 2.25], "shaman": [0.75, 0, -2], "hood_punisher": [0, 0.25, 0]}}
+  "headgear": {"offsets": {"phrygian": [-0.5, -3.25, 2.25], "hood": [-0.5, -2.5, 2.25], "wizard": [0, -4.75, 2.25], "fez": [0, -4.35, 2.25], "shaman": [0.75, 0, -2], "hood_punisher": [0, 0.25, 0]}},
+  "held": {
+    "weapon_shortbow": {"move": [-0.1, 0.25, -1.25], "focal": [-0.5, 0, 1.75]},
+    "weapon_longbow": {"move": [-0.1, 0.75, -1.25], "focal": [-0.5, 0, 1.75]},
+    "weapon_longbow_long": {"move": [-0.1, 0.5, 0.5], "focal": [-0.25, 0, -0.5]},
+    "weapon_compound": {"move": [-0.1, 0, -1.25], "focal": [0, 0, 1.75]}
+  }
 }

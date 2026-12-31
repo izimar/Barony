@@ -101,7 +101,14 @@ constexpr const char* heldNames[] = {
 	"base", "shield_item", "other", "lantern", "torch_flame", "lantern_flame", "quiver", "quiver_monster",
 	"spellbook", "spellbook_head", "foci_hand", "foci_hand_other", "defend_shield", "defend_light", "defend_flame", "lower_arm",
 	"duck", "duck_ready", "pan", "pan_defend", "silver_shield", "instrument", "horn", "drum",
-	"foci", "foci_cast", "foci_spark", "tinkering_kit", "tinkering_kit_defend", "tinkering_kit_ready", "quiver_worn" };
+	"foci", "foci_cast", "foci_spark", "tinkering_kit", "tinkering_kit_defend", "tinkering_kit_ready", "quiver_worn",
+	"weapon_chop_limb", "weapon_chop_raised", "weapon_chop_through", "weapon_chop_rest", "weapon_bent_follow", "weapon_windup_roll",
+	"weapon_player_pivot", "weapon_potion", "weapon_boomerang", "weapon_whip", "weapon_gyrobot", "weapon_bomb",
+	"weapon_crossbow", "weapon_shortbow", "weapon_longbow", "weapon_longbow_long", "weapon_compound", "weapon_default",
+	"weapon_head", "weapon_bent", "weapon_bent_player", "weapon_bent_potion", "weapon_bent_boomerang", "weapon_bent_whip",
+	"weapon_bent_whip_out", "weapon_bent_gyrobot", "weapon_bent_bomb", "weapon_bent_flail", "weapon_bolas", "weapon_ball",
+	"weapon_dart", "weapon_plumbata", "weapon_shillelagh", "weapon_greatsword", "weapon_falshion", "weapon_silver_polearm",
+	"weapon_spark" };
 bool readHeld(const rapidjson::Value& value, Held& held, std::string& error);
 
 bool readLimbs(const rapidjson::Value& value, std::vector<LimbSpec>& limbs, std::string& error);

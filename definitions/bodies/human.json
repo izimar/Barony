@@ -56,6 +56,12 @@
     "defend_light": {"move": [0, 0.25, 0], "tilt": 0.0625},
     "defend_flame": {"move": [0, 0.75, 0]},
     "quiver": {"move": [0.25, -1.25, -1.28], "focal": [0, 0, 3], "scale": [1.05, 0, 0]},
-    "spellbook": {"move": [0.5, 0.5, -1], "focal": [-4, 0, 0.5], "turn": 0.16666666666666666, "tilt_rad": -0.25, "scale": [0.8, 0.8, 0.8]}
+    "spellbook": {"move": [0.5, 0.5, -1], "focal": [-4, 0, 0.5], "turn": 0.16666666666666666, "tilt_rad": -0.25, "scale": [0.8, 0.8, 0.8]},
+    "weapon_bent_player": {"focal": [1.5, 0, -2]},
+    "weapon_shortbow": {"move": [-0.1, 0.25, -1.25], "focal": [-0.5, 0, 1.75]},
+    "weapon_longbow": {"move": [-0.1, 0.75, -1.25], "focal": [-0.5, 0, 1.75]},
+    "weapon_longbow_long": {"move": [-0.1, 0.5, 0.5], "focal": [-0.25, 0, -0.5]},
+    "weapon_compound": {"move": [-0.1, 0, -1.25], "focal": [0, 0, 1.75]},
+    "weapon_default": {"focal": [0, -0.05, 0]}
   }
 }

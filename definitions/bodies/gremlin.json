@@ -76,6 +76,12 @@
     "spellbook": {"move": [0.55, 0.5, 0], "focal": [-4, 0, -1.75], "turn": 0.16666666666666666, "tilt_rad": -0.25, "scale": [0.8, 0.8, 0.8]},
     "pan_defend": {"focal": [-0.5, 2, -3], "turn_rad": -0.7, "roll_rad": 0.5, "tilt_rad": 0.25, "move": [0, 0.25, 0]},
     "pan": {"focal": [-1.75, 2.5, -2.25], "turn_rad": -1.1, "roll_rad": 0.5},
-    "foci": {"focal": [0, 1.5, 0]}
+    "foci": {"focal": [0, 1.5, 0]},
+    "weapon_boomerang": {"move": [-0.7, -0.6, 0.25], "focal": [2, 0.25, 0]},
+    "weapon_bent_boomerang": {"move": [-0.7, -0.1, 0.25], "focal": [2, 0.25, 2]},
+    "weapon_shortbow": {"move": [-0.1, 0.25, -1], "focal": [0, 0, 1.25]},
+    "weapon_longbow": {"move": [-0.1, 0.5, -1], "focal": [0, 0, 1.25]},
+    "weapon_compound": {"move": [-0.1, 0.5, -1], "focal": [0, 0, 1.25]},
+    "weapon_default": {"focal": [0.5, -0.05, -0.5], "move_limb": 17}
   }
 }
