@@ -334,7 +334,7 @@ struct Reader
 			else if ( key == "sound" && field.IsObject() && field.HasMember("id") && field.HasMember("volume")
 				&& (field.MemberCount() == 2 || (field.MemberCount() == 3 && field.HasMember("everywhere"))) )
 			{
-				step.kind = RigStep::SOUND;
+				step.kind = RigStep::PLAY_SOUND;
 				step.everywhere = field.HasMember("everywhere") && field["everywhere"].IsTrue();
 				const bool spot = field["id"].IsString() && std::string(field["id"].GetString()) == "spot";
 				ok = (spot || integer(field["id"], 1, 100000, step.number)) && integer(field["volume"], 1, 255, step.extra);

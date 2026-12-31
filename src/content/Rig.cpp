@@ -310,7 +310,7 @@ struct Tick
 				case RigStep::APPROACH: if ( approach(limb, step) ) { apply(limb, step.then); } break;
 				case RigStep::WATCH_PLAYER: if ( !watchPlayer(limb, v[0], v[1]) ) { apply(limb, step.otherwise); } break;
 				case RigStep::DO: apply(limb, rig.groups[step.number].second); break;
-				case RigStep::SOUND:
+				case RigStep::PLAY_SOUND:
 				{
 					const int sound = step.number ? step.number : body.skill[11]; // MONSTER_SPOTSND
 					if ( step.everywhere ) { playSound(sound, step.extra); }
