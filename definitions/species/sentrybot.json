@@ -34,5 +34,6 @@
   ],
   "shooting": {"distance": "sight"},
   "senses": {"light_bonus": 150, "wide_view": true},
-  "follower": {"uncounted": true}
+  "follower": {"uncounted": true},
+  "collision": ["no_ground"]
 }

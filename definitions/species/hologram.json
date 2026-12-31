@@ -27,5 +27,6 @@
   "immune": ["curse_flesh"],
   "charm_difficulty": 666,
   "polymorph_into": false,
-  "senses": {"conspicuous": true}
+  "senses": {"conspicuous": true},
+  "collision": ["over_pits", "through_creatures", "through_colliders", "sight_passes"]
 }

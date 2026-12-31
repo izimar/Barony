@@ -154,6 +154,7 @@ RankStats ranks[NUMMONSTERS][4];
 constexpr int numEffectNames = static_cast<int>(sizeof(speciesEffectNames) / sizeof(speciesEffectNames[0]));
 std::bitset<numEffectNames> immunities[NUMMONSTERS];
 bool weakToSmite[NUMMONSTERS], bosses[NUMMONSTERS];
+unsigned collisions[NUMMONSTERS]; // a bit for each of speciesCollisionNames
 
 int femaleModels[NUMMONSTERS];
 PlayerHead playerHeads[NUMMONSTERS];
@@ -488,6 +489,15 @@ void applyTables(int type, const rapidjson::Value& record)
 	}
 	if ( record.HasMember("smite_weak") ) { weakToSmite[type] = record["smite_weak"].GetBool(); }
 	if ( record.HasMember("boss") ) { bosses[type] = record["boss"].GetBool(); }
+	if ( record.HasMember("collision") )
+	{
+		collisions[type] = 0;
+		for ( const auto& name : record["collision"].GetArray() )
+		{
+			const int what = indexOf(speciesCollisionNames, name.GetString());
+			if ( what >= 0 ) { collisions[type] |= 1u << what; }
+		}
+	}
 	if ( record.HasMember("ranks") )
 	{
 		for ( int rank = 0; rank < 4; ++rank )
@@ -644,6 +654,7 @@ void loadSpeciesTables()
 	for ( auto& immunity : immunities ) { immunity.reset(); }
 	std::fill(std::begin(weakToSmite), std::end(weakToSmite), false);
 	std::fill(std::begin(bosses), std::end(bosses), false);
+	std::fill(std::begin(collisions), std::end(collisions), 0u);
 	std::fill(&ranks[0][0], &ranks[0][0] + NUMMONSTERS * 4, RankStats());
 	std::fill(std::begin(experience), std::end(experience), XpRules());
 	monsterSprites[NOTHING] = { 0 };
@@ -855,6 +866,10 @@ bool walks(const Walking& walk, int type, int sprite)
 }
 }
 
+bool collides(int type, Collides what)
+{
+	return type >= 0 && type < NUMMONSTERS && (collisions[type] & (1u << static_cast<int>(what)));
+}
 bool walksOnWater(int type, int sprite) { return type >= 0 && type < NUMMONSTERS && walks(walking[0][type], type, sprite); }
 bool walksOnLava(int type, int sprite) { return type >= 0 && type < NUMMONSTERS && walks(walking[1][type], type, sprite); }
 

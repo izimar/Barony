@@ -33,5 +33,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "senses": {"short_rests": true, "wander_radius": 7},
-  "tactics": {"spares_obstacles": true, "ignores_furniture": true}
+  "tactics": {"spares_obstacles": true, "ignores_furniture": true},
+  "collision": ["over_pits", "through_creatures", "through_colliders", "over_furniture", "no_ground", "sight_passes"]
 }

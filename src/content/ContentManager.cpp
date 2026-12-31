@@ -1348,6 +1348,14 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 			}
 		}
 		else if ( key == "smite_weak" || key == "boss" ) { ok = value.IsBool(); }
+		else if ( key == "collision" )
+		{
+			ok = value.IsArray() && value.Size() <= 16 && std::all_of(value.Begin(), value.End(), [](const rapidjson::Value& name)
+			{
+				return name.IsString() && std::any_of(std::begin(speciesCollisionNames), std::end(speciesCollisionNames),
+					[&name](const char* known) { return std::string(known) == name.GetString(); });
+			});
+		}
 		else if ( key == "immune" )
 		{
 			ok = value.IsArray() && value.Size() <= 256;

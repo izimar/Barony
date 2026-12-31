@@ -30,5 +30,6 @@
   "never_hostile": true,
   "tactics": {"spares_obstacles": true, "flies_after_leader": true},
   "looting": {"takes_offered": true, "carries_one": true},
-  "follower": {"uses_world": true, "takes_items": true, "joins_legends": true, "joins_friends": true, "uncounted": true}
+  "follower": {"uses_world": true, "takes_items": true, "joins_legends": true, "joins_friends": true, "uncounted": true},
+  "collision": ["through_colliders"]
 }

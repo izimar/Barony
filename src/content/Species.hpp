@@ -117,6 +117,14 @@ bool playerHeadModel(int sprite);
 bool walksOnWater(int type, int sprite);
 bool walksOnLava(int type, int sprite);
 
+// The record's "collision" names, in the order of speciesCollisionNames: what the species'
+// creatures pass over or through. Read on the host and on clients.
+enum class Collides { OverPits, ThroughCreatures, ThroughColliders, OverFurniture, MissilesPass, NoGround,
+	SightPasses, ThroughEveryone };
+constexpr const char* speciesCollisionNames[] = { "over_pits", "through_creatures", "through_colliders",
+	"over_furniture", "missiles_pass", "no_ground", "sight_passes", "through_everyone" };
+bool collides(int type, Collides what);
+
 // The record's "inventory_drop_one_in": each carried item is left behind only one time in this many.
 // 0 when every item is.
 int inventoryDropOneIn(int type);

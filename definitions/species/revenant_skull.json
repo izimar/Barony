@@ -37,5 +37,6 @@
     {"weapon": "bare", "cooldown": 250, "pose": "magic1"},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "tactics": {"retreat": "never", "any_range_stances": ["skull_cast"], "ignores_furniture": true}
+  "tactics": {"retreat": "never", "any_range_stances": ["skull_cast"], "ignores_furniture": true},
+  "collision": ["over_pits", "through_creatures", "through_colliders", "over_furniture", "missiles_pass", "no_ground", "sight_passes"]
 }
