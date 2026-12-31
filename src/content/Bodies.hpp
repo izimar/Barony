@@ -8,6 +8,7 @@ namespace Overhaul
 {
 struct Motion;
 struct Rig;
+struct Headgear;
 
 namespace Bodies
 {
@@ -18,6 +19,8 @@ void create(Entity& body, Stat* stats, int species, void (*behavior)(Entity*), i
 const Motion* motion(int species);
 // The same for creatures not dressed like humanoids, or null.
 const Rig* rig(int species);
+// Where hats sit on the species' head, or null.
+const Headgear* headgear(int species);
 // body is the creature or player, species its race, part a LIMB_HUMANOID_ number.
 void mount(Entity& body, Entity& limb, int species, int part);
 }

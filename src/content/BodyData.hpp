@@ -1,5 +1,6 @@
 #pragma once
 #include <rapidjson/document.h>
+#include <array>
 #include <map>
 #include <string>
 #include <vector>
@@ -68,6 +69,20 @@ struct LimbSpec
 	std::vector<int> unlessHead; // body models that go without this limb
 	std::vector<std::pair<int, double>> values; // starting values of the limb's counters
 };
+
+// Where hats that are not armor sit on a head: offsets from the limbs.txt helmet (or, for the
+// shaman's mask, mask) entry, by the kind of hat.
+struct Headgear
+{
+	using Offsets = std::map<std::string, std::array<double, 3>>;
+	Offsets offsets;
+	std::vector<int> sprites; // head models that "alternate" applies to
+	Offsets alternate;        // further changes for them; "helm" instead places armor helmets' height
+};
+// Names in "offsets" and "alternate".
+constexpr const char* headgearNames[] = { "phrygian", "hood", "hood_black", "hood_purple", "hood_punisher",
+	"wizard", "fez", "shaman", "helm" };
+bool readHeadgear(const rapidjson::Value& value, Headgear& headgear, std::string& error);
 
 bool readLimbs(const rapidjson::Value& value, std::vector<LimbSpec>& limbs, std::string& error);
 

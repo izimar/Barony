@@ -252,6 +252,51 @@ bool readLimbs(const rapidjson::Value& value, std::vector<LimbSpec>& limbs, std:
 	return true;
 }
 
+bool readHeadgear(const rapidjson::Value& value, Headgear& headgear, std::string& error)
+{
+	auto offsets = [](const rapidjson::Value& list, Headgear::Offsets& out)
+	{
+		if ( !list.IsObject() ) { return false; }
+		for ( auto entry = list.MemberBegin(); entry != list.MemberEnd(); ++entry )
+		{
+			const std::string name = entry->name.GetString();
+			if ( std::none_of(std::begin(headgearNames), std::end(headgearNames), [&name](const char* known) { return name == known; })
+				|| !entry->value.IsArray() || entry->value.Size() != 3 )
+			{
+				return false;
+			}
+			for ( rapidjson::SizeType axis = 0; axis < 3; ++axis )
+			{
+				const rapidjson::Value& number = entry->value[axis];
+				if ( !number.IsNumber() || std::abs(number.GetDouble()) > 64.0 ) { return false; }
+				out[name][axis] = number.GetDouble();
+			}
+		}
+		return true;
+	};
+	headgear = Headgear();
+	bool ok = value.IsObject() && value.HasMember("offsets") && offsets(value["offsets"], headgear.offsets);
+	unsigned known = 1;
+	if ( ok && value.HasMember("alternate") )
+	{
+		++known;
+		const rapidjson::Value& other = value["alternate"];
+		ok = other.IsObject() && other.MemberCount() == 2 && other.HasMember("sprites") && other["sprites"].IsArray()
+			&& other["sprites"].Size() <= 32 && other.HasMember("offsets") && offsets(other["offsets"], headgear.alternate);
+		for ( rapidjson::SizeType n = 0; ok && n < other["sprites"].Size(); ++n )
+		{
+			ok = other["sprites"][n].IsInt() && other["sprites"][n].GetInt() >= 0;
+			if ( ok ) { headgear.sprites.push_back(other["sprites"][n].GetInt()); }
+		}
+	}
+	if ( !ok || value.MemberCount() != known )
+	{
+		error = "headgear needs offsets (and may have alternate sprites and offsets)";
+		return false;
+	}
+	return true;
+}
+
 bool readMounts(const rapidjson::Value& value, Mounts& mounts, std::string& error)
 {
 	if ( !value.IsObject() ) { error = "mounts must be an object"; return false; }

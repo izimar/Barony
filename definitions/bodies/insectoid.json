@@ -51,5 +51,6 @@
       "right_arm": {"model": {"default": 453, "by_head": {"1057": 1055}}, "bent": {"default": 454, "by_head": {"1057": 1056}}, "bend": [0.75, 0, -0.75]},
       "left_arm": {"model": {"default": 451, "by_head": {"1057": 1053}}, "bent": {"default": 452, "by_head": {"1057": 1054}}, "bend": [0.75, 0, -0.75]}
     }
-  }
+  },
+  "headgear": {"offsets": {"phrygian": [-0.5, -3.05, 2.25], "hood": [-0.5, -2.15, 2.25], "wizard": [0, -4.75, 2.25], "fez": [0, -4, 2.25], "shaman": [1.03, -0.25, -1.5], "hood_black": [0, 0.25, 0], "hood_purple": [0, -0.5, 0], "hood_punisher": [0.5, 0.15, 0]}}
 }

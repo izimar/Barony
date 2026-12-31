@@ -47,5 +47,6 @@
       "right_arm": {"model": {"default": 193, "by_head": {"1126": 1124}}, "bent": {"default": 623, "by_head": {"1126": 1125}}, "relax_when": "no_attack", "relaxed": [-0.25, -0.25, 0], "relaxed_roll": -0.0625, "relaxed_roll_only_idle": true},
       "left_arm": {"model": {"default": 192, "by_head": {"1126": 1122}}, "bent": {"default": 622, "by_head": {"1126": 1123}}, "relax_when": "empty", "relaxed": [-0.25, 0.25, 0], "relaxed_roll": 0.0625}
     }
-  }
+  },
+  "headgear": {"offsets": {"phrygian": [-0.5, -3.2, 2.5], "hood": [-0.5, -2.5, 2.5], "wizard": [0, -4.75, 2.5], "fez": [0, -4, 2.5], "shaman": [0.5, 0, -2.25], "hood_purple": [0, -0.5, 0]}}
 }

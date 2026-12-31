@@ -37,5 +37,6 @@
       {"move": [0, 0, 0.6]},
       {"if": {"body_z": [1.9, 2.1]}, "then": [{"pitch": 0}]}
     ]
-  }
+  },
+  "headgear": {"offsets": {"phrygian": [-0.5, -3.25, 2.25], "hood": [-0.5, -2.5, 2.25], "wizard": [0, -4.5, 2.25], "fez": [0, -4, 2.25], "shaman": [1, -0.5, -1.5], "hood_black": [0, 0.5, 0], "hood_purple": [0, -0.5, 0], "hood_punisher": [0.25, 0.5, 0]}}
 }

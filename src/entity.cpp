@@ -26069,6 +26069,22 @@ void Entity::setTorsoLimbOffset(Entity* torso)
 	}
 }
 
+// The hats a body record places, or null for armor helmets and everything else.
+static const char* hatKind(int sprite)
+{
+	auto any = [sprite](int item) { return sprite >= items[item].index && sprite < items[item].index + items[item].variations; };
+	if ( sprite == items[HAT_PHRYGIAN].index ) { return "phrygian"; }
+	if ( any(HAT_HOOD) || sprite == items[HAT_HOOD_RED].index || sprite == items[HAT_HOOD_SILVER].index
+		|| sprite == items[PUNISHER_HOOD].index || any(HAT_HOOD_APPRENTICE) || any(HAT_HOOD_ASSASSIN) || any(HAT_HOOD_WHISPERS) )
+	{
+		return "hood";
+	}
+	if ( sprite == items[HAT_WIZARD].index || sprite == items[HAT_JESTER].index ) { return "wizard"; }
+	if ( sprite == items[HAT_FEZ].index ) { return "fez"; }
+	if ( sprite == items[MASK_SHAMAN].index ) { return "shaman"; }
+	return nullptr;
+}
+
 /*-------------------------------------------------------------------------------
 
 setHelmetLimbOffset
@@ -26095,317 +26111,57 @@ void Entity::setHelmetLimbOffset(Entity* helm)
 		helm->roll = entry.rotation;
 		helm->pitch += entry.pitch;
 	}
-	else if ( helm->sprite == items[HAT_PHRYGIAN].index )
+	else if ( const char* const hat = hatKind(helm->sprite) )
 	{
-		switch ( monster )
+		// "headgear" in the species' body record
+		const int entry = strcmp(hat, "shaman") ? 9 : 10;
+		if ( const Overhaul::Headgear* const gear = Overhaul::Bodies::headgear(monster) )
 		{
-			case AUTOMATON:
-			case SKELETON:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 3.25;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case HUMAN:
-			case SHOPKEEPER:
-			case VAMPIRE:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 3.25;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case INSECTOID:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 3.05;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case GOBLIN:
-			case SHADOW:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 3.55;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				break;
-			case GOATMAN:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 3.55;
-				helm->focalz = limbs[monster][9][2] + 2.75;
-				break;
-			case INCUBUS:
-			case SUCCUBUS:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 3.2;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				break;
-			default:
-				break;
-		}
-		helm->roll = PI / 2;
-	}
-	else if ( (helm->sprite >= items[HAT_HOOD].index && helm->sprite < items[HAT_HOOD].index + items[HAT_HOOD].variations)
-		|| helm->sprite == items[HAT_HOOD_RED].index || helm->sprite == items[HAT_HOOD_SILVER].index
-		|| helm->sprite == items[PUNISHER_HOOD].index
-		|| (helm->sprite >= items[HAT_HOOD_APPRENTICE].index && helm->sprite < items[HAT_HOOD_APPRENTICE].index + items[HAT_HOOD_APPRENTICE].variations)
-		|| (helm->sprite >= items[HAT_HOOD_ASSASSIN].index && helm->sprite < items[HAT_HOOD_ASSASSIN].index + items[HAT_HOOD_ASSASSIN].variations)
-		|| (helm->sprite >= items[HAT_HOOD_WHISPERS].index && helm->sprite < items[HAT_HOOD_WHISPERS].index + items[HAT_HOOD_WHISPERS].variations) )
-	{
-		switch ( monster )
-		{
-			case AUTOMATON:
-			case SKELETON:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 2.5;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				if ( helm->sprite == (items[HAT_HOOD].index + 2)
-					|| helm->sprite == (items[HAT_HOOD_ASSASSIN].index) )
+			const auto offset = gear->offsets.find(hat);
+			if ( offset != gear->offsets.end() )
+			{
+				helm->focalx = limbs[monster][entry][0] + offset->second[0];
+				helm->focaly = limbs[monster][entry][1] + offset->second[1];
+				helm->focalz = limbs[monster][entry][2] + offset->second[2];
+				auto shift = [helm](const Overhaul::Headgear::Offsets& offsets, const char* name)
 				{
-					helm->focaly += 0.5; // black hood
-				}
-				else if ( helm->sprite == (items[HAT_HOOD].index + 3) 
-					|| helm->sprite == (items[HAT_HOOD_APPRENTICE].index) )
+					const auto found = offsets.find(name);
+					if ( found == offsets.end() ) { return; }
+					helm->focalx += found->second[0];
+					helm->focaly += found->second[1];
+					helm->focalz += found->second[2];
+				};
+				const bool alternate = std::find(gear->sprites.begin(), gear->sprites.end(), this->sprite) != gear->sprites.end();
+				if ( !strcmp(hat, "hood") )
 				{
-					helm->focaly -= 0.5; // purple hood
-				}
-				else if ( helm->sprite == items[PUNISHER_HOOD].index )
-				{
-					helm->focalx += 0.25;
-					helm->focaly += 0.5;
-				}
-				break;
-			case INCUBUS:
-			case SUCCUBUS:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 2.5;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				if ( helm->sprite == (items[HAT_HOOD].index + 3)
-					|| helm->sprite == (items[HAT_HOOD_APPRENTICE].index) )
-				{
-					helm->focaly -= 0.5; // purple hood
-				}
-				else if ( helm->sprite == items[PUNISHER_HOOD].index )
-				{
-					if ( monster == INCUBUS )
+					const char* tone = nullptr;
+					if ( helm->sprite == (items[HAT_HOOD].index + 2) || helm->sprite == (items[HAT_HOOD_ASSASSIN].index) )
 					{
-						helm->focalx += 0.25;
-						helm->focaly += 0.25;
+						tone = "hood_black";
+					}
+					else if ( helm->sprite == (items[HAT_HOOD].index + 3) || helm->sprite == (items[HAT_HOOD_APPRENTICE].index) )
+					{
+						tone = "hood_purple";
+					}
+					else if ( helm->sprite == items[PUNISHER_HOOD].index )
+					{
+						tone = "hood_punisher";
+					}
+					if ( tone )
+					{
+						shift(gear->offsets, tone);
+						if ( alternate ) { shift(gear->alternate, tone); }
 					}
 				}
-				break;
-			case VAMPIRE:
-			case SHOPKEEPER:
-			case HUMAN:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 2.5;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				if ( helm->sprite == items[PUNISHER_HOOD].index )
+				else if ( alternate )
 				{
-					helm->focaly += 0.25;
+					shift(gear->alternate, hat);
 				}
-				break;
-			case GOATMAN:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 2.75;
-				helm->focalz = limbs[monster][9][2] + 2.75;
-				if ( helm->sprite == (items[HAT_HOOD].index + 2)
-					|| helm->sprite == (items[HAT_HOOD_ASSASSIN].index) )
-				{
-					helm->focaly -= 0.25; // black hood
-				}
-				else if ( helm->sprite == (items[HAT_HOOD].index + 3)
-					|| helm->sprite == (items[HAT_HOOD_APPRENTICE].index) )
-				{
-					helm->focaly -= 0.5; // purple hood
-				}
-				break;
-			case INSECTOID:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 2.15;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				if ( helm->sprite == (items[HAT_HOOD].index + 2)
-					|| helm->sprite == (items[HAT_HOOD_ASSASSIN].index) )
-				{
-					helm->focaly += 0.25; // black hood
-				}
-				else if ( helm->sprite == (items[HAT_HOOD].index + 3)
-					|| helm->sprite == (items[HAT_HOOD_APPRENTICE].index) )
-				{
-					helm->focaly -= 0.5; // purple hood
-				}
-				else if ( helm->sprite == items[PUNISHER_HOOD].index )
-				{
-					helm->focalx += 0.5;
-					helm->focaly += 0.15;
-				}
-				break;
-			case GOBLIN:
-			case SHADOW:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 2.75;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				if ( monster == GOBLIN && (this->sprite == 752 || this->sprite == 1039) ) // special female offset.
-				{
-					if ( helm->sprite == (items[HAT_HOOD].index + 3)
-						|| helm->sprite == (items[HAT_HOOD_APPRENTICE].index) )
-					{
-						helm->focaly -= 0.5; // purple hood
-					}
-				}
-				if ( helm->sprite == items[PUNISHER_HOOD].index )
-				{
-					helm->focaly += 0.25;
-				}
-				break;
-			default:
-				break;
+			}
 		}
-		/*helm->focalx += limbs[HUMAN][12][0];
-		helm->focaly += limbs[HUMAN][12][1];
-		helm->focalz += limbs[HUMAN][12][2];*/
-		helm->roll = PI / 2;
-	}
-	else if ( helm->sprite == items[HAT_WIZARD].index 
-		|| helm->sprite == items[HAT_JESTER].index )
-	{
-		switch ( monster )
+		if ( entry == 9 ) // the mask is not turned on its side
 		{
-			case AUTOMATON:
-			case SKELETON:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.5;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case INCUBUS:
-			case SUCCUBUS:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.75;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				break;
-			case VAMPIRE:
-			case SHOPKEEPER:
-			case HUMAN:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.75;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case GOATMAN:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 5.1;
-				helm->focalz = limbs[monster][9][2] + 2.75;
-				break;
-			case INSECTOID:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.75;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case GOBLIN:
-			case SHADOW:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 5;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				break;
-			default:
-				break;
-		}
-		helm->roll = PI / 2;
-	}
-	else if ( helm->sprite == items[HAT_FEZ].index )
-	{
-		switch ( monster )
-		{
-			case AUTOMATON:
-			case SKELETON:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.f;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case INCUBUS:
-			case SUCCUBUS:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.0;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				break;
-			case VAMPIRE:
-			case SHOPKEEPER:
-			case HUMAN:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.35;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case GOATMAN:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.5;
-				helm->focalz = limbs[monster][9][2] + 2.75;
-				break;
-			case INSECTOID:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case GOBLIN:
-			case SHADOW:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.5;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				if ( monster == GOBLIN && (this->sprite == 752 || this->sprite == 1039) ) // special female offset.
-				{
-					helm->focaly -= 0.25;
-				}
-				break;
-			default:
-				break;
-		}
-		helm->roll = PI / 2;
-	}
-	else if ( helm->sprite == items[MASK_SHAMAN].index )
-	{
-		switch ( monster )
-		{
-			case AUTOMATON:
-				helm->focalx = limbs[monster][10][0] + 1.f;
-				helm->focaly = limbs[monster][10][1] - 0.5;
-				helm->focalz = limbs[monster][10][2] - 1.5;
-				break;
-			case SKELETON:
-				helm->focalx = limbs[monster][10][0] + 0.5;
-				helm->focaly = limbs[monster][10][1] - 0.5;
-				helm->focalz = limbs[monster][10][2] - 1.7;
-				break;
-			case INCUBUS:
-				helm->focalx = limbs[monster][10][0] + 0.5;
-				helm->focaly = limbs[monster][10][1] - 0.25;
-				helm->focalz = limbs[monster][10][2] - 2;
-				break;
-			case SUCCUBUS:
-				helm->focalx = limbs[monster][10][0] + 0.5;
-				helm->focaly = limbs[monster][10][1] - 0;
-				helm->focalz = limbs[monster][10][2] - 2.25;
-				break;
-			case VAMPIRE:
-			case SHOPKEEPER:
-			case HUMAN:
-				helm->focalx = limbs[monster][10][0] + 0.75;
-				helm->focaly = limbs[monster][10][1] - 0;
-				helm->focalz = limbs[monster][10][2] - 2;
-				break;
-			case GOATMAN:
-				helm->focalx = limbs[monster][10][0] + 0.7;
-				helm->focaly = limbs[monster][10][1] + 0.25;
-				helm->focalz = limbs[monster][10][2] - 2.55;
-				break;
-			case INSECTOID:
-				helm->focalx = limbs[monster][10][0] + 1.03;
-				helm->focaly = limbs[monster][10][1] - 0.25;
-				helm->focalz = limbs[monster][10][2] - 1.5;
-				break;
-			case GOBLIN:
-				helm->focalx = limbs[monster][10][0] + 0.7;
-				helm->focaly = limbs[monster][10][1] + 0;
-				helm->focalz = limbs[monster][10][2] - 2.25;
-				//if ( monster == GOBLIN && (this->sprite == 752 || this->sprite == 1039) ) // special female offset.
-				//{
-				//	helm->focaly -= 0.25;
-				//}
-				break;
-			case SHADOW:
-			default:
-				break;
+			helm->roll = PI / 2;
 		}
 	}
 	else
@@ -26414,9 +26170,11 @@ void Entity::setHelmetLimbOffset(Entity* helm)
 		{
 			helm->focalz -= 0.25;
 		}
-		if ( monster == GOBLIN && (this->sprite == 752 || this->sprite == 1039) ) // special female offset.
+		const Overhaul::Headgear* const gear = Overhaul::Bodies::headgear(monster);
+		if ( gear && gear->alternate.count("helm")
+			&& std::find(gear->sprites.begin(), gear->sprites.end(), this->sprite) != gear->sprites.end() )
 		{
-			helm->focalz = limbs[monster][9][2] - 0.25; // all non-hat helms
+			helm->focalz = limbs[monster][9][2] + gear->alternate.at("helm")[2]; // all non-hat helms
 		}
 	}
 }

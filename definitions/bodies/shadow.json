@@ -12,5 +12,6 @@
     {"model": -1, "tint": true, "gear": true, "pivot": 8},
     {"model": -1, "scale": [1.01, 1.01, 1.01], "tint": true, "gear": true, "pivot": 9},
     {"model": -1, "tint": true, "gear": true, "pivot": 10}
-  ]
+  ],
+  "headgear": {"offsets": {"phrygian": [-0.5, -3.55, 2.5], "hood": [-0.5, -2.75, 2.5], "wizard": [0, -5, 2.5], "fez": [0, -4.5, 2.5], "hood_punisher": [0, 0.25, 0]}}
 }
