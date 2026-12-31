@@ -1060,7 +1060,7 @@ inline int monsterStanceState(int type, const char* name)
 		{ "far_cast", MONSTER_D_SPECIAL_CAST1 }, { "push", MONSTER_D_SPECIAL_CAST2 },
 		{ "near_cast", MONSTER_D_SPECIAL_CAST3 }, { "spores_near", MONSTER_M_SPECIAL_CAST1 },
 		{ "spores_far", MONSTER_M_SPECIAL_CAST3 }, { "frenzy", MONSTER_G_SPECIAL_CAST1 },
-		{ "defensive_stance", BUGBEAR_DEFENSE }, { "mimic_magic", MIMIC_MAGIC },
+		{ "defensive_stance", BUGBEAR_DEFENSE }, { "mimic_magic", MIMIC_MAGIC }, { "skull_cast", SKULL_CAST },
 		{ "teleport", type == SHADOW ? SHADOW_TELEPORT_ONLY : INCUBUS_TELEPORT } };
 	for ( const auto& stance : stances )
 	{

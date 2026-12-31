@@ -36,5 +36,6 @@
     {"weapon": "held", "pose": "melee1"},
     {"weapon": "bare", "cooldown": 250, "pose": "magic1"},
     {"weapon": "bare", "pose": "melee1"}
-  ]
+  ],
+  "tactics": {"retreat": "never", "any_range_stances": ["skull_cast"]}
 }

@@ -24238,7 +24238,8 @@ bool Entity::shouldRetreat(Stat& myStats)
 	{
 		return true;
 	}
-	if ( myStats.type == MINIMIMIC )
+	const Overhaul::Tactics& tactics = Overhaul::tactics(myStats.type);
+	if ( tactics.retreat == Overhaul::Tactics::AlwaysRetreat )
 	{
 		return true;
 	}
@@ -24250,43 +24251,14 @@ bool Entity::shouldRetreat(Stat& myStats)
 	{
 		return false;
 	}
-	if ( myStats.type == VAMPIRE )
+	if ( tactics.retreat == Overhaul::Tactics::NeverRetreat )
 	{
 		return false;
 	}
-	else if ( myStats.type == SHADOW )
+	else if ( !tactics.braveWhenLed.empty() && myStats.leader_uid != 0
+		&& myStats.getAttribute("gnome_type").find(tactics.braveWhenLed) != std::string::npos )
 	{
 		return false;
-	}
-	else if ( myStats.type == SHOPKEEPER )
-	{
-		return false;
-	}
-	else if ( myStats.type == MIMIC )
-	{
-		return false;
-	}
-	else if ( myStats.type == MYCONID )
-	{
-		return false;
-	}
-	else if ( myStats.type == MONSTER_ADORCISED_WEAPON 
-		|| myStats.type == REVENANT_SKULL 
-		|| myStats.type == FLAME_ELEMENTAL
-		|| myStats.type == EARTH_ELEMENTAL
-		|| myStats.type == MOTH_SMALL )
-	{
-		return false;
-	}
-	else if ( myStats.type == GNOME )
-	{
-		if ( myStats.getAttribute("gnome_type").find("_melee") != std::string::npos )
-		{
-			if ( myStats.leader_uid != 0 )
-			{
-				return false;
-			}
-		}
 	}
 	else if ( myStats.type == LICH_FIRE )
 	{
@@ -24303,7 +24275,7 @@ bool Entity::shouldRetreat(Stat& myStats)
 	{
 		return false;
 	}
-	else if ( myStats.type == SPIDER )
+	else if ( tactics.pressesWebbed )
 	{
 		if ( monsterTarget != 0 )
 		{
@@ -24320,10 +24292,6 @@ bool Entity::shouldRetreat(Stat& myStats)
 		}
 	}
 	if ( monsterAllySummonRank != 0 )
-	{
-		return false;
-	}
-	if ( myStats.type == LICH_ICE )
 	{
 		return false;
 	}
@@ -24398,19 +24366,17 @@ bool Entity::backupWithRangedWeapon(Stat& myStats, int dist, int hasrangedweapon
 	{
 		return false;
 	}
-	if ( myStats.type == INSECTOID && monsterSpecialState > 0 )
+	const Overhaul::Tactics& stand = Overhaul::tactics(myStats.type);
+	if ( stand.backAway == Overhaul::Tactics::NeverBacksAway
+		|| (stand.backAway == Overhaul::Tactics::StandsDuringSpecial && monsterSpecialState > 0) )
 	{
 		return false;
 	}
-	if ( myStats.type == SPIDER && monsterSpecialState > 0 )
+	if ( monsterIsImmobileTurret(this, &myStats) )
 	{
 		return false;
 	}
-	if ( monsterIsImmobileTurret(this, &myStats) || myStats.type == MONSTER_ADORCISED_WEAPON )
-	{
-		return false;
-	}
-	if ( myStats.type == VAMPIRE && (monsterSpecialState > 0 || (myStats.getAttribute("special_npc") == "bram kindly")) )
+	if ( myStats.type == VAMPIRE && myStats.getAttribute("special_npc") == "bram kindly" )
 	{
 		return false;
 	}

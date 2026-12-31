@@ -50,5 +50,6 @@
     {"weapon": "bare", "cooldown": 75, "pose": "magic1"},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "shooting": {"variants": {"watcher": {"distance": 64, "strafing_distance": 24}}}
+  "shooting": {"variants": {"watcher": {"distance": 64, "strafing_distance": 24}}},
+  "tactics": {"any_range_stances": ["far_cast", "push", "near_cast"]}
 }

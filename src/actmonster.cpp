@@ -6104,16 +6104,8 @@ timeToGoAgain:
 								}
 							}
 
-							int chaseRange = 16;
-							if ( myStats->type == BUGBEAR )
-							{
-								chaseRange = 20;
-							}
-							if ( myStats->type == DUCK_SMALL )
-							{
-								chaseRange = 32;
-							}
-							if ( myStats->weapon && (myStats->weapon->type == TOOL_WHIP || myStats->weapon->type == STEEL_FLAIL) )
+							int chaseRange = Overhaul::tactics(myStats->type).chaseDistance;
+		if ( myStats->weapon && (myStats->weapon->type == TOOL_WHIP || myStats->weapon->type == STEEL_FLAIL) )
 							{
 								chaseRange = TOUCHRANGE;
 							}
@@ -6151,7 +6143,7 @@ timeToGoAgain:
 								}
 								else
 								{
-									if ( myStats->type == BUGBEAR && my->monsterStrafeDirection != 0 )
+									if ( Overhaul::tactics(myStats->type).circles && my->monsterStrafeDirection != 0 )
 									{
 										double strafeTangent = tangent2;
 										if ( dist < 24 )
@@ -6415,7 +6407,7 @@ timeToGoAgain:
 											MONSTER_VELX = maxVelX;
 											MONSTER_VELY = maxVelY;
 
-											if ( myStats->type == BUGBEAR && my->monsterStrafeDirection != 0 )
+											if ( Overhaul::tactics(myStats->type).circles && my->monsterStrafeDirection != 0 )
 											{
 												double strafeTangent = tangent2;
 												if ( dist < 24 )
@@ -6452,7 +6444,7 @@ timeToGoAgain:
 								}
 								else
 								{
-									if ( myStats->type == BUGBEAR && my->monsterStrafeDirection != 0 )
+									if ( Overhaul::tactics(myStats->type).circles && my->monsterStrafeDirection != 0 )
 									{
 										double strafeTangent = tangent2;
 										if ( dist < 24 )
@@ -6504,7 +6496,7 @@ timeToGoAgain:
 							hasrangedweapon = my->hasRangedWeapon(); // re-update this status check if weapon was consumed/stowed away
 
 							// rotate monster
-							if ( myStats->type == BUGBEAR && previousStrafeDirection != 0 )
+							if ( Overhaul::tactics(myStats->type).circles && previousStrafeDirection != 0 )
 							{
 								real_t tempVelX = cos(tangent2) * .045 * (myDex + 10) * weightratio;
 								real_t tempVelY = sin(tangent2) * .045 * (myDex + 10) * weightratio;
@@ -10126,47 +10118,18 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 			lichRangeCheckOverride = true;
 		}
 	}
-	if ( myStats->type == REVENANT_SKULL 
-		|| myStats->type == MONSTER_ADORCISED_WEAPON 
-		|| myStats->type == FLAME_ELEMENTAL
-		|| myStats->type == EARTH_ELEMENTAL )
+	const std::vector<std::string>& anyRange = Overhaul::tactics(myStats->type).anyRangeStances;
+	if ( !anyRange.empty() )
 	{
-		if ( monsterSpecialState == SKULL_CAST )
+		for ( const std::string& stance : anyRange )
 		{
-			lichRangeCheckOverride = true;
+			const int state = monsterStanceState(myStats->type, stance.c_str());
+			if ( state && monsterSpecialState == state )
+			{
+				lichRangeCheckOverride = true;
+			}
 		}
-
-		if ( (myStats->type == MONSTER_ADORCISED_WEAPON && myStats->getAttribute("spirit_weapon") != "") )
-		{
-			lichRangeCheckOverride = true;
-		}
-	}
-	else if ( myStats->type == MOTH_SMALL )
-	{
-		if ( monsterSpecialState == MOTH_CAST )
-		{
-			lichRangeCheckOverride = true;
-		}
-	}
-	else if ( myStats->type == DRYAD )
-	{
-		if ( (monsterSpecialState >= MONSTER_D_SPECIAL_CAST1
-			&& monsterSpecialState <= MONSTER_D_SPECIAL_CAST3) )
-		{
-			lichRangeCheckOverride = true;
-		}
-	}
-	else if ( myStats->type == MYCONID )
-	{
-		if ( (monsterSpecialState >= MONSTER_M_SPECIAL_CAST1
-			&& monsterSpecialState <= MONSTER_M_SPECIAL_CAST3) )
-		{
-			lichRangeCheckOverride = true;
-		}
-	}
-	else if ( myStats->type == GREMLIN )
-	{
-		if ( monsterSpecialState == MONSTER_G_SPECIAL_CAST1 )
+		if ( myStats->type == MONSTER_ADORCISED_WEAPON && myStats->getAttribute("spirit_weapon") != "" )
 		{
 			lichRangeCheckOverride = true;
 		}
@@ -10229,7 +10192,13 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 	{
 		meleeDist = TOUCHRANGE - 1; // so you can't melee range-cheese
 	}
-	if ( myStats->type == BUGBEAR && monsterSpecialState == BUGBEAR_DEFENSE )
+	bool noMelee = false;
+	for ( const std::string& stance : Overhaul::tactics(myStats->type).noMeleeStances )
+	{
+		const int state = monsterStanceState(myStats->type, stance.c_str());
+		noMelee = noMelee || (state && monsterSpecialState == state);
+	}
+	if ( noMelee )
 	{
 		meleeDist = TOUCHRANGE - 1;
 	}

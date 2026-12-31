@@ -160,6 +160,22 @@ const Shooting& shooting(int type);
 // The record's "windup_dex": extra dexterity to move by during melee windup 1, 2 or 3.
 int windupDex(int type, int windup);
 
+// The record's "tactics": how a monster closes, keeps its distance and flees.
+struct Tactics
+{
+	enum Retreat { RetreatWhenHurt, AlwaysRetreat, NeverRetreat };
+	enum BackAway { BacksAway, NeverBacksAway, StandsDuringSpecial };
+	Retreat retreat = RetreatWhenHurt;
+	BackAway backAway = BacksAway; // from a ranged weapon's target that comes close
+	bool pressesWebbed = false;    // no retreat from a webbed target
+	std::string braveWhenLed;      // gnome_type ending that does not flee while it has a leader
+	int chaseDistance = 16;        // how near it walks up to fight hand to hand
+	bool circles = false;          // moves around its target while it has a strafe direction
+	std::vector<std::string> anyRangeStances; // special attacks begun from any distance
+	std::vector<std::string> noMeleeStances;  // stances it does not swing from
+};
+const Tactics& tactics(int type);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }

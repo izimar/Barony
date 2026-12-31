@@ -31,5 +31,6 @@
   "attack_poses": [
     {"weapon": "spellbook", "pose": "magic1"},
     {"weapon": "bare", "pose": "melee1"}
-  ]
+  ],
+  "tactics": {"presses_webbed": true, "backs_away": "not_during_special"}
 }

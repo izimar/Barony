@@ -26,5 +26,6 @@
   "water_walking": true,
   "lava_walking": true,
   "charm_difficulty": 666,
-  "polymorph_into": false
+  "polymorph_into": false,
+  "tactics": {"chase_distance": 32}
 }

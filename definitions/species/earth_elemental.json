@@ -35,5 +35,6 @@
   "attack_poses": [
     {"weapon": "held", "pose": "melee1"},
     {"weapon": "bare", "pose": ["melee1", "melee2", "melee3", "ranged1"]}
-  ]
+  ],
+  "tactics": {"retreat": "never", "any_range_stances": ["skull_cast"]}
 }

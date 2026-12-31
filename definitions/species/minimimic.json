@@ -33,5 +33,6 @@
     {"weapon": "held", "pose": "melee1"},
     {"weapon": "bare", "state": "mimic_magic", "pose": "mimic_magic"},
     {"weapon": "bare", "pose": "melee1"}
-  ]
+  ],
+  "tactics": {"retreat": "always"}
 }

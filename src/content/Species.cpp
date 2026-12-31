@@ -273,8 +273,35 @@ std::vector<Attacks::Rule> attackRules[NUMMONSTERS];
 Shooting shootingBy[NUMMONSTERS];
 int windupDexBy[NUMMONSTERS][3];
 
+Tactics tacticsBy[NUMMONSTERS];
+
+void applyTactics(int type, const rapidjson::Value& record)
+{
+	if ( !record.HasMember("tactics") ) { return; }
+	const rapidjson::Value& value = record["tactics"];
+	Tactics& found = tacticsBy[type];
+	found = Tactics();
+	auto text = [&value](const char* key) { return value.HasMember(key) ? std::string(value[key].GetString()) : std::string(); };
+	auto list = [&value](const char* key, std::vector<std::string>& out)
+	{
+		if ( !value.HasMember(key) ) { return; }
+		for ( const auto& name : value[key].GetArray() ) { out.push_back(name.GetString()); }
+	};
+	found.retreat = text("retreat") == "always" ? Tactics::AlwaysRetreat
+		: text("retreat") == "never" ? Tactics::NeverRetreat : Tactics::RetreatWhenHurt;
+	found.backAway = text("backs_away") == "never" ? Tactics::NeverBacksAway
+		: text("backs_away") == "not_during_special" ? Tactics::StandsDuringSpecial : Tactics::BacksAway;
+	found.pressesWebbed = value.HasMember("presses_webbed") && value["presses_webbed"].GetBool();
+	found.circles = value.HasMember("circles") && value["circles"].GetBool();
+	found.braveWhenLed = text("brave_when_led");
+	if ( value.HasMember("chase_distance") ) { found.chaseDistance = value["chase_distance"].GetInt(); }
+	list("any_range_stances", found.anyRangeStances);
+	list("no_melee_stances", found.noMeleeStances);
+}
+
 void applyMovement(int type, const rapidjson::Value& record)
 {
+	applyTactics(type, record);
 	if ( record.HasMember("windup_dex") )
 	{
 		for ( int i = 0; i < 3; ++i )
@@ -483,6 +510,7 @@ void loadSpeciesTables()
 	std::fill(std::begin(wielding), std::end(wielding), Wielding());
 	std::fill(std::begin(switching), std::end(switching), WeaponSwitching());
 	std::fill(std::begin(shootingBy), std::end(shootingBy), Shooting()); // (movement)
+	std::fill(std::begin(tacticsBy), std::end(tacticsBy), Tactics()); // (movement)
 	std::fill(&windupDexBy[0][0], &windupDexBy[0][0] + 3 * NUMMONSTERS, 0); // (movement)
 	std::fill(std::begin(attackRules), std::end(attackRules), std::vector<Attacks::Rule>()); // (attackRules)
 	std::fill(std::begin(allegiances), std::end(allegiances), Allegiance());
@@ -572,6 +600,11 @@ const std::vector<Attacks::Rule>& attackPoses(int type)
 {
 	static const std::vector<Attacks::Rule> none;
 	return type >= 0 && type < NUMMONSTERS ? attackRules[type] : none;
+}
+const Tactics& tactics(int type)
+{
+	static const Tactics none;
+	return type >= 0 && type < NUMMONSTERS ? tacticsBy[type] : none;
 }
 const Shooting& shooting(int type)
 {
