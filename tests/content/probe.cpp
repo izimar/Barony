@@ -15,7 +15,7 @@ std::string checkFloorKits()
 {
 	namespace kits = Overhaul::FloorKit;
 	const std::string text = R"({"columns":4,"rows":4,"cell":9,"route_min":8,"route_max":11,"bends":4,"dark_stretch":3,"wall_gap":4,
-		"sides":["dig","king","dig","dig"],"min_sides":3,"rare_sides":[{"role":"cache","instead_of":"dig","percent":25}],"lit_roles":["start","exit","king"],"chances":[{"role":"cache","sprite":21,"percent":40}],"pieces":[{"id":"a","role":"path","open":"ew","lit":true},
+		"sides":["dig","king","dig","dig"],"min_sides":3,"rare_sides":[{"role":"cache","instead_of":"dig","percent":25}],"lit_roles":["start","exit","king"],"chances":[{"role":"cache","sprite":21,"percent":40}],"leave_out":[59,60],"pieces":[{"id":"a","role":"path","open":"ew","lit":true},
 		{"id":"b","role":"path","open":"es"},{"id":"c","role":"path","open":"ewn"},{"id":"d","role":"start","open":"e"},
 		{"id":"e","role":"exit","open":"e"},{"id":"f","role":"dig","open":"e"},{"id":"g","role":"king","open":"e"},
 		{"id":"h","role":"door","open":"e"},{"id":"i","role":"cache","open":"e"}],"traps":{"width":3,"reach":5,"plate_model":30001,"plate_height":-1,"boulder":{"model":30000,
@@ -30,12 +30,12 @@ std::string checkFloorKits()
 	};
 	kits::Kit kit;
 	std::string error = parse(text, kit);
-	if ( !error.empty() || kit.chances.size() != 1 || kit.chances[0].percent != 40 || kit.wallGap != 4 || kit.traps.boulder.lastPlate != 3 || kit.traps.arrow.model ) { return "read: " + error; }
+	if ( !error.empty() || kit.chances.size() != 1 || kit.leaveOut != std::vector<int>({ 59, 60 }) || kit.chances[0].percent != 40 || kit.wallGap != 4 || kit.traps.boulder.lastPlate != 3 || kit.traps.arrow.model ) { return "read: " + error; }
 	// Each edit must be refused, naming the property at fault.
 	const char* const edits[][3] = { { "\"cell\":9", "\"cell\":8", "cell" }, { "\"rows\":4", "\"rows\":4,\"extra\":1", "unexpected" },
 		{ "\"id\":\"f\",\"role\":\"dig\"", "\"id\":\"f\",\"role\":\"hole\"", "no dig" }, { "\"open\":\"ewn\"", "\"open\":\"ew\"", "path shapes" }, { "\"id\":\"b\"", "\"id\":\"a\"", "twice" }, { "\"percent\":25", "\"percent\":0", "percent" }, { "\"instead_of\":\"dig\"", "\"instead_of\":\"dug\"", "instead_of" },
 		{ "\"role\":\"king\"", "\"role\":\"queen\"", "lit_roles" }, { "\"lit_roles\":[\"start\"", "\"lit_roles\":[\"path\"", "lit_roles" },
-		{ "\"percent\":40", "\"percent\":100", "percent" }, { "\"chances\":[{\"role\":\"cache\"", "\"chances\":[{\"role\":\"cash\"", "no piece" },
+		{ "\"percent\":40", "\"percent\":100", "percent" }, { "[59,60]", "[59,59]", "twice" }, { "[59,60]", "[8]", "leave_out" }, { "\"chances\":[{\"role\":\"cache\"", "\"chances\":[{\"role\":\"cash\"", "no piece" },
 		 { "\"open\":\"es\"", "\"open\":\"ee\"", "once" },
 		{ "30001", "1", "plate_model" }, { "\"wall_gap\":4", "\"wall_gap\":8", "wall_gap" }, { "\"route_max\":11", "\"route_max\":17", "fit the grid" }, { "\"last_plate\":3", "\"last_plate\":6", "last_plate" } };
 	for ( const auto& edit : edits )

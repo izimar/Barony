@@ -87,7 +87,7 @@ $classes = "$root/definitions/classes"
 $globalPath = "$root/game/data/gameplaymodifiers.json"
 New-Item -ItemType Directory -Path $classes,"$root/game/data" -Force | Out-Null
 try {
-    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":15,"requires_engine_api":13}'
+    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":16,"requires_engine_api":14}'
     $globals = '{"version":1}'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Set-Content $globalPath $globals -Encoding ascii
@@ -204,7 +204,7 @@ try {
         Assert-Probe $root 1 'monster_spawn_percent'
     }
     Remove-Item $rules
-    Set-Content "$root/content.json" ($manifest.Replace('api":13','api":14')) -Encoding ascii
+    Set-Content "$root/content.json" ($manifest.Replace('api":14','api":15')) -Encoding ascii
     Assert-Probe $root 1 'Incompatible'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     # An ability setting must name a defined class; its number stays reserved without one.

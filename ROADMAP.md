@@ -5,7 +5,7 @@
 | Preserve existing work | Verified locally | Original tracked and untracked changes retained outside the stable clones |
 | Worktrees and automation | Verified locally | Repeat setup and branch switching leave stable files untouched |
 | Team rollout | Pending | Approve and merge the paired changes, check access, apply repository rules and reproduce setup on another PC |
-| Content API 13 | Local candidate | Verify all runtime paths, ability settings, Lua events, invalid inputs and a matching ZIP |
+| Content API 14 | Local candidate | Verify all runtime paths, ability settings, Lua events, invalid inputs and a matching ZIP |
 | Gameplay parity | Pending | Test both classes, XP, Mapping, original assets and fresh and reloaded saves |
 | Multiplayer and release | Pending | Verify matching and mismatched lobby joins and package rollback on separate machines |
 

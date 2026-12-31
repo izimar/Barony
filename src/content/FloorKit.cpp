@@ -273,6 +273,17 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 			kit.chances.push_back(chance);
 		}
 	}
+	if ( const auto* list = root.array("leave_out", false, 7) )
+	{
+		// The furnishings that the generator scatters: campfire, fountain, sink, chest, headstone, table and chair.
+		const std::set<int> scattered = { 12, 14, 15, 21, 39, 59, 60 };
+		for ( const auto& sprite : list->GetArray() )
+		{
+			if ( !sprite.IsInt() || !scattered.count(sprite.GetInt()) ) { root.fail("leave_out must hold 12, 14, 15, 21, 39, 59 or 60"); break; }
+			if ( std::count(kit.leaveOut.begin(), kit.leaveOut.end(), sprite.GetInt()) ) { root.fail("leave_out holds a sprite twice"); break; }
+			kit.leaveOut.push_back(sprite.GetInt());
+		}
+	}
 	std::vector<std::string> needed = kit.sides;
 	needed.insert(needed.end(), { "start", "exit" });
 	for ( const auto& rare : kit.rareSides ) { needed.push_back(rare.role); }
