@@ -64,5 +64,5 @@
     {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "follower": {"takes_food": true, "uses_world": true, "takes_items": true}
+  "follower": {"takes_food": true, "uses_world": true, "takes_items": true, "leads": ["human"], "leads_any_friend": true}
 }

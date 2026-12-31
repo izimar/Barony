@@ -56,5 +56,5 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "looting": {"keeps_hats": true},
-  "follower": {"tier": 1, "takes_food": true, "uses_world": true, "takes_items": true}
+  "follower": {"tier": 1, "takes_food": true, "uses_world": true, "takes_items": true, "joins_legends": true, "leads": ["goblin"]}
 }

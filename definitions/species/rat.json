@@ -33,5 +33,5 @@
   "attack_poses": [
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "follower": {"takes_food": true}
+  "follower": {"takes_food": true, "leads": ["rat"]}
 }

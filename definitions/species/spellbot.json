@@ -32,5 +32,6 @@
     {"weapon": "held", "pose": "magic1"}
   ],
   "shooting": {"distance": "sight"},
-  "senses": {"light_bonus": 150, "wide_view": true}
+  "senses": {"light_bonus": 150, "wide_view": true},
+  "follower": {"uncounted": true}
 }

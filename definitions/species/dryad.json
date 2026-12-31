@@ -52,5 +52,5 @@
   ],
   "shooting": {"variants": {"watcher": {"distance": 64, "strafing_distance": 24}}},
   "tactics": {"any_range_stances": ["far_cast", "push", "near_cast"]},
-  "follower": {"tier": 2}
+  "follower": {"tier": 2, "leads": ["dryad"]}
 }

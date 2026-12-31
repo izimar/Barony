@@ -51,5 +51,5 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "looting": {"recycles": true, "hoards": true, "replaces_cursed": true, "wants_jewels_unled": true},
-  "follower": {"tier": 1, "uses_world": true, "takes_items": true}
+  "follower": {"tier": 1, "uses_world": true, "takes_items": true, "joins_legends": true, "joins_friends": true, "not_by": ["dryad", "myconid", "gremlin"], "leads": ["automaton", "human"]}
 }

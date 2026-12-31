@@ -63,5 +63,5 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "tactics": {"any_range_stances": ["frenzy"]},
-  "follower": {"tier": 2}
+  "follower": {"tier": 2, "leads": ["gremlin"]}
 }

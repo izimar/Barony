@@ -66,5 +66,5 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "tactics": {"retreat": "never", "backs_away": "not_during_special"},
-  "follower": {"tier": 3, "takes_items": true}
+  "follower": {"tier": 3, "takes_items": true, "leads": ["vampire"]}
 }

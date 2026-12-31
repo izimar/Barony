@@ -221,6 +221,15 @@ struct Follower
 	bool takesFood = false; // can be told to eat
 	bool usesWorld = false; // can be told to use things
 	bool takesItems = false; // can be told to pick things up, unless summoned
+	// recruiting, of this monster:
+	bool joinsLegends = false;  // follows any player with the leadership capstone
+	bool joinsFriends = false;  // follows any friendly player
+	bool charmedByRose = false; // follows whoever wears the mouth rose
+	bool uncounted = false;     // takes no place among a leader's followers
+	std::vector<std::string> notBy; // player bodies joinsLegends and joinsFriends do not count for
+	// and by a player who has this body:
+	std::vector<std::string> leads; // the monsters it can recruit
+	bool leadsAnyFriend = false;    // and every friendly one
 };
 const Follower& follower(int type);
 

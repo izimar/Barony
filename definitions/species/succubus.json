@@ -45,5 +45,5 @@
     {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "follower": {"tier": 1}
+  "follower": {"tier": 1, "charmed_by_rose": true, "leads": ["incubus", "succubus"]}
 }

@@ -50,5 +50,5 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "tactics": {"retreat": "never", "any_range_stances": ["spores_near", "spores_far"]},
-  "follower": {"tier": 2}
+  "follower": {"tier": 2, "leads": ["myconid"]}
 }

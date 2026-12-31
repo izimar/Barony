@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include <algorithm>
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -1426,8 +1427,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 				Stat* followerStats = follower->getStats();
 				if ( followerStats )
 				{
-					if ( !(followerStats->type == SENTRYBOT || followerStats->type == GYROBOT
-						|| followerStats->type == SPELLBOT || followerStats->type == DUMMYBOT) )
+					if ( !Overhaul::follower(followerStats->type).uncounted )
 					{
 						++numFollowers;
 					}
@@ -1438,43 +1438,29 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 		{
 			//Can control humans & goblins & goatmen & insectoids.
 			//TODO: Control humanoids in general? Or otherwise something from each tileset.
-			if ( (stats[monsterclicked]->type == HUMAN && race == HUMAN)
-				|| race == GOBLIN
-				|| (race == AUTOMATON && !(stats[monsterclicked]->type == DRYAD 
-											|| stats[monsterclicked]->type == MYCONID
-											|| stats[monsterclicked]->type == GREMLIN))
-				|| race == GOATMAN
-				|| race == INSECTOID
-				|| race == GYROBOT )
-			{
-				canAlly = true;
-			}
-
-			//TODO: If enemies (e.g. goblin or an angry human), require the player to be unseen by this creature to gain control of it.
-
-			if ( stats[monsterclicked]->type == SKELETON )
-			{
-				if ( race == GHOUL )
+			// "follower" in the species records: what joins whom
+				const Overhaul::Follower& recruit = Overhaul::follower(race);
+				const Overhaul::Follower& leader = Overhaul::follower(stats[monsterclicked]->type);
+				const std::string raceName = race > NOTHING && race < NUMMONSTERS ? monstertypename[race] : "";
+				const std::string bodyName = monstertypename[stats[monsterclicked]->type];
+				const bool welcome = std::find(recruit.notBy.begin(), recruit.notBy.end(), bodyName) == recruit.notBy.end();
+				const bool kin = std::find(leader.leads.begin(), leader.leads.end(), raceName) != leader.leads.end()
+					&& !(race == VAMPIRE && myStats->getAttribute("special_npc") == "bram kindly")
+					&& !(race == CREATURE_IMP && (!strncmp(map.name, "Boss", 4) || !strncmp(map.name, "Hell Boss", 9)));
+				if ( recruit.joinsLegends && welcome )
 				{
 					canAlly = true;
 				}
-			}
-			else if ( stats[monsterclicked]->type == VAMPIRE )
-			{
-				if ( race == VAMPIRE && !(myStats->getAttribute("special_npc") == "bram kindly") )
+				if ( kin )
 				{
 					canAlly = true;
 				}
-			}
-			else if ( stats[monsterclicked]->type == INCUBUS || stats[monsterclicked]->type == SUCCUBUS )
-			{
-				if ( race == INCUBUS || race == SUCCUBUS )
+				else if ( (stats[monsterclicked]->type == SUCCUBUS || stats[monsterclicked]->type == INCUBUS)
+					&& !(race == INCUBUS || race == SUCCUBUS) )
 				{
-					canAlly = true;
-				}
-				else if ( race == HUMAN && (myStats->getEffectActive(EFF_DRUNK) || myStats->getEffectActive(EFF_CONFUSED))
+					if ( race == HUMAN && (myStats->getEffectActive(EFF_DRUNK) || myStats->getEffectActive(EFF_CONFUSED))
 					&& stats[monsterclicked]->type != INCUBUS )
-				{
+					{
 					canAlly = true;
 					if ( stats[monsterclicked]->type == SUCCUBUS )
 					{
@@ -1485,91 +1471,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 						my->setEffect(EFF_CONFUSED, false, 0, true);
 					}
 				}
-			}
-			else if ( stats[monsterclicked]->type == GOATMAN )
-			{
-				if ( race == GOATMAN )
-				{
-					canAlly = true;
 				}
-			}
-			else if ( stats[monsterclicked]->type == GOBLIN )
-			{
-				if ( race == GOBLIN )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == AUTOMATON )
-			{
-				if ( race == AUTOMATON || race == HUMAN )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == RAT )
-			{
-				if ( race == RAT )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == SPIDER )
-			{
-				if ( race == SPIDER	|| race == SCARAB || race == SCORPION )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == INSECTOID )
-			{
-				if ( race == INSECTOID || race == SCARAB || race == SCORPION )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == TROLL )
-			{
-				if ( race == TROLL )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == DRYAD )
-			{
-				if ( race == DRYAD )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == MYCONID )
-			{
-				if ( race == MYCONID )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == SALAMANDER )
-			{
-				if ( race == SALAMANDER )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == GREMLIN )
-			{
-				if ( race == GREMLIN )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == CREATURE_IMP )
-			{
-				if ( race == CREATURE_IMP && !(!strncmp(map.name, "Boss", 4) || !strncmp(map.name, "Hell Boss", 9)) )
-				{
-					canAlly = true; // non-boss imps
-				}
-			}
 			if ( myStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_RECRUITABLE
 				|| (myStats->getEffectActive(EFF_PENANCE) >= 1 
 					&& myStats->getEffectActive(EFF_PENANCE) < 1 + MAXPLAYERS) )
@@ -1579,7 +1481,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 			if ( stats[monsterclicked]->mask && stats[monsterclicked]->mask->type == MASK_MOUTH_ROSE
 				&& players[monsterclicked]->entity->effectShapeshift == NOTHING )
 			{
-				if ( race == INCUBUS || race == SUCCUBUS )
+				if ( Overhaul::follower(race).charmedByRose )
 				{
 					canAlly = true;
 					roseEvent = true;
@@ -1604,7 +1506,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 		if ( stats[monsterclicked]->mask && stats[monsterclicked]->mask->type == MASK_MOUTH_ROSE
 			&& players[monsterclicked]->entity->effectShapeshift == NOTHING )
 		{
-			if ( race == INCUBUS || race == SUCCUBUS )
+			if ( Overhaul::follower(race).charmedByRose )
 			{
 				tryAlly = true;
 			}
@@ -1636,8 +1538,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 						Stat* followerStats = follower->getStats();
 						if ( followerStats )
 						{
-							if ( !(followerStats->type == SENTRYBOT || followerStats->type == GYROBOT
-								|| followerStats->type == SPELLBOT || followerStats->type == DUMMYBOT) )
+							if ( !Overhaul::follower(followerStats->type).uncounted )
 							{
 								++numFollowers;
 							}
@@ -1646,43 +1547,29 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 				}
 				if ( allowedFollowers > numFollowers )
 				{
-					if ( race == AUTOMATON && !(stats[monsterclicked]->type == DRYAD
-						|| stats[monsterclicked]->type == MYCONID
-						|| stats[monsterclicked]->type == GREMLIN) )
-					{
-						canAlly = true;
-					}
-					if ( race == GYROBOT )
-					{
-						canAlly = true;
-					}
-					if ( stats[monsterclicked]->type == HUMAN )
-					{
-						canAlly = true;
-					}
-					else if ( stats[monsterclicked]->type == SKELETON )
-					{
-						if ( race == GHOUL )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == VAMPIRE )
-					{
-						if ( race == VAMPIRE && !(myStats->getAttribute("special_npc") == "bram kindly") )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == SUCCUBUS || stats[monsterclicked]->type == INCUBUS )
-					{
-						if ( race == INCUBUS || race == SUCCUBUS )
-						{
-							canAlly = true;
-						}
-						else if ( race == HUMAN && (myStats->getEffectActive(EFF_DRUNK) || myStats->getEffectActive(EFF_CONFUSED))
+					// "follower" in the species records: what joins whom
+				const Overhaul::Follower& recruit = Overhaul::follower(race);
+				const Overhaul::Follower& leader = Overhaul::follower(stats[monsterclicked]->type);
+				const std::string raceName = race > NOTHING && race < NUMMONSTERS ? monstertypename[race] : "";
+				const std::string bodyName = monstertypename[stats[monsterclicked]->type];
+				const bool welcome = std::find(recruit.notBy.begin(), recruit.notBy.end(), bodyName) == recruit.notBy.end();
+				const bool kin = std::find(leader.leads.begin(), leader.leads.end(), raceName) != leader.leads.end()
+					&& !(race == VAMPIRE && myStats->getAttribute("special_npc") == "bram kindly")
+					&& !(race == CREATURE_IMP && (!strncmp(map.name, "Boss", 4) || !strncmp(map.name, "Hell Boss", 9)));
+				if ( recruit.joinsFriends && welcome )
+				{
+					canAlly = true;
+				}
+				if ( leader.leadsAnyFriend || kin )
+				{
+					canAlly = true;
+				}
+				else if ( (stats[monsterclicked]->type == SUCCUBUS || stats[monsterclicked]->type == INCUBUS)
+					&& !(race == INCUBUS || race == SUCCUBUS) )
+				{
+					if ( race == HUMAN && (myStats->getEffectActive(EFF_DRUNK) || myStats->getEffectActive(EFF_CONFUSED))
 							&& stats[monsterclicked]->type != INCUBUS )
-						{
+					{
 							canAlly = true;
 							if ( stats[monsterclicked]->type == SUCCUBUS )
 							{
@@ -1693,91 +1580,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 								my->setEffect(EFF_CONFUSED, false, 0, true);
 							}
 						}
-					}
-					else if ( stats[monsterclicked]->type == GOATMAN )
-					{
-						if ( race == GOATMAN )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == GOBLIN )
-					{
-						if ( race == GOBLIN )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == RAT )
-					{
-						if ( race == RAT )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == AUTOMATON )
-					{
-						if ( race == AUTOMATON || race == HUMAN )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == SPIDER )
-					{
-						if ( race == SPIDER	|| race == SCARAB || race == SCORPION )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == INSECTOID )
-					{
-						if ( race == INSECTOID || race == SCARAB || race == SCORPION )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == TROLL )
-					{
-						if ( race == TROLL )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == DRYAD )
-					{
-						if ( race == DRYAD )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == MYCONID )
-					{
-						if ( race == MYCONID )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == SALAMANDER )
-					{
-						if ( race == SALAMANDER )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == GREMLIN )
-					{
-						if ( race == GREMLIN )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == CREATURE_IMP )
-					{
-						if ( race == CREATURE_IMP && !(!strncmp(map.name, "Boss", 4) || !strncmp(map.name, "Hell Boss", 9)) )
-						{
-							canAlly = true; // non-boss imps
-						}
-					}
+				}
 					if ( myStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_RECRUITABLE )
 					{
 						canAlly = true;
@@ -1791,7 +1594,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 					if ( stats[monsterclicked]->mask && stats[monsterclicked]->mask->type == MASK_MOUTH_ROSE
 						&& players[monsterclicked]->entity->effectShapeshift == NOTHING )
 					{
-						if ( race == INCUBUS || race == SUCCUBUS )
+						if ( Overhaul::follower(race).charmedByRose )
 						{
 							canAlly = true;
 							roseEvent = true;

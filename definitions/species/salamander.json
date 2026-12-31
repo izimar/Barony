@@ -42,5 +42,5 @@
     {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "follower": {"tier": 2}
+  "follower": {"tier": 2, "leads": ["salamander"]}
 }

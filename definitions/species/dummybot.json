@@ -27,5 +27,6 @@
   ],
   "spell_immune": ["polymorph"],
   "polymorph_into": false,
-  "senses": {"conspicuous": true}
+  "senses": {"conspicuous": true},
+  "follower": {"uncounted": true}
 }

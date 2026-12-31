@@ -1252,7 +1252,17 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 			{
 				const std::string name = member.name.GetString();
 				if ( name == "tier" ) { return wholeNumber(member.value, 0, 3); }
-				return (name == "takes_food" || name == "uses_world" || name == "takes_items") && member.value.IsBool();
+				if ( name == "not_by" || name == "leads" )
+				{
+					return member.value.IsArray() && member.value.Size() <= 64
+						&& std::all_of(member.value.Begin(), member.value.End(), [](const rapidjson::Value& species)
+						{
+							return species.IsString() && species.GetStringLength() < 64;
+						});
+				}
+				return (name == "takes_food" || name == "uses_world" || name == "takes_items" || name == "joins_legends"
+					|| name == "joins_friends" || name == "charmed_by_rose" || name == "uncounted" || name == "leads_any_friend")
+					&& member.value.IsBool();
 			});
 		}
 		else if ( key == "windup_dex" )

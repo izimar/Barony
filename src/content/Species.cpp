@@ -362,6 +362,18 @@ void applyFollower(int type, const rapidjson::Value& record)
 	found.usesWorld = flag("uses_world");
 	found.takesItems = flag("takes_items");
 	if ( value.HasMember("tier") ) { found.tier = value["tier"].GetInt(); }
+	found.joinsLegends = flag("joins_legends");
+	found.joinsFriends = flag("joins_friends");
+	found.charmedByRose = flag("charmed_by_rose");
+	found.uncounted = flag("uncounted");
+	found.leadsAnyFriend = flag("leads_any_friend");
+	auto list = [&value](const char* key, std::vector<std::string>& out)
+	{
+		if ( !value.HasMember(key) ) { return; }
+		for ( const auto& name : value[key].GetArray() ) { out.push_back(name.GetString()); }
+	};
+	list("not_by", found.notBy);
+	list("leads", found.leads);
 }
 
 void applyMovement(int type, const rapidjson::Value& record)
