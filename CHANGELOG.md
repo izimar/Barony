@@ -1,5 +1,10 @@
 # Engine integration changelog
 
+## 0.10.0 · Unreleased
+
+- Floor kits can keep chosen furnishings from being scattered on their floor with `leave_out`. See [floor kits](FLOOR_KITS.md).
+- Pair schema 16 with engine API 14. Lobby protocol 16. Kits without the new setting make the same floors as before.
+
 ## 0.9.0 · Unreleased
 
 - Floor kits can draw the secret exit, shop and treasure room as pieces of their own with `guests`, and such a floor may have both a secret exit and a treasure room.

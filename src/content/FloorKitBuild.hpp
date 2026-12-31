@@ -35,6 +35,8 @@ public:
 	// Moves an object clear of scenery that stands in front of the walls beside it. It can cross the
 	// tile's edge, so find its tile with tileOf.
 	void settle(Entity& entity) const;
+	// Whether the kit wants none of this furnishing from the generator.
+	bool leavesOut(int sprite) const;
 	static int tileOf(double position) { return static_cast<int>(position + 8) / 16; }
 
 	// Traps. A side is the direction from the wall tile to the floor, as in the generator.

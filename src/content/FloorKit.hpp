@@ -105,6 +105,7 @@ struct Kit
 	Links links;
 	std::vector<RareSide> rareSides;
 	std::vector<Chance> chances;
+	std::vector<int> leaveOut; // furnishings the generator may not add to the floor
 	std::vector<std::string> litRoles; // pieces besides the path whose maps always hold a light
 	int darkStretch = 0; // path pieces in a row before one is lit, 0 for never
 	int quiet = 0;       // steps from the start kept free of random contents and traps

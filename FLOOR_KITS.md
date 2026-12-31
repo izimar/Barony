@@ -34,6 +34,7 @@ All choices use the map seed. Every peer needs the same package.
 | `rare_sides` | Optional. Each entry has a `role`, the role in `sides` it goes `instead_of`, and the `percent` of floors, 1 to 100, that get it. Swaps at most one side per entry. |
 | `lit_roles` | Roles besides `path` whose maps always hold a light. All of them when left out. `dark_stretch` counts from these. |
 | `chances` | Optional. Each entry has a `role`, a `sprite` drawn in its piece maps and the `percent` of those objects, 0 to 99, that appear. |
+| `leave_out` | Optional. Furnishings the generator may not scatter on the floor: `12` campfire, `14` fountain, `15` sink, `21` chest, `39` headstone, `59` table, `60` chair. Their spots stay empty. The kit's own `props` and objects drawn in piece maps are not affected. |
 | `dark_stretch` | Light the last of this many dark route pieces in a row. 0 for never. |
 | `quiet` | Steps from the start that stay free of random contents and traps. |
 | `hall` | Keep tiles clear that have this much open floor on every side. 0 for off. |

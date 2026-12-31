@@ -5042,6 +5042,11 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 				}
 			}
 		}
+		if ( floorKit && entity != nullptr && floorKit->leavesOut(entity->sprite) )
+		{
+			list_RemoveNode(entity->mynode); // the spot stays empty, so nothing else becomes more common
+			entity = nullptr;
+		}
 		if ( entity != nullptr )
 		{
 			entity->x = x * 16;

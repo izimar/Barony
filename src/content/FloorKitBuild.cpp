@@ -327,6 +327,8 @@ void Floor::furnish(const Pick& pick)
 	}
 }
 
+bool Floor::leavesOut(int sprite) const { return std::find(kit.leaveOut.begin(), kit.leaveOut.end(), sprite) != kit.leaveOut.end(); }
+
 void Floor::settle(Entity& entity) const
 {
 	// The kit is laid out in its own room first and then copied into the level.
