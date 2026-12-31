@@ -79,7 +79,7 @@ struct Action
 	int reference = LUA_NOREF;
 	bool forAttack = false; // waiting for an attack, not for time
 	bool running = false;
-	bool holding = false;
+	bool holding = false, posed = false;
 	uint64_t due = 0;
 };
 
@@ -837,6 +837,7 @@ void endAction(State& state, uint32_t unit)
 	const Action action = found->second;
 	state.actions.erase(found);
 	if ( action.holding ) { state.world->release(unit); }
+	if ( action.posed ) { state.world->pose(unit, ""); }
 	luaL_unref(state.lua, LUA_REGISTRYINDEX, action.reference);
 }
 
@@ -911,8 +912,7 @@ int actHold(lua_State* L)
 	State& state = self(L);
 	uint32_t unit = 0;
 	Action& action = checkAct(L, state, unit);
-	const char* const categories[] = { "spellbook", "healing_potion", "booze", "thrown", nullptr };
-	const char* category = categories[luaL_checkoption(L, 2, nullptr, categories)];
+	const char* category = luaL_checkstring(L, 2); // a category, or an item's name
 	if ( action.holding ) { return luaL_error(L, "already holding an item"); }
 	action.holding = state.world->hold(unit, category);
 	lua_pushboolean(L, action.holding);
@@ -932,6 +932,24 @@ int actWaitForAttack(lua_State* L)
 }
 
 // act:skip_attack(): the attack that is ready now does not happen.
+int actPose(lua_State* L)
+{
+	State& state = self(L);
+	uint32_t unit = 0;
+	Action& action = checkAct(L, state, unit);
+	const char* const name = luaL_checkstring(L, 2);
+	if ( !state.world->pose(unit, name) ) { return luaL_error(L, "unknown pose %s", name); }
+	action.posed = true;
+	return 0;
+}
+int actAttackNow(lua_State* L)
+{
+	State& state = self(L);
+	uint32_t unit = 0;
+	checkAct(L, state, unit);
+	state.world->attackNow(unit);
+	return 0;
+}
 int actSkipAttack(lua_State* L)
 {
 	State& state = self(L);
@@ -999,6 +1017,7 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "y") ) { lua_pushnumber(L, unit.y); }
 	else if ( !std::strcmp(key, "ac") ) { lua_pushinteger(L, state.world->ac(id)); }
 	else if ( !std::strcmp(key, "monster") ) { lua_pushstring(L, unit.monster); }
+	else if ( !std::strcmp(key, "creature") ) { lua_pushstring(L, unit.creature); }
 	else if ( !std::strcmp(key, "cooldown") ) { lua_pushinteger(L, state.world->cooldown(id)); }
 	else if ( !std::strcmp(key, "set_cooldown") ) { pushFunction(L, state, setCooldown); }
 	else if ( !std::strcmp(key, "act") ) { pushFunction(L, state, act); }
@@ -1118,7 +1137,7 @@ int setup(lua_State* L)
 	luaL_newmetatable(L, actType);
 	lua_createtable(L, 0, 4);
 	const luaL_Reg actions[] = { { "hold", actHold }, { "wait", actWait }, { "wait_for_attack", actWaitForAttack },
-		{ "skip_attack", actSkipAttack } };
+		{ "skip_attack", actSkipAttack }, { "pose", actPose }, { "attack_now", actAttackNow } };
 	for ( const auto& method : actions )
 	{
 		pushFunction(L, state, method.func);
@@ -1214,6 +1233,11 @@ int dispatch(lua_State* L)
 		lua_setfield(L, -2, "ranged");
 		lua_pushboolean(L, call.event.armed);
 		lua_setfield(L, -2, "armed");
+		if ( call.event.target )
+		{
+			pushUnit(L, call.event.target);
+			lua_setfield(L, -2, "target");
+		}
 		if ( *call.attack )
 		{
 			lua_pushstring(L, call.attack);

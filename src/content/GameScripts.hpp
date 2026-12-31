@@ -46,7 +46,7 @@ void spellCast(Entity& caster, const char* spell);
 bool monsterAttack(Entity& monster, Stat& stat, double distance, bool& slam, bool& skip);
 // The host's monster is choosing a weapon. True if a script action has its hands, so the
 // stock choice must not run.
-bool monsterThink(Entity& monster, Stat& stat, double distance);
+bool monsterThink(Entity& monster, Stat& stat, Entity* target, double distance);
 
 // Fires monster_spawn: the gear and drops rolled after a monster's numbers are set.
 void monsterSpawn(Entity& monster, Stat& stat, int defaultItems,

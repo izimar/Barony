@@ -10078,7 +10078,7 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 	}
 
 	//TODO: I don't like this function getting called every frame. Find a better place to put it.
-	if ( !Overhaul::GameScripts::monsterThink(*this, *myStats, dist) )
+	if ( !Overhaul::GameScripts::monsterThink(*this, *myStats, target, dist) )
 	{
 		chooseWeapon(target, dist);
 	}
@@ -11107,14 +11107,6 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 			{
 				case BUGBEAR:
 					break;
-				case SUCCUBUS:
-					if ( monsterSpecialState == SUCCUBUS_CHARM )
-					{
-						// special handled in succubusChooseWeapon()
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SUCCUBUS_CHARM;
-						break;
-					}
-					break;
 				case COCKATRICE:
 					specialRoll = local_rng.rand() % 20;
 					//specialRoll = 0;
@@ -11371,18 +11363,6 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 						break;
 					}
 					break;
-				case VAMPIRE:
-					if ( monsterSpecialState == VAMPIRE_CAST_AURA )
-					{
-						// special handled in vampireChooseWeapon()
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_VAMPIRE_AURA;
-					}
-					else if ( monsterSpecialState == VAMPIRE_CAST_DRAIN )
-					{
-						// special handled in vampireChooseWeapon()
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_VAMPIRE_DRAIN;
-					}
-					break;
 				case SHADOW:
 					if ( monsterSpecialState == SHADOW_SPELLCAST )
 					{
@@ -11445,24 +11425,6 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 			switch ( myStats->type )
 			{
 				case GNOME:
-					break;
-				case SUCCUBUS:
-					if ( monsterSpecialState == SUCCUBUS_CHARM || forceDeinit )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to handle animation
-						deinitSuccess = true;
-					}
 					break;
 				case SLIME:
 					if ( monsterSpecialState == SLIME_CAST || forceDeinit )
@@ -11590,40 +11552,6 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 						// this flag will be cleared in incubusChooseWeapon
 					}
 					else if ( monsterSpecialState == INCUBUS_CHARM || forceDeinit )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					break;
-				case VAMPIRE:
-					if ( monsterSpecialState == VAMPIRE_CAST_AURA || forceDeinit )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					else if ( monsterSpecialState == VAMPIRE_CAST_DRAIN )
 					{
 						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
 						if ( node != nullptr )

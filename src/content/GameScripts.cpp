@@ -10,6 +10,8 @@
 #include "../monster.hpp"
 #include "../magic/magic.hpp"
 #include "GameScripts.hpp"
+#include "../mod_tools.hpp"
+#include "Species.hpp"
 #include "Enemies.hpp"
 #include "Scripts.hpp"
 #include "ClassNames.hpp"
@@ -131,7 +133,7 @@ class GameWorld : public Scripting::World
 			{ "con", &stats.CON }, { "int", &stats.INT }, { "per", &stats.PER }, { "chr", &stats.CHR },
 			{ "hp", &stats.HP }, { "max_hp", &stats.MAXHP }, { "old_hp", &stats.OLDHP }, { "mp", &stats.MP },
 			{ "max_mp", &stats.MAXMP }, { "lvl", &stats.LVL }, { "gold", &stats.GOLD }, { "exp", &stats.EXP },
-			{ "random_gold", &stats.RANDOM_GOLD } };
+			{ "random_gold", &stats.RANDOM_GOLD }, { "hunger", &stats.HUNGER } };
 		for ( const auto& field : fields )
 		{
 			if ( !std::strcmp(field.first, name) ) { return field.second; }
@@ -309,6 +311,7 @@ public:
 		out.maxMp = found.stats->MAXMP;
 		out.classId = found.player >= 0 ? className(found.player) : "";
 		out.monster = found.player < 0 ? monstertypename[found.stats->type] : "";
+		out.creature = monstertypename[found.stats->type];
 		out.x = found.entity ? found.entity->x / 16.0 : 0.0;
 		out.y = found.entity ? found.entity->y / 16.0 : 0.0;
 		return true;
@@ -436,15 +439,11 @@ public:
 
 	int effect(uint32_t id, const char* name) override
 	{
-		// Effects content reads. Add names here as scripts need them.
-		const std::pair<const char*, int> known[] = {
-			{ "ration_herbal", EFF_RATION_HERBAL }, { "trolls_blood", EFF_TROLLS_BLOOD },
-		};
-		for ( const auto& entry : known )
+		for ( int effect = 0; effect < static_cast<int>(sizeof(speciesEffectNames) / sizeof(speciesEffectNames[0])); ++effect )
 		{
-			if ( std::strcmp(entry.first, name) ) { continue; }
+			if ( std::strcmp(speciesEffectNames[effect], name) ) { continue; }
 			const Unit found = find(id);
-			return found.stats ? found.stats->getEffectActive(entry.second) : 0;
+			return found.stats ? found.stats->getEffectActive(effect) : 0;
 		}
 		return -1;
 	}
@@ -501,8 +500,35 @@ public:
 			node = itemNodeInInventory(found.stats, POTION_EXTRAHEALING, any);
 			if ( !node ) { node = itemNodeInInventory(found.stats, POTION_HEALING, any); }
 		}
+		else
+		{
+			const auto item = ItemTooltips.itemNameStringToItemID.find(category);
+			if ( item == ItemTooltips.itemNameStringToItemID.end() ) { return false; }
+			node = itemNodeInInventory(found.stats, static_cast<ItemType>(item->second), any);
+		}
 		// A cursed weapon stays in hand, except that casters always reach their spellbook.
-		return node && swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, false, spellbook);
+		const bool book = node && itemCategory(static_cast<Item*>(node->element)) == SPELLBOOK;
+		return node && swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, false, book);
+	}
+
+	bool pose(uint32_t id, const char* name) override
+	{
+		// Arm poses clients animate: the free hand follows the one that casts.
+		const int state = !*name ? 0 : !std::strcmp(name, "both_arms") ? VAMPIRE_CAST_DRAIN : -1;
+		if ( state < 0 ) { return false; }
+		const Unit found = monster(id);
+		if ( found.entity )
+		{
+			found.entity->monsterSpecialState = state;
+			serverUpdateEntitySkill(found.entity, 33);
+		}
+		return true;
+	}
+
+	void attackNow(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		if ( found.entity ) { found.entity->monsterHitTime = HITRATE * 2; }
 	}
 
 	void release(uint32_t id) override
@@ -844,7 +870,7 @@ void monsterSpawn(Entity& monster, Stat& stat, int defaultItems,
 	session.fire(event);
 }
 
-bool monsterThink(Entity& monster, Stat& stat, double distance)
+bool monsterThink(Entity& monster, Stat& stat, Entity* target, double distance)
 {
 	if ( !ready() ) { return false; }
 	const uint32_t id = monster.getUID();
@@ -852,6 +878,7 @@ bool monsterThink(Entity& monster, Stat& stat, double distance)
 	// Five times a second, between attacks, as stock specials were rolled.
 	if ( ::ticks % 10 || monster.monsterAttack || stat.getEffectActive(EFF_FEAR) ) { return false; }
 	Scripting::Event event = monsterEvent("monster_think", monster, stat, distance);
+	if ( target && target->getStats() ) { event.target = unitId(*target); }
 	session.fire(event);
 	return session.acting(id);
 }

@@ -17,6 +17,7 @@ struct UnitState
 	const char* classId = ""; // class name without the class_ prefix, static storage; empty for monsters
 	double x = 0, y = 0;      // in tiles
 	const char* monster = ""; // species name, static storage; empty for players
+	const char* creature = ""; // what body it has, players included
 };
 
 // An item a script asks for by internal name.
@@ -69,6 +70,9 @@ public:
 	virtual bool canAct(uint32_t id) = 0;
 	virtual bool hold(uint32_t id, const char* category) = 0; // false if it has none
 	virtual void release(uint32_t id) = 0; // puts back what hold() replaced
+	// A monster's stance while it acts, "" to end it; false if it has no such stance.
+	virtual bool pose(uint32_t, const char*) { return true; }
+	virtual void attackNow(uint32_t) {} // its next attack is due at once
 	virtual int cooldown(uint32_t id) = 0; // ticks left before the next special
 	virtual void setCooldown(uint32_t id, int ticks) = 0;
 	virtual int enemiesWithin(uint32_t id, double tiles) = 0; // around a monster
@@ -118,6 +122,7 @@ struct Event
 	int power = 100;      // spell_hit: the caster's spell power as a percentage
 	std::string monster;  // monster_attack and monster_think: species name
 	std::string variant;  // and the content enemy it is, empty for a stock one
+	// monster_think also has a target
 	double distance = 0;  // monster_attack: tiles to the target
 	bool ranged = false;  // monster_attack: holding a ranged weapon other than a spellbook
 	bool armed = false;   // monster_attack: holding anything
