@@ -798,6 +798,71 @@ bool enemyModel(Package& result, const rapidjson::Value& value, int& index, std:
 	return true;
 }
 
+// Adds a sound file of the package, checking it, and returns its index.
+bool enemySound(Package& result, const rapidjson::Value& value, int& index, std::string& error)
+{
+	if ( !value.IsString() ) { error = "sound files must be text"; return false; }
+	const std::string file = value.GetString();
+	const bool ogg = file.size() > 4 && file.compare(file.size() - 4, 4, ".ogg") == 0;
+	const bool wav = file.size() > 4 && file.compare(file.size() - 4, 4, ".wav") == 0;
+	std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> stream(
+		(ogg || wav) && result.files.count(file) && file.compare(0, 11, "game/sound/") == 0
+			? PHYSFS_openRead(("content/" + file).c_str()) : nullptr, PHYSFS_close);
+	char magic[4] = {};
+	if ( !stream || PHYSFS_fileLength(stream.get()) > 4 * 1024 * 1024
+		|| PHYSFS_readBytes(stream.get(), magic, 4) != 4 || std::memcmp(magic, ogg ? "OggS" : "RIFF", 4) )
+	{
+		error = "missing or invalid sound " + file + " (game/sound/*.ogg or .wav, at most 4 MB)";
+		return false;
+	}
+	if ( result.enemySounds.size() >= 4096 ) { error = "too many variant sounds"; return false; }
+	index = static_cast<int>(result.enemySounds.size());
+	result.enemySounds.push_back(file); // a list's files stay consecutive, so repeats are kept
+	return true;
+}
+
+// "spot", "idle" and "death" take a file or a list to pick from; a stock sound number takes one file.
+bool readEnemySounds(const rapidjson::Value& value, Package& result, EnemyDefinition& enemy, std::string& error)
+{
+	if ( !value.IsObject() ) { return false; }
+	for ( const auto& member : value.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		int* const first = key == "spot" ? &enemy.spotSound : key == "idle" ? &enemy.idleSound
+			: key == "death" ? &enemy.deathSound : nullptr;
+		if ( first )
+		{
+			int& count = key == "spot" ? enemy.spotSounds : key == "idle" ? enemy.idleSounds : enemy.deathSounds;
+			const bool list = member.value.IsArray();
+			if ( list && (member.value.Empty() || member.value.Size() > 16) ) { return false; }
+			count = list ? static_cast<int>(member.value.Size()) : 1;
+			for ( int i = 0; i < count; ++i )
+			{
+				int index = 0;
+				if ( !enemySound(result, list ? member.value[i] : member.value, index, error) ) { return false; }
+				if ( !i ) { *first = index; }
+			}
+			continue;
+		}
+		const int number = std::atoi(key.c_str());
+		int index = 0;
+		if ( number < 0 || number >= enemySoundBase || std::to_string(number) != key ) { return false; }
+		if ( !enemySound(result, member.value, index, error) ) { return false; }
+		enemy.replacedSounds[number] = index;
+	}
+	return true;
+}
+
+// The place of a name in one of the species records' lists, or -1.
+template<size_t N> int listedName(const char* const (&names)[N], const rapidjson::Value& value)
+{
+	for ( size_t i = 0; value.IsString() && i < N; ++i )
+	{
+		if ( !std::strcmp(names[i], value.GetString()) ) { return static_cast<int>(i); }
+	}
+	return -1;
+}
+
 bool knownItemName(const std::string& item)
 {
 	return !itemCheck || itemCheck(item) || (addedItems && addedItems->count("equipment/" + item));
@@ -884,7 +949,11 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 			{
 				for ( const auto& stat : value.GetObject() )
 				{
-					if ( statNames.count(stat.name.GetString()) && wholeNumber(stat.value, -100, 9999) )
+					const std::string name = stat.name.GetString();
+					const bool skill = name.compare(0, 6, "skill_") == 0 && std::any_of(std::begin(speciesSkillNames),
+						std::end(speciesSkillNames), [&name](const char* known) { return name.substr(6) == known; });
+					if ( (statNames.count(name) && wholeNumber(stat.value, -100, 9999))
+						|| (skill && wholeNumber(stat.value, 0, 100)) )
 					{
 						enemy.stats[stat.name.GetString()] = stat.value.GetInt();
 					}
@@ -1013,6 +1082,63 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 		else if ( key == "poses" )
 		{
 			if ( !readPoses(value, enemy.poses, error) ) { return false; }
+			ok = true;
+		}
+		else if ( key == "smite_weak" || key == "boss" )
+		{
+			ok = value.IsBool();
+			if ( ok ) { (key == "boss" ? enemy.boss : enemy.smiteWeak) = value.GetBool(); }
+		}
+		else if ( key == "sight" ) { ok = wholeNumber(value, 0, 4096); if ( ok ) { enemy.sight = value.GetInt(); } }
+		else if ( key == "charm_difficulty" )
+		{
+			ok = wholeNumber(value, 0, 666);
+			if ( ok ) { enemy.charmDifficulty = value.GetInt(); }
+		}
+		else if ( key == "immune" || key == "spell_immune" )
+		{
+			const bool spells = key == "spell_immune";
+			ok = value.IsArray() && value.Size() <= 256;
+			(spells ? enemy.ownSpellImmunities : enemy.ownImmunities) = true;
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i )
+			{
+				const int number = spells ? listedName(speciesSpellNames, value[i]) : listedName(speciesEffectNames, value[i]);
+				ok = number >= 0;
+				if ( !ok ) { break; }
+				if ( spells ) { enemy.spellImmune |= 1u << number; }
+				else { enemy.immune.insert(number); }
+			}
+		}
+		else if ( key == "damage_taken" )
+		{
+			ok = value.IsObject();
+			for ( auto taken = ok ? value.MemberBegin() : value.MemberEnd(); ok && taken != value.MemberEnd(); ++taken )
+			{
+				const int type = listedName(speciesDamageNames, taken->name);
+				ok = type >= 0 && taken->value.IsNumber() && taken->value.GetDouble() >= 0.0
+					&& taken->value.GetDouble() <= 10.0;
+				if ( ok ) { enemy.damageTaken[type] = taken->value.GetDouble(); }
+			}
+		}
+		else if ( key == "xp" )
+		{
+			ok = value.IsObject();
+			for ( auto rule = ok ? value.MemberBegin() : value.MemberEnd(); ok && rule != value.MemberEnd(); ++rule )
+			{
+				const std::string name = rule->name.GetString();
+				const bool number = name == "kill" || name == "extra";
+				ok = number ? wholeNumber(rule->value, 0, 100000)
+					: (name == "no_kill_xp" || name == "no_follower_xp" || name == "no_victor_xp") && rule->value.IsBool();
+				if ( ok ) { enemy.xp[name] = number ? rule->value.GetInt() : rule->value.GetBool(); }
+			}
+		}
+		else if ( key == "sounds" )
+		{
+			if ( !readEnemySounds(value, result, enemy, error) )
+			{
+				if ( error.empty() ) { error = "invalid sounds"; }
+				return false;
+			}
 			ok = true;
 		}
 		else { ok = false; }

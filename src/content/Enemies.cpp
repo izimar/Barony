@@ -9,6 +9,7 @@
 #include "../prng.hpp"
 #include "Enemies.hpp"
 #include "ContentManager.hpp"
+#include "Species.hpp"
 #include <algorithm>
 #include <cstring>
 #include <unordered_map>
@@ -93,6 +94,13 @@ void apply(const EnemyDefinition& enemy, Entity& monster, Stat& stat)
 		else if ( key == "chr" ) { stat.CHR = value; }
 		else if ( key == "level" ) { stat.LVL = std::max(1, value); }
 		else if ( key == "gold" ) { stat.GOLD = std::max(0, value); }
+		else if ( key.compare(0, 6, "skill_") == 0 )
+		{
+			for ( size_t i = 0; i < sizeof(speciesSkillNames) / sizeof(speciesSkillNames[0]); ++i )
+			{
+				if ( key.substr(6) == speciesSkillNames[i] ) { stat.setProficiency(static_cast<int>(i), value); }
+			}
+		}
 	}
 	if ( !enemy.name.empty() )
 	{
@@ -134,6 +142,21 @@ void send(uint32_t uid, int number)
 		net_packet->address = net_clients[i - 1];
 		net_packet->len = 10;
 		sendPacketSafe(net_sock, -1, net_packet, i - 1);
+	}
+}
+
+// Every load, unlike apply: these live on the entity, which is new each floor.
+void voice(Entity& monster, Stat& stat, const EnemyDefinition& enemy)
+{
+	if ( enemy.spotSounds )
+	{
+		monster.skill[11] = enemySoundBase + enemy.spotSound; // MONSTER_SPOTSND
+		monster.skill[12] = enemy.spotSounds;                 // MONSTER_SPOTVAR
+	}
+	if ( enemy.idleSounds )
+	{
+		monster.skill[19] = enemySoundBase + enemy.idleSound; // MONSTER_IDLESND
+		stat.monster_idlevar = enemy.idleSounds;
 	}
 }
 
@@ -187,6 +210,7 @@ void spawned(Entity& monster, Stat& stat)
 		stat.setAttribute(appliedAttribute, "1"); // followers arrive on a new floor already changed
 	}
 	widen(monster, enemy);
+	voice(monster, stat, enemy);
 	variants[monster.getUID()] = number;
 	printlog("[Content] enemy %s spawned as a %s (uid %u)", enemy.id.c_str(), enemy.base.c_str(), monster.getUID());
 	if ( multiplayer == SERVER ) { send(monster.getUID(), number); }
@@ -211,6 +235,24 @@ void received(uint32_t uid, int number)
 	checkFloor();
 	variants[uid] = number;
 	if ( Entity* monster = uidToEntity(uid) ) { widen(*monster, package().enemies[number]); }
+}
+
+const EnemyDefinition* of(const Stat& stat)
+{
+	if ( package().enemies.empty() ) { return nullptr; }
+	const int number = numberOf(stat.getAttribute(attribute));
+	// A polymorphed variant is another species for as long as it lasts.
+	return number < 0 || package().enemies[number].base != monstertypename[stat.type]
+		? nullptr : &package().enemies[number];
+}
+
+int sound(uint32_t uid, int stock)
+{
+	if ( package().enemies.empty() ) { return stock; }
+	const EnemyDefinition* const enemy = of(uid);
+	if ( !enemy ) { return stock; }
+	const auto found = enemy->replacedSounds.find(stock);
+	return found == enemy->replacedSounds.end() ? stock : enemySoundBase + found->second;
 }
 
 const EnemyDefinition* of(uint32_t uid)

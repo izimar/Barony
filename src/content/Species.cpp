@@ -12,6 +12,9 @@
 #include "../magic/magic.hpp"
 #endif
 #include "ContentManager.hpp"
+#ifndef EDITOR
+#include "Enemies.hpp"
+#endif
 #include "BuiltinSpecies.inc"
 #include <bitset>
 #include <rapidjson/document.h>
@@ -879,6 +882,74 @@ bool immuneTo(int type, int effect)
 bool smiteWeak(int type) { return type >= 0 && type < NUMMONSTERS && weakToSmite[type]; }
 bool isBoss(int type) { return type >= 0 && type < NUMMONSTERS && bosses[type]; }
 
+namespace
+{
+const EnemyDefinition* variantOf(const Stat& stat)
+{
+#ifndef EDITOR
+	return Enemies::of(stat);
+#else
+	return nullptr;
+#endif
+}
+}
+
+bool immuneTo(const Stat& stat, int effect)
+{
+	const EnemyDefinition* const variant = variantOf(stat);
+	return variant && variant->ownImmunities ? variant->immune.count(effect) != 0 : immuneTo(stat.type, effect);
+}
+bool smiteWeak(const Stat& stat)
+{
+	const EnemyDefinition* const variant = variantOf(stat);
+	return variant && variant->smiteWeak >= 0 ? variant->smiteWeak != 0 : smiteWeak(stat.type);
+}
+bool isBoss(const Stat& stat)
+{
+	const EnemyDefinition* const variant = variantOf(stat);
+	return variant && variant->boss >= 0 ? variant->boss != 0 : isBoss(stat.type);
+}
+double damageTaken(const Stat& stat, int damageType)
+{
+	if ( const EnemyDefinition* const variant = variantOf(stat) )
+	{
+		const auto found = variant->damageTaken.find(damageType);
+		if ( found != variant->damageTaken.end() ) { return found->second; }
+	}
+	return damagetables[stat.type][damageType];
+}
+double sightRange(const Stat& stat)
+{
+	const EnemyDefinition* const variant = variantOf(stat);
+	return variant && variant->sight >= 0 ? variant->sight : sightranges[stat.type];
+}
+bool spellImmune(const Stat& stat, SpellImmunity spell)
+{
+	const EnemyDefinition* const variant = variantOf(stat);
+	return variant && variant->ownSpellImmunities ? (variant->spellImmune & (1u << static_cast<int>(spell))) != 0
+		: spellImmune(stat.type, spell);
+}
+int charmDifficulty(const Stat& stat)
+{
+	const EnemyDefinition* const variant = variantOf(stat);
+	return variant && variant->charmDifficulty >= 0 ? variant->charmDifficulty : charmDifficulty(stat.type);
+}
+XpRules xpRules(const Stat& stat)
+{
+	XpRules rules = xpRules(stat.type);
+	const EnemyDefinition* const variant = variantOf(stat);
+	if ( !variant ) { return rules; }
+	for ( const auto& entry : variant->xp )
+	{
+		if ( entry.first == "kill" ) { rules.kill = entry.second; }
+		else if ( entry.first == "extra" ) { rules.extra = entry.second; }
+		else if ( entry.first == "no_kill_xp" ) { rules.noKillXp = entry.second != 0; }
+		else if ( entry.first == "no_follower_xp" ) { rules.noFollowerXp = entry.second != 0; }
+		else { rules.noVictorXp = entry.second != 0; }
+	}
+	return rules;
+}
+
 int editorMonster(int sprite)
 {
 	const auto found = builtins().sprites.find(sprite);
@@ -1033,7 +1104,12 @@ void die(Entity& my, int type)
 			playSoundEntity(&my, sound[0].GetInt() + (choices > 1 ? local_rng.rand() % choices : 0), sound[2].GetInt());
 		};
 		const char* const which = arachnophobia_filter && death.HasMember("arachnophobia_sound") ? "arachnophobia_sound" : "sound";
-		if ( death.HasMember(which) ) { play(death[which]); }
+		const EnemyDefinition* const variant = Enemies::of(my.getUID());
+		if ( variant && variant->deathSounds )
+		{
+			playSoundEntity(&my, enemySoundBase + variant->deathSound + local_rng.rand() % variant->deathSounds, 128);
+		}
+		else if ( death.HasMember(which) ) { play(death[which]); }
 		if ( death.HasMember("also_sound") ) { play(death["also_sound"]); }
 		if ( death.HasMember("smoke") ) { spawnPoof(my.x, my.y, my.z, death["smoke"].GetFloat(), true); }
 	}

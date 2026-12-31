@@ -881,9 +881,11 @@ void monsterLoot(Entity& monster, Stat& stat)
 		return;
 	}
 	const std::string special = stat.getAttribute("special_npc");
+	const EnemyDefinition* const variant = Enemies::of(stat);
 	for ( const auto& table : package().loot )
 	{
-		const bool boss = table.bosses.count(monstertypename[stat.type]) || table.bosses.count(special);
+		const bool boss = table.bosses.count(monstertypename[stat.type]) || table.bosses.count(special)
+			|| (variant && table.bosses.count(variant->id));
 		const int chance = boss ? table.bossPermille : table.monsterPermille;
 		if ( currentlevel < table.minFloor || static_cast<int>(local_rng.rand() % 1000) >= chance ) { continue; }
 		const int type = table.items[local_rng.rand() % table.items.size()];

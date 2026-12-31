@@ -5600,7 +5600,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 								{
 									doEffect = false;
 								}
-								else if ( Overhaul::spellImmune(targetStats->type, Overhaul::SpellImmunity::Disarm) )
+								else if ( Overhaul::spellImmune(*targetStats, Overhaul::SpellImmunity::Disarm) )
 								{
 									doEffect = false;
 								}

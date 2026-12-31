@@ -118,6 +118,9 @@ constexpr const char* enemyPartNames[] = { "head", "torso", "right_leg", "left_l
 	"right_arm_bent", "left_arm", "left_arm_bent", "sword", "polearm", "hidden_blade", "hidden_blade_bent" };
 constexpr int enemyParts = sizeof(enemyPartNames) / sizeof(enemyPartNames[0]);
 
+// Sound numbers from here on are Package::enemySounds. Stock numbers are far below.
+constexpr int enemySoundBase = 20000;
+
 // A new creature built on a stock species: its body, animation and behavior, with its own
 // numbers, gear and looks.
 struct ModelAdjust
@@ -154,6 +157,18 @@ struct EnemyDefinition
 	Mounts mounts;                   // limb attachments that replace the base's
 	std::set<int> removed;           // limbs it goes without, numbered as EnemyAttachment::limb
 	std::vector<EnemyAttachment> attachments;
+
+	// What it has in place of its species record's numbers; -1 or empty keeps the species'.
+	int smiteWeak = -1, boss = -1, sight = -1, charmDifficulty = -1;
+	bool ownImmunities = false, ownSpellImmunities = false;
+	std::set<int> immune;                // EFF_ numbers
+	unsigned spellImmune = 0;            // bits by SpellImmunity
+	std::map<int, double> damageTaken;   // by DamageTableType
+	std::map<std::string, int> xp;       // the species record's "xp" names
+
+	// Its own sounds, as indices in Package::enemySounds. replacedSounds maps stock sound numbers.
+	std::map<int, int> replacedSounds;
+	int spotSound = -1, spotSounds = 0, idleSound = -1, idleSounds = 0, deathSound = -1, deathSounds = 0;
 };
 
 // Read natively because clients show these or the engine draws with them.
@@ -187,6 +202,7 @@ struct Package
 	std::vector<EnemyDefinition> enemies;  // by id; the position is the number sent to clients
 	std::vector<std::string> enemyModels;  // package paths of the models they use
 	std::set<std::string> enemyModelFiles; // the same, for lookup: these replace no stock model
+	std::vector<std::string> enemySounds;  // package paths; played as enemySoundBase plus the index
 	Poses poses; // definitions/animations: replacements for stock attack poses
 	std::map<std::string, Mounts> mounts; // definitions/bodies: by species
 	std::map<std::string, std::vector<LimbSpec>> limbs;

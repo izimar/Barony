@@ -4899,7 +4899,7 @@ void actMonster(Entity* my)
 							}
 							double targetdist = sqrt( pow(my->x - entity->x, 2) + pow(my->y - entity->y, 2) );
 
-							real_t monsterVisionRange = sightranges[myStats->type];
+							real_t monsterVisionRange = Overhaul::sightRange(*myStats);
 							if ( Overhaul::senses(hitstats->type).conspicuous )
 							{
 								monsterVisionRange = std::max(monsterVisionRange, 96.0);
@@ -5266,7 +5266,7 @@ void actMonster(Entity* my)
 						tangent = atan2( leader->y - my->y, leader->x - my->x );
 						bool oldPassable = leader->flags[PASSABLE]; // hack for ghosts
 						leader->flags[PASSABLE] = false;
-						lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], 0, true);
+						lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), 0, true);
 						leader->flags[PASSABLE] = oldPassable;
 						if ( hit.entity != leader )
 						{
@@ -5350,7 +5350,7 @@ void actMonster(Entity* my)
 					}
 					else
 					{
-						real_t dist = sightranges[myStats->type];
+						real_t dist = Overhaul::sightRange(*myStats);
 						if ( myStats->type == MONSTER_ADORCISED_WEAPON && myStats->getAttribute("spirit_weapon") != "" )
 						{
 							dist = 40;
@@ -5362,10 +5362,10 @@ void actMonster(Entity* my)
 							{
 								real_t oldDist = dist;
 								dist = sqrt(pow(my->x - target->x, 2) + pow(my->y - target->y, 2));
-								if ( dist < sightranges[myStats->type] && dist <= oldDist )
+								if ( dist < Overhaul::sightRange(*myStats) && dist <= oldDist )
 								{
 									double tangent = atan2(target->y - my->y, target->x - my->x);
-									lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], linetraceTargetEnemyFlags, false);
+									lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), linetraceTargetEnemyFlags, false);
 									if ( hit.entity == target )
 									{
 										//my->monsterLookTime = 1;
@@ -5639,7 +5639,7 @@ void actMonster(Entity* my)
 				}
 				double targetdist = sqrt( pow(my->x - entity->x, 2) + pow(my->y - entity->y, 2) );
 
-				real_t monsterVisionRange = sightranges[myStats->type];
+				real_t monsterVisionRange = Overhaul::sightRange(*myStats);
 				if ( hitstats && Overhaul::senses(hitstats->type).conspicuous )
 				{
 					monsterVisionRange = std::max(monsterVisionRange, 96.0);
@@ -6709,7 +6709,7 @@ timeToGoAgain:
 							}
 							double targetdist = sqrt( pow(my->x - entity->x, 2) + pow(my->y - entity->y, 2) );
 
-							real_t monsterVisionRange = sightranges[myStats->type];
+							real_t monsterVisionRange = Overhaul::sightRange(*myStats);
 							if ( Overhaul::senses(hitstats->type).conspicuous )
 							{
 								monsterVisionRange = std::max(monsterVisionRange, 96.0);
@@ -7120,7 +7120,7 @@ timeToGoAgain:
 							Entity* ohitentity = hit.entity;
 							bool oldPassable = leader->flags[PASSABLE]; // hack for ghosts
 							leader->flags[PASSABLE] = false;
-							lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], 0, true);
+							lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), 0, true);
 							leader->flags[PASSABLE] = oldPassable;
 							if ( hit.entity != leader )
 							{
@@ -7725,7 +7725,7 @@ timeToGoAgain:
 							{
 								//messagePlayer(0, "Sent a move to command, defending here!");
 								// scan for enemies after reaching move point.
-								real_t dist = sightranges[myStats->type];
+								real_t dist = Overhaul::sightRange(*myStats);
 								for ( node = map.creatures->first; node != nullptr; node = node->next )
 								{
 									Entity* target = (Entity*)node->element;
@@ -7733,10 +7733,10 @@ timeToGoAgain:
 									{
 										real_t oldDist = dist;
 										dist = sqrt(pow(my->x - target->x, 2) + pow(my->y - target->y, 2));
-										if ( dist < sightranges[myStats->type] && dist <= oldDist )
+										if ( dist < Overhaul::sightRange(*myStats) && dist <= oldDist )
 										{
 											double tangent = atan2(target->y - my->y, target->x - my->x);
-											lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], linetraceTargetEnemyFlags, false);
+											lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), linetraceTargetEnemyFlags, false);
 											if ( hit.entity == target )
 											{
 												my->monsterLookTime = 1;
@@ -7766,7 +7766,7 @@ timeToGoAgain:
 						else if ( !target && (my->monsterAllyGetPlayerLeader() || achievementObserver.checkUidIsFromPlayer(myStats->leader_uid) >= 0) )
 						{
 							// scan for enemies after reaching move point.
-							real_t dist = sightranges[myStats->type];
+							real_t dist = Overhaul::sightRange(*myStats);
 							for ( node = map.creatures->first; node != nullptr; node = node->next )
 							{
 								Entity* target = (Entity*)node->element;
@@ -7774,10 +7774,10 @@ timeToGoAgain:
 								{
 									real_t oldDist = dist;
 									dist = sqrt(pow(my->x - target->x, 2) + pow(my->y - target->y, 2));
-									if ( dist < sightranges[myStats->type] && dist <= oldDist )
+									if ( dist < Overhaul::sightRange(*myStats) && dist <= oldDist )
 									{
 										double tangent = atan2(target->y - my->y, target->x - my->x);
-										lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], linetraceTargetEnemyFlags, false);
+										lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), linetraceTargetEnemyFlags, false);
 										if ( hit.entity == target )
 										{
 											my->monsterLookTime = 1;
@@ -7878,7 +7878,7 @@ timeToGoAgain:
 						{
 							//messagePlayer(0, "Issued move command, defending here.");
 							// scan for enemies after reaching move point.
-							real_t dist = sightranges[myStats->type];
+							real_t dist = Overhaul::sightRange(*myStats);
 							for ( node = map.creatures->first; node != nullptr; node = node->next )
 							{
 								Entity* target = (Entity*)node->element;
@@ -7886,10 +7886,10 @@ timeToGoAgain:
 								{
 									real_t oldDist = dist;
 									dist = sqrt(pow(my->x - target->x, 2) + pow(my->y - target->y, 2));
-									if ( dist < sightranges[myStats->type] && dist <= oldDist )
+									if ( dist < Overhaul::sightRange(*myStats) && dist <= oldDist )
 									{
 										double tangent = atan2(target->y - my->y, target->x - my->x);
-										lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], linetraceTargetEnemyFlags, false);
+										lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), linetraceTargetEnemyFlags, false);
 										if ( hit.entity == target )
 										{
 											my->monsterLookTime = 1;
@@ -8969,7 +8969,7 @@ timeToGoAgain:
 			if ( target )
 			{
 				real_t tangent2 = atan2(target->y - my->y, target->x - my->x);
-				real_t dist = lineTraceTarget(my, my->x, my->y, tangent2, sightranges[myStats->type], 0, false, target);
+				real_t dist = lineTraceTarget(my, my->x, my->y, tangent2, Overhaul::sightRange(*myStats), 0, false, target);
 				if ( hit.entity == target )
 				{
 					tangent = tangent2;
@@ -9099,7 +9099,7 @@ timeToGoAgain:
 						if ( target )
 						{
 							tangent = atan2(target->y - my->y, target->x - my->x);
-							lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], 0, false);
+							lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), 0, false);
 							/*if ( hit.entity )
 							{
 								messagePlayer(0, "sprite: %d", hit.entity->sprite);
@@ -9232,7 +9232,7 @@ timeToGoAgain:
 						if ( target )
 						{
 							tangent = atan2(target->y - my->y, target->x - my->x);
-							lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], 0, false);
+							lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), 0, false);
 							switch ( local_rng.rand() % 4 )
 							{
 								case 0:
@@ -9418,7 +9418,7 @@ timeToGoAgain:
 							}
 
 							bool visiontest = false;
-							real_t monsterVisionRange = 40.0; //sightranges[myStats->type];
+							real_t monsterVisionRange = 40.0; //Overhaul::sightRange(*myStats);
 							if ( entity->behavior == &actPlayer && players[entity->skill[2]]->mechanics.ensemblePlaying >= 0 )
 							{
 								monsterVisionRange = std::max(monsterVisionRange, 5 * 16.0);
@@ -9562,7 +9562,7 @@ timeToGoAgain:
 							int light = entity->entityLightAfterReductions(*hitstats, my);
 							double targetdist = sqrt(pow(my->x - entity->x, 2) + pow(my->y - entity->y, 2));
 
-							real_t monsterVisionRange = 24.0; //sightranges[myStats->type];
+							real_t monsterVisionRange = 24.0; //Overhaul::sightRange(*myStats);
 							if ( entity->behavior == &actPlayer && players[entity->skill[2]]->mechanics.ensemblePlaying >= 0 )
 							{
 								monsterVisionRange = std::max(monsterVisionRange, 3 * 16.0);

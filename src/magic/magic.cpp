@@ -839,7 +839,7 @@ void spellEffectStealWeapon(Entity& my, spellElement_t& element, Entity* parent,
 				return;
 			}
 
-			if ( Overhaul::spellImmune(hitstats->type, Overhaul::SpellImmunity::StealWeapon) )
+			if ( Overhaul::spellImmune(*hitstats, Overhaul::SpellImmunity::StealWeapon) )
 			{
 				return;
 			}
@@ -1231,7 +1231,7 @@ spell_t* spellEffectVampiricAura(Entity* caster, spell_t* spell)
 
 int getCharmMonsterDifficulty(Entity& my, Stat& myStats)
 {
-	int difficulty = Overhaul::charmDifficulty(myStats.type); // "charm_difficulty" in the species record
+	int difficulty = Overhaul::charmDifficulty(myStats); // "charm_difficulty" in the species record
 
 	if ( my.monsterCanTradeWith(-1) )
 	{
@@ -1660,7 +1660,7 @@ Entity* spellEffectPolymorph(Entity* target, Entity* parent, bool fromMagicSpell
 
 	if ( customMonster == NOTHING )
 	{
-		if ( Overhaul::spellImmune(targetStats->type, Overhaul::SpellImmunity::Polymorph)
+		if ( Overhaul::spellImmune(*targetStats, Overhaul::SpellImmunity::Polymorph)
 			|| (target->behavior == &actMonster && target->monsterAllySummonRank != 0)
 			|| target->monsterCanTradeWith(-1)
 			|| (targetStats->type == SKELETON && targetStats->getAttribute("revenant_skeleton") != "" )
@@ -2688,7 +2688,7 @@ bool spellEffectDemonIllusion(Entity& my, spellElement_t& element, Entity* paren
 				return false;
 			}
 
-			if ( Overhaul::spellImmune(hitstats->type, Overhaul::SpellImmunity::DemonIllusion)
+			if ( Overhaul::spellImmune(*hitstats, Overhaul::SpellImmunity::DemonIllusion)
 				|| (hitstats->type == SKELETON && hitstats->getAttribute("revenant_skeleton") != "")
 				|| (hitstats->type == INCUBUS && !strncmp(hitstats->name, "inner demon", strlen("inner demon"))) )
 			{

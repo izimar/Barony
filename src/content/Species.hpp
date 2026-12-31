@@ -58,6 +58,7 @@ struct XpRules
 	bool noVictorXp = false;   // its own kills earn it nothing
 };
 const XpRules& xpRules(int type);
+XpRules xpRules(const Stat& stat); // its variant's, else its species'
 
 // A tinkering bot's stats at one rank (0 decrepit to 3 excellent), from the record's "ranks".
 // -1 leaves the stat alone.
@@ -93,6 +94,13 @@ constexpr const char* speciesEffectNames[] = {
 bool immuneTo(int type, int effect);
 bool smiteWeak(int type);
 bool isBoss(int type);
+
+// The same for one monster, whose variant may say otherwise.
+bool immuneTo(const Stat& stat, int effect);
+bool smiteWeak(const Stat& stat);
+bool isBoss(const Stat& stat);
+double damageTaken(const Stat& stat, int damageType);
+double sightRange(const Stat& stat);
 
 // The species a map editor sprite stands for, from the built-in records' "sprites"; 0 if none.
 int editorMonster(int sprite);
@@ -154,7 +162,9 @@ int inventoryDropOneIn(int type);
 enum class SpellImmunity { StealWeapon, Polymorph, DemonIllusion, Disarm, DemonTaunt };
 constexpr const char* speciesSpellNames[] = { "steal_weapon", "polymorph", "demon_illusion", "disarm", "demon_taunt" };
 bool spellImmune(int type, SpellImmunity spell);
+bool spellImmune(const Stat& stat, SpellImmunity spell);
 int charmDifficulty(int type);  // "charm_difficulty"; 666 never
+int charmDifficulty(const Stat& stat);
 bool polymorphsInto(int type);  // unless "polymorph_into" is false
 bool equipsItems(int type);     // unless "equips_items" is false: what polymorph hands gear between
 

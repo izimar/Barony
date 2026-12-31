@@ -17592,7 +17592,7 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 
 	if ( src->behavior == &actMonster 
 		&& (src->monsterAllySummonRank != 0
-			|| Overhaul::xpRules(srcStats->type).noKillXp
+			|| Overhaul::xpRules(*srcStats).noKillXp
 			|| (srcStats->type == MOTH_SMALL && srcStats->getAttribute("fire_sprite") != "")
 			|| (srcStats->type == SKELETON && srcStats->getAttribute("revenant_skeleton") != "")
 			|| (srcStats->type == EARTH_ELEMENTAL && src->monsterAllyGetPlayerLeader())
@@ -17661,7 +17661,7 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 	}
 
 	// calculate XP gain
-	const Overhaul::XpRules& rules = Overhaul::xpRules(srcStats->type);
+	const Overhaul::XpRules rules = Overhaul::xpRules(*srcStats);
 	int baseXp = rules.kill + (rules.extra > 0 ? local_rng.rand() % rules.extra : 0);
 	int baseXpTop = baseXp;
 
@@ -17831,7 +17831,7 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 						if ( follower && entityDist(this, follower) < shareRange && follower != src )
 						{
 							if ( follower->monsterIsTinkeringCreation()
-								|| (follower->getStats() && Overhaul::xpRules(follower->getStats()->type).noFollowerXp)
+								|| (follower->getStats() && Overhaul::xpRules(*follower->getStats()).noFollowerXp)
 								|| (follower->getStats() && follower->getStats()->type == SKELETON && follower->getStats()->getAttribute("revenant_skeleton") != "")
 								|| (follower->getStats() && follower->getStats()->type == MOTH_SMALL && follower->getStats()->getAttribute("fire_sprite") != "")
 								|| (follower->getStats() && follower->getStats()->type == EARTH_ELEMENTAL && follower->monsterAllyGetPlayerLeader())
@@ -17898,7 +17898,7 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 
 	// award XP to main victor
 	if ( !(this->monsterIsTinkeringCreation()
-		|| Overhaul::xpRules(destStats->type).noVictorXp
+		|| Overhaul::xpRules(*destStats).noVictorXp
 		|| (destStats->type == MOTH_SMALL && destStats->getAttribute("fire_sprite") != "" )
 		|| (destStats->type == SKELETON && destStats->getAttribute("revenant_skeleton") != "")
 		|| (destStats->type == EARTH_ELEMENTAL && monsterAllyGetPlayerLeader())
@@ -22113,7 +22113,7 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
 
 	Uint8 effectStrength = std::holds_alternative<bool>(value) ? (std::get<bool>(value) ? 1 : 0) : std::get<Uint8>(value);
 	// "immune" in the species record
-	if ( effectStrength > 0 && Overhaul::immuneTo(myStats->type, effect) )
+	if ( effectStrength > 0 && Overhaul::immuneTo(*myStats, effect) )
 	{
 		return false;
 	}
@@ -26618,7 +26618,7 @@ bool Entity::isSmiteWeakMonster()
 	Stat* myStats = getStats();
 	if ( myStats )
 	{
-		if ( Overhaul::smiteWeak(myStats->type) )
+		if ( Overhaul::smiteWeak(*myStats) )
 		{
 			return true;
 		}
@@ -26643,7 +26643,7 @@ bool Entity::isBossMonster()
 	Stat* myStats = getStats();
 	if ( myStats )
 	{
-		if ( Overhaul::isBoss(myStats->type)
+		if ( Overhaul::isBoss(*myStats)
 			|| monsterCanTradeWith(-1)
 			|| (myStats->type == VAMPIRE && (myStats->getAttribute("special_npc") == "bram kindly"))
 			|| (myStats->type == INCUBUS && (myStats->getAttribute("special_npc") == "johann"))
@@ -27289,7 +27289,7 @@ real_t Entity::getDamageTableEquipmentMod(Stat& myStats, Item& item, real_t base
 
 real_t Entity::getDamageTableMultiplier(Entity* my, Stat& myStats, DamageTableType damageType, int* magicResistance, int* outNumSources)
 {
-	real_t damageMultiplier = damagetables[myStats.type][damageType];
+	real_t damageMultiplier = Overhaul::damageTaken(myStats, damageType);
 	if ( myStats.getEffectActive(EFF_SHADOW_TAGGED) )
 	{
 		if ( myStats.type == LICH || myStats.type == LICH_FIRE || myStats.type == LICH_ICE
