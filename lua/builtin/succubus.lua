@@ -9,7 +9,7 @@ on("monster_think", { monster = "succubus" }, function(e)
   if unit.hp <= unit.max_hp * 0.8 then needed = needed + 1 end
   if unit.hp <= unit.max_hp * 0.4 then needed = needed + 1 end
   if target:has_effect("confused") then needed = needed + 4 end
-  if target:has_effect("drunk") then needed = needed + 2 end
+  if target:has_effect("drunk") and target.race ~= "iron_hills_dwarf" then needed = needed + 2 end
   if e.distance < 2.5 then needed = needed + 1 end
   if roll >= needed then return end
 

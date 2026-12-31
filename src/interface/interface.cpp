@@ -19,6 +19,7 @@
 #include "../magic/magic.hpp"
 #include "interface.hpp"
 #include "../monster.hpp"
+#include "../content/Enemies.hpp"
 #include "../items.hpp"
 #include "../book.hpp"
 #include "../engine/audio/sound.hpp"
@@ -4387,7 +4388,7 @@ bool FollowerRadialMenu::allowedInteractEntity(Entity& selectedEntity, bool upda
 				strcpy(interactText, Language::get(4043)); // "Attack "
 			}
 			int monsterType = selectedEntity.getMonsterTypeFromSprite();
-			strcat(interactText, getMonsterLocalizedName((Monster)monsterType).c_str());
+			{ const auto* variant = Overhaul::Enemies::of(selectedEntity.getUID()); strcat(interactText, variant && !variant->name.empty() ? variant->name.c_str() : getMonsterLocalizedName((Monster)monsterType).c_str()); }
 		}
 	}
 	else
@@ -6396,6 +6397,10 @@ void GenericGUIMenu::uncurseItem(Item* item)
 		{
 			armornum = 8;
 		}
+		else if ( item == stats[gui_player]->ring2 )
+		{
+			armornum = 10;
+		}
 		else if ( item == stats[gui_player]->mask )
 		{
 			armornum = 9;
@@ -8062,7 +8067,7 @@ bool GenericGUIMenu::executeOnItemClick(Item* item)
 			if ( itemEffectScrollItem && itemCategory(itemEffectScrollItem) == SCROLL )
 			{
 				messagePlayer(gui_player, MESSAGE_INVENTORY, Language::get(848)); // as you read the scroll it disappears...
-				consumeItem(itemEffectScrollItem, gui_player);
+				consumeReadScroll(itemEffectScrollItem, gui_player);
 			}
 			repairItem(item);
 			return true;
@@ -8078,7 +8083,7 @@ bool GenericGUIMenu::executeOnItemClick(Item* item)
 			if ( itemEffectScrollItem && itemCategory(itemEffectScrollItem) == SCROLL )
 			{
 				messagePlayer(gui_player, MESSAGE_INVENTORY, Language::get(848)); // as you read the scroll it disappears...
-				consumeItem(itemEffectScrollItem, gui_player);
+				consumeReadScroll(itemEffectScrollItem, gui_player);
 			}
 			uncurseItem(item);
 			return true;
@@ -8089,7 +8094,7 @@ bool GenericGUIMenu::executeOnItemClick(Item* item)
 			if ( itemEffectScrollItem && itemCategory(itemEffectScrollItem) == SCROLL )
 			{
 				messagePlayer(gui_player, MESSAGE_INVENTORY, Language::get(848)); // as you read the scroll it disappears...
-				consumeItem(itemEffectScrollItem, gui_player);
+				consumeReadScroll(itemEffectScrollItem, gui_player);
 			}
 			identifyItem(item);
 			return true;
@@ -8149,7 +8154,7 @@ bool GenericGUIMenu::executeOnItemClick(Item* item)
 			if ( itemEffectScrollItem && itemCategory(itemEffectScrollItem) == SCROLL )
 			{
 				messagePlayer(gui_player, MESSAGE_INVENTORY, Language::get(848)); // as you read the scroll it disappears...
-				consumeItem(itemEffectScrollItem, gui_player);
+				consumeReadScroll(itemEffectScrollItem, gui_player);
 			}
 			enchantItem(item);
 			return true;
@@ -31760,7 +31765,7 @@ bool CalloutRadialMenu::allowedInteractEntity(Entity& selectedEntity, bool updat
 		if ( updateInteractText )
 		{
 			int monsterType = selectedEntity.getMonsterTypeFromSprite();
-			strcat(interactText, getMonsterLocalizedName((Monster)monsterType).c_str());
+			{ const auto* variant = Overhaul::Enemies::of(selectedEntity.getUID()); strcat(interactText, variant && !variant->name.empty() ? variant->name.c_str() : getMonsterLocalizedName((Monster)monsterType).c_str()); }
 		}
 	}
 	else if ( selectedEntity.behavior == &actPlayer || selectedEntity.behavior == &actDeathGhost )

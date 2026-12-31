@@ -100,7 +100,7 @@ extern Uint32 cycles, pingtime;
 extern real_t fps;
 // Includes the slots reserved for added classes; see content/ClassNames.hpp. Check classExists().
 static const int NUMCLASSES = 40;
-#define NUMRACES 18
+#define NUMRACES 19
 #define NUMPLAYABLERACES 14
 extern char address[64];
 extern bool loadnextlevel;
@@ -187,6 +187,7 @@ enum PlayerRaces : int
 	RACE_DRYAD,
 	RACE_MYCONID,
 	RACE_SALAMANDER,
+	RACE_IRON_HILLS_DWARF,
 	RACE_ENUM_END
 };
 

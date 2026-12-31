@@ -49,7 +49,7 @@ const char* className(int player)
 		? playerClassInternalNames[id].c_str() + 6 : "";
 }
 
-constexpr int wornSlots = 10;
+constexpr int wornSlots = 11;
 
 // The item each slot holds, or null if it cannot count there: anything can be held
 // in a hand, but only what belongs in a slot gives its bonuses.
@@ -61,6 +61,7 @@ void wornItems(const Stat& stat, const Item* (&out)[wornSlots])
 		{ stat.gloves, EQUIPPABLE_IN_SLOT_GLOVES }, { stat.shoes, EQUIPPABLE_IN_SLOT_BOOTS },
 		{ stat.breastplate, EQUIPPABLE_IN_SLOT_BREASTPLATE }, { stat.cloak, EQUIPPABLE_IN_SLOT_CLOAK },
 		{ stat.amulet, EQUIPPABLE_IN_SLOT_AMULET }, { stat.ring, EQUIPPABLE_IN_SLOT_RING },
+		{ stat.ring2, EQUIPPABLE_IN_SLOT_RING },
 	};
 	for ( int i = 0; i < wornSlots; ++i )
 	{
@@ -332,6 +333,7 @@ public:
 	{
 		const Unit found = find(id);
 		if ( !found.stats ) { return false; }
+		out.race = found.player >= 0 && found.stats->ironHillsTraits() ? "iron_hills_dwarf" : "";
 		out.hp = found.stats->HP;
 		out.maxHp = found.stats->MAXHP;
 		out.mp = found.stats->MP;
@@ -807,7 +809,12 @@ unsigned applyGear(int player)
 		lastWorn[player][i] = seen;
 		const auto item = package().items.find(type);
 		const std::string source = "gear:" + std::to_string(i);
-		if ( item != package().items.end() ) { stat.modifiers.set(source, item->second.bonuses); }
+		if ( item != package().items.end() ) { auto bonus = item->second.bonuses;
+			if ( !item->second.gem.empty() )
+			{
+				for ( int& n : bonus.value ) { n = std::clamp(n * worn[i]->runeRank(), -modifierLimit, modifierLimit); }
+			}
+			stat.modifiers.set(source, bonus); }
 		else { stat.modifiers.clear(source); }
 	}
 	seenWorn[player] = true;
@@ -968,6 +975,9 @@ void update()
 	for ( int i = 0; i < MAXPLAYERS; ++i )
 	{
 		if ( client_disconnected[i] || !players[i] || !players[i]->entity || !stats[i] ) { continue; }
+		auto& remaining = stats[i]->MISC_FLAGS[Stat::kegTicks];
+		// Clients only display the cooldown, so refresh their copy once a second.
+		if ( remaining > 0 && --remaining % TICKS_PER_SECOND == 0 ) { serverUpdateEntityStatFlag(players[i]->entity, Stat::kegTicks); }
 		const unsigned changed = applyGear(i);
 		if ( changed && ready() )
 		{

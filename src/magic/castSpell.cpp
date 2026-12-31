@@ -11,6 +11,8 @@
 
 #include "../content/GameScripts.hpp"
 #include "../content/Species.hpp"
+#include "../content/IronHills.hpp"
+#include "../content/ClassNames.hpp"
 #include "../main.hpp"
 #include "../game.hpp"
 #include "../stat.hpp"
@@ -204,11 +206,11 @@ void castSpellInit(Uint32 caster_uid, spell_t* spell, bool usingSpellbook, bool 
 		{
 			if ( usingTome && spell->ID != SPELL_OVERCHARGE )
 			{
-				magiccost = std::max(1, magiccost / 2);
+				if ( magiccost > 0 ) { magiccost = std::max(1, magiccost / 2); }
 			}
 			else if ( cast_animation[player].overcharge_init && !usingSpellbook && spell->ID != SPELL_OVERCHARGE )
 			{
-				magiccost = std::max(1, magiccost / 2);
+				if ( magiccost > 0 ) { magiccost = std::max(1, magiccost / 2); }
 			}
 		}
 
@@ -536,6 +538,98 @@ int getEffectiveSpellcastingAbility(Entity* caster, Stat* stat, spell_t* spell) 
 	return std::min(std::max(0, stat->getModifiedProficiency(spell->skillID) + statGetINT(stat, caster)), 100);
 }
 
+// Only the host simulates the placed object. Clients receive its model and deletion
+// via the normal entity stream. Never run the drinking event for an aura pulse.
+static void kegPulse(Entity* keg)
+{
+	Item beer{};
+	beer.type = POTION_BOOZE;
+	for ( node_t* node = map.creatures->first; node; node = node->next )
+	{
+		auto* target = static_cast<Entity*>(node->element);
+		if ( !target || entityDist(keg, target) > IronHills::treeRadius ) { continue; }
+		auto* stat = target->getStats();
+		if ( !stat || stat->HP <= 0 || stat->EFFECTS_TIMERS[EFF_DRUNK] < 0 ) { continue; }
+		int duration = beer.potionGetEffectDurationRandom(target, stat);
+		if ( target->behavior == &actPlayer && stat->type != GOATMAN )
+		{
+			duration = std::max(300, duration - (target->getPER() + target->getCON()) * 40);
+		}
+		if ( !stat->getEffectActive(EFF_DRUNK) || stat->EFFECTS_TIMERS[EFF_DRUNK] < duration )
+		{
+			target->setEffect(EFF_DRUNK, true, duration, true);
+		}
+	}
+}
+
+// The Keg falls from chest height to rest on the floor.
+constexpr real_t kegRestZ = 5.75;
+static void actKeg(Entity* keg)
+{
+	if ( multiplayer == CLIENT ) { return; }
+	if ( keg->z < kegRestZ )
+	{
+		// Not vel_z: clients would extrapolate it and sink the Keg into the floor.
+		keg->fskill[0] += .06;
+		keg->z = std::min(kegRestZ, keg->z + keg->fskill[0]);
+	}
+	if ( --keg->skill[0] > 0 )
+	{
+		if ( keg->skill[0] % 5 == 0 ) { kegPulse(keg); }
+		return;
+	}
+	const int count = 1 + local_rng.rand() % 3;
+	for ( int i = 0; i < count; ++i )
+	{
+		// appearance 2 is the brown bottle; 0 is the blue vial
+		dropItemMonster(newItem(POTION_BOOZE, SERVICABLE, 0, 1, 2, true, nullptr), keg, nullptr);
+	}
+	if ( auto* owner = uidToEntity(keg->parent) )
+	{
+		if ( auto* stat = owner->getStats() )
+		{
+			stat->MISC_FLAGS[Stat::kegTicks] = IronHills::cooldownSeconds * TICKS_PER_SECOND;
+			serverUpdateEntityStatFlag(owner, Stat::kegTicks);
+		}
+	}
+	list_RemoveNode(keg->mynode);
+}
+
+static Entity* plantKeg(Entity& caster)
+{
+	auto* stat = caster.getStats();
+	const int model = Overhaul::ExtraModels::find("game/models/abilities/keg.vox");
+	if ( caster.behavior != &actPlayer || !stat || !stat->ironHillsTraits() || stat->HP <= 0 || model < 0 ) { return nullptr; }
+	auto& remaining = stat->MISC_FLAGS[Stat::kegTicks];
+	if ( remaining > 0 )
+	{
+		messagePlayer(caster.skill[2], MESSAGE_HINT, "Keg ready in %d seconds.", (remaining + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND);
+		return nullptr;
+	}
+	auto* keg = newEntity(model, 1, map.entities, nullptr);
+	keg->behavior = &actKeg;
+	keg->parent = caster.getUID();
+	keg->flags[PASSABLE] = keg->flags[UPDATENEEDED] = keg->flags[UNCLICKABLE] = true;
+	// Set it down a short way ahead, or closer if something is in the way. It stays
+	// within the drinking radius, so the caster still gets drunk.
+	real_t ahead = 0.0;
+	for ( int step = 4; step <= 20; step += 4 )
+	{
+		if ( checkObstacle(caster.x + (step + 4) * cos(caster.yaw), caster.y + (step + 4) * sin(caster.yaw),
+			&caster, nullptr, true, true, true, false) ) { break; }
+		ahead = step;
+	}
+	keg->x = caster.x + ahead * cos(caster.yaw);
+	keg->y = caster.y + ahead * sin(caster.yaw);
+	keg->z = -6;
+	keg->skill[0] = Overhaul::spellDefinition("spell_keg")->seconds * TICKS_PER_SECOND;
+	// Reserve both phases in the save even if the party leaves this map early.
+	remaining = keg->skill[0] + IronHills::cooldownSeconds * TICKS_PER_SECOND;
+	serverUpdateEntityStatFlag(&caster, Stat::kegTicks);
+	kegPulse(keg);
+	return keg;
+}
+
 Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool trap, bool usingSpellbook, CastSpellProps_t* castSpellProps, bool usingFoci)
 {
 	Entity* caster = uidToEntity(caster_uid);
@@ -592,6 +686,8 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 		sendPacketSafe(net_sock, -1, net_packet, 0);
 		return NULL;
 	}
+
+	if ( spell->ID >= firstAddedSpell && spell->ID == IronHills::keg() ) { return plantKeg(*caster); }
 
 	if (!spell->elements.first)
 	{
@@ -746,7 +842,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 				magiccost = getCostOfSpell(spell, caster);
 				if ( castSpellProps && castSpellProps->overcharge > 0 && !usingSpellbook )
 				{
-					magiccost = std::max(1, magiccost / 2);
+					if ( magiccost > 0 ) { magiccost = std::max(1, magiccost / 2); }
 				}
 				if ( stat->type == SALAMANDER && stat->getEffectActive(EFF_SALAMANDER_HEART) == 2 )
 				{
@@ -5586,6 +5682,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 								slots.push_back(&targetStats->cloak);
 								slots.push_back(&targetStats->amulet);
 								slots.push_back(&targetStats->ring);
+								slots.push_back(&targetStats->ring2);
 								slots.push_back(&targetStats->mask);
 							}
 
@@ -9456,6 +9553,7 @@ bool spellIsNaturallyLearnedByRaceOrClass(Entity* caster, Stat& stat, int spellI
 	}
 
 	// player races:
+	if ( stat.ironHillsTraits() && spellID >= 0 && spellID == IronHills::keg() ) { return true; }
 	if ( stat.playerRace == RACE_INSECTOID && stat.stat_appearance == 0 && (spellID == SPELL_DASH || spellID == SPELL_FLUTTER || spellID == SPELL_ACID_SPRAY) )
 	{
 		return true;

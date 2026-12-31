@@ -2,6 +2,9 @@
 
 ## 0.10.0 · Unreleased
 
+- Add the Iron Hills Dwarf race with its Keg spell and drinking perks. Cure ailment sobers the dwarf.
+- Add the Runesmith: a second ring slot on the equipment panel, a buff icon for jacinth runes, current rune strength in tooltips and on the stat sheet, a Runes window on the tinkering kit, fifteen gem runes and their icons and models. Lobby protocol 19.
+- Enemy variants of the ghoul can use whole-body `frames` and lie asleep in place of gravestones with `grave`. Slimes can now become variants.
 - Floor kits can keep chosen furnishings from being scattered on their floor with `leave_out`. See [floor kits](FLOOR_KITS.md).
 - Floor kit pieces can have a `view`: closed sides that look out, such as through a hole in the wall. Such a piece is only used where nothing lies behind them.
 - Pair schema 17 with engine API 15. Lobby protocol 17. Kits without the new settings make the same floors as before, except for the bats below.

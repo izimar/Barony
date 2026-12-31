@@ -371,6 +371,18 @@ Stat::~Stat()
 		}
 		this->ring = NULL;
 	}
+	if (this->ring2 != NULL)
+	{
+		if (this->ring2->node == NULL)
+		{
+			free(this->ring2);
+		}
+		else
+		{
+			list_RemoveNode(this->ring2->node);
+		}
+		this->ring2 = NULL;
+	}
 	if (this->mask != NULL)
 	{
 		if (this->mask->node == NULL)
@@ -396,6 +408,11 @@ Stat::~Stat()
 	list_FreeAll(&this->magic_effects);
 	list_FreeAll(&this->inventory);
 	list_FreeAll(&this->void_chest_inventory);
+}
+
+bool Stat::ironHillsTraits() const
+{
+	return playerRace == RACE_IRON_HILLS_DWARF && stat_appearance == 0;
 }
 
 void Stat::clearStats()
@@ -603,6 +620,18 @@ void Stat::freePlayerEquipment()
 			free(this->ring);
 		}
 		this->ring = NULL;
+	}
+	if (this->ring2 != NULL)
+	{
+		if (this->ring2->node)
+		{
+			list_RemoveNode(this->ring2->node);
+		}
+		else
+		{
+			free(this->ring2);
+		}
+		this->ring2 = NULL;
 	}
 	if (this->mask != NULL)
 	{
@@ -865,6 +894,23 @@ Stat* Stat::copyStats()
 	else
 	{
 		newStat->ring = NULL;
+	}
+	if (this->ring2)
+	{
+		if (this->ring2->node)
+		{
+			node_t* node = list_Node(&newStat->inventory, list_Index(this->ring2->node));
+			newStat->ring2 = (Item*)node->element;
+		}
+		else
+		{
+			newStat->ring2 = (Item*)malloc(sizeof(Item));
+			memcpy(newStat->ring2, this->ring2, sizeof(Item));
+		}
+	}
+	else
+	{
+		newStat->ring2 = NULL;
 	}
 	if (this->mask)
 	{
@@ -1421,6 +1467,38 @@ void Stat::copyNPCStatsAndInventoryFrom(Stat& src)
 	else
 	{
 		this->ring = NULL;
+	}
+	if ( src.ring2 )
+	{
+		if ( player >= 0 )
+		{
+			Item* item = newItem(GEM_ROCK, EXCELLENT, 0, 1, 0, true, nullptr);
+			copyItem(item, src.ring2);
+			item->identified = true;
+			if ( players[player]->isLocalPlayer() )
+			{
+				Item* pickedUp = itemPickup(player, item);
+				useItem(pickedUp, player);
+				free(item);
+			}
+			else
+			{
+				serverSendItemToPickupAndEquip(player, item);
+				useItem(item, player);
+			}
+		}
+		else
+		{
+			if ( !this->ring2 )
+			{
+				this->ring2 = newItem(GEM_ROCK, EXCELLENT, 0, 1, 0, true, nullptr);
+			}
+			copyItem(this->ring2, src.ring2);
+		}
+	}
+	else
+	{
+		this->ring2 = NULL;
 	}
 	if ( src.mask )
 	{

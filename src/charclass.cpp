@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/IronHills.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "interface/interface.hpp"
@@ -3559,7 +3560,11 @@ void initClass(const int player)
 	}
 	if ( isLocalPlayer )
 	{
-		if ( stats[player]->playerRace == RACE_VAMPIRE && stats[player]->stat_appearance == 0 )
+		if ( stats[player]->ironHillsTraits() && IronHills::available() )
+		{
+			addSpell(IronHills::keg(), player, true);
+		}
+		else if ( stats[player]->playerRace == RACE_VAMPIRE && stats[player]->stat_appearance == 0 )
 		{
 			addSpell(SPELL_LEVITATION, player, true);
 			addSpell(SPELL_BLEED, player, true);

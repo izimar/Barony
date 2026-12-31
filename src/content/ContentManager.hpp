@@ -60,6 +60,7 @@ struct ClassDefinition
 	int attributes[6] = {};
 	std::map<std::string, int> skills;
 	std::vector<StartingItem> items; // given in this order
+	int runeCost = 0; // magic scrap per craft, zero disables the extra ring and forge
 	int rationCost = 4;              // cooking costs, checked by the client that cooks
 	int torchCost = 4;
 };
@@ -75,6 +76,8 @@ struct ItemDefinition
 	int value = -1;      // gold, -1 for the base item's
 	int weight = -1;     // -1 for the base item's
 	int attack = -1;     // weapon damage before blessing and condition, -1 for the base item's
+	std::string gem, runeEffect;
+	int maxTier = 0;
 	ModifierValues bonuses; // applied while worn
 	std::string teaches;    // spellbooks: the added spell it teaches
 	std::string casts;      // scrolls: the stock spell reading it casts
@@ -178,6 +181,10 @@ struct EnemyDefinition
 	// Its own sounds, as indices in Package::enemySounds. replacedSounds maps stock sound numbers.
 	std::map<int, int> replacedSounds;
 	int spotSound = -1, spotSounds = 0, idleSound = -1, idleSounds = 0, deathSound = -1, deathSounds = 0;
+	// Whole-body models drawn instead of the base's body and limbs: idle, walk, five attack
+	// frames and resting. Indices into enemyModels; empty if unused.
+	std::vector<int> frames;
+	bool grave = false;              // sleeps where a gravestone stood until disturbed
 };
 
 // Read natively because clients show these or the engine draws with them.

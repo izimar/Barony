@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/IronHills.hpp"
 #include "content/ContentManager.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -1924,7 +1925,7 @@ void actColliderDecoration(Entity* my)
 				{
 					Entity* caster = my->colliderCreatedParent != 0 ? uidToEntity(my->colliderCreatedParent) : my;
 					createRadiusMagic(SPELL_HEAL_PULSE, caster,
-						my->x, my->y, 24, 10 * TICKS_PER_SECOND, nullptr);
+						my->x, my->y, IronHills::treeRadius, 10 * TICKS_PER_SECOND, nullptr);
 				}
 			}
 		}

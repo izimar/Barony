@@ -62,6 +62,8 @@ static ConsoleVariable<bool> cvar_sdl_disablejoystickrawinput("/sdl_joystick_raw
 #include "content/Enemies.hpp"
 #include "content/Scenery.hpp"
 #include "content/Species.hpp"
+#include "content/RuneModels.hpp"
+#include "content/ExtraModels.hpp"
 #include <cstdlib>
 
 bool mountBaseDataFolders() {
@@ -759,6 +761,15 @@ int initApp(char const * const title, int fullscreen)
 			Overhaul::Enemies::firstModel() = nummodels;
 			nummodels += enemyModels.size();
 		}
+		auto& runeModels = Overhaul::RuneModels::indices();
+		runeModels.clear();
+		for ( const auto& entry : Overhaul::package().items )
+		{
+			if ( !entry.second.gem.empty() && Overhaul::package().files.count(Overhaul::RuneModels::path(entry.second.id)) )
+			{
+				runeModels.emplace(entry.first, nummodels++);
+			}
+		}
 		auto& scenery = Overhaul::Scenery::models();
 		scenery = {};
 		while ( Overhaul::package().files.count(Overhaul::Scenery::path(scenery.count)) ) { ++scenery.count; }
@@ -766,6 +777,18 @@ int initApp(char const * const title, int fullscreen)
 		{
 			scenery.first = nummodels;
 			nummodels += scenery.count;
+		}
+		auto& extraModels = Overhaul::ExtraModels::indices();
+		extraModels.clear();
+		for ( const auto& file : Overhaul::package().files )
+		{
+			const bool ability = file.compare(0, 22, "game/models/abilities/") == 0;
+			const bool player = file.compare(0, 25, "game/models/player_races/") == 0;
+			if ( (ability || player) && file.size() > 4
+				&& file.compare(file.size() - 4, 4, ".vox") == 0 )
+			{
+				extraModels.emplace(file, nummodels++);
+			}
 		}
 #endif
 		models = (voxel_t**) calloc(nummodels, sizeof(voxel_t*));
@@ -846,6 +869,31 @@ int initApp(char const * const title, int fullscreen)
 			}
 		}
 		if ( scenery.count ) { printlog("Loaded %d scenery models", scenery.count); }
+		for ( const auto& entry : runeModels )
+		{
+			auto name = Overhaul::RuneModels::path(Overhaul::package().items.at(entry.first).id).substr(5); // mounted at the game root
+			models[entry.second] = loadVoxel(&name[0]);
+			if ( !models[entry.second] )
+			{
+				printlog("Failed to load rune model %s", name.c_str());
+				FileIO::close(fp);
+				loading_done = true;
+				return 12;
+			}
+		}
+		for ( const auto& entry : extraModels )
+		{
+			auto name = entry.first.substr(5); // mounted at the game root
+			models[entry.second] = loadVoxel(&name[0]);
+			if ( !models[entry.second] )
+			{
+				printlog("Failed to load package model %s", name.c_str());
+				FileIO::close(fp);
+				loading_done = true;
+				return 12;
+			}
+		}
+		if ( !extraModels.empty() ) { printlog("Loaded %d additional package models", static_cast<int>(extraModels.size())); }
 #endif
 		updateLoadingScreen(30);
 		generatePolyModels(0, nummodels, false);

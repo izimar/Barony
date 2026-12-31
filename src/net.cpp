@@ -64,6 +64,8 @@ bool disableFPSLimitOnNetworkMessages = true; // always process the messages, ot
 // uncomment this to have the game log packet info
 //#define PACKETINFO
 
+extern bool secondRingHint[MAXPLAYERS];
+
 void packetDeconstructor(void* data)
 {
 	packetsend_t* packetsend = (packetsend_t*)data;
@@ -1905,8 +1907,14 @@ Entity* receiveEntity(Entity* entity)
 
 -------------------------------------------------------------------------------*/
 
+#include "content/ExtraModels.hpp"
 void clientActions(Entity* entity)
 {
+	if ( entity->sprite >= 0 && entity->sprite == Overhaul::ExtraModels::find("game/models/abilities/keg.vox") )
+	{
+		entity->behavior = &actEmpty;
+		return;
+	}
 	int playernum;
 
 	// this code assigns behaviors based on the sprite (model) number
@@ -5645,6 +5653,11 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 			stats[clientnum]->ring->beatitude++;
 			Compendium_t::Events_t::eventUpdate(clientnum, Compendium_t::CPDM_BLESSED_TOTAL, stats[clientnum]->ring->type, 1);
 		}
+		if ( stats[clientnum]->ring2 )
+		{
+			stats[clientnum]->ring2->beatitude++;
+			Compendium_t::Events_t::eventUpdate(clientnum, Compendium_t::CPDM_BLESSED_TOTAL, stats[clientnum]->ring2->type, 1);
+		}
 		if ( stats[clientnum]->mask )
 		{
 			stats[clientnum]->mask->beatitude++;
@@ -5718,6 +5731,13 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 				{
 					stats[clientnum]->ring->beatitude++;
 					Compendium_t::Events_t::eventUpdate(clientnum, Compendium_t::CPDM_BLESSED_TOTAL, stats[clientnum]->ring->type, 1);
+				}
+				break;
+			case 10:
+				if ( stats[clientnum]->ring2 )
+				{
+					stats[clientnum]->ring2->beatitude++;
+					Compendium_t::Events_t::eventUpdate(clientnum, Compendium_t::CPDM_BLESSED_TOTAL, stats[clientnum]->ring2->type, 1);
 				}
 				break;
 			case 9:
@@ -8214,7 +8234,9 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 		    SDLNet_Read32(&net_packet->data[20]),
 		    net_packet->data[24],
 		    &stats[client]->inventory);
+		secondRingHint[client] = net_packet->len >= 27 && net_packet->data[26];
 		useItem(item, client, nullptr, false, true);
+		secondRingHint[client] = false;
 	}},
 
 	// use loot bag
@@ -8371,6 +8393,9 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 			case EQUIP_ITEM_SLOT_RING:
 				res = equipItem(item, &stats[client]->ring, client, false);
 				break;
+			case EQUIP_ITEM_SLOT_RING2:
+				res = equipItem(item, &stats[client]->ring2, client, false);
+				break;
 			default:
 				break;
 		}
@@ -8438,6 +8463,9 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 				break;
 			case ItemEquippableSlot::EQUIPPABLE_IN_SLOT_RING:
 				slot = stats[client]->ring;
+				break;
+			case secondRingWireSlot:
+				slot = stats[client]->ring2;
 				break;
 			default:
 				break;
@@ -8511,6 +8539,9 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 				break;
 			case ItemEquippableSlot::EQUIPPABLE_IN_SLOT_RING:
 				slot = stats[client]->ring;
+				break;
+			case secondRingWireSlot:
+				slot = stats[client]->ring2;
 				break;
 			default:
 				break;
@@ -8790,6 +8821,9 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 				break;
 			case 8:
 				item = stats[player]->ring;
+				break;
+			case 10:
+				item = stats[player]->ring2;
 				break;
 			case 9:
 				item = stats[player]->mask;

@@ -616,17 +616,17 @@ void drawMinimap(const int player, SDL_Rect rect, bool drawingSharedMap)
 							{
 								if ( !players[i]->isLocalPlayer() || client_disconnected[i] ) { continue; }
 
-								if ( (stats[i]->ring && stats[i]->ring->type == RING_WARNING)
+								if ( (stats[i]->wornRing(RING_WARNING) || stats[i]->runePower("warning"))
 									|| (entity->getEntityShowOnMapDuration() > 0) )
 								{
 									int beatitude = 0;
-									if ( stats[i]->ring && stats[i]->ring->type == RING_WARNING )
+									if ( stats[i]->wornRing(RING_WARNING) )
 									{
-										beatitude = stats[i]->ring->beatitude;
+										beatitude = stats[i]->wornRing(RING_WARNING)->beatitude;
 										// invert for succ/incubus
 										if ( beatitude < 0 && shouldInvertEquipmentBeatitude(stats[i]) )
 										{
-											beatitude = abs(stats[i]->ring->beatitude);
+											beatitude = abs(stats[i]->wornRing(RING_WARNING)->beatitude);
 										}
 									}
 
@@ -635,8 +635,8 @@ void drawMinimap(const int player, SDL_Rect rect, bool drawingSharedMap)
 									{
 										doEffect = true;
 									}
-									else if ( stats[i]->ring && players[i] && players[i]->entity
-										&& entityDist(players[i]->entity, entity) < 16.0 * std::max(3, (11 + 5 * beatitude)) )
+									else if ( (stats[i]->wornRing(RING_WARNING) || stats[i]->runePower("warning")) && players[i] && players[i]->entity
+										&& entityDist(players[i]->entity, entity) < 16.0 * std::max(3, 11 + 5 * std::max(beatitude, stats[i]->runePower("warning") - 1)) )
 									{
 										doEffect = true;
 									}
@@ -671,17 +671,17 @@ void drawMinimap(const int player, SDL_Rect rect, bool drawingSharedMap)
 						else
 						{
 							const int i = player;
-							if ( (stats[i]->ring && stats[i]->ring->type == RING_WARNING)
+							if ( (stats[i]->wornRing(RING_WARNING) || stats[i]->runePower("warning"))
 									|| (entity->getEntityShowOnMapDuration() > 0) )
 							{
 								int beatitude = 0;
-								if ( stats[i]->ring && stats[i]->ring->type == RING_WARNING )
+								if ( stats[i]->wornRing(RING_WARNING) )
 								{
-									beatitude = stats[i]->ring->beatitude;
+									beatitude = stats[i]->wornRing(RING_WARNING)->beatitude;
 									// invert for succ/incubus
 									if ( beatitude < 0 && shouldInvertEquipmentBeatitude(stats[i]) )
 									{
-										beatitude = abs(stats[i]->ring->beatitude);
+										beatitude = abs(stats[i]->wornRing(RING_WARNING)->beatitude);
 									}
 								}
 
@@ -690,8 +690,8 @@ void drawMinimap(const int player, SDL_Rect rect, bool drawingSharedMap)
 								{
 									doEffect = true;
 								}
-								else if ( stats[i]->ring && players[i] && players[i]->entity
-									&& entityDist(players[i]->entity, entity) < 16.0 * std::max(3, (11 + 5 * beatitude)) )
+								else if ( (stats[i]->wornRing(RING_WARNING) || stats[i]->runePower("warning")) && players[i] && players[i]->entity
+									&& entityDist(players[i]->entity, entity) < 16.0 * std::max(3, 11 + 5 * std::max(beatitude, stats[i]->runePower("warning") - 1)) )
 								{
 									doEffect = true;
 								}

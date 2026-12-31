@@ -7259,6 +7259,7 @@ void assignActions(map_t* map)
                                 &stats[numplayers]->cloak,
                                 &stats[numplayers]->amulet,
                                 &stats[numplayers]->ring,
+                                &stats[numplayers]->ring2,
                                 &stats[numplayers]->mask,
                             };
                             constexpr int num_slots = sizeof(items) / sizeof(items[0]);

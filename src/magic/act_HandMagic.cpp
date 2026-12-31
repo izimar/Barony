@@ -1017,7 +1017,7 @@ void fireOffSpellAnimation(spellcasting_animation_manager_t* animation_manager, 
 		}
 		if ( animation_manager->overcharge )
 		{
-			spellCost = std::max(1, spellCost / 2);
+			if ( spellCost > 0 ) { spellCost = std::max(1, spellCost / 2); }
 		}
 		if ( stats[player]->type == SALAMANDER && stats[player]->getEffectActive(EFF_SALAMANDER_HEART) == 2 )
 		{

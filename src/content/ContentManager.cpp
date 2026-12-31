@@ -349,6 +349,7 @@ bool readClass(const rapidjson::Document& doc, ClassDefinition& result, std::str
 			int* const out[] = { &next.hpGrowth, &next.mpGrowth, &next.hpRegen, &next.mpRegen };
 			if ( !readGroup(value, names, "vital", 1, 5, out, true, error) ) { return false; }
 		}
+		else if ( key == "rune_cost" && wholeNumber(value, 1, 9999) ) { next.runeCost = value.GetInt(); }
 		else if ( key == "cooking" )
 		{
 			const char* const names[] = { "rations", "torches" };
@@ -511,7 +512,7 @@ bool loadSpells(Package& result, const rapidjson::Value& lock, std::string& erro
 			error = "tooltip must be 1 to 256 characters without %";
 			return false;
 		}
-		if ( !wholeNumber(doc["mana"], 1, 200) ) { error = "mana must be from 1 to 200"; return false; }
+		if ( !wholeNumber(doc["mana"], next.base == "spell_rally" ? 0 : 1, 200) ) { error = "mana must be from 1 to 200"; return false; }
 		next.mana = doc["mana"].GetInt();
 		if ( doc.HasMember("seconds") )
 		{
@@ -546,7 +547,7 @@ bool loadItems(Package& result, const rapidjson::Value& lock, std::string& error
 	const auto item = [&](const std::string& id, const rapidjson::Document& doc)
 	{
 		if ( !checkMembers(doc, { "base", "name", "tooltip", "bonuses" },
-			{ "icon", "value", "weight", "attack", "teaches", "casts" }, error) )
+			{ "icon", "value", "weight", "attack", "teaches", "casts", "rune" }, error) )
 		{
 			return false;
 		}
@@ -587,6 +588,20 @@ bool loadItems(Package& result, const rapidjson::Value& lock, std::string& error
 			next.attack = doc["attack"].GetInt();
 		}
 		if ( !readBonuses(doc["bonuses"], next.bonuses, error) ) { return false; }
+		if ( doc.HasMember("rune") )
+		{
+			const auto& rule = doc["rune"];
+			static const std::set<std::string> effects = { "bonus", "health", "mana", "warning", "discount", "scroll", "digestion", "teleport" };
+			if ( !rule.IsObject() || rule.MemberCount() != 3 || !rule.HasMember("gem") || !rule.HasMember("effect")
+				|| !rule.HasMember("max_tier") || !wholeNumber(rule["max_tier"], -1, 9999)
+				|| !readText(rule["gem"], next.gem, 31, false) || next.gem.find("gem_") != 0
+				|| (itemCheck && !itemCheck(next.gem)) || next.base.find("ring_") != 0
+				|| !readText(rule["effect"], next.runeEffect, 24, false) || !effects.count(next.runeEffect) )
+			{ error = "invalid rune recipe"; return false; }
+			next.maxTier = rule["max_tier"].GetInt();
+			for ( const auto& entry : result.items )
+				if ( entry.second.gem == next.gem ) { error = "duplicate rune gem"; return false; }
+		}
 		if ( doc.HasMember("teaches") )
 		{
 			const bool known = readText(doc["teaches"], next.teaches, 47, false)
@@ -1006,6 +1021,27 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 				}
 			}
 		}
+		else if ( key == "grave" ) { ok = value.IsBool(); if ( ok ) { enemy.grave = value.GetBool(); } }
+		else if ( key == "frames" )
+		{
+			ok = value.IsObject() && value.MemberCount() == 4 && value.HasMember("idle")
+				&& value.HasMember("walk") && value.HasMember("rest") && value.HasMember("attack")
+				&& value["attack"].IsArray() && value["attack"].Size() == 5;
+			std::vector<const rapidjson::Value*> files;
+			if ( ok )
+			{
+				files.push_back(&value["idle"]);
+				files.push_back(&value["walk"]);
+				for ( rapidjson::SizeType i = 0; i < 5; ++i ) { files.push_back(&value["attack"][i]); }
+				files.push_back(&value["rest"]);
+			}
+			for ( const auto* file : files )
+			{
+				int index = 0;
+				if ( !enemyModel(result, *file, index, error) ) { return false; }
+				enemy.frames.push_back(index);
+			}
+		}
 		else if ( key == "parts" )
 		{
 			ok = value.IsObject() && value.MemberCount() == enemyParts;
@@ -1178,6 +1214,16 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 	if ( !enemy.parts.empty() && enemy.base != "skeleton" && enemy.base != "shadow" )
 	{
 		error = "parts are only for skeleton and shadow bases";
+		return false;
+	}
+	if ( !enemy.frames.empty() && enemy.base != "ghoul" )
+	{
+		error = "frames are only for the ghoul base";
+		return false;
+	}
+	if ( enemy.grave && enemy.frames.empty() )
+	{
+		error = "grave needs frames";
 		return false;
 	}
 	return true;
@@ -1938,6 +1984,27 @@ bool readPackage(Package& result, std::string& error)
 		{
 			error = "Missing or invalid scenery " + file;
 			return false;
+		}
+	}
+	int extraModelCount = 0;
+	for ( const std::string prefix : { "game/models/abilities/", "game/models/player_races/" } )
+	{
+		for ( auto file = result.files.lower_bound(prefix); file != result.files.end()
+			&& file->compare(0, prefix.size(), prefix) == 0; ++file )
+		{
+			std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> stream(
+				PHYSFS_openRead(("content/" + *file).c_str()), PHYSFS_close);
+			PHYSFS_uint32 x = 0, y = 0, z = 0;
+			if ( ++extraModelCount > 256 || file->size() <= prefix.size() + 4
+				|| file->compare(file->size() - 4, 4, ".vox") != 0 || !stream
+				|| !PHYSFS_readULE32(stream.get(), &x) || !PHYSFS_readULE32(stream.get(), &y)
+				|| !PHYSFS_readULE32(stream.get(), &z)
+				|| !x || !y || !z || x > 128 || y > 128 || z > 128
+				|| PHYSFS_fileLength(stream.get()) != 780 + x * y * z )
+			{
+				error = "Invalid package model " + *file;
+				return false;
+			}
 		}
 	}
 	for ( const auto& kit : result.floorKits )

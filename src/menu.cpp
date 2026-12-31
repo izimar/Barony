@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/IronHills.hpp"
 #include "content/ContentManager.hpp"
 #include <list>
 #include "draw.hpp"
@@ -493,7 +494,7 @@ int isCharacterValidFromDLC(int player, int characterClass, int race, int appear
 
 int isCharacterValidFromDLC(Stat& myStats, int characterClass)
 {
-	if ( !Overhaul::classExists(characterClass) )
+	if ( !Overhaul::classExists(characterClass) || (myStats.playerRace == RACE_IRON_HILLS_DWARF && !IronHills::available()) )
 	{
 		return INVALID_CHARACTER;
 	}
@@ -9525,7 +9526,7 @@ void doNewGame(bool makeHighscore) {
 		}
 	}
 	bool usedAllRaces = true;
-	for ( int c = RACE_SKELETON; c < RACE_ENUM_END; ++c )
+	for ( int c = RACE_SKELETON; c <= RACE_SALAMANDER; ++c )
 	{
 		if ( c > RACE_INSECTOID && c <= RACE_IMP )
 		{

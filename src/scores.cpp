@@ -12,6 +12,7 @@
 #include "main.hpp"
 #include "content/GameScripts.hpp"
 #include "content/ContentManager.hpp"
+#include "content/IronHills.hpp"
 #include "files.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -1023,7 +1024,7 @@ void saveAllScores(const std::string& scoresfilename)
 	{
 		fp->write(&usedClass[c], sizeof(bool), 1);
 	}
-	for ( int c = 0; c < NUMRACES; c++ )
+	for ( int c = 0; c <= RACE_SALAMANDER; c++ ) // legacy binary format
 	{
 		fp->write(&usedRace[c], sizeof(bool), 1);
 	}
@@ -2021,7 +2022,7 @@ void loadAllScores(const std::string& scoresfilename)
 		}
 	}
 
-	for ( int c = 0; c < NUMRACES; c++ )
+	for ( int c = 0; c <= RACE_SALAMANDER; c++ ) // legacy binary format
 	{
 		if ( versionNumber <= 325 )
 		{
@@ -5872,6 +5873,7 @@ int SaveGameInfo::populateFromSession(const int playernum)
 				{"cloak", stats[c]->cloak},
 				{"amulet", stats[c]->amulet},
 				{"ring", stats[c]->ring},
+		{"ring2", stats[c]->ring2},
 				{"mask", stats[c]->mask},
 			};
 			if ( ::players[c]->isLocalPlayer() ) {
@@ -6645,6 +6647,7 @@ int loadGame(int player, const SaveGameInfo& info) {
 		{"cloak", stats[statsPlayer]->cloak},
 		{"amulet", stats[statsPlayer]->amulet},
 		{"ring", stats[statsPlayer]->ring},
+		{"ring2", stats[statsPlayer]->ring2},
 		{"mask", stats[statsPlayer]->mask},
 	};
 	if (players[statsPlayer]->isLocalPlayer()) {
@@ -7015,7 +7018,7 @@ list_t* loadGameFollowers(const SaveGameInfo& info) {
 
 int SaveGameInfo::Player::isCharacterValidFromDLC()
 {
-	if ( !Overhaul::classExists(this->char_class) )
+	if ( !Overhaul::classExists(this->char_class) || (this->race == RACE_IRON_HILLS_DWARF && !IronHills::available()) )
 	{
 		return INVALID_CHARACTER; // the saved class is no longer defined: never substitute another
 	}

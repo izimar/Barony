@@ -508,6 +508,15 @@ void actFountain(Entity* my)
 								stats[i]->ring->beatitude++;
 								Compendium_t::Events_t::eventUpdate(i, Compendium_t::CPDM_BLESSED_TOTAL, stats[i]->ring->type, 1);
 							}
+							if ( stats[i]->ring2 )
+							{
+								if ( stats[i]->type == SUCCUBUS && stats[i]->ring2->beatitude == 0 )
+								{
+									stuckOnYouSuccess = true;
+								}
+								stats[i]->ring2->beatitude++;
+								Compendium_t::Events_t::eventUpdate(i, Compendium_t::CPDM_BLESSED_TOTAL, stats[i]->ring2->type, 1);
+							}
 							if ( stats[i]->mask )
 							{
 								if ( stats[i]->type == SUCCUBUS && stats[i]->mask->beatitude == 0 )
@@ -582,6 +591,10 @@ void actFountain(Entity* my)
 							if ( stats[i]->ring )
 							{
 								items.push_back(std::pair<Item*,int>(stats[i]->ring, 8));
+							}
+							if ( stats[i]->ring2 )
+							{
+								items.push_back(std::pair<Item*,int>(stats[i]->ring2, 10));
 							}
 							if ( stats[i]->mask )
 							{

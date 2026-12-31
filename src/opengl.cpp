@@ -1378,11 +1378,36 @@ static const Overhaul::ModelAdjust* enemyAdjust(Entity* entity)
 	return found == enemy->adjust.end() ? nullptr : &found->second;
 }
 
+// Which of a variant's frames: 0 idle, 1 walk, 2 to 6 attack, 7 resting.
+static int wholeBodyFrame(Entity& monster)
+{
+	if ( Overhaul::Enemies::resting(monster) ) { return 7; }
+	const int t = monster.monsterAttackTime;
+	if ( monster.monsterAttack == MONSTER_POSE_MELEE_WINDUP1 )
+	{
+		return 2 + std::min(2, t * 3 / ANIMATE_DURATION_WINDUP);
+	}
+	if ( monster.monsterAttack )
+	{
+		return t < ANIMATE_DURATION_WINDUP + 6 ? 5 : 6;
+	}
+	const bool moving = monster.vel_x * monster.vel_x + monster.vel_y * monster.vel_y > 0.01;
+	return moving && (monster.ticks / 10) % 2 ? 1 : 0;
+}
 static int enemyModel(Entity* entity)
 {
 	const Uint32 uid = entity->behavior == &actMonster ? entity->getUID() : entity->parent;
 	const auto* enemy = Overhaul::Enemies::of(uid);
 	if ( !enemy ) { return -1; }
+	if ( !enemy->frames.empty() )
+	{
+		// The body draws the whole creature, so its limbs draw nothing.
+		if ( entity->behavior == &actGhoulLimb ) { return 0; }
+		if ( entity->behavior == &actMonster )
+		{
+			return Overhaul::Enemies::firstModel() + enemy->frames[wholeBodyFrame(*entity)];
+		}
+	}
 	if ( !enemy->parts.empty() )
 	{
 		const int part = humanoidPart(entity, enemy->base == "skeleton");
@@ -1538,7 +1563,21 @@ static void glDrawVoxelModel(view_t* camera, Entity* entity, int mode, const Ove
         GL_CHECK_ERR(glUniformMatrix4fv(shader.uniform("uProj"), 1, false, (float*)&camera->proj_hud));
     }
 
-    v = vec4(entity->x * 2.f, -entity->z * 2.f - 1, entity->y * 2.f, 0.f);
+    real_t drawZ = entity->z;
+#ifndef EDITOR
+	if ( entity->behavior == &actMonster && Overhaul::Enemies::firstModel() >= 0
+		&& modelindex >= Overhaul::Enemies::firstModel() )
+	{
+		const auto* enemy = Overhaul::Enemies::of(entity->getUID());
+		if ( enemy && !enemy->frames.empty() )
+		{
+			// The frames are cropped, so stand them on the floor. The rounded sleeping pose
+			// sinks a voxel further so it doesn't look like it hovers.
+			drawZ = (Overhaul::Enemies::resting(*entity) ? 8.5 : 8.0) - model->sizez / 4.0;
+		}
+	}
+#endif
+    v = vec4(entity->x * 2.f, -drawZ * 2.f - 1, entity->y * 2.f, 0.f);
     (void)translate_mat(&m, &t, &v); t = m;
 
 #ifndef EDITOR

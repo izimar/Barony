@@ -1,5 +1,6 @@
 #include "../main.hpp"
 #include "MainMenu.hpp"
+#include "../content/IronHills.hpp"
 #include "../content/LobbyCompatibility.hpp"
 #include "Frame.hpp"
 #include "Image.hpp"
@@ -8612,12 +8613,13 @@ bind_failed:
 	}
 
 	// number of player selectable races
-	constexpr int num_races = 14;
+	static int selectableRaces() { return IronHills::available() ? 15 : 14; }
 
 /******************************************************************************/
 	int getLangEntryForMainMenuRaceName(int race)
 	{
-		if ( race >= 9 && race < num_races )
+		if ( race == 14 ) { return 9500; }
+		if ( race >= 9 && race < selectableRaces() )
 		{
 			return (race - 9) + 6779;
 		}
@@ -8627,8 +8629,18 @@ bind_failed:
 		}
 		return 5369;
 	}
+	int getLangEntryForPlayerRaceName(int race);
+	// The button on a character card is too narrow for the longest name, so it gets a second line.
+	static std::string raceButtonText(int race)
+	{
+		std::string text = Language::get(getLangEntryForPlayerRaceName(race));
+		const size_t space = text.rfind(' ');
+		if ( race == RACE_IRON_HILLS_DWARF && space != std::string::npos ) { text[space] = '\n'; }
+		return text;
+	}
 	int getLangEntryForPlayerRaceName(int race)
 	{
+		if ( race == RACE_IRON_HILLS_DWARF ) { return 9500; }
 		if ( race > RACE_IMP && race < NUMRACES )
 		{
 			return (race - RACE_IMP - 1) + 6779;
@@ -13843,6 +13855,13 @@ failed:
 	    }
 
 		auto& raceDescriptionData = RaceDescriptions::getRaceDescriptionData(race);
+		if ( race == RACE_IRON_HILLS_DWARF )
+		{
+			raceDescriptionData.title = "Iron Hills Dwarf";
+			raceDescriptionData.textLeft = "Traits\n- Beer restores 10% max MP\n- No mana regeneration\n- Drunk: +0.25 HP regen\n- No drunk penalties\n\nInnate Spell\n- Keg (0 MP)\n  Gets everyone nearby\n  drunk for 20s, then\n  drops 1-3 beers.\n  Recharges in 5 min.";
+			raceDescriptionData.textRight = "";
+			raceDescriptionData.racialSpells = "Keg";
+		}
 
 	    auto details_title = card.findField("details_title");
 	    if (details_title) {
@@ -14025,7 +14044,7 @@ failed:
 		bool fixedClass = gameModeManager.currentSession.challengeRun.isActive()
 			&& gameModeManager.currentSession.challengeRun.classnum >= 0 && gameModeManager.currentSession.challengeRun.classnum <= NUMCLASSES;
 
-		for (int c = 0; c < num_races; ++c) {
+		for (int c = 0; c < selectableRaces(); ++c) {
 			auto race = Language::get(getLangEntryForMainMenuRaceName(c));
 			if (strcmp(button.getName(), race) == 0) {
 				if ( fixedRace && !override_dlc && gameModeManager.currentSession.challengeRun.race != c )
@@ -14133,7 +14152,7 @@ failed:
 				break;
 			}
 		}
-		for (int c = 0; c < num_races; ++c) {
+		for (int c = 0; c < selectableRaces(); ++c) {
 			// clear other buttons
 			auto race = Language::get(getLangEntryForMainMenuRaceName(c));
 			auto other_button = frame->findButton(race);
@@ -15930,7 +15949,7 @@ failed:
 		subframe->setSize(details ?
 		    SDL_Rect{38, 382, 234, 106}:
 		    SDL_Rect{38, 68, 234, 208});
-		subframe->setActualSize(SDL_Rect{0, 0, 234, 36 * num_races});
+		subframe->setActualSize(SDL_Rect{0, 0, 234, 36 * selectableRaces()});
 		subframe->setBorder(0);
 		subframe->setColor(0);
 		subframe->setTickCallback([](Widget& widget){
@@ -15987,7 +16006,7 @@ failed:
 		    "gradient");
 		gradient->ontop = true;
 
-        for (int c = 0; c < num_races; ++c) {
+        for (int c = 0; c < selectableRaces(); ++c) {
 		    auto race = subframe->addButton(Language::get(getLangEntryForMainMenuRaceName(c)));
 		    race->setSize(SDL_Rect{0, c * 36 + 2, 30, 30});
 
@@ -16044,7 +16063,7 @@ failed:
 		    race->addWidgetAction("MenuPageRightAlt", "chat");
 		    race->addWidgetAction("MenuPageLeftAlt", "privacy");
 		    race->setWidgetBack("back_button");
-		    if (c < num_races - 1) {
+		    if (c < selectableRaces() - 1) {
 		        race->setWidgetDown(Language::get(getLangEntryForMainMenuRaceName(c + 1)));
 		    }
 		    /*else {
@@ -16121,7 +16140,7 @@ failed:
 		    }
 		    label->setText(Language::get(getLangEntryForMainMenuRaceName(c)));
 		    label->setFont(smallfont_outline);
-		    label->setSize(SDL_Rect{32, c * 36, 108, 36});
+		    label->setSize(SDL_Rect{32, c * 36, c == 14 ? 200 : 108, 36});
 		    label->setHJustify(Field::justify_t::LEFT);
 		    label->setVJustify(Field::justify_t::CENTER);
 		}
@@ -16389,7 +16408,7 @@ failed:
 		disable_abilities->addWidgetAction("MenuPageLeftAlt", "privacy");
 		disable_abilities->setWidgetBack("back_button");
 		disable_abilities->setWidgetDown("show_race_info");
-		disable_abilities->setWidgetUp(Language::get(getLangEntryForMainMenuRaceName(num_races - 1)));
+		disable_abilities->setWidgetUp(Language::get(getLangEntryForMainMenuRaceName(selectableRaces() - 1)));
 		if (stats[index]->playerRace != RACE_HUMAN) {
 			disable_abilities->setPressed(stats[index]->stat_appearance != 0);
 		}
@@ -17771,7 +17790,7 @@ failed:
 		race_button->setColor(makeColor(255, 255, 255, 255));
 		race_button->setHighlightColor(makeColor(255, 255, 255, 255));
 		race_button->setSize(SDL_Rect{166, 166, 108, 52});
-		race_button->setText(Language::get(getLangEntryForPlayerRaceName(stats[index]->playerRace)));
+		race_button->setText(raceButtonText(stats[index]->playerRace).c_str());
 		race_button->setFont(smallfont_outline);
 		race_button->setBackground("*images/ui/Main Menus/Play/PlayerCreation/Finalize_Button_RaceBase_00.png");
 		race_button->setBackgroundHighlighted("*images/ui/Main Menus/Play/PlayerCreation/Finalize_Button_RaceBaseHigh_00.png");
@@ -17880,12 +17899,13 @@ failed:
 						chances[RACE_GNOME] = 1;
 						chances[RACE_SALAMANDER] = 1;
 					}
+					if ( IronHills::available() ) { chances[RACE_IRON_HILLS_DWARF] = 1; }
 					stats[index]->playerRace = RNG.discrete(chances.data(), chances.size());
 				}
 			}
 
 			auto race_button = card->findButton("race");
-			race_button->setText(Language::get(getLangEntryForPlayerRaceName(stats[index]->playerRace)));
+			race_button->setText(raceButtonText(stats[index]->playerRace).c_str());
 
 			// choose a random appearance
 			const int appearance_choice = RNG.uniform(0, NUMAPPEARANCES - 1);

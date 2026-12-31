@@ -558,6 +558,10 @@ void Entity::updateEntityOnHit(Entity* attacker, bool alertTarget)
 		{
 			disturbBat(attacker, true, true);
 		}
+		else if ( Overhaul::Enemies::resting(*this) )
+		{
+			Overhaul::Enemies::wake(*this, attacker);
+		}
 	}
 }
 
@@ -3919,7 +3923,7 @@ void actMonster(Entity* my)
 			if ( tempentity != nullptr && tempentity != my )
 			{
 				Stat* tempstats = tempentity->getStats();
-				if ( tempstats && tempstats->ring && tempstats->ring->type == RING_CONFLICT )
+				if ( tempstats && tempstats->wornRing(RING_CONFLICT) )
 				{
 					int conflictRange = 5 * TOUCHRANGE;
 					if ( sqrt(pow(my->x - tempentity->x, 2) + pow(my->y - tempentity->y, 2)) < conflictRange )
@@ -4057,6 +4061,10 @@ void actMonster(Entity* my)
 				{
 					messagePlayer(monsterclicked, MESSAGE_INTERACTION, Language::get(6081));
 				}
+			}
+			else if ( Overhaul::Enemies::resting(*my) )
+			{
+				Overhaul::Enemies::wake(*my, players[monsterclicked]->entity);
 			}
 			else if ( myStats->type == BAT_SMALL && my->monsterSpecialState == BAT_REST )
 			{
@@ -9388,7 +9396,12 @@ timeToGoAgain:
 	}
 	else
 	{
-		if ( myStats && myStats->type == BAT_SMALL && my->monsterSpecialState == BAT_REST )
+		if ( myStats && Overhaul::Enemies::resting(*my) )
+		{
+			my->monsterReleaseAttackTarget();
+			Overhaul::Enemies::listen(*my);
+		}
+		else if ( myStats && myStats->type == BAT_SMALL && my->monsterSpecialState == BAT_REST )
 		{
 			my->monsterReleaseAttackTarget();
 

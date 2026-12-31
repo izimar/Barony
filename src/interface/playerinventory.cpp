@@ -21,6 +21,7 @@
 #include "../menu.hpp"
 #include "../player.hpp"
 #include "interface.hpp"
+#include "../content/IronHills.hpp"
 #include "consolecommand.hpp"
 #include "../ui/GameUI.hpp"
 #include "../ui/Frame.hpp"
@@ -615,7 +616,7 @@ const char* itemUseString(int player, const Item& item)
 //	return Language::get(332);
 //}
 
-Player::PaperDoll_t::PaperDollSlotType getPaperDollSlotFromItemType(Item& item)
+Player::PaperDoll_t::PaperDollSlotType getPaperDollSlotFromItemType(const int player, Item& item)
 {
 	auto slotName = items[item.type].item_slot;
 	Player::PaperDoll_t::PaperDollSlotType dollSlot = Player::PaperDoll_t::PaperDollSlotType::SLOT_MAX;
@@ -650,6 +651,12 @@ Player::PaperDoll_t::PaperDollSlotType getPaperDollSlotFromItemType(Item& item)
 			break;
 		case ItemEquippableSlot::EQUIPPABLE_IN_SLOT_RING:
 			dollSlot = Player::PaperDoll_t::PaperDollSlotType::SLOT_RING;
+			// A Runesmith's next ring goes to the second slot. With both full it replaces the first, as equipItem does.
+			if ( stats[player]->ring2 == &item || (stats[player]->ring && stats[player]->ring != &item && !stats[player]->ring2) )
+			{
+				const auto* def = Overhaul::classDefinition(client_classes[player]);
+				if ( def && def->runeCost ) { dollSlot = Player::PaperDoll_t::PaperDollSlotType::SLOT_RING2; }
+			}
 			break;
 		default:
 			break;
@@ -840,6 +847,12 @@ void Player::PaperDoll_t::getCoordinatesFromSlotType(Player::PaperDoll_t::PaperD
 	{
 		return;
 	}
+	if ( slot == SLOT_RING2 )
+	{
+		outx = Player::Inventory_t::DOLL_COLUMN_RING2;
+		outy = Player::Inventory_t::DOLL_ROW_4;
+		return;
+	}
 	int x = Player::Inventory_t::DOLL_COLUMN_LEFT;
 	int y = Player::Inventory_t::DOLL_ROW_1;
 	if ( slot >= SLOT_HELM )
@@ -861,6 +874,11 @@ void Player::PaperDoll_t::selectPaperDollCoordinatesFromSlotType(Player::PaperDo
 {
 	if ( slot == SLOT_MAX )
 	{
+		return;
+	}
+	if ( slot == SLOT_RING2 )
+	{
+		player.inventoryUI.selectSlot(Player::Inventory_t::DOLL_COLUMN_RING2, Player::Inventory_t::DOLL_ROW_4);
 		return;
 	}
 	int x = Player::Inventory_t::DOLL_COLUMN_LEFT;
@@ -1776,7 +1794,7 @@ void select_inventory_slot(int player, int currentx, int currenty, int diffx, in
 
 	if ( selectedItem )
 	{
-		auto selectedItemDollSlot = getPaperDollSlotFromItemType(*selectedItem);
+		auto selectedItemDollSlot = getPaperDollSlotFromItemType(player, *selectedItem);
 		if ( selectedItemDollSlot != Player::PaperDoll_t::PaperDollSlotType::SLOT_MAX )
 		{
 			if ( currenty < 0 ) // moving from doll
@@ -3021,7 +3039,7 @@ void releaseChestItem(const int player)
 		// get slot for item type
 		// if slot type is invalid, cancel.
 		auto slotName = items[selectedItem->type].item_slot;
-		Player::PaperDoll_t::PaperDollSlotType dollSlot = getPaperDollSlotFromItemType(*selectedItem);
+		Player::PaperDoll_t::PaperDollSlotType dollSlot = getPaperDollSlotFromItemType(player, *selectedItem);
 
 		if ( slotName == ItemEquippableSlot::NO_EQUIP || dollSlot == Player::PaperDoll_t::PaperDollSlotType::SLOT_MAX )
 		{
@@ -4021,7 +4039,7 @@ void releaseItem(const int player)
 				// get slot for item type
 				// if slot type is invalid, cancel.
 				auto slotName = items[selectedItem->type].item_slot;
-				Player::PaperDoll_t::PaperDollSlotType dollSlot = getPaperDollSlotFromItemType(*selectedItem);
+				Player::PaperDoll_t::PaperDollSlotType dollSlot = getPaperDollSlotFromItemType(player, *selectedItem);
 
 				if ( bPaperDollItem || slotName == ItemEquippableSlot::NO_EQUIP || dollSlot == Player::PaperDoll_t::PaperDollSlotType::SLOT_MAX )
 				{
@@ -4768,6 +4786,22 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
     
     auto& appraisal = players[player]->inventoryUI.appraisal;
     
+    // The tooltip is only rebuilt when something changes, so rebuild it as the Keg counts down.
+    if ( item->type == SPELL_ITEM )
+    {
+        spell_t* keg = getSpellFromItem(player, item, false);
+        if ( keg && keg->ID == IronHills::keg() )
+        {
+            static int shownSeconds[MAXPLAYERS] = {};
+            const int seconds = (stats[player]->MISC_FLAGS[Stat::kegTicks] + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
+            if ( seconds != shownSeconds[player] )
+            {
+                shownSeconds[player] = seconds;
+                bUpdateDisplayedTooltip = true;
+            }
+        }
+    }
+    
     if ( bUpdateDisplayedTooltip )
     {
         tooltipDisplayedSettings.updateItem(player, item);
@@ -4916,6 +4950,17 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
             }
         }
         
+        if ( item->type == SPELL_ITEM )
+        {
+            spell_t* keg = getSpellFromItem(player, item, false);
+            if ( keg && keg->ID == IronHills::keg() )
+            {
+                const int seconds = (stats[player]->MISC_FLAGS[Stat::kegTicks] + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
+                const size_t len = strlen(buf);
+                if ( seconds > 0 ) { snprintf(buf + len, sizeof(buf) - len, "  %d:%02d", seconds / 60, seconds % 60); }
+                else { snprintf(buf + len, sizeof(buf) - len, "  Ready"); }
+            }
+        }
         if ( doTitleOnlyTooltip )
         {
             auto titleOnlyTxt = titleOnlyFrame->findField("title only header");
@@ -9032,7 +9077,7 @@ void Player::Inventory_t::updateInventory()
 			if ( dollSlotsFrame && dollSlotsFrame->capturesMouseInRealtimeCoords() && players[player]->inventory_mode == INVENTORY_MODE_ITEM )
 			{
 				auto slotName = items[selectedItem->type].item_slot;
-				Player::PaperDoll_t::PaperDollSlotType dollSlot = getPaperDollSlotFromItemType(*selectedItem);
+				Player::PaperDoll_t::PaperDollSlotType dollSlot = getPaperDollSlotFromItemType(player, *selectedItem);
 				if ( dollSlot != Player::PaperDoll_t::PaperDollSlotType::SLOT_MAX )
 				{
 					bool drawSelectedSlotOnPaperDoll = true;
@@ -11186,6 +11231,19 @@ void Player::PaperDoll_t::updateSlots()
 		return;
 	}
 
+	// The second ring slot only shows for classes that wear runes.
+	auto ring2Frame = player.inventoryUI.slotFrames.find(Player::Inventory_t::DOLL_COLUMN_RING2 + Player::Inventory_t::DOLL_ROW_4 * 100);
+	if ( ring2Frame != player.inventoryUI.slotFrames.end() )
+	{
+		const auto* def = Overhaul::classDefinition(client_classes[player.playernum]);
+		ring2Frame->second->setDisabled(!enabled || !def || !def->runeCost);
+		if ( !stats[player.playernum]->ring2 )
+		{
+			// The frame stays up to show the empty box, so hide the last rune's picture.
+			for ( auto child : ring2Frame->second->getFrames() ) { child->setDisabled(true); }
+		}
+	}
+
 	for ( auto& slot : dollSlots )
 	{
 		Uint32 prevSlot = slot.item;
@@ -11219,6 +11277,12 @@ void Player::PaperDoll_t::updateSlots()
 				break;
 			case SLOT_RING:
 				if ( equippedItem = stats[player.playernum]->ring )
+				{
+					slot.item = equippedItem->uid;
+				}
+				break;
+			case SLOT_RING2:
+				if ( equippedItem = stats[player.playernum]->ring2 )
 				{
 					slot.item = equippedItem->uid;
 				}
