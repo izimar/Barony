@@ -63,5 +63,19 @@
       "right_arm": {"model": {"default": 1577, "by_head": {"1569": 1573}}, "bent_adds": 1, "wears": true, "client_defaults": [1573, 1577], "bend": [1, 0.25, -0.75]},
       "left_arm": {"model": {"default": 1575, "by_head": {"1569": 1571}}, "bent_adds": 1, "wears": true, "client_defaults": [1571, 1575], "bend": [1, -0.25, -0.75]}
     }
+  },
+  "held": {
+    "base": {"move": [-2.5, -0.2, 1]},
+    "lantern": {"move": [0, 0, 2]},
+    "torch_flame": {"move": [0, 2, -1]},
+    "lantern_flame": {"move": [0, 2, 2]},
+    "defend_shield": {"roll": 0.015625},
+    "defend_light": {"move": [0, 0.25, 0], "tilt": 0.0625},
+    "defend_flame": {"move": [0, 0.75, 0]},
+    "quiver": {"move": [0.25, -1.25, -1.28], "focal": [0, 0, 3], "scale": [1.05, 0, 0]},
+    "spellbook": {"move": [0.55, 0.5, 0], "focal": [-4, 0, -1.75], "turn": 0.16666666666666666, "tilt_rad": -0.25, "scale": [0.8, 0.8, 0.8]},
+    "pan_defend": {"focal": [-0.5, 2, -3], "turn_rad": -0.7, "roll_rad": 0.5, "tilt_rad": 0.25, "move": [0, 0.25, 0]},
+    "pan": {"focal": [-1.75, 2.5, -2.25], "turn_rad": -1.1, "roll_rad": 0.5},
+    "foci": {"focal": [0, 1.5, 0]}
   }
 }

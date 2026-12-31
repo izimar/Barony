@@ -28,6 +28,7 @@ struct Body
 	Motion motion;
 	Rig rig;
 	Headgear headgear;
+	Held held;
 	bool moves = false, rigged = false, dressed = false;
 };
 
@@ -47,7 +48,8 @@ const std::map<std::string, Body>& builtins()
 				|| (doc.HasMember("limbs") && !readLimbs(doc["limbs"], body.limbs, error))
 				|| (doc.HasMember("motion") && !(body.moves = readMotion(doc["motion"], body.motion, error)))
 				|| (doc.HasMember("rig") && !(body.rigged = readRig(doc["rig"], body.rig, error)))
-				|| (doc.HasMember("headgear") && !(body.dressed = readHeadgear(doc["headgear"], body.headgear, error))) )
+				|| (doc.HasMember("headgear") && !(body.dressed = readHeadgear(doc["headgear"], body.headgear, error)))
+				|| (doc.HasMember("held") && !readHeld(doc["held"], body.held, error)) )
 			{
 				printlog("[Content] built-in body %s is invalid: %s", file.first, error.c_str());
 			}
@@ -252,6 +254,25 @@ const Motion* motion(int species)
 	if ( content != package().motions.end() ) { return &content->second; }
 	const auto builtin = builtins().find(monstertypename[species]);
 	return builtin == builtins().end() || !builtin->second.moves ? nullptr : &builtin->second.motion;
+}
+
+const HeldAdjust* held(int species, const char* name)
+{
+	const char* const race = species > NOTHING && species < NUMMONSTERS ? monstertypename[species] : "default";
+	const auto content = package().held.find(race);
+	if ( content != package().held.end() )
+	{
+		const auto found = content->second.find(name);
+		if ( found != content->second.end() ) { return &found->second; }
+	}
+	for ( const char* const record : { race, "default" } )
+	{
+		const auto builtin = builtins().find(record);
+		if ( builtin == builtins().end() ) { continue; }
+		const auto found = builtin->second.held.find(name);
+		if ( found != builtin->second.held.end() ) { return &found->second; }
+	}
+	return nullptr;
 }
 
 const Headgear* headgear(int species)

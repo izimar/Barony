@@ -26676,670 +26676,167 @@ void Entity::handleHumanoidShieldLimb(Entity* shieldLimb, Entity* shieldArmLimb)
 	shieldLimb->scaley = 1.f;
 	shieldLimb->scalez = 1.f;
 
-	switch ( race )
+	// Numbers for each case are "held" in the species' body record.
+	auto held = [this, race](const char* name) -> const Overhaul::HeldAdjust*
 	{
-		case BUGBEAR:
-			shieldLimb->x -= limbs[race][19][0] * cos(this->yaw + PI / 2) + limbs[race][19][1] * cos(this->yaw);
-			shieldLimb->y -= limbs[race][19][0] * sin(this->yaw + PI / 2) + limbs[race][19][1] * sin(this->yaw);
-			shieldLimb->z += limbs[race][19][2];
-			shieldLimb->yaw = shieldArmLimb->yaw;
-			shieldLimb->roll = 0;
-			shieldLimb->pitch = shieldArmLimb->pitch;
-		break;
-		case CREATURE_IMP:
-			shieldLimb->focalx = limbs[race][8][0];
-			shieldLimb->focaly = limbs[race][8][1];
-			shieldLimb->focalz = limbs[race][8][2];
+		const Overhaul::HeldAdjust* const adjust = Overhaul::Bodies::held(race, name);
+		if ( !adjust || (!adjust->heads.empty()
+			&& std::find(adjust->heads.begin(), adjust->heads.end(), this->sprite) == adjust->heads.end()) )
+		{
+			return nullptr;
+		}
+		return adjust;
+	};
+	auto apply = [&held, shieldLimb](const char* name, real_t heading)
+	{
+		const Overhaul::HeldAdjust* const adjust = held(name);
+		if ( !adjust ) { return; }
+		shieldLimb->x += adjust->move[0] * cos(heading + PI / 2) + adjust->move[1] * cos(heading);
+		shieldLimb->y += adjust->move[0] * sin(heading + PI / 2) + adjust->move[1] * sin(heading);
+		shieldLimb->z += adjust->move[2];
+		shieldLimb->focalx += adjust->focal[0];
+		shieldLimb->focaly += adjust->focal[1];
+		shieldLimb->focalz += adjust->focal[2];
+		shieldLimb->yaw += adjust->turn;
+		shieldLimb->roll += adjust->roll;
+		shieldLimb->pitch += adjust->tilt;
+		if ( adjust->scale[0] ) { shieldLimb->scalex = adjust->scale[0]; }
+		if ( adjust->scale[1] ) { shieldLimb->scaley = adjust->scale[1]; }
+		if ( adjust->scale[2] ) { shieldLimb->scalez = adjust->scale[2]; }
+	};
 
-			shieldLimb->x -= 2.5 * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-			shieldLimb->y -= 2.5 * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-			shieldLimb->z += 2.5;
-			shieldLimb->yaw = shieldArmLimb->yaw;
-			shieldLimb->roll = 0;
-			shieldLimb->pitch = 0;
+	const int model = shieldLimb->sprite;
+	const bool torch = model == items[TOOL_TORCH].index;
+	const bool lantern = model == items[TOOL_LANTERN].index;
+	const bool light = torch || lantern || model == items[TOOL_CRYSTALSHARD].index;
+	const bool quiver = itemSpriteIsQuiverThirdPersonModel(model);
+	const bool spellbook = model >= items[SPELLBOOK_LIGHT].index
+		&& model < (items[SPELLBOOK_LIGHT].index + items[SPELLBOOK_LIGHT].variations);
+	const bool foci = itemSpriteIsFociThirdPersonModel(model);
+	const bool defending = this->fskill[8] > PI / 32; // MONSTER_SHIELDYAW and PLAYER_SHIELDYAW
 
-			if ( shieldLimb->sprite >= items[SPELLBOOK_LIGHT].index
-				&& shieldLimb->sprite < (items[SPELLBOOK_LIGHT].index + items[SPELLBOOK_LIGHT].variations) )
+	if ( const Overhaul::HeldAdjust* const base = held("base") )
+	{
+		if ( base->focalLimb >= 0 )
+		{
+			shieldLimb->focalx = limbs[race][base->focalLimb][0];
+			shieldLimb->focaly = limbs[race][base->focalLimb][1];
+			shieldLimb->focalz = limbs[race][base->focalLimb][2];
+		}
+		if ( base->moveLimb >= 0 )
+		{
+			const float* const offset = limbs[race][base->moveLimb];
+			shieldLimb->x -= offset[0] * cos(this->yaw + PI / 2) + offset[1] * cos(this->yaw);
+			shieldLimb->y -= offset[0] * sin(this->yaw + PI / 2) + offset[1] * sin(this->yaw);
+			shieldLimb->z += offset[2];
+		}
+		shieldLimb->yaw = shieldArmLimb->yaw;
+		shieldLimb->roll = 0;
+		shieldLimb->pitch = base->armPitch ? shieldArmLimb->pitch : 0;
+		apply("base", this->yaw);
+
+		if ( lantern ) { apply("lantern", this->yaw); } // before its flame is lit
+		auto lit = [&](const char* name)
+		{
+			const Overhaul::HeldAdjust* const flame = held(name);
+			if ( !flame || !(flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME)) ) { return; }
+			flameEntity->x += flame->move[1] * cos(shieldArmLimb->yaw + flame->turn);
+			flameEntity->y += flame->move[1] * sin(shieldArmLimb->yaw + flame->turn);
+			flameEntity->z += flame->move[2];
+		};
+		if ( flickerLights || ticks % TICKS_PER_SECOND == 1 )
+		{
+			if ( torch ) { lit("torch_flame"); }
+			else if ( lantern ) { lit("lantern_flame"); }
+		}
+
+		if ( !light ) { apply("shield_item", this->yaw); }
+		if ( quiver )
+		{
+			apply("quiver", this->yaw);
+			if ( behavior == &actMonster ) { apply("quiver_monster", this->yaw); }
+		}
+		if ( spellbook )
+		{
+			if ( held("spellbook") )
 			{
-				shieldLimb->pitch = shieldArmLimb->pitch - .35 + 3 * PI / 2;
-				shieldLimb->yaw += PI / 6;
-				shieldLimb->focalx -= 4;
-				shieldLimb->focalz += .5;
-				shieldLimb->x += 0.5 * cos(this->yaw + PI / 2) - 1 * cos(this->yaw);
-				shieldLimb->y += 0.5 * sin(this->yaw + PI / 2) - 1 * sin(this->yaw);
-				shieldLimb->z -= 0.5;
-				shieldLimb->scalex = 0.8;
-				shieldLimb->scaley = 0.8;
-				shieldLimb->scalez = 0.8;
+				shieldLimb->pitch = shieldArmLimb->pitch + 3 * PI / 2;
+				apply("spellbook", this->yaw);
+				apply("spellbook_head", this->yaw);
 			}
-			else if ( itemSpriteIsFociThirdPersonModel(shieldLimb->sprite) )
+		}
+		else
+		{
+			if ( foci && held("foci_hand") )
 			{
 				shieldLimb->pitch = shieldArmLimb->pitch;
-				shieldLimb->yaw += PI / 6;
-				shieldLimb->roll = PI / 2;
-				shieldLimb->focalx += 3.0;
-				shieldLimb->focaly += 5.5;
-				shieldLimb->focalz += -1.75;
-				if ( !(shieldLimb->sprite == items[TOOL_FOCI_FIRE].index
-					|| shieldLimb->sprite == items[TOOL_FOCI_SNOW].index
-					|| shieldLimb->sprite == items[TOOL_FOCI_NEEDLES].index
-					|| shieldLimb->sprite == items[TOOL_FOCI_ARCS].index
-					|| shieldLimb->sprite == items[TOOL_FOCI_SAND].index) )
+				apply("foci_hand", this->yaw);
+				if ( !(model == items[TOOL_FOCI_FIRE].index || model == items[TOOL_FOCI_SNOW].index
+					|| model == items[TOOL_FOCI_NEEDLES].index || model == items[TOOL_FOCI_ARCS].index
+					|| model == items[TOOL_FOCI_SAND].index) )
 				{
-					shieldLimb->focalz -= 1.0;
+					apply("foci_hand_other", this->yaw);
 				}
-				shieldLimb->z -= 2.0;
 			}
-			break;
-		case GNOME:
-		case GREMLIN:
-			shieldLimb->x -= 2.5 * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-			shieldLimb->y -= 2.5 * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-			shieldLimb->z += 1;
-			shieldLimb->yaw = shieldArmLimb->yaw;
-			shieldLimb->roll = 0;
-			shieldLimb->pitch = 0;
+			if ( !light && model != items[TOOL_TINKERING_KIT].index ) { apply("other", this->yaw); }
+		}
 
-			if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
+		if ( defending )
+		{
+			if ( !light )
 			{
-				shieldLimb->z += 2;
-			}
-			if ( flickerLights || ticks % TICKS_PER_SECOND == 1 )
-			{
-				if ( shieldLimb->sprite == items[TOOL_TORCH].index )
-				{
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 2 * sin(shieldArmLimb->yaw);
-						flameEntity->z -= 2;
-						if ( race == GREMLIN )
-						{
-							flameEntity->z += 1;
-						}
-					}
-				}
-				else if ( shieldLimb->sprite == items[TOOL_CRYSTALSHARD].index )
-				{
-					/*flameEntity = spawnFlame(shieldLimb, SPRITE_CRYSTALFLAME);
-					flameEntity->x += 2 * cos(shieldArmLimb->yaw);
-					flameEntity->y += 2 * sin(shieldArmLimb->yaw);
-					flameEntity->z -= 2;*/
-				}
-				else if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-				{
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 2 * sin(shieldArmLimb->yaw);
-						flameEntity->z += 1;
-						if ( race == GREMLIN )
-						{
-							flameEntity->z += 1;
-						}
-					}
-				}
-			}
-			if ( itemSpriteIsQuiverThirdPersonModel(shieldLimb->sprite) )
-			{
-				shieldLimb->focalz += 3;
-				shieldLimb->scalex = 1.05;
-				shieldLimb->x -= -0.25 * cos(this->yaw + PI / 2) + 1.25 * cos(this->yaw);
-				shieldLimb->y -= -0.25 * sin(this->yaw + PI / 2) + 1.25 * sin(this->yaw);
-				shieldLimb->z += -1.28;
-			}
-			else if ( shieldLimb->sprite >= items[SPELLBOOK_LIGHT].index
-				&& shieldLimb->sprite < (items[SPELLBOOK_LIGHT].index + items[SPELLBOOK_LIGHT].variations) )
-			{
-				shieldLimb->pitch = shieldArmLimb->pitch - .25 + 3 * PI / 2;
-				shieldLimb->yaw += PI / 6;
-				shieldLimb->focalx -= 4;
-				shieldLimb->focalz += .5;
-				if ( race == GREMLIN )
-				{
-					shieldLimb->focalz -= 2.25;
-				}
-				if ( race == GNOME )
-				{
-					shieldLimb->x += -0.75 * cos(this->yaw);
-					shieldLimb->y += -0.75 * sin(this->yaw);
-					shieldLimb->z += -0.5;
-				}
-				shieldLimb->x += 0.55 * cos(this->yaw + PI / 2) + 0.5 * cos(this->yaw);
-				shieldLimb->y += 0.55 * sin(this->yaw + PI / 2) + 0.5 * sin(this->yaw);
-				shieldLimb->z += 0;
-				shieldLimb->scalex = 0.8;
-				shieldLimb->scaley = 0.8;
-				shieldLimb->scalez = 0.8;
-			}
-			if ( this->fskill[8] > PI / 32 ) //MONSTER_SHIELDYAW and PLAYER_SHIELDYAW defending animation
-			{
-				if ( shieldLimb->sprite != items[TOOL_TORCH].index
-					&& shieldLimb->sprite != items[TOOL_LANTERN].index
-					&& shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index )
-				{
-					// shield, so rotate a little.
-					shieldLimb->roll += PI / 64;
-				}
-				else
-				{
-					shieldLimb->x += 0.25 * cos(this->yaw);
-					shieldLimb->y += 0.25 * sin(this->yaw);
-					shieldLimb->pitch += PI / 16;
-					if ( flameEntity )
-					{
-						flameEntity->x += 0.75 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 0.75 * sin(shieldArmLimb->yaw);
-					}
-				}
-			}
-			break;
-		case HUMAN:
-		case VAMPIRE:
-			shieldLimb->x -= 2.5 * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-			shieldLimb->y -= 2.5 * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-			shieldLimb->z += 2.5;
-			shieldLimb->yaw = shieldArmLimb->yaw;
-			shieldLimb->roll = 0;
-			shieldLimb->pitch = 0;
-
-			if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-			{
-			    shieldLimb->z += 2;
-			}
-	        if ( flickerLights || ticks % TICKS_PER_SECOND == 1 )
-	        {
-			    if ( shieldLimb->sprite == items[TOOL_TORCH].index )
-			    {
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 2 * sin(shieldArmLimb->yaw);
-						flameEntity->z -= 2;
-					}
-			    }
-			    else if ( shieldLimb->sprite == items[TOOL_CRYSTALSHARD].index )
-			    {
-				    /*flameEntity = spawnFlame(shieldLimb, SPRITE_CRYSTALFLAME);
-				    flameEntity->x += 2 * cos(shieldArmLimb->yaw);
-				    flameEntity->y += 2 * sin(shieldArmLimb->yaw);
-				    flameEntity->z -= 2;*/
-			    }
-			    else if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-			    {
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 2 * sin(shieldArmLimb->yaw);
-						flameEntity->z += 1;
-					}
-			    }
-			}
-			if ( itemSpriteIsQuiverThirdPersonModel(shieldLimb->sprite) )
-			{
-				shieldLimb->focalz += 3;
-				shieldLimb->scalex = 1.05;
-				shieldLimb->x -= -0.25 * cos(this->yaw + PI / 2) + 1.25 * cos(this->yaw);
-				shieldLimb->y -= -0.25 * sin(this->yaw + PI / 2) + 1.25 * sin(this->yaw);
-				shieldLimb->z += -1.28;
-			}
-			else if ( shieldLimb->sprite >= items[SPELLBOOK_LIGHT].index
-				&& shieldLimb->sprite < (items[SPELLBOOK_LIGHT].index + items[SPELLBOOK_LIGHT].variations) )
-			{
-				shieldLimb->pitch = shieldArmLimb->pitch - .25 + 3 * PI / 2;
-				shieldLimb->yaw += PI / 6;
-				shieldLimb->focalx -= 4;
-				shieldLimb->focalz += .5;
-				shieldLimb->x += 0.5 * cos(this->yaw + PI / 2) + .5 * cos(this->yaw);
-				shieldLimb->y += 0.5 * sin(this->yaw + PI / 2) + .5 * sin(this->yaw);
-				shieldLimb->z -= 1;
-				shieldLimb->scalex = 0.8;
-				shieldLimb->scaley = 0.8;
-				shieldLimb->scalez = 0.8;
-			}
-
-			if ( this->fskill[8] > PI / 32 ) //MONSTER_SHIELDYAW and PLAYER_SHIELDYAW defending animation
-			{
-				if ( shieldLimb->sprite != items[TOOL_TORCH].index 
-					&& shieldLimb->sprite != items[TOOL_LANTERN].index
-					&& shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index )
-				{
-					// shield, so rotate a little.
-					shieldLimb->roll += PI / 64;
-				}
-				else
-				{
-					shieldLimb->x += 0.25 * cos(this->yaw);
-					shieldLimb->y += 0.25 * sin(this->yaw);
-					shieldLimb->pitch += PI / 16;
-					if ( flameEntity )
-					{
-						flameEntity->x += 0.75 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 0.75 * sin(shieldArmLimb->yaw);
-					}
-				}
-			}
-			break;
-		case SKELETON:
-		case AUTOMATON:
-			shieldLimb->x -= 3.f * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-			shieldLimb->y -= 3.f * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-			shieldLimb->z += 2.5;
-			shieldLimb->yaw = shieldArmLimb->yaw;
-			shieldLimb->roll = 0;
-			shieldLimb->pitch = 0;
-
-			if ( shieldLimb->sprite != items[TOOL_TORCH].index && shieldLimb->sprite != items[TOOL_LANTERN].index && shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index )
-			{
-				shieldLimb->focalx = limbs[race][7][0] - 0.65;
-				shieldLimb->focaly = limbs[race][7][1];
-				shieldLimb->focalz = limbs[race][7][2];
-			}
-			if ( itemSpriteIsQuiverThirdPersonModel(shieldLimb->sprite) )
-			{
-				shieldLimb->focalz += 3;
-				shieldLimb->z += -1.78;
-				shieldLimb->scalex = 1.05;
-				if ( race == SKELETON )
-				{
-					shieldLimb->x -= -0.2 * cos(this->yaw + PI / 2) + 1.6 * cos(this->yaw);
-					shieldLimb->y -= -0.2 * sin(this->yaw + PI / 2) + 1.6 * sin(this->yaw);
-					if ( behavior == &actMonster )
-					{
-						// additional offsets for skellie monsters since the player offsets slightly different
-						shieldLimb->x += -0.25 * cos(this->yaw);
-						shieldLimb->y += -0.25 * sin(this->yaw);
-						shieldLimb->z += -0.25;
-					}
-				}
-				else if ( race == AUTOMATON )
-				{
-					shieldLimb->x -= 0.1 * cos(this->yaw + PI / 2) + 2.1 * cos(this->yaw);
-					shieldLimb->y -= 0.1 * sin(this->yaw + PI / 2) + 2.1 * sin(this->yaw);
-					shieldLimb->z += 0.1;
-					
-					// originally shieldLimb->x/y was -1.1 * cos or sin but it fell outside the player bounding box and was visible in hud
-					// so shieldLimb->x/y is -0.1 and -1 is added to focaly.
-					shieldLimb->focaly -= 1; 
-				}
-			}
-
-            if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-			{
-				shieldLimb->z += 2;
-			}
-	        if ( flickerLights || ticks % TICKS_PER_SECOND == 1 )
-	        {
-			    if ( shieldLimb->sprite == items[TOOL_TORCH].index )
-			    {
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2.5 * cos(shieldLimb->yaw + PI / 16);
-						flameEntity->y += 2.5 * sin(shieldLimb->yaw + PI / 16);
-						flameEntity->z -= 2;
-					}
-			    }
-			    else if ( shieldLimb->sprite == items[TOOL_CRYSTALSHARD].index )
-			    {
-				    /*flameEntity = spawnFlame(shieldLimb, SPRITE_CRYSTALFLAME);
-				    flameEntity->x += 2.5 * cos(shieldLimb->yaw + PI / 16);
-				    flameEntity->y += 2.5 * sin(shieldLimb->yaw + PI / 16);
-				    flameEntity->z -= 2;*/
-			    }
-			    else if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-			    {
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2.5 * cos(shieldLimb->yaw);
-						flameEntity->y += 2.5 * sin(shieldLimb->yaw);
-						flameEntity->z += 1;
-					}
-			    }
-			}
-			if ( shieldLimb->sprite >= items[SPELLBOOK_LIGHT].index
-				&& shieldLimb->sprite < (items[SPELLBOOK_LIGHT].index + items[SPELLBOOK_LIGHT].variations) )
-			{
-				shieldLimb->pitch = shieldArmLimb->pitch - .25 + 3 * PI / 2;
-				shieldLimb->yaw += PI / 16;
-				shieldLimb->focalx -= 4;
-				if ( race == SKELETON )
-				{
-					shieldLimb->focaly += .5;
-				}
-				else if ( race == AUTOMATON )
-				{
-					shieldLimb->focaly += .5;
-					shieldLimb->focalz -= .5;
-				}
-				shieldLimb->focalz += .5;
-				shieldLimb->x += 0.5 * cos(this->yaw + PI / 2) + .5 * cos(this->yaw);
-				shieldLimb->y += 0.5 * sin(this->yaw + PI / 2) + .5 * sin(this->yaw);
-				shieldLimb->z -= 1;
-				shieldLimb->scalex = 0.8;
-				shieldLimb->scaley = 0.8;
-				shieldLimb->scalez = 0.8;
+				apply("defend_shield", this->yaw); // a shield is rotated a little
 			}
 			else
 			{
-				// automaton arm clips through shield. extend shield out more.
-				if ( race == AUTOMATON )
+				apply("defend_light", this->yaw);
+				const Overhaul::HeldAdjust* const push = held("defend_flame");
+				if ( flameEntity && push )
 				{
-					if ( shieldLimb->sprite != items[TOOL_TINKERING_KIT].index
-						&& shieldLimb->sprite != items[TOOL_TORCH].index
-						&& shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index
-						&& shieldLimb->sprite != items[TOOL_LANTERN].index )
-					{
-						shieldLimb->focalx += 0.75;
-						shieldLimb->focaly += 1.25;
-					}
+					flameEntity->x += push->move[1] * cos(shieldArmLimb->yaw);
+					flameEntity->y += push->move[1] * sin(shieldArmLimb->yaw);
 				}
 			}
-
-			if ( this->fskill[8] > PI / 32 ) //MONSTER_SHIELDYAW and PLAYER_SHIELDYAW defending animation
+		}
+		else if ( !shieldLimb->flags[INVISIBLE] && !quiver )
+		{
+			if ( const Overhaul::HeldAdjust* const arm = held("lower_arm") )
 			{
-				if ( shieldLimb->sprite != items[TOOL_TORCH].index
-					&& shieldLimb->sprite != items[TOOL_LANTERN].index
-					&& shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index )
-				{
-					// shield, so rotate a little.
-					shieldLimb->roll += PI / 64;
-				}
-				else
-				{
-					shieldLimb->x += 0.25 * cos(this->yaw);
-					shieldLimb->y += 0.25 * sin(this->yaw);
-					shieldLimb->pitch += PI / 16;
-					if ( flameEntity )
-					{
-						flameEntity->x += 0.75 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 0.75 * sin(shieldArmLimb->yaw);
-					}
-				}
+				shieldArmLimb->yaw += arm->turn;
 			}
-			else
-			{
-				if ( !shieldLimb->flags[INVISIBLE] )
-				{
-					if ( !itemSpriteIsQuiverThirdPersonModel(shieldLimb->sprite) )
-					{
-						shieldArmLimb->yaw -= PI / 8;
-					}
-				}
-			}
-			break;
-		case GOBLIN:
-		case GOATMAN:
-		case INSECTOID:
-		case INCUBUS:
-		case SUCCUBUS:
-		case DRYAD:
-		case MYCONID:
-		case SALAMANDER:
-			shieldLimb->x -= 2.5 * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-			shieldLimb->y -= 2.5 * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-			shieldLimb->z += 2.5;
-			shieldLimb->yaw = shieldArmLimb->yaw;
-			shieldLimb->roll = 0;
-			shieldLimb->pitch = 0;
-
-			/*if ( shieldLimb->sprite != items[TOOL_TORCH].index && shieldLimb->sprite != items[TOOL_LANTERN].index && shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index )
-			{
-				shieldLimb->focalx = limbs[race][7][0];
-				shieldLimb->focaly = limbs[race][7][1];
-				shieldLimb->focalz = limbs[race][7][2];
-			}
-			else
-			{
-				shieldLimb->focalx = limbs[race][7][0] - 0.5;
-				shieldLimb->focaly = limbs[race][7][1] - 1;
-				shieldLimb->focalz = limbs[race][7][2];
-			}*/
-
-            if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-			{
-			    shieldLimb->z += 2;
-			}
-	        if ( flickerLights || ticks % TICKS_PER_SECOND == 1 )
-	        {
-		        if ( shieldLimb->sprite == items[TOOL_TORCH].index )
-			    {
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2 * cos(shieldLimb->yaw);
-						flameEntity->y += 2 * sin(shieldLimb->yaw);
-						flameEntity->z -= 2;
-					}
-			    }
-			    else if ( shieldLimb->sprite == items[TOOL_CRYSTALSHARD].index )
-			    {
-				    /*flameEntity = spawnFlame(shieldLimb, SPRITE_CRYSTALFLAME);
-				    flameEntity->x += 2 * cos(shieldLimb->yaw);
-				    flameEntity->y += 2 * sin(shieldLimb->yaw);
-				    flameEntity->z -= 2;*/
-			    }
-			    else if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-			    {
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2 * cos(shieldLimb->yaw);
-						flameEntity->y += 2 * sin(shieldLimb->yaw);
-						flameEntity->z += 1;
-					}
-			    }
-			}
-			if ( shieldLimb->sprite >= items[SPELLBOOK_LIGHT].index
-				&& shieldLimb->sprite < (items[SPELLBOOK_LIGHT].index + items[SPELLBOOK_LIGHT].variations) )
-			{
-				shieldLimb->pitch = shieldArmLimb->pitch - .25 + 3 * PI / 2;
-				shieldLimb->yaw += PI / 6;
-				shieldLimb->focalx -= 4;
-				shieldLimb->focalz += .5;
-				if ( race == INCUBUS || race == SUCCUBUS )
-				{
-					shieldLimb->focalz -= 1.5;
-				}
-				else if ( race == DRYAD )
-				{
-					if ( sprite == 1514 || sprite == 1515 || sprite == 1992 || sprite == 1993 )
-					{
-						shieldLimb->focaly += 0.1;
-					}
-					shieldLimb->z -= 1.0;
-				}
-				else if ( race == MYCONID )
-				{
-					if ( sprite == 1520 || sprite == 1998 )
-					{
-						shieldLimb->focaly += 0.1;
-					}
-					shieldLimb->z -= 1.0;
-				}
-				else if ( race == SALAMANDER )
-				{
-					shieldLimb->focalx -= 1.0;
-					shieldLimb->focalz -= 1.0;
-					shieldLimb->z -= 1.0;
-				}
-				shieldLimb->x += 0.5 * cos(this->yaw + PI / 2) + .5 * cos(this->yaw);
-				shieldLimb->y += 0.5 * sin(this->yaw + PI / 2) + .5 * sin(this->yaw);
-				shieldLimb->z -= 0.5;
-				shieldLimb->scalex = 0.8;
-				shieldLimb->scaley = 0.8;
-				shieldLimb->scalez = 0.8;
-			}
-			else if ( itemSpriteIsQuiverThirdPersonModel(shieldLimb->sprite) )
-			{
-				shieldLimb->scalex = 1.05;
-				//shieldLimb->scalez = 1.05;
-				shieldLimb->focalz += 3;
-				if ( race == INCUBUS || race == SUCCUBUS )
-				{
-					if ( race == SUCCUBUS )
-					{
-						shieldLimb->x -= 0.05 * cos(this->yaw + PI / 2) + (1.75) * cos(this->yaw);
-						shieldLimb->y -= 0.05 * sin(this->yaw + PI / 2) + (1.75) * sin(this->yaw);
-					}
-					else
-					{
-						shieldLimb->x -= 0.05 * cos(this->yaw + PI / 2) + (1.5) * cos(this->yaw);
-						shieldLimb->y -= 0.05 * sin(this->yaw + PI / 2) + (1.5) * sin(this->yaw);
-					}
-					shieldLimb->z += -2.28;
-				}
-				else
-				{
-					if ( race == GOATMAN )
-					{
-						shieldLimb->x -= -0.25 * cos(this->yaw + PI / 2) + 1.5 * cos(this->yaw);
-						shieldLimb->y -= -0.25 * sin(this->yaw + PI / 2) + 1.5 * sin(this->yaw);
-					}
-					else if ( race == GOBLIN )
-					{
-						shieldLimb->x -= -0.25 * cos(this->yaw + PI / 2) + 1.25 * cos(this->yaw);
-						shieldLimb->y -= -0.25 * sin(this->yaw + PI / 2) + 1.25 * sin(this->yaw);
-					}
-					else
-					{
-						shieldLimb->x -= -0.25 * cos(this->yaw + PI / 2) + 1.0 * cos(this->yaw);
-						shieldLimb->y -= -0.25 * sin(this->yaw + PI / 2) + 1.0 * sin(this->yaw);
-					}
-					shieldLimb->z += -1.78;
-				}
-			}
-
-			if ( this->fskill[8] > PI / 32 ) //MONSTER_SHIELDYAW and PLAYER_SHIELDYAW defending animation
-			{
-				if ( shieldLimb->sprite != items[TOOL_TORCH].index
-					&& shieldLimb->sprite != items[TOOL_LANTERN].index
-					&& shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index )
-				{
-					// shield, so rotate a little.
-					shieldLimb->roll += PI / 64;
-				}
-				else
-				{
-					shieldLimb->x += 0.25 * cos(this->yaw);
-					shieldLimb->y += 0.25 * sin(this->yaw);
-					shieldLimb->pitch += PI / 16;
-					if ( flameEntity )
-					{
-						flameEntity->x += 0.75 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 0.75 * sin(shieldArmLimb->yaw);
-					}
-				}
-			}
-			break;
-		default:
-			break;
+		}
 	}
 
-	if ( !itemSpriteIsFociThirdPersonModel(shieldLimb->sprite) )
+	if ( !foci )
 	{
 		shieldLimbFociAnimRotate = 0.0;
 		shieldLimbFociRotateSpin = 0.0;
 	}
 
-	if ( shieldLimb->sprite >= items[TOOL_DUCK].index && shieldLimb->sprite < items[TOOL_DUCK].index + MAXPLAYERS )
+	if ( model >= items[TOOL_DUCK].index && model < items[TOOL_DUCK].index + MAXPLAYERS )
 	{
-		shieldLimb->focalz -= 1.0;
-		shieldLimb->focalx += 0.25;
-		if ( this->fskill[8] > PI / 32 )
-		{
-
-		}
-		else
-		{
-			shieldLimb->yaw += PI / 12;
-		}
+		apply("duck", this->yaw);
+		if ( !defending ) { apply("duck_ready", this->yaw); }
 	}
-	else if ( shieldLimb->sprite == items[TOOL_FRYING_PAN].index )
+	else if ( model == items[TOOL_FRYING_PAN].index )
 	{
-		if ( this->fskill[8] > PI / 32 )
-		{
-			shieldLimb->yaw += -0.7;
-			shieldLimb->roll += 0.5;
-			shieldLimb->pitch += 0.25;
-			shieldLimb->focalz += -3;
-			shieldLimb->focalx += -0.5;
-			shieldLimb->focaly += 1.25;
-			if ( race == GREMLIN )
-			{
-				shieldLimb->x += 0.25 * cos(this->yaw);
-				shieldLimb->y += 0.25 * sin(this->yaw);
-			}
-		}
-		else
-		{
-			shieldLimb->yaw += -1.1;
-			shieldLimb->roll += 0.5;
-			shieldLimb->pitch += 0.0;
-			shieldLimb->focalx += -1.75;
-			shieldLimb->focaly += 1.75;
-			shieldLimb->focalz += -2.25;
-		}
-
-		if ( race == AUTOMATON )
-		{
-			shieldLimb->x += 0.6 * cos(this->yaw + PI / 2) + -0.5 * cos(this->yaw);
-			shieldLimb->y += 0.6 * sin(this->yaw + PI / 2) + -0.5 * sin(this->yaw);
-			shieldLimb->z += -1.75;
-		}
-		else if ( race == SKELETON )
-		{
-			shieldLimb->x += 0.75 * cos(this->yaw + PI / 2) + -0.5 * cos(this->yaw);
-			shieldLimb->y += 0.75 * sin(this->yaw + PI / 2) + -0.5 * sin(this->yaw);
-			shieldLimb->z += -0.5;
-		}
-		else if ( race == GREMLIN )
-		{
-			shieldLimb->focaly += 0.75;
-		}
+		apply(defending ? "pan_defend" : "pan", this->yaw);
 	}
-	else if ( shieldLimb->sprite == items[SILVER_SHIELD].index )
+	else if ( model == items[SILVER_SHIELD].index )
 	{
-		shieldLimb->focalx += 0.5;
+		apply("silver_shield", this->yaw);
 	}
-	else if ( shieldLimb->sprite == items[INSTRUMENT_DRUM].index
-		|| shieldLimb->sprite == items[INSTRUMENT_FLUTE].index
-		|| shieldLimb->sprite == items[INSTRUMENT_LUTE].index
-		|| shieldLimb->sprite == items[INSTRUMENT_LYRE].index
-		|| shieldLimb->sprite == items[INSTRUMENT_HORN].index )
+	else if ( model == items[INSTRUMENT_DRUM].index
+		|| model == items[INSTRUMENT_FLUTE].index
+		|| model == items[INSTRUMENT_LUTE].index
+		|| model == items[INSTRUMENT_LYRE].index
+		|| model == items[INSTRUMENT_HORN].index )
 	{
-		shieldLimb->focaly += 1.0;
-		if ( shieldLimb->sprite == items[INSTRUMENT_HORN].index )
-		{
-			shieldLimb->focalx += 1.25;
-		}
-		else if ( shieldLimb->sprite == items[INSTRUMENT_DRUM].index )
-		{
-			shieldLimb->focalx += 0.75;
-		}
+		apply(model == items[INSTRUMENT_HORN].index ? "horn" : model == items[INSTRUMENT_DRUM].index ? "drum" : "instrument", this->yaw);
 	}
-	else if ( itemSpriteIsFociThirdPersonModel(shieldLimb->sprite) )
+	else if ( foci )
 	{
-		shieldLimb->focaly += 1;
-		if ( race == AUTOMATON )
-		{
-			shieldLimb->focaly -= 0.75;
-			shieldLimb->focalz -= 0.5;
-		}
-		else if ( race == SALAMANDER )
-		{
-			shieldLimb->focaly += 0.75;
-			shieldLimb->focalz -= 0.5;
-		}
-		else if ( race == DRYAD )
-		{
-			shieldLimb->focalz -= 0.5;
-		}
-		else if ( race == MYCONID )
-		{
-			shieldLimb->focaly += 0.5;
-		}
-		else if ( race == GREMLIN )
-		{
-			shieldLimb->focaly += 0.5;
-		}
+		apply("foci", this->yaw);
 		if ( this->fskill[8] > PI / 32 ) //MONSTER_SHIELDYAW and PLAYER_SHIELDYAW defending animation
 		{
 			int particleRate = 20;
@@ -27353,11 +26850,7 @@ void Entity::handleHumanoidShieldLimb(Entity* shieldLimb, Entity* shieldArmLimb)
 			shieldLimbFociRotateSpin += 0.15 + 0.25 * (1.0 - shieldLimbFociAnimRotate);
 			real_t animRatio = 1.0;
 
-			if ( race == CREATURE_IMP )
-			{
-				shieldLimb->focaly -= 5;
-				shieldLimb->focalz += 4;
-			}
+			apply("foci_cast", this->yaw);
 
 			real_t xDist = shieldLimb->focalx * animRatio;
 			real_t yDist = shieldLimb->focaly * animRatio;
@@ -27383,9 +26876,9 @@ void Entity::handleHumanoidShieldLimb(Entity* shieldLimb, Entity* shieldArmLimb)
 				//entity->x = shieldLimb->x;
 				//entity->y = shieldLimb->y;
 				entity->z = shieldLimb->z - 1;
-				if ( race == CREATURE_IMP )
+				if ( const Overhaul::HeldAdjust* const spark = held("foci_spark") )
 				{
-					entity->z += 3.0;
+					entity->z += spark->move[2];
 				}
 				entity->scalex = 0.25f; //MAKE 'EM SMALL PLEASE!
 				entity->scaley = 0.25f;
@@ -27411,43 +26904,14 @@ void Entity::handleHumanoidShieldLimb(Entity* shieldLimb, Entity* shieldArmLimb)
 			shieldLimbFociRotateSpin = 0.0;
 		}
 	}
-	else if ( shieldLimb->sprite == items[TOOL_TINKERING_KIT].index )
+	else if ( model == items[TOOL_TINKERING_KIT].index )
 	{
-		//shieldLimb->pitch = 0;
-		shieldLimb->yaw += PI / 6;
-		shieldLimb->focalx -= .5;
-		shieldLimb->focaly += .25;
-		shieldLimb->focalz += 2.25;
-		if ( race == INCUBUS || race == SUCCUBUS )
-		{
-			shieldLimb->focalx -= .5;
-			shieldLimb->focaly -= 0.7;
-		}
-		else if ( race == GOATMAN || race == GOBLIN || race == INSECTOID )
-		{
-			shieldLimb->focalz -= 0.5;
-		}
-		else if ( race == AUTOMATON || race == SKELETON )
-		{
-			shieldLimb->focalz -= 1;
-			if ( race == SKELETON )
-			{
-				shieldLimb->focalx -= 0.5;
-			}
-			if ( this->fskill[8] > PI / 32 ) //MONSTER_SHIELDYAW and PLAYER_SHIELDYAW defending animation
-			{
-				shieldLimb->focalx += 2;
-			}
-			else
-			{
-				shieldLimb->focalx += 1;
-				shieldLimb->focaly -= 0.8;
-			}
-		}
+		apply("tinkering_kit", this->yaw);
+		apply(defending ? "tinkering_kit_defend" : "tinkering_kit_ready", this->yaw);
 	}
-	else if ( itemSpriteIsQuiverThirdPersonModel(shieldLimb->sprite) )
+	else if ( quiver )
 	{
-		shieldLimb->yaw += PI / 6;
+		apply("quiver_worn", this->yaw);
 	}
 
 	if ( flameEntity && player >= 0 )

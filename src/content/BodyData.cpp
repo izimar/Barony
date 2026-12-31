@@ -252,6 +252,66 @@ bool readLimbs(const rapidjson::Value& value, std::vector<LimbSpec>& limbs, std:
 	return true;
 }
 
+bool readHeld(const rapidjson::Value& value, Held& held, std::string& error)
+{
+	auto number = [](const rapidjson::Value& field, double& out)
+	{
+		if ( !field.IsNumber() || std::abs(field.GetDouble()) > 64.0 ) { return false; }
+		out = field.GetDouble();
+		return true;
+	};
+	auto triple = [&number](const rapidjson::Value& field, double (&out)[3])
+	{
+		return field.IsArray() && field.Size() == 3 && number(field[0], out[0]) && number(field[1], out[1]) && number(field[2], out[2]);
+	};
+	auto limb = [](const rapidjson::Value& field, int& out)
+	{
+		if ( !field.IsInt() || field.GetInt() < 0 || field.GetInt() >= 20 ) { return false; }
+		out = field.GetInt();
+		return true;
+	};
+	held.clear();
+	if ( !value.IsObject() ) { error = "held needs an object"; return false; }
+	for ( auto entry = value.MemberBegin(); entry != value.MemberEnd(); ++entry )
+	{
+		const std::string name = entry->name.GetString();
+		HeldAdjust adjust;
+		bool ok = entry->value.IsObject()
+			&& std::any_of(std::begin(heldNames), std::end(heldNames), [&name](const char* known) { return name == known; });
+		for ( auto member = ok ? entry->value.MemberBegin() : rapidjson::Value::ConstMemberIterator(); ok && member != entry->value.MemberEnd(); ++member )
+		{
+			const std::string key = member->name.GetString();
+			const rapidjson::Value& field = member->value;
+			// "turn", "roll" and "tilt" are in half turns; with "_rad", in radians.
+			double angle = 0.0;
+			if ( key == "move" ) { ok = triple(field, adjust.move); }
+			else if ( key == "focal" ) { ok = triple(field, adjust.focal); }
+			else if ( key == "scale" ) { ok = triple(field, adjust.scale); }
+			else if ( key == "turn" ) { ok = number(field, angle); adjust.turn += angle * pi; }
+			else if ( key == "roll" ) { ok = number(field, angle); adjust.roll += angle * pi; }
+			else if ( key == "tilt" ) { ok = number(field, angle); adjust.tilt += angle * pi; }
+			else if ( key == "turn_rad" ) { ok = number(field, angle); adjust.turn += angle; }
+			else if ( key == "roll_rad" ) { ok = number(field, angle); adjust.roll += angle; }
+			else if ( key == "tilt_rad" ) { ok = number(field, angle); adjust.tilt += angle; }
+			else if ( key == "focal_limb" ) { ok = limb(field, adjust.focalLimb); }
+			else if ( key == "move_limb" ) { ok = limb(field, adjust.moveLimb); }
+			else if ( key == "arm_pitch" ) { ok = field.IsTrue(); adjust.armPitch = ok; }
+			else if ( key == "heads" && field.IsArray() && field.Size() <= 32 )
+			{
+				for ( const auto& head : field.GetArray() )
+				{
+					ok = ok && head.IsInt() && head.GetInt() >= 0;
+					if ( ok ) { adjust.heads.push_back(head.GetInt()); }
+				}
+			}
+			else { ok = false; }
+		}
+		if ( !ok ) { error = "held entry " + name + " is invalid"; return false; }
+		held[name] = std::move(adjust);
+	}
+	return true;
+}
+
 bool readHeadgear(const rapidjson::Value& value, Headgear& headgear, std::string& error)
 {
 	auto offsets = [](const rapidjson::Value& list, Headgear::Offsets& out)

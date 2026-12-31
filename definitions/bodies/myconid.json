@@ -47,5 +47,18 @@
     "cloak": [
       {"if": {"head": [1520, 1998]}, "then": [{"move": [0, 0, 0.75]}, {"if": {"model": ["item:cloak_backpack"]}, "then": [{"move": [0, 0, -0.75]}]}]}
     ]
+  },
+  "held": {
+    "base": {"move": [-2.5, -0.2, 2.5]},
+    "lantern": {"move": [0, 0, 2]},
+    "torch_flame": {"move": [0, 2, -2]},
+    "lantern_flame": {"move": [0, 2, 1]},
+    "defend_shield": {"roll": 0.015625},
+    "defend_light": {"move": [0, 0.25, 0], "tilt": 0.0625},
+    "defend_flame": {"move": [0, 0.75, 0]},
+    "quiver": {"move": [0.25, -1, -1.78], "focal": [0, 0, 3], "scale": [1.05, 0, 0]},
+    "spellbook": {"move": [0.5, 0.5, -1.5], "focal": [-4, 0, 0.5], "turn": 0.16666666666666666, "tilt_rad": -0.25, "scale": [0.8, 0.8, 0.8]},
+    "spellbook_head": {"focal": [0, 0.1, 0], "heads": [1520, 1998]},
+    "foci": {"focal": [0, 1.5, 0]}
   }
 }

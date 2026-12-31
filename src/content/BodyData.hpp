@@ -84,6 +84,26 @@ constexpr const char* headgearNames[] = { "phrygian", "hood", "hood_black", "hoo
 	"wizard", "fez", "shaman", "helm" };
 bool readHeadgear(const rapidjson::Value& value, Headgear& headgear, std::string& error);
 
+// How something held is placed, on top of the arm holding it. Which entries apply when is up to
+// the code; a species' numbers are "held" in its body record, over those in bodies/default.json.
+struct HeldAdjust
+{
+	double move[3] = { 0.0, 0.0, 0.0 };  // sideways, forward, down
+	double focal[3] = { 0.0, 0.0, 0.0 };
+	double turn = 0.0, roll = 0.0, tilt = 0.0; // radians
+	double scale[3] = { 0.0, 0.0, 0.0 }; // 0 leaves it
+	int focalLimb = -1, moveLimb = -1;   // limbs.txt entries to use for the pivot, or to move by
+	bool armPitch = false;
+	std::vector<int> heads;              // only for these head models, if given
+};
+using Held = std::map<std::string, HeldAdjust>;
+constexpr const char* heldNames[] = {
+	"base", "shield_item", "other", "lantern", "torch_flame", "lantern_flame", "quiver", "quiver_monster",
+	"spellbook", "spellbook_head", "foci_hand", "foci_hand_other", "defend_shield", "defend_light", "defend_flame", "lower_arm",
+	"duck", "duck_ready", "pan", "pan_defend", "silver_shield", "instrument", "horn", "drum",
+	"foci", "foci_cast", "foci_spark", "tinkering_kit", "tinkering_kit_defend", "tinkering_kit_ready", "quiver_worn" };
+bool readHeld(const rapidjson::Value& value, Held& held, std::string& error);
+
 bool readLimbs(const rapidjson::Value& value, std::vector<LimbSpec>& limbs, std::string& error);
 
 // Adds or replaces the parts described by an object of part name to steps.

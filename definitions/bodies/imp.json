@@ -106,5 +106,13 @@
         ]
       }
     ]
+  },
+  "held": {
+    "base": {"move": [-2.5, -0.2, 2.5], "focal_limb": 8},
+    "spellbook": {"move": [0.5, -1, -0.5], "focal": [-4, 0, 0.5], "turn": 0.16666666666666666, "tilt_rad": -0.35, "scale": [0.8, 0.8, 0.8]},
+    "foci_hand": {"move": [0, 0, -2], "focal": [3, 5.5, -1.75], "turn": 0.16666666666666666, "roll": 0.5},
+    "foci_hand_other": {"focal": [0, 0, -1]},
+    "foci_cast": {"focal": [0, -5, 4]},
+    "foci_spark": {"move": [0, 0, 3]}
   }
 }

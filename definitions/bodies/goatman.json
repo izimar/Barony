@@ -46,5 +46,17 @@
       "left_arm": {"model": {"default": 459, "by_head": {"1025": 1021}}, "bent": {"default": 460, "by_head": {"1025": 1022}}, "bend": [0.75, 0, -0.75]}
     }
   },
-  "headgear": {"offsets": {"phrygian": [-0.5, -3.55, 2.75], "hood": [-0.5, -2.75, 2.75], "wizard": [0, -5.1, 2.75], "fez": [0, -4.5, 2.75], "shaman": [0.7, 0.25, -2.55], "hood_black": [0, -0.25, 0], "hood_purple": [0, -0.5, 0]}}
+  "headgear": {"offsets": {"phrygian": [-0.5, -3.55, 2.75], "hood": [-0.5, -2.75, 2.75], "wizard": [0, -5.1, 2.75], "fez": [0, -4.5, 2.75], "shaman": [0.7, 0.25, -2.55], "hood_black": [0, -0.25, 0], "hood_purple": [0, -0.5, 0]}},
+  "held": {
+    "base": {"move": [-2.5, -0.2, 2.5]},
+    "lantern": {"move": [0, 0, 2]},
+    "torch_flame": {"move": [0, 2, -2]},
+    "lantern_flame": {"move": [0, 2, 1]},
+    "defend_shield": {"roll": 0.015625},
+    "defend_light": {"move": [0, 0.25, 0], "tilt": 0.0625},
+    "defend_flame": {"move": [0, 0.75, 0]},
+    "quiver": {"move": [0.25, -1.5, -1.78], "focal": [0, 0, 3], "scale": [1.05, 0, 0]},
+    "spellbook": {"move": [0.5, 0.5, -0.5], "focal": [-4, 0, 0.5], "turn": 0.16666666666666666, "tilt_rad": -0.25, "scale": [0.8, 0.8, 0.8]},
+    "tinkering_kit": {"focal": [-0.5, 0.25, 1.75], "turn": 0.16666666666666666}
+  }
 }

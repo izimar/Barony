@@ -9,6 +9,7 @@ namespace Overhaul
 struct Motion;
 struct Rig;
 struct Headgear;
+struct HeldAdjust;
 
 namespace Bodies
 {
@@ -21,6 +22,8 @@ const Motion* motion(int species);
 const Rig* rig(int species);
 // Where hats sit on the species' head, or null.
 const Headgear* headgear(int species);
+// How the species holds things, or null if nothing says for this case.
+const HeldAdjust* held(int species, const char* name);
 // body is the creature or player, species its race, part a LIMB_HUMANOID_ number.
 void mount(Entity& body, Entity& limb, int species, int part);
 }
