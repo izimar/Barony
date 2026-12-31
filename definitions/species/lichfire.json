@@ -35,5 +35,6 @@
   "boss": true,
   "charm_difficulty": 666,
   "spell_immune": ["steal_weapon", "polymorph", "disarm", "demon_taunt"],
-  "polymorph_into": false
+  "polymorph_into": false,
+  "senses": {"sees_in_dark": true, "bodies_block_sight": true}
 }

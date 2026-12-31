@@ -1215,6 +1215,22 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 					});
 			});
 		}
+		else if ( key == "senses" )
+		{
+			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)
+			{
+				const std::string name = member.name.GetString();
+				const rapidjson::Value& entry = member.value;
+				if ( name == "looks" )
+				{
+					return entry.IsString() && (!strcmp(entry.GetString(), "never") || !strcmp(entry.GetString(), "when_led"));
+				}
+				if ( name == "light_bonus" ) { return wholeNumber(entry, -1000, 1000); }
+				if ( name == "wander_radius" ) { return wholeNumber(entry, 1, 128); }
+				return (name == "sees_in_dark" || name == "wide_view" || name == "bodies_block_sight"
+					|| name == "conspicuous" || name == "quarter_turns" || name == "short_rests") && entry.IsBool();
+			});
+		}
 		else if ( key == "windup_dex" )
 		{
 			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)

@@ -39,5 +39,6 @@
     {"weapon": "bare", "cooldown": 250, "pose": "magic1"},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "tactics": {"retreat": "never", "backs_away": "never", "any_range_stances": ["skull_cast"]}
+  "tactics": {"retreat": "never", "backs_away": "never", "any_range_stances": ["skull_cast"]},
+  "senses": {"sees_in_dark": true}
 }

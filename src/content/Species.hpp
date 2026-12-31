@@ -176,6 +176,22 @@ struct Tactics
 };
 const Tactics& tactics(int type);
 
+// The record's "senses": what a monster notices and how it looks about and wanders while idle.
+struct Senses
+{
+	enum Looks { LooksAround, NeverLooks, LooksWhenLed };
+	bool seesInDark = false;       // light and invisibility make no difference
+	bool wideView = false;         // the wide vision cone at all times
+	bool bodiesBlockSight = false; // other creatures hide its prey
+	bool conspicuous = false;      // as a target: seen from further and wider
+	int lightBonus = 0;            // added to how far off a lit target shows
+	Looks looks = LooksAround;
+	bool quarterTurns = false;     // turns only to the four directions
+	int wanderRadius = 0;          // tiles from where it stands; 0: anywhere
+	bool shortRests = false;       // moves off again almost at once
+};
+const Senses& senses(int type);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }

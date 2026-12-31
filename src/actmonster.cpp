@@ -5085,20 +5085,19 @@ void actMonster(Entity* my)
 
 							// skip if light level is too low and distance is too high
 							int light = entity->entityLightAfterReductions(*hitstats, my);
-							if ( (myStats->type >= LICH && myStats->type < KOBOLD) || myStats->type == LICH_FIRE 
-								|| myStats->type == LICH_ICE || myStats->type == SHADOW || myStats->type == MONSTER_ADORCISED_WEAPON )
+							if ( Overhaul::senses(myStats->type).seesInDark )
 							{
 								//See invisible.
 								light = 1000;
 							}
-							else if ( myStats->type == SENTRYBOT || myStats->type == SPELLBOT )
+							else
 							{
-								light += 150;
+								light += Overhaul::senses(myStats->type).lightBonus;
 							}
 							double targetdist = sqrt( pow(my->x - entity->x, 2) + pow(my->y - entity->y, 2) );
 
 							real_t monsterVisionRange = sightranges[myStats->type];
-							if ( hitstats->type == DUMMYBOT || hitstats->type == HOLOGRAM )
+							if ( Overhaul::senses(hitstats->type).conspicuous )
 							{
 								monsterVisionRange = std::max(monsterVisionRange, 96.0);
 							}
@@ -5152,7 +5151,7 @@ void actMonster(Entity* my)
 							{
 								visiontest = true;
 							}
-							else if ( hitstats->type == DUMMYBOT || hitstats->type == HOLOGRAM || myStats->type == SENTRYBOT || myStats->type == SPELLBOT
+							else if ( Overhaul::senses(hitstats->type).conspicuous || Overhaul::senses(myStats->type).wideView
 								|| (ringConflictHolder && ringConflictHolder == entity) )
 							{
 								if ( dir >= -13 * PI / 16 && dir <= 13 * PI / 16 )
@@ -5160,16 +5159,9 @@ void actMonster(Entity* my)
 									visiontest = true;
 								}
 							}
-							else if ( myStats->type != SPIDER )
-							{
-								if ( dir >= -7 * PI / 16 && dir <= 7 * PI / 16 )
-								{
-									visiontest = true;
-								}
-							}
 							else
 							{
-								if ( dir >= -13 * PI / 16 && dir <= 13 * PI / 16 )
+								if ( dir >= -7 * PI / 16 && dir <= 7 * PI / 16 )
 								{
 									visiontest = true;
 								}
@@ -5177,7 +5169,7 @@ void actMonster(Entity* my)
 
 							if ( visiontest )   // vision cone
 							{
-								if ( (myStats->type >= LICH && myStats->type < KOBOLD) || myStats->type == LICH_FIRE || myStats->type == LICH_ICE || myStats->type == SHADOW )
+								if ( Overhaul::senses(myStats->type).bodiesBlockSight )
 								{
 									//See invisible
 									lineTrace(my, my->x, my->y, tangent, monsterVisionRange, 0, false);
@@ -5520,7 +5512,8 @@ void actMonster(Entity* my)
 			{
 				my->monsterLookTime = 0;
 				my->monsterMoveTime--;
-				if ( myStats->type != GHOUL && (myStats->type != SPIDER || (myStats->type == SPIDER && my->monsterAllyGetPlayerLeader()))
+				const Overhaul::Senses::Looks looks = Overhaul::senses(myStats->type).looks;
+				if ( looks != Overhaul::Senses::NeverLooks && (looks != Overhaul::Senses::LooksWhenLed || my->monsterAllyGetPlayerLeader())
 					&& !myStats->getEffectActive(EFF_FEAR) && !isIllusionTaunt )
 				{
 					if ( monsterIsImmobileTurret(my, myStats) )
@@ -5534,7 +5527,7 @@ void actMonster(Entity* my)
 							my->monsterLookDir = (local_rng.rand() % 360) * PI / 180;
 						}
 					}
-					else if ( myStats->type == MIMIC )
+					else if ( Overhaul::senses(myStats->type).quarterTurns )
 					{
 						my->monsterLookDir = 90 * (local_rng.rand() % 4) * PI / 180;
 					}
@@ -5663,7 +5656,7 @@ void actMonster(Entity* my)
 			{
 				std::vector<std::pair<int, int>> possibleCoordinates;
 				my->monsterMoveTime = local_rng.rand() % 30;
-				if ( myStats->type == MIMIC || myStats->type == BAT_SMALL )
+				if ( Overhaul::senses(myStats->type).shortRests )
 				{
 					my->monsterMoveTime = 2 + local_rng.rand() % 4;
 				}
@@ -5673,15 +5666,11 @@ void actMonster(Entity* my)
 
 				int searchLimitX = (map.width / 2);
 				int searchLimitY = (map.height / 2);
-				if ( myStats->type == MIMIC )
+				const int wanderRadius = Overhaul::senses(myStats->type).wanderRadius;
+				if ( wanderRadius )
 				{
-					searchLimitX = 5;
-					searchLimitY = 5;
-				}
-				else if ( myStats->type == BAT_SMALL )
-				{
-					searchLimitX = 7;
-					searchLimitY = 7;
+					searchLimitX = wanderRadius;
+					searchLimitY = wanderRadius;
 				}
 				else if ( !strcmp(map.name, "Citadel") )
 				{
@@ -5839,20 +5828,19 @@ void actMonster(Entity* my)
 			{
 				// skip if light level is too low and distance is too high
 				int light = entity->entityLightAfterReductions(*hitstats, my);
-				if ( (myStats->type >= LICH && myStats->type < KOBOLD) || myStats->type == LICH_FIRE || myStats->type == LICH_ICE 
-					|| myStats->type == SHADOW || myStats->type == MONSTER_ADORCISED_WEAPON )
+				if ( Overhaul::senses(myStats->type).seesInDark )
 				{
 					//See invisible.
 					light = 1000;
 				}
-				else if ( myStats->type == SENTRYBOT || myStats->type == SPELLBOT )
+				else
 				{
-					light += 150;
+					light += Overhaul::senses(myStats->type).lightBonus;
 				}
 				double targetdist = sqrt( pow(my->x - entity->x, 2) + pow(my->y - entity->y, 2) );
 
 				real_t monsterVisionRange = sightranges[myStats->type];
-				if ( hitstats && (hitstats->type == DUMMYBOT || hitstats->type == HOLOGRAM) )
+				if ( hitstats && Overhaul::senses(hitstats->type).conspicuous )
 				{
 					monsterVisionRange = std::max(monsterVisionRange, 96.0);
 				}
@@ -6914,8 +6902,7 @@ timeToGoAgain:
 
 							// skip if light level is too low and distance is too high
 							int light = entity->entityLightAfterReductions(*hitstats, my);
-							if ( (myStats->type >= LICH && myStats->type < KOBOLD) || myStats->type == LICH_FIRE || myStats->type == LICH_ICE || myStats->type == SHADOW
-								|| myStats->type == MONSTER_ADORCISED_WEAPON )
+							if ( Overhaul::senses(myStats->type).seesInDark )
 							{
 								//See invisible.
 								light = 1000;
@@ -6923,7 +6910,7 @@ timeToGoAgain:
 							double targetdist = sqrt( pow(my->x - entity->x, 2) + pow(my->y - entity->y, 2) );
 
 							real_t monsterVisionRange = sightranges[myStats->type];
-							if ( hitstats->type == DUMMYBOT || hitstats->type == HOLOGRAM )
+							if ( Overhaul::senses(hitstats->type).conspicuous )
 							{
 								monsterVisionRange = std::max(monsterVisionRange, 96.0);
 							}
@@ -6977,14 +6964,14 @@ timeToGoAgain:
 							{
 								visiontest = true;
 							}
-							else if ( hitstats->type == DUMMYBOT || hitstats->type == HOLOGRAM || myStats->type == SENTRYBOT || myStats->type == SPELLBOT )
+							else if ( Overhaul::senses(hitstats->type).conspicuous || Overhaul::senses(myStats->type).wideView )
 							{
 								if ( dir >= -13 * PI / 16 && dir <= 13 * PI / 16 )
 								{
 									visiontest = true;
 								}
 							}
-							else if ( myStats->type != SPIDER )
+							else
 							{
 								if ( my->monsterAllyGetPlayerLeader() || achievementObserver.checkUidIsFromPlayer(myStats->leader_uid) >= 0 )
 								{
@@ -6999,13 +6986,6 @@ timeToGoAgain:
 									{
 										visiontest = true;
 									}
-								}
-							}
-							else
-							{
-								if ( dir >= -13 * PI / 16 && dir <= 13 * PI / 16 )
-								{
-									visiontest = true;
 								}
 							}
 							if ( visiontest )   // vision cone

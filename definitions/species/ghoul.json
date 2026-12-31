@@ -39,5 +39,6 @@
   "attack_poses": [
     {"weapon": "spellbook", "pose": "melee1"},
     {"weapon": "bare", "pose": "melee1"}
-  ]
+  ],
+  "senses": {"looks": "never"}
 }

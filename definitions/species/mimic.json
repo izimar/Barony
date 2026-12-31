@@ -36,5 +36,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "windup_dex": {"melee1": 3},
-  "tactics": {"retreat": "never"}
+  "tactics": {"retreat": "never"},
+  "senses": {"quarter_turns": true, "short_rests": true, "wander_radius": 5}
 }

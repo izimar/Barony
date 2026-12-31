@@ -26,5 +26,6 @@
   "death": {"gibs": [], "smoke": 1.0},
   "immune": ["curse_flesh"],
   "charm_difficulty": 666,
-  "polymorph_into": false
+  "polymorph_into": false,
+  "senses": {"conspicuous": true}
 }

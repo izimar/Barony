@@ -31,5 +31,6 @@
   "hostile_to_players": true,
   "attack_poses": [
     {"weapon": "bare", "pose": "melee1"}
-  ]
+  ],
+  "senses": {"short_rests": true, "wander_radius": 7}
 }

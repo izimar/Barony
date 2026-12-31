@@ -299,8 +299,32 @@ void applyTactics(int type, const rapidjson::Value& record)
 	list("no_melee_stances", found.noMeleeStances);
 }
 
+Senses sensesBy[NUMMONSTERS];
+
+void applySenses(int type, const rapidjson::Value& record)
+{
+	if ( !record.HasMember("senses") ) { return; }
+	const rapidjson::Value& value = record["senses"];
+	Senses& found = sensesBy[type];
+	found = Senses();
+	auto flag = [&value](const char* key) { return value.HasMember(key) && value[key].GetBool(); };
+	found.seesInDark = flag("sees_in_dark");
+	found.wideView = flag("wide_view");
+	found.bodiesBlockSight = flag("bodies_block_sight");
+	found.conspicuous = flag("conspicuous");
+	found.quarterTurns = flag("quarter_turns");
+	found.shortRests = flag("short_rests");
+	if ( value.HasMember("light_bonus") ) { found.lightBonus = value["light_bonus"].GetInt(); }
+	if ( value.HasMember("wander_radius") ) { found.wanderRadius = value["wander_radius"].GetInt(); }
+	if ( value.HasMember("looks") )
+	{
+		found.looks = !strcmp(value["looks"].GetString(), "never") ? Senses::NeverLooks : Senses::LooksWhenLed;
+	}
+}
+
 void applyMovement(int type, const rapidjson::Value& record)
 {
+	applySenses(type, record);
 	applyTactics(type, record);
 	if ( record.HasMember("windup_dex") )
 	{
@@ -511,6 +535,7 @@ void loadSpeciesTables()
 	std::fill(std::begin(switching), std::end(switching), WeaponSwitching());
 	std::fill(std::begin(shootingBy), std::end(shootingBy), Shooting()); // (movement)
 	std::fill(std::begin(tacticsBy), std::end(tacticsBy), Tactics()); // (movement)
+	std::fill(std::begin(sensesBy), std::end(sensesBy), Senses()); // (movement)
 	std::fill(&windupDexBy[0][0], &windupDexBy[0][0] + 3 * NUMMONSTERS, 0); // (movement)
 	std::fill(std::begin(attackRules), std::end(attackRules), std::vector<Attacks::Rule>()); // (attackRules)
 	std::fill(std::begin(allegiances), std::end(allegiances), Allegiance());
@@ -605,6 +630,11 @@ const Tactics& tactics(int type)
 {
 	static const Tactics none;
 	return type >= 0 && type < NUMMONSTERS ? tacticsBy[type] : none;
+}
+const Senses& senses(int type)
+{
+	static const Senses none;
+	return type >= 0 && type < NUMMONSTERS ? sensesBy[type] : none;
 }
 const Shooting& shooting(int type)
 {

@@ -35,5 +35,6 @@
   "polymorph_into": false,
   "attack_poses": [
     {"weapon": "bare", "pose": "melee1"}
-  ]
+  ],
+  "senses": {"sees_in_dark": true, "bodies_block_sight": true}
 }
