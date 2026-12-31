@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "id": "gremlin",
+  "limbs": [
+    {"model": 1584, "heads": [{"head": [1569], "model": 1583}], "tint": true, "pivot": 1},
+    {"model": 1582, "heads": [{"head": [1569], "model": 1580}], "tint": true, "pivot": 2},
+    {"model": 1581, "heads": [{"head": [1569], "model": 1579}], "tint": true, "pivot": 3},
+    {"model": 1577, "heads": [{"head": [1569], "model": 1573}], "tint": true, "pivot": 4},
+    {"model": 1575, "heads": [{"head": [1569], "model": 1571}], "tint": true, "pivot": 5},
+    {"model": -1, "hidden": true, "tint": true, "gear": true, "pivot": 6, "pitch": 0.25},
+    {"model": -1, "hidden": true, "tint": true, "gear": true, "pivot": 7},
+    {"model": -1, "scale": [1.01, 1.01, 1.01], "hidden": true, "tint": true, "gear": true, "pivot": 8},
+    {"model": -1, "scale": [1.01, 1.01, 1.01], "tint": true, "gear": true, "pivot": 9},
+    {"model": -1, "tint": true, "gear": true, "pivot": 10}
+  ],
+  "mounts": {
+    "cloak": [
+      {"move": [-1.25, 0, 0.75]},
+      {"if": {"model": ["item:cloak_backpack"]}, "then": [{"move": [0, 0, -0.75]}]}
+    ],
+    "torso": [
+      {"move": [-0.25, 0, 1.25]},
+      {"if": {"model": [1583, 1584, 2061, 2062]}, "then": [{"pivot": [0, 0, 0.5]}], "else": [{"pivot": [0, 0, -0.0]}, {"pivot": [1.0, 0, 0]}]},
+      {"if": {"model": ["item:machinist_apron:short"]}, "then": [{"pivot": [0, 0, 0.25]}]},
+      {"scale_from_limbs": 11},
+      {"fit_torso": true}
+    ],
+    "right_leg": [
+      {"move": [0, 1.15, 3.75]},
+      {"if": {"model": [1469, 1470]}, "then": [{"pivot": [0.25, 0, 0]}]},
+      {"if": {"not": {"torso": [1583, 1584, 2061, 2062]}}, "then": [{"move": [0, 0, -0.2]}]},
+      {"if": {"body_z": [3.9, 4.1]}, "then": [{"turn": 0.125}, {"pitch": -0.5}]}
+    ],
+    "left_leg": [
+      {"move": [0, -1.15, 3.75]},
+      {"if": {"model": [1469, 1470]}, "then": [{"pivot": [0.25, 0, 0]}]},
+      {"if": {"not": {"torso": [1583, 1584, 2061, 2062]}}, "then": [{"move": [0, 0, -0.2]}]},
+      {"if": {"body_z": [3.9, 4.1]}, "then": [{"turn": -0.125}, {"pitch": -0.5}]}
+    ],
+    "right_arm": [
+      {"move": [-0.5, 2.5, 0.5]},
+      {"if": {"body_z": [3.9, 4.1]}, "then": [{"pitch": 0}]},
+      {"if": {"not": {"model": [1573, 1577, 2050, 2054]}}, "then": [{"move": [0, -0.25, 0]}], "else": [{"pivot": [0.25, 0, 0]}, {"pivot": [0, 0, -0.25]}]}
+    ],
+    "left_arm": [
+      {"move": [-0.5, -2.5, 0.5]},
+      {"if": {"body_z": [3.9, 4.1]}, "then": [{"pitch": 0}]},
+      {"if": {"not": {"model": [1571, 1575, 2049, 2053]}}, "then": [{"move": [0, 0.25, 0]}], "else": [{"pivot": [0.25, 0, 0]}, {"pivot": [0, 0, -0.25]}]}
+    ]
+  },
+  "motion": {
+    "walk": {"speed": 0.13, "footstep": 0.4},
+    "stance": {"asleep_z": 4, "asleep_pitch": 0.25, "z": 1.5},
+    "body_pivot": true,
+    "leg_pivots": true,
+    "short_items": true,
+    "glasses_fit": false,
+    "cloak": {"pivot": 8},
+    "parts": {
+      "torso": {"model": {"default": 1584, "by_head": {"1569": 1583}}, "wears": true},
+      "right_leg": {"model": {"default": 1582, "by_head": {"1569": 1580}}, "wears": true},
+      "left_leg": {"model": {"default": 1581, "by_head": {"1569": 1579}}, "wears": true},
+      "right_arm": {"model": {"default": 1577, "by_head": {"1569": 1573}}, "bent_adds": 1, "wears": true, "client_defaults": [1573, 1577], "bend": [1, 0.25, -0.75]},
+      "left_arm": {"model": {"default": 1575, "by_head": {"1569": 1571}}, "bent_adds": 1, "wears": true, "client_defaults": [1571, 1575], "bend": [1, -0.25, -0.75]}
+    }
+  },
+  "held": {
+    "base": {"move": [-2.5, -0.2, 1]},
+    "lantern": {"move": [0, 0, 2]},
+    "torch_flame": {"move": [0, 2, -1]},
+    "lantern_flame": {"move": [0, 2, 2]},
+    "defend_shield": {"roll": 0.015625},
+    "defend_light": {"move": [0, 0.25, 0], "tilt": 0.0625},
+    "defend_flame": {"move": [0, 0.75, 0]},
+    "quiver": {"move": [0.25, -1.25, -1.28], "focal": [0, 0, 3], "scale": [1.05, 0, 0]},
+    "spellbook": {"move": [0.55, 0.5, 0], "focal": [-4, 0, -1.75], "turn": 0.16666666666666666, "tilt_rad": -0.25, "scale": [0.8, 0.8, 0.8]},
+    "pan_defend": {"focal": [-0.5, 2, -3], "turn_rad": -0.7, "roll_rad": 0.5, "tilt_rad": 0.25, "move": [0, 0.25, 0]},
+    "pan": {"focal": [-1.75, 2.5, -2.25], "turn_rad": -1.1, "roll_rad": 0.5},
+    "foci": {"focal": [0, 1.5, 0]},
+    "weapon_boomerang": {"move": [-0.7, -0.6, 0.25], "focal": [2, 0.25, 0]},
+    "weapon_bent_boomerang": {"move": [-0.7, -0.1, 0.25], "focal": [2, 0.25, 2]},
+    "weapon_shortbow": {"move": [-0.1, 0.25, -1], "focal": [0, 0, 1.25]},
+    "weapon_longbow": {"move": [-0.1, 0.5, -1], "focal": [0, 0, 1.25]},
+    "weapon_compound": {"move": [-0.1, 0.5, -1], "focal": [0, 0, 1.25]},
+    "weapon_default": {"focal": [0.5, -0.05, -0.5], "move_limb": 17}
+  }
+}

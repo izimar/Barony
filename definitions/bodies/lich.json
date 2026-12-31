@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "lich",
+  "limbs": [
+    {"model": 276, "tint": true, "pivot": 1},
+    {"model": 275, "tint": true, "pivot": 2},
+    {"model": 277, "face_body": true, "tint": true, "pivot": 3}
+  ],
+  "rig": {
+    "hidden": 3,
+    "no_clock": true,
+    "parts": [
+      {
+        "name": "right_arm",
+        "steps": [
+          {
+            "if": {"attack": "none"},
+            "then": [{"set": {"pitch": 0}}],
+            "else": [
+              {
+                "if": {"attack_time": {"is": 0}},
+                "then": [{"set": {"pitch": -0.75, "weapon_yaw": 0.3333333333333333, "attack_time": 1}}],
+                "else": [
+                  {"add": {"pitch": 0.0477464829275686, "weapon_yaw": -0.0477464829275686}},
+                  {"if": {"pitch": {"above": -0.25}}, "then": [{"set": {"pitch": 0, "weapon_yaw": 0, "attack_time": 0, "attack": 0}}]}
+                ]
+              }
+            ]
+          },
+          {"move": [0, 2.75, -3.25]},
+          {"weapon_turn": 1}
+        ]
+      },
+      {"name": "left_arm", "steps": [{"copy_pitch": "right_arm"}, {"move": [0, -2.75, -3.25]}, {"weapon_turn": -1}]},
+      {
+        "name": "head",
+        "keeps_yaw": true,
+        "steps": [{"move": [0, 0, -4.25]}, {"watch_player": {"ease": 8, "range": 0.5}, "else": [{"face_body": true}]}]
+      }
+    ]
+  },
+  "models": {
+    "gib_1": 230,
+    "gib_2": 231,
+    "gib_3": 233,
+    "gib_4": 235,
+    "gib_5": 236,
+    "gib_6": 274,
+    "gib_7": 275,
+    "gib_8": 276,
+    "gib_9": 277
+  }
+}

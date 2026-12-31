@@ -18,5 +18,25 @@
   "gold": 0,
   "hunger": 900,
   "slot_inv_1": 1,
-  "slot_inv_1_chance": 100
+  "slot_inv_1_chance": 100,
+  "sight": 512,
+  "blood": "red",
+  "damage_taken": {"sword": 1, "mace": 1, "axe": 1, "polearm": 1, "ranged": 1, "magic": 1, "unarmed": 1},
+  "sounds": {"spot": 107, "spot_count": 3, "idle": 110, "idle_count": 3},
+  "enemies": ["human", "rat", "goblin", "slime", "troll", "spider", "ghoul", "skeleton", "scorpion", "imp", "gnome", "demon", "succubus", "mimic", "kobold", "scarab", "incubus", "vampire", "insectoid", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
+  "allies": ["minotaur"],
+  "names": {"obituary": 1525, "name": 108, "plural": 129, "injury": 150},
+  "models": [239],
+  "death": {"gibs": [{"models": [237, 238, 239, 240, 241, 242, 243], "poof": true}, {"count": 13}], "blood": true, "sound_everyone": 114},
+  "immune": ["greasy", "confused", "asleep", "paralyzed", "pacify", "knockback", "blind", "webbed", "fear", "cowardice"],
+  "boss": true,
+  "charm_difficulty": 666,
+  "spell_immune": ["polymorph", "demon_taunt"],
+  "polymorph_into": false,
+  "attack_poses": [
+    {"weapon": "bare", "pose": "melee1"}
+  ],
+  "senses": {"sees_in_dark": true, "bodies_block_sight": true},
+  "tactics": {"smashes": true, "quiet": true, "hunts_players": "always", "ignores_furniture": true},
+  "traits": ["ignores_hit_alerts", "hunting_prey"]
 }

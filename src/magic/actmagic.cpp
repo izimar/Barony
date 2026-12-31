@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "../content/Species.hpp"
 #include "../main.hpp"
 #include "../game.hpp"
 #include "../stat.hpp"
@@ -2985,7 +2986,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 
 							if ( spell->ID != SPELL_SLIME_TAR ) // processed manually later
 							{
-								if ( alertTarget && hit.entity->monsterState != MONSTER_STATE_ATTACK && (hitstats->type < LICH || hitstats->type >= SHOPKEEPER) )
+								if ( alertTarget && hit.entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(hitstats->type, Overhaul::Trait::IgnoresHitAlerts) )
 								{
 									hit.entity->monsterAcquireAttackTarget(*parent, MONSTER_STATE_PATH, true);
 								}
@@ -5365,7 +5366,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 
 								if ( !hit.entity->isBlind() )
 								{
-									if ( alertTarget && hit.entity->monsterState != MONSTER_STATE_ATTACK && (hitstats->type < LICH || hitstats->type >= SHOPKEEPER) )
+									if ( alertTarget && hit.entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(hitstats->type, Overhaul::Trait::IgnoresHitAlerts) )
 									{
 										hit.entity->monsterAcquireAttackTarget(*parent, MONSTER_STATE_PATH, true);
 									}
@@ -17642,7 +17643,7 @@ void actParticleFloorMagic(Entity* my)
 											|| particleEmitterHitPropsTimer->hits % 4 == 0 )
 										{
 											// alert the monster!
-											if ( entity->monsterState != MONSTER_STATE_ATTACK && (stats->type < LICH || stats->type >= SHOPKEEPER) )
+											if ( entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(stats->type, Overhaul::Trait::IgnoresHitAlerts) )
 											{
 												if ( alertTarget )
 												{

@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "id": "flame_elemental",
+  "limbs": [
+    {"model": 1804, "size": 2, "z": 6, "face_body": true, "light": 0.25, "pivot": 1}
+  ]
+}

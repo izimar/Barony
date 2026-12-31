@@ -15,5 +15,24 @@
   "exp": 0,
   "lvl": 10,
   "gold": 0,
-  "random_gold": 0
+  "random_gold": 0,
+  "sight": 128,
+  "blood": "none",
+  "damage_taken": {"sword": 0.5, "mace": 0.5, "axe": 0.5, "polearm": 0.5, "ranged": 0.5, "magic": 1.5, "unarmed": 0.5},
+  "sounds": {"spot": -1, "spot_count": 1, "idle": -1, "idle_count": 1},
+  "allies": ["flame_elemental"],
+  "names": {"obituary": 6671, "name": 6581, "plural": 6590, "injury": 6599},
+  "models": [1804],
+  "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true},
+  "immune": ["curse_flesh"],
+  "charm_difficulty": 2,
+  "spell_immune": ["polymorph", "demon_illusion"],
+  "polymorph_into": false,
+  "attack_poses": [
+    {"weapon": "held", "pose": "melee1"},
+    {"weapon": "bare", "cooldown": 250, "pose": "magic1"},
+    {"weapon": "bare", "pose": "melee1"}
+  ],
+  "tactics": {"retreat": "never", "any_range_stances": ["skull_cast"], "ignores_furniture": true},
+  "collision": ["over_pits", "through_creatures", "through_colliders", "over_furniture", "missiles_pass", "no_ground", "sight_passes"]
 }

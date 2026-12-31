@@ -2,6 +2,10 @@
 
 #include "FloorKit.hpp"
 #include "Modifiers.hpp"
+#include "AnimationData.hpp"
+#include "BodyData.hpp"
+#include "MotionData.hpp"
+#include "RigData.hpp"
 #include <map>
 #include <set>
 #include <string>
@@ -115,8 +119,32 @@ constexpr const char* enemyPartNames[] = { "head", "torso", "right_leg", "left_l
 	"right_arm_bent", "left_arm", "left_arm_bent", "sword", "polearm", "hidden_blade", "hidden_blade_bent" };
 constexpr int enemyParts = sizeof(enemyPartNames) / sizeof(enemyPartNames[0]);
 
+// Sound numbers from here on are Package::enemySounds. Stock numbers are far below.
+constexpr int enemySoundBase = 20000;
+
 // A new creature built on a stock species: its body, animation and behavior, with its own
 // numbers, gear and looks.
+struct ModelAdjust
+{
+	float offset[3] = { 0.f, 0.f, 0.f }; // voxels, added to the part's pivot
+	float scale[3] = { 1.f, 1.f, 1.f };
+};
+
+// An extra model a variant wears on one of its limbs, drawn moving with it.
+struct EnemyAttachment
+{
+	int limb = -1;   // position in the species' limbs, -1 for the body itself
+	int model = 0;   // index in Package::enemyModels
+	ModelAdjust fit; // from the limb's pivot
+};
+
+// One of the items, at this chance in thousandths, when a variant dies.
+struct EnemyDrop
+{
+	std::vector<std::string> items; // stock or added item names
+	int permille = 1000;
+};
+
 struct EnemyDefinition
 {
 	std::string id;
@@ -128,9 +156,28 @@ struct EnemyDefinition
 	std::map<std::string, int> stats;
 	std::map<std::string, std::string> equipment; // slot to item
 	std::vector<std::string> inventory;
+	std::vector<EnemyDrop> loot;
 	int radius = 0;                  // minimum collision half-width, 0 for the base's
 	std::map<int, int> models;       // stock model number to index in Package::enemyModels
 	std::vector<int> parts;          // by enemyPartNames, indices into enemyModels; empty if unused
+	std::map<std::string, ModelAdjust> adjust; // by stock model number or part name
+	double walkSpeed = 1.0, walkSwing = 1.0;   // multiples of the base's
+	Poses poses;                     // attack poses that replace the base's
+	Mounts mounts;                   // limb attachments that replace the base's
+	std::set<int> removed;           // limbs it goes without, numbered as EnemyAttachment::limb
+	std::vector<EnemyAttachment> attachments;
+
+	// What it has in place of its species record's numbers; -1 or empty keeps the species'.
+	int smiteWeak = -1, boss = -1, sight = -1, charmDifficulty = -1;
+	bool ownImmunities = false, ownSpellImmunities = false;
+	std::set<int> immune;                // EFF_ numbers
+	unsigned spellImmune = 0;            // bits by SpellImmunity
+	std::map<int, double> damageTaken;   // by DamageTableType
+	std::map<std::string, int> xp;       // the species record's "xp" names
+
+	// Its own sounds, as indices in Package::enemySounds. replacedSounds maps stock sound numbers.
+	std::map<int, int> replacedSounds;
+	int spotSound = -1, spotSounds = 0, idleSound = -1, idleSounds = 0, deathSound = -1, deathSounds = 0;
 };
 
 // Read natively because clients show these or the engine draws with them.
@@ -165,6 +212,15 @@ struct Package
 	std::vector<EnemyDefinition> enemies;  // by id; the position is the number sent to clients
 	std::vector<std::string> enemyModels;  // package paths of the models they use
 	std::set<std::string> enemyModelFiles; // the same, for lookup: these replace no stock model
+	std::vector<std::string> enemySounds;  // package paths; played as enemySoundBase plus the index
+	Poses poses; // definitions/animations: replacements for stock attack poses
+	std::map<std::string, Mounts> mounts; // definitions/bodies: by species
+	std::map<std::string, std::vector<LimbSpec>> limbs;
+	std::map<std::string, Motion> motions;
+	std::map<std::string, Rig> rigs;
+	std::map<std::string, Headgear> headgear;
+	std::map<std::string, Held> held;
+	std::map<std::string, Models> models;
 	std::vector<LootTable> loot;
 	std::vector<SpellDefinition> spells;
 	// Floor rules, from dungeons/floor_rules: main dungeon floors where no minotaur hunts, and

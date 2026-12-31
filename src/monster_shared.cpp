@@ -302,7 +302,10 @@ Monster Entity::getMonsterTypeFromSprite(const int sprite)
 {
 	Sint32 mySprite = sprite;
 	static std::unordered_map<Sint32, Monster> spriteToMonster;
-	if ( spriteToMonster.empty() ) {
+	static unsigned generation = 0;
+	if ( generation != monsterSpritesGeneration ) {
+		generation = monsterSpritesGeneration;
+		spriteToMonster.clear();
 		for ( int c = 0; c < NUMMONSTERS; ++c ) {
 			const auto monster = static_cast<Monster>(c);
 			for ( auto sprite : monsterSprites[c] ) {

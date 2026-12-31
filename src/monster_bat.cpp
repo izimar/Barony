@@ -9,7 +9,10 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
+#include "content/Bodies.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -34,10 +37,7 @@ void initBat(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 666;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = 667;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, BAT_SMALL);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
@@ -79,89 +79,14 @@ void initBat(Entity* my, Stat* myStats)
 			int defaultItems = countDefaultItems(myStats);
 
 			my->setHardcoreStats(*myStats);
+
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
 	// body
-	Entity* entity = newEntity(1408, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BAT_SMALL][1][0];
-	entity->focaly = limbs[BAT_SMALL][1][1];
-	entity->focalz = limbs[BAT_SMALL][1][2];
-	entity->behavior = &actBatLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// head
-	entity = newEntity(1409, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BAT_SMALL][2][0];
-	entity->focaly = limbs[BAT_SMALL][2][1];
-	entity->focalz = limbs[BAT_SMALL][2][2];
-	entity->behavior = &actBatLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// wingleft
-	entity = newEntity(1410, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BAT_SMALL][3][0];
-	entity->focaly = limbs[BAT_SMALL][3][1];
-	entity->focalz = limbs[BAT_SMALL][3][2];
-	entity->behavior = &actBatLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// wingright
-	entity = newEntity(1411, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BAT_SMALL][4][0];
-	entity->focaly = limbs[BAT_SMALL][4][1];
-	entity->focalz = limbs[BAT_SMALL][4][2];
-	entity->behavior = &actBatLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// Which limbs, and their stock models, are in definitions/bodies/bat.json.
+	Overhaul::Bodies::create(*my, myStats, BAT_SMALL, actBatLimb);
 
 	if ( multiplayer == CLIENT || MONSTER_INIT )
 	{
@@ -176,44 +101,8 @@ void actBatLimb(Entity* my)
 
 void batDie(Entity* my)
 {
-	int c;
-	for ( c = 0; c < 4; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		if ( entity )
-		{
-			entity->skill[5] = 1; // poof
-
-			switch ( c )
-			{
-			case 0:
-				entity->sprite = 1408;
-				break;
-			case 1:
-				entity->sprite = 1409;
-				break;
-			case 2:
-				entity->sprite = 1410;
-				break;
-			case 3:
-				entity->sprite = 1411;
-				break;
-			default:
-				break;
-			}
-
-			serverSpawnGibForClient(entity);
-		}
-	}
-
-	my->spawnBlood();
-
-	playSoundEntity(my, 670 + local_rng.rand() % 2, 128);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/bat.json.
+	Overhaul::die(*my, BAT_SMALL);
 }
 
 #define BAT_BODY 2

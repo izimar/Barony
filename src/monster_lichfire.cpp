@@ -9,7 +9,10 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
+#include "content/Bodies.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -41,10 +44,7 @@ void initLichFire(Entity* my, Stat* myStats)
 	if ( multiplayer != CLIENT )
 	{
 	    my->monsterLichBattleState = LICH_BATTLE_IMMOBILE;
-		MONSTER_SPOTSND = 372;
-		MONSTER_SPOTVAR = 4;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, LICH_FIRE);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
@@ -94,104 +94,14 @@ void initLichFire(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-				case 4:
-				case 3:
-				case 2:
-				case 1:
-				default:
-					break;
-			}
-
-			//give weapon
-			if ( myStats->weapon == NULL && myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1 )
-			{
-				myStats->weapon = newItem(CRYSTAL_SWORD, EXCELLENT, -5, 1, rng.rand(), false, NULL);
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_lich_fire.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
 	// right arm
-	Entity* entity = newEntity(649, 1, map.entities, nullptr);
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[LICH_FIRE][1][0]; // 0
-	entity->focaly = limbs[LICH_FIRE][1][1]; // 0
-	entity->focalz = limbs[LICH_FIRE][1][2]; // 2
-	entity->behavior = &actLichFireLimb;
-	entity->parent = my->getUID();
-	node_t* node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left arm
-	entity = newEntity(648, 1, map.entities, nullptr);
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[LICH_FIRE][2][0]; // 0
-	entity->focaly = limbs[LICH_FIRE][2][1]; // 0
-	entity->focalz = limbs[LICH_FIRE][2][2]; // 2
-	entity->behavior = &actLichFireLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// head
-	entity = newEntity(647, 1, map.entities, nullptr);
-	entity->yaw = my->yaw;
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[LICH_FIRE][3][0]; // 0
-	entity->focaly = limbs[LICH_FIRE][3][1]; // 0
-	entity->focalz = limbs[LICH_FIRE][3][2]; // -2
-	entity->behavior = &actLichFireLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// world weapon
-	entity = newEntity(-1, 1, map.entities, nullptr);
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[LICH_FIRE][4][0]; // 1.5
-	entity->focaly = limbs[LICH_FIRE][4][1]; // 0
-	entity->focalz = limbs[LICH_FIRE][4][2]; // -.5
-	entity->behavior = &actLichFireLimb;
-	entity->parent = my->getUID();
-	entity->pitch = .25;
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// Which limbs, and their stock models, are in definitions/bodies/lichfire.json.
+	Overhaul::Bodies::create(*my, myStats, LICH_FIRE, actLichFireLimb);
 }
 
 void lichFireDie(Entity* my)
@@ -211,31 +121,31 @@ void lichFireDie(Entity* my)
 			switch ( c )
 			{
 				case 0:
-					entity->sprite = 230;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_1", 0);
 					break;
 				case 1:
-					entity->sprite = 231;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_2", 0);
 					break;
 				case 2:
-					entity->sprite = 233;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_3", 0);
 					break;
 				case 3:
-					entity->sprite = 235;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_4", 0);
 					break;
 				case 4:
-					entity->sprite = 236;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_5", 0);
 					break;
 				case 5:
-					entity->sprite = 646;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_6", 0);
 					break;
 				case 6:
-					entity->sprite = 647;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_7", 0);
 					break;
 				case 7:
-					entity->sprite = 648;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_8", 0);
 					break;
 				case 8:
-					entity->sprite = 649;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_9", 0);
 					break;
 				default:
 					break;

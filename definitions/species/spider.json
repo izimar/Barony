@@ -16,5 +16,25 @@
   "exp": 0,
   "lvl": 5,
   "gold": 0,
-  "hunger": 900
+  "hunger": 900,
+  "sight": 96,
+  "blood": "green",
+  "damage_taken": {"sword": 1, "mace": 1.1, "axe": 1, "polearm": 1.2, "ranged": 1.1, "magic": 1, "unarmed": 1.1},
+  "sounds": {"spot": 229, "spot_count": 3, "idle": 232, "idle_count": 4, "arachnophobia": {"spot": 502, "idle": 506}},
+  "enemies": ["human", "rat", "goblin", "troll", "ghoul", "scorpion", "imp", "gnome", "demon", "devil", "shopkeeper", "kobold", "crystalgolem", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot"],
+  "allies": ["spider", "crab", "scarab", "insectoid"],
+  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 4}, {"count": 8, "model": 269, "poof": true}], "blood": 212, "sound": [236, 2, 128], "arachnophobia_sound": [509, 2, 128], "variants": {"997": [{"count": 1, "model": "self", "poof": true}, {"count": 4}, {"count": 8, "model": 999, "poof": true}], "1189": [{"count": 1, "model": "self", "poof": true}, {"count": 4}, {"count": 8, "model": 999, "poof": true}], "1118": [{"count": 1, "model": "self", "poof": true}, {"count": 4}, {"count": 8, "model": 1121, "poof": true}]}},
+  "names": {"obituary": 1516, "name": 97, "plural": 118, "injury": 139, "arachnophobia": {"obituary": 4090, "name": 102, "plural": 123, "injury": 144}},
+  "models": [267, 997, 823, 1001, 1118, 1189],
+  "equips_items": false,
+  "player_race": {"spares": ["spider", "scarab", "scorpion"], "friends": ["spider", "scarab", "scorpion"]},
+  "attack_poses": [
+    {"weapon": "spellbook", "pose": "magic1"},
+    {"weapon": "bare", "pose": "melee1"}
+  ],
+  "tactics": {"presses_webbed": true, "backs_away": "not_during_special"},
+  "senses": {"wide_view": true, "looks": "when_led"},
+  "follower": {"takes_food": true, "leads": ["spider", "scarab", "scorpion"]},
+  "player_head": {"male": 823, "filtered": 1001},
+  "traits": ["hunting_prey", "small_target"]
 }

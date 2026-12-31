@@ -9,6 +9,9 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Bodies.hpp"
+#include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -37,10 +40,7 @@ void initSentryBot(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 456;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, SENTRYBOT);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
@@ -73,195 +73,15 @@ void initSentryBot(Entity* my, Stat* myStats)
 
 			//my->setHardcoreStats(*myStats);
 
-			if ( myStats->weapon == nullptr && my->sprite == 872/*&& myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1*/ )
-			{
-				myStats->weapon = newItem(CROSSBOW, EXCELLENT, 0, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-			}
-			else if ( myStats->weapon == nullptr && my->sprite == 885/*&& myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1*/ )
-			{
-				if ( myStats->LVL >= 15 )
-				{
-					myStats->weapon = newItem(SPELLBOOK_MAGICMISSILE, EXCELLENT, 0, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-				}
-				else
-				{
-					myStats->weapon = newItem(SPELLBOOK_FORCEBOLT, EXCELLENT, 0, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-				}
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_sentrybot.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems, { { "sprite", my->sprite } });
 		}
 	}
 
 	int race = my->getMonsterTypeFromSprite();
 
-	// tripod
-	Entity* entity = newEntity(873, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[race][1][0];
-	entity->focaly = limbs[race][1][1];
-	entity->focalz = limbs[race][1][2];
-	entity->behavior = &actSentryBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// gear 1 left head
-	entity = newEntity(874, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[INVISIBLE] = my->flags[INVISIBLE];
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[race][2][0];
-	entity->focaly = limbs[race][2][1];
-	entity->focalz = limbs[race][2][2];
-	entity->behavior = &actSentryBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// gear 1 right head
-	entity = newEntity(874, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[INVISIBLE] = my->flags[INVISIBLE];
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[race][2][0];
-	entity->focaly = -limbs[race][2][1];
-	entity->focalz = limbs[race][2][2];
-	entity->behavior = &actSentryBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// gear 1 left body
-	entity = newEntity(874, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[race][3][0];
-	entity->focaly = limbs[race][3][1];
-	entity->focalz = limbs[race][3][2];
-	entity->behavior = &actSentryBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// gear 1 right body
-	entity = newEntity(874, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[race][3][0];
-	entity->focaly = -limbs[race][3][1];
-	entity->focalz = limbs[race][3][2];
-	entity->behavior = &actSentryBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// gear 2 middle
-	entity = newEntity(875, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[race][4][0];
-	entity->focaly = limbs[race][4][1];
-	entity->focalz = limbs[race][4][2];
-	entity->scalex = 0.99;
-	entity->scaley = 0.99;
-	entity->scalez = 0.99;
-	entity->behavior = &actSentryBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// loader
-	entity = newEntity(876, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[INVISIBLE] = my->flags[INVISIBLE];
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[race][5][0];
-	entity->focaly = limbs[race][5][1];
-	entity->focalz = limbs[race][5][2];
-	entity->behavior = &actSentryBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// world weapon
-	entity = newEntity(167, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[INVISIBLE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[race][6][0];
-	entity->focaly = limbs[race][6][1];
-	entity->focalz = limbs[race][6][2];
-	entity->scalex = 0.99;
-	entity->scaley = 0.99;
-	entity->scalez = 0.99;
-	entity->behavior = &actSentryBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, race, actSentryBotLimb);
 
 	if ( multiplayer == CLIENT || MONSTER_INIT )
 	{
@@ -279,10 +99,7 @@ void initGyroBot(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, GYROBOT);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
@@ -317,69 +134,13 @@ void initGyroBot(Entity* my, Stat* myStats)
 			int defaultItems = countDefaultItems(myStats);
 
 			//my->setHardcoreStats(*myStats);
+
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
-	// rotor large
-	Entity* entity = newEntity(887, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[GYROBOT][1][0];
-	entity->focaly = limbs[GYROBOT][1][1];
-	entity->focalz = limbs[GYROBOT][1][2];
-	entity->behavior = &actGyroBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// rotor small
-	entity = newEntity(888, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[GYROBOT][2][0];
-	entity->focaly = limbs[GYROBOT][2][1];
-	entity->focalz = limbs[GYROBOT][2][2];
-	entity->behavior = &actGyroBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// bomb
-	entity = newEntity(-1, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[INVISIBLE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[GYROBOT][6][0];
-	entity->focaly = limbs[GYROBOT][6][1];
-	entity->focalz = limbs[GYROBOT][6][2];
-	entity->behavior = &actGyroBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, GYROBOT, actGyroBotLimb);
 
 	if ( multiplayer == CLIENT || MONSTER_INIT )
 	{
@@ -460,22 +221,22 @@ void sentryBotDie(Entity* my)
 				switch ( c )
 				{
 					case 0:
-						entity->sprite = 873;
+						entity->sprite = Overhaul::Bodies::model(SENTRYBOT, "gib_1", 0);
 						break;
 					case 1:
-						entity->sprite = 874;
+						entity->sprite = Overhaul::Bodies::model(SENTRYBOT, "gib_2", 0);
 						break;
 					case 2:
-						entity->sprite = 874;
+						entity->sprite = Overhaul::Bodies::model(SENTRYBOT, "gib_2", 0);
 						break;
 					case 3:
-						entity->sprite = 874;
+						entity->sprite = Overhaul::Bodies::model(SENTRYBOT, "gib_2", 0);
 						break;
 					case 4:
-						entity->sprite = 874;
+						entity->sprite = Overhaul::Bodies::model(SENTRYBOT, "gib_2", 0);
 						break;
 					case 5:
-						entity->sprite = 875;
+						entity->sprite = Overhaul::Bodies::model(SENTRYBOT, "gib_3", 0);
 						break;
 					default:
 						break;
@@ -1571,16 +1332,16 @@ void gyroBotDie(Entity* my)
 				switch ( c )
 				{
 					case 0:
-						entity->sprite = 886;
+						entity->sprite = Overhaul::Bodies::model(GYROBOT, "gib_1", 0);
 						break;
 					case 1:
-						entity->sprite = 887;
+						entity->sprite = Overhaul::Bodies::model(GYROBOT, "gib_2", 0);
 						break;
 					case 2:
-						entity->sprite = 888;
+						entity->sprite = Overhaul::Bodies::model(GYROBOT, "gib_3", 0);
 						break;
 					case 3:
-						entity->sprite = 874;
+						entity->sprite = Overhaul::Bodies::model(GYROBOT, "gib_4", 0);
 						break;
 					default:
 						break;
@@ -1603,10 +1364,7 @@ void initDummyBot(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = 456;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, DUMMYBOT);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
@@ -1638,135 +1396,13 @@ void initDummyBot(Entity* my, Stat* myStats)
 			int defaultItems = countDefaultItems(myStats);
 
 			//my->setHardcoreStats(*myStats);
+
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
-	// head
-	Entity* entity = newEntity(889, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DUMMYBOT][1][0];
-	entity->focaly = limbs[DUMMYBOT][1][1];
-	entity->focalz = limbs[DUMMYBOT][1][2];
-	entity->behavior = &actDummyBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// body
-	entity = newEntity(890, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DUMMYBOT][2][0];
-	entity->focaly = limbs[DUMMYBOT][2][1];
-	entity->focalz = limbs[DUMMYBOT][2][2];
-	entity->behavior = &actDummyBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// shield
-	entity = newEntity(891, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DUMMYBOT][3][0];
-	entity->focaly = limbs[DUMMYBOT][3][1];
-	entity->focalz = limbs[DUMMYBOT][3][2];
-	entity->behavior = &actDummyBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// box
-	entity = newEntity(892, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	real_t prevYaw = entity->yaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DUMMYBOT][4][0];
-	entity->focaly = limbs[DUMMYBOT][4][1];
-	entity->focalz = limbs[DUMMYBOT][4][2];
-	entity->behavior = &actDummyBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// lid
-	entity = newEntity(893, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = prevYaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DUMMYBOT][5][0];
-	entity->focaly = limbs[DUMMYBOT][5][1];
-	entity->focalz = limbs[DUMMYBOT][5][2];
-	entity->scalex = 1.01;
-	entity->scaley = 1.01;
-	entity->scalez = 1.01;
-	entity->pitch = PI;
-	entity->behavior = &actDummyBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// crank
-	entity = newEntity(895, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 1;
-	entity->sizey = 1;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = prevYaw;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[DUMMYBOT][11][0];
-	entity->focaly = limbs[DUMMYBOT][11][1];
-	entity->focalz = limbs[DUMMYBOT][11][2];
-	entity->fskill[0] = 1;
-	entity->behavior = &actDummyBotLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, DUMMYBOT, actDummyBotLimb);
 
 	if ( multiplayer == CLIENT || MONSTER_INIT )
 	{
@@ -1842,19 +1478,19 @@ void dummyBotDie(Entity* my)
 				switch ( c )
 				{
 					case 0:
-						entity->sprite = 889;
+						entity->sprite = Overhaul::Bodies::model(DUMMYBOT, "gib_1", 0);
 						break;
 					case 1:
-						entity->sprite = 890;
+						entity->sprite = Overhaul::Bodies::model(DUMMYBOT, "gib_2", 0);
 						break;
 					case 2:
-						entity->sprite = 891;
+						entity->sprite = Overhaul::Bodies::model(DUMMYBOT, "gib_3", 0);
 						break;
 					case 3:
-						entity->sprite = 892;
+						entity->sprite = Overhaul::Bodies::model(DUMMYBOT, "gib_4", 0);
 						break;
 					case 4:
-						entity->sprite = 893;
+						entity->sprite = Overhaul::Bodies::model(DUMMYBOT, "gib_5", 0);
 						break;
 					default:
 						break;
@@ -2213,121 +1849,14 @@ void Entity::tinkerBotSetStats(Stat* myStats, int rank)
 		return;
 	}
 
-	if ( myStats->type == SENTRYBOT )
+	// the four ranks are the item conditions, decrepit to excellent
+	if ( rank >= DECREPIT && rank <= EXCELLENT )
 	{
-		switch ( rank )
-		{
-			case DECREPIT:
-				myStats->LVL = 3;
-				myStats->HP = 50;
-				myStats->CON = 0;
-				myStats->PER = 4;
-				break;
-			case WORN:
-				myStats->LVL = 5;
-				myStats->HP = 75;
-				myStats->CON = 3;
-				myStats->PER = 8;
-				break;
-			case SERVICABLE:
-				myStats->LVL = 10;
-				myStats->HP = 125;
-				myStats->CON = 6;
-				myStats->PER = 12;
-				break;
-			case EXCELLENT:
-				myStats->LVL = 15;
-				myStats->HP = 150;
-				myStats->CON = 9;
-				myStats->PER = 16;
-				break;
-			default:
-				break;
-		}
-	}
-	else if ( myStats->type == SPELLBOT )
-	{
-		switch ( rank )
-		{
-			case DECREPIT:
-				myStats->LVL = 3;
-				myStats->HP = 50;
-				myStats->CON = 0;
-				myStats->PER = 4;
-				break;
-			case WORN:
-				myStats->LVL = 5;
-				myStats->HP = 75;
-				myStats->CON = 3;
-				myStats->PER = 8;
-				break;
-			case SERVICABLE:
-				myStats->LVL = 10;
-				myStats->HP = 125;
-				myStats->CON = 6;
-				myStats->PER = 12;
-				break;
-			case EXCELLENT:
-				myStats->LVL = 15;
-				myStats->HP = 150;
-				myStats->CON = 9;
-				myStats->PER = 16;
-				break;
-			default:
-				break;
-		}
-	}
-	else if ( myStats->type == GYROBOT )
-	{
-		switch ( rank )
-		{
-			case DECREPIT:
-				myStats->LVL = 1;
-				myStats->HP = 10;
-				break;
-			case WORN:
-				myStats->LVL = 5;
-				myStats->HP = 35;
-				break;
-			case SERVICABLE:
-				myStats->LVL = 10;
-				myStats->HP = 60;
-				break;
-			case EXCELLENT:
-				myStats->LVL = 15;
-				myStats->HP = 85;
-				break;
-			default:
-				break;
-		}
-	}
-	else if ( myStats->type == DUMMYBOT )
-	{
-		switch ( rank )
-		{
-			case DECREPIT:
-				myStats->LVL = 3;
-				myStats->HP = 50;
-				myStats->CON = 5;
-				break;
-			case WORN:
-				myStats->LVL = 5;
-				myStats->HP = 100;
-				myStats->CON = 8;
-				break;
-			case SERVICABLE:
-				myStats->LVL = 10;
-				myStats->HP = 150;
-				myStats->CON = 10;
-				break;
-			case EXCELLENT:
-				myStats->LVL = 15;
-				myStats->HP = 200;
-				myStats->CON = 15;
-				break;
-			default:
-				break;
-		}
+		const Overhaul::RankStats& stats = Overhaul::rankStats(myStats->type, rank - DECREPIT);
+		if ( stats.level >= 0 ) { myStats->LVL = stats.level; }
+		if ( stats.hp >= 0 ) { myStats->HP = stats.hp; }
+		if ( stats.con >= 0 ) { myStats->CON = stats.con; }
+		if ( stats.per >= 0 ) { myStats->PER = stats.per; }
 	}
 
 	myStats->MAXHP = myStats->HP;

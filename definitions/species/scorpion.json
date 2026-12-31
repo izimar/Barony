@@ -16,5 +16,17 @@
   "exp": 0,
   "lvl": 7,
   "gold": 0,
-  "hunger": 900
+  "hunger": 900,
+  "sight": 96,
+  "blood": "green",
+  "damage_taken": {"sword": 0.9, "mace": 1.1, "axe": 1, "polearm": 1.3, "ranged": 1, "magic": 1, "unarmed": 1.2},
+  "sounds": {"spot": 101, "spot_count": 3, "idle": -1, "idle_count": 1},
+  "enemies": ["human", "rat", "goblin", "troll", "spider", "ghoul", "gnome", "devil", "kobold", "crystalgolem", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot"],
+  "allies": ["scorpion", "scarab", "insectoid"],
+  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 8}], "blood": 212, "sound": [104, 3, 128]},
+  "names": {"obituary": 1519, "name": 100, "plural": 121, "injury": 142},
+  "models": [196, 266, 1080, 1081, 1082],
+  "equips_items": false,
+  "follower": {"takes_food": true},
+  "traits": ["hunting_prey", "small_target"]
 }

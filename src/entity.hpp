@@ -910,11 +910,6 @@ public:
 	void checkBetterEquipment(Stat* myStats);
 	void checkGroundForItems();
 	bool canWieldItem(const Item& item) const;
-	bool goblinCanWieldItem(const Item& item) const;
-	bool humanCanWieldItem(const Item& item) const;
-	bool goatmanCanWieldItem(const Item& item) const;
-	bool automatonCanWieldItem(const Item& item) const;
-	bool shadowCanWieldItem(const Item& item) const;
 	bool insectoidCanWieldItem(const Item& item) const;
 
 	bool monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& replaceInventoryItem) const;
@@ -1161,43 +1156,21 @@ public:
 			return; // don't change weapons while feared.
 		}
 
+		// a special holding something keeps it
+		const bool busy = monsterSpecialState != 0;
 		switch ( myStats->type )
 		{
-			case GOATMAN:
-				goatmanChooseWeapon(target, dist);
-				break;
-			case INSECTOID:
-				insectoidChooseWeapon(target, dist);
-				break;
 			case INCUBUS:
 				incubusChooseWeapon(target, dist);
 				break;
-			case VAMPIRE:
-				vampireChooseWeapon(target, dist);
-				break;
 			case SHADOW:
 				shadowChooseWeapon(target, dist);
-				break;
-			case SUCCUBUS:
-				succubusChooseWeapon(target, dist);
-				break;
-			case SLIME:
-				slimeChooseWeapon(target, dist);
-				break;
-			case MOTH_SMALL:
-				mothChooseWeapon(target, dist);
 				break;
 			case BUGBEAR:
 				bugbearChooseWeapon(target, dist);
 				break;
 			case DRYAD:
 				monsterDChooseWeapon(target, dist);
-				break;
-			case MYCONID:
-				monsterMChooseWeapon(target, dist);
-				break;
-			case GREMLIN:
-				monsterGChooseWeapon(target, dist);
 				break;
 			case SHOPKEEPER:
 				if ( target )
@@ -1215,19 +1188,14 @@ public:
 			default:
 				break;
 		}
+		if ( !busy ) { switchWeapons(target, dist); }
 	}
-	void goatmanChooseWeapon(const Entity* target, double dist);
-	void insectoidChooseWeapon(const Entity* target, double dist);
+	void switchWeapons(const Entity* target, double dist);
+	void stealArmorFrom(Entity& victim);
 	void incubusChooseWeapon(const Entity* target, double dist);
-	void vampireChooseWeapon(const Entity* target, double dist);
 	void shadowChooseWeapon(const Entity* target, double dist);
-	void succubusChooseWeapon(const Entity* target, double dist);
-	void slimeChooseWeapon(const Entity* target, double dist);
-	void mothChooseWeapon(const Entity* target, double dist);
 	void bugbearChooseWeapon(const Entity* target, double dist);
 	void monsterDChooseWeapon(const Entity* target, double dist);
-	void monsterMChooseWeapon(const Entity* target, double dist);
-	void monsterGChooseWeapon(const Entity* target, double dist);
 	void skeletonSummonSetEquipment(Stat* myStats, int rank);
 	static void tinkerBotSetStats(Stat* myStats, int rank);
 	static void mimicSetStats(Stat* myStats);

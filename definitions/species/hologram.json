@@ -15,5 +15,18 @@
   "exp": 0,
   "lvl": 1,
   "gold": 0,
-  "random_gold": 0
+  "random_gold": 0,
+  "sight": 256,
+  "blood": "none",
+  "damage_taken": {"sword": 0, "mace": 0, "axe": 0, "polearm": 0, "ranged": 0, "magic": 0, "unarmed": 0},
+  "sounds": {"spot": -1, "spot_count": 1, "idle": -1, "idle_count": 1},
+  "names": {"name": 6582, "plural": 6591, "injury": 6600},
+  "models": [1803],
+  "xp": {"no_kill_xp": true, "no_victor_xp": true},
+  "death": {"gibs": [], "smoke": 1.0},
+  "immune": ["curse_flesh"],
+  "charm_difficulty": 666,
+  "polymorph_into": false,
+  "senses": {"conspicuous": true},
+  "collision": ["over_pits", "through_creatures", "through_colliders", "sight_passes"]
 }

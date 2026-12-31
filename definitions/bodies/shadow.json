@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "shadow",
+  "limbs": [
+    {"model": 482, "heads": [{"head": [1087], "model": 1090}, {"head": [1095], "model": 1098}], "scale": [1.01, 1.01, 1.01], "tint": true, "pivot": 1},
+    {"model": 436, "heads": [{"head": [1087], "model": 1089}, {"head": [1095], "model": 1097}], "tint": true, "pivot": 2},
+    {"model": 435, "heads": [{"head": [1087], "model": 1088}, {"head": [1095], "model": 1096}], "tint": true, "pivot": 3},
+    {"model": 433, "heads": [{"head": [1087], "model": 1085}, {"head": [1095], "model": 1093}], "tint": true, "pivot": 4},
+    {"model": 431, "heads": [{"head": [1087], "model": 1083}, {"head": [1095], "model": 1091}], "tint": true, "pivot": 5},
+    {"model": -1, "tint": true, "gear": true, "pivot": 6, "pitch": 0.25},
+    {"model": -1, "tint": true, "gear": true, "pivot": 7},
+    {"model": -1, "tint": true, "gear": true, "pivot": 8},
+    {"model": -1, "scale": [1.01, 1.01, 1.01], "tint": true, "gear": true, "pivot": 9},
+    {"model": -1, "tint": true, "gear": true, "pivot": 10}
+  ],
+  "headgear": {"offsets": {"phrygian": [-0.5, -3.55, 2.5], "hood": [-0.5, -2.75, 2.5], "wizard": [0, -5, 2.5], "fez": [0, -4.5, 2.5], "hood_punisher": [0, 0.25, 0]}},
+  "mounts": {
+    "torso": [{"move": [-0.25, 0, 2]}],
+    "right_leg": [{"move": [0.25, 1, 4]}, {"if": {"body_z": [2.4, 2.6]}, "then": [{"turn": 0.125}, {"pitch": -0.5}]}],
+    "left_leg": [{"move": [0.25, -1, 4]}, {"if": {"body_z": [2.4, 2.6]}, "then": [{"turn": -0.125}, {"pitch": -0.5}]}],
+    "right_arm": [{"move": [-0.2, 2.5, 0.5]}, {"if": {"body_z": [2.4, 2.6]}, "then": [{"pitch": 0}]}],
+    "left_arm": [{"move": [-0.2, -2.5, 0.5]}, {"if": {"body_z": [2.4, 2.6]}, "then": [{"pitch": 0}]}]
+  },
+  "motion": {
+    "walk": {"speed": 0.05, "footstep": 0.4},
+    "misc_offsets": false,
+    "resets_torso": false,
+    "glasses_fit": true,
+    "shaman_fit": false,
+    "mask_offsets": false,
+    "quiver_model": false,
+    "stance": {"z": -1.2},
+    "parts": {
+      "torso": {"model": {"default": 482, "by_head": {"1087": 1090, "1095": 1098}}, "wears": true},
+      "right_leg": {"model": {"default": 436, "by_head": {"1087": 1089, "1095": 1097}}, "everywhere": true},
+      "left_leg": {"model": {"default": 435, "by_head": {"1087": 1088, "1095": 1096}}, "everywhere": true},
+      "right_arm": {"model": {"default": 433, "by_head": {"1087": 1085, "1095": 1093}}, "bent": {"default": 434, "by_head": {"1087": 1086, "1095": 1094}}, "everywhere": true, "relaxed": [-0.25, -0.25, 0]},
+      "left_arm": {"model": {"default": 431, "by_head": {"1087": 1083, "1095": 1091}}, "bent": {"default": 432, "by_head": {"1087": 1084, "1095": 1092}}, "everywhere": true, "relaxed": [-0.25, 0.25, 0]}
+    }
+  }
+}

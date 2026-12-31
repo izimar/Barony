@@ -22,5 +22,24 @@
   "slot_inv_2": 1,
   "slot_inv_2_chance": 10,
   "slot_inv_3": 1,
-  "slot_inv_3_chance": 25
+  "slot_inv_3_chance": 25,
+  "sight": 128,
+  "blood": "green",
+  "damage_taken": {"sword": 1, "mace": 1.2, "axe": 0.8, "polearm": 1.1, "ranged": 0.6, "magic": 0.8, "unarmed": 1.1},
+  "sounds": {"spot": 142, "spot_count": 3, "idle": 146, "idle_count": 3},
+  "enemies": ["human", "rat", "goblin", "troll", "gnome", "devil", "kobold", "scarab", "crystalgolem", "insectoid", "sentrybot", "spellbot", "gyrobot", "dummybot"],
+  "allies": ["slime", "ghoul", "skeleton", "lich", "incubus", "vampire", "goatman", "automaton", "lichice", "lichfire", "revenant_skull"],
+  "death": {"gibs": [{"models": [246, 247, 248, 249, 250, 251], "poof": true}, {"count": 4}], "blood": 212, "sound": [145, 1, 128], "variants": {"1017": [{"models": [1015, 1016, 1017, 1018, 1019, 1020], "poof": true}, {"count": 4}]}},
+  "names": {"obituary": 1517, "name": 98, "plural": 119, "injury": 140},
+  "models": [246, 1017],
+  "smite_weak": true,
+  "charm_difficulty": 1,
+  "equips_items": false,
+  "calmed_by_masks": ["mask_spooky"],
+  "attack_poses": [
+    {"weapon": "spellbook", "pose": "melee1"},
+    {"weapon": "bare", "pose": "melee1"}
+  ],
+  "senses": {"looks": "never"},
+  "follower": {"tier": 1}
 }

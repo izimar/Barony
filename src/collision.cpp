@@ -30,6 +30,7 @@
 #include "ui/MainMenu.hpp"
 #include "interface/consolecommand.hpp"
 #include "ui/GameUI.hpp"
+#include "content/Species.hpp"
 
 /*-------------------------------------------------------------------------------
 
@@ -390,14 +391,7 @@ bool entityInsideTile(Entity* entity, int x, int y, int z, bool checkSafeTiles)
 							if ( entity->behavior != &actDeathGhost 
 								&& !(entity->behavior == &actMonster 
 									&& entity->getStats() 
-									&& (entity->getStats()->type == BAT_SMALL 
-										|| entity->getStats()->type == REVENANT_SKULL
-										|| entity->getStats()->type == MONSTER_ADORCISED_WEAPON
-										|| entity->getStats()->type == HOLOGRAM
-										|| entity->getStats()->type == MOTH_SMALL
-										|| entity->getStats()->type == FLAME_ELEMENTAL
-										|| entity->getStats()->type == EARTH_ELEMENTAL
-										|| entity->getStats()->type == DUCK_SMALL)) )
+									&& (Overhaul::collides(entity->getStats()->type, Overhaul::Collides::OverPits))) )
 							{
 								return true;
 							}
@@ -505,13 +499,7 @@ bool entityInsideSomething(Entity* entity)
 			}
 			if ( entity->behavior == &actDeathGhost 
 				|| (entity->behavior == &actMonster &&
-					(type == BAT_SMALL
-					|| type == REVENANT_SKULL
-					|| type == MONSTER_ADORCISED_WEAPON
-					|| type == MOTH_SMALL
-					|| type == HOLOGRAM
-					|| type == FLAME_ELEMENTAL
-					|| type == EARTH_ELEMENTAL)) )
+					Overhaul::collides(type, Overhaul::Collides::ThroughCreatures)) )
 			{
 				if ( testEntity->behavior == &actMonster || testEntity->behavior == &actPlayer 
 					|| (testEntity->isDamageableCollider() && (testEntity->colliderHasCollision & EditorEntityData_t::COLLIDER_COLLISION_FLAG_NPC)) )
@@ -527,7 +515,8 @@ bool entityInsideSomething(Entity* entity)
 					}
 				}
 			}
-			if ( type == DUCK_SMALL && (entity->behavior == &actPlayer || entity->behavior == &actMonster) )
+			if ( Overhaul::collides(type, Overhaul::Collides::ThroughEveryone)
+				&& (entity->behavior == &actPlayer || entity->behavior == &actMonster) )
 			{
 				continue;
 			}
@@ -1192,19 +1181,13 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 			}
 			if ( ((entity->isDamageableCollider() && (entity->colliderHasCollision & EditorEntityData_t::COLLIDER_COLLISION_FLAG_MINO))
 				|| entity->behavior == &::actDaedalusShrine)
-				&& my->behavior == &actMonster && type == MINOTAUR )
+				&& my->behavior == &actMonster && Overhaul::tactics(type).smashes )
 			{
 				continue;
 			}
 			if ( entity->isDamageableCollider() && (entity->colliderHasCollision & EditorEntityData_t::COLLIDER_COLLISION_FLAG_NPC)
 				&& ((my->behavior == &actMonster 
-					&& (type == GYROBOT 
-						|| type == BAT_SMALL 
-						|| type == REVENANT_SKULL 
-						|| type == MONSTER_ADORCISED_WEAPON 
-						|| type == MOTH_SMALL
-						|| type == HOLOGRAM
-						|| type == FLAME_ELEMENTAL
+					&& (Overhaul::collides(type, Overhaul::Collides::ThroughColliders)
 						|| entity->isColliderPathableMonster(type)
 						)) || my->behavior == &actDeathGhost) )
 			{
@@ -1215,11 +1198,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 				entityDodgeChance = true;
 			}
 			if ( entity->behavior == &actFurniture 
-				&& (type == BAT_SMALL 
-					|| type == REVENANT_SKULL 
-					|| type == MONSTER_ADORCISED_WEAPON 
-					|| type == MOTH_SMALL
-					|| type == FLAME_ELEMENTAL) )
+				&& (Overhaul::collides(type, Overhaul::Collides::OverFurniture)) )
 			{
 				continue;
 			}
@@ -1247,8 +1226,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 				}
 			}
 			if ( entity->behavior == &actMonster && 
-				(entity->getMonsterTypeFromSprite() == REVENANT_SKULL || entity->getMonsterTypeFromSprite() == MONSTER_ADORCISED_WEAPON
-				|| entity->getMonsterTypeFromSprite() == FLAME_ELEMENTAL || entity->getMonsterTypeFromSprite() == MOTH_SMALL) )
+				(Overhaul::collides(entity->getMonsterTypeFromSprite(), Overhaul::Collides::MissilesPass)) )
 			{
 				if ( my->behavior == &actBoulder )
 				{
@@ -1336,11 +1314,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 						{
 							continue;
 						}
-						if ( yourStats->type == TROLL && myStats->type == GNOME )
-						{
-							continue;
-						}
-						if ( yourStats->type == GOBLIN && myStats->type == GREMLIN )
+						if ( Overhaul::walksThrough(myStats->type, yourStats->type, true) )
 						{
 							continue;
 						}
@@ -1379,16 +1353,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 					{
 						continue;
 					}
-					if ( yourStats->type == TROLL && myStats->type == GNOME )
-					{
-						continue;
-					}
-					if ( yourStats->type == GOBLIN && myStats->type == GREMLIN )
-					{
-						continue;
-					}
-					if ( yourStats->type == HUMAN
-						&& (myStats->type == GNOME || myStats->type == MYCONID || myStats->type == DRYAD || myStats->type == SALAMANDER) )
+					if ( Overhaul::walksThrough(myStats->type, yourStats->type, false) )
 					{
 						continue;
 					}
@@ -1476,16 +1441,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 				else if ( my->behavior == &actPlayer && myStats && entity->behavior == &actMonster )
 				{
 					Monster yourType = entity->getMonsterTypeFromSprite();
-					if ( yourType == TROLL && myStats->type == GNOME )
-					{
-						continue;
-					}
-					if ( yourType == GOBLIN && myStats->type == GREMLIN )
-					{
-						continue;
-					}
-					if ( yourType == HUMAN
-						&& (myStats->type == GNOME || myStats->type == MYCONID || myStats->type == DRYAD || myStats->type == SALAMANDER) )
+					if ( Overhaul::walksThrough(myStats->type, yourType, false) )
 					{
 						continue;
 					}
@@ -1628,7 +1584,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 											bool alertTarget = hit.entity->monsterAlertBeforeHit(my);
 
 											// alert the monster!
-											if ( hit.entity->monsterState != MONSTER_STATE_ATTACK && (yourStats->type < LICH || yourStats->type >= SHOPKEEPER) )
+											if ( hit.entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(yourStats->type, Overhaul::Trait::IgnoresHitAlerts) )
 											{
 												if ( alertTarget )
 												{
@@ -1697,7 +1653,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 											bool alertTarget = my->monsterAlertBeforeHit(hit.entity);
 
 											// alert the monster!
-											if ( my->monsterState != MONSTER_STATE_ATTACK && (myStats->type < LICH || myStats->type >= SHOPKEEPER) )
+											if ( my->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(myStats->type, Overhaul::Trait::IgnoresHitAlerts) )
 											{
 												if ( alertTarget )
 												{
@@ -1926,14 +1882,7 @@ Entity* findEntityInLine( Entity* my, real_t x1, real_t y1, real_t angle, int en
 
 	//std::chrono::high_resolution_clock::time_point t1 = std::chrono::high_resolution_clock::now();
 	bool ignoreFurniture = my && my->behavior == &actMonster && myStats
-		&& (myStats->type == SHOPKEEPER
-			|| myStats->type == MINOTAUR
-			|| myStats->type == BAT_SMALL
-			|| myStats->type == REVENANT_SKULL
-			|| myStats->type == MONSTER_ADORCISED_WEAPON
-			|| myStats->type == MOTH_SMALL
-			|| myStats->type == FLAME_ELEMENTAL
-			);
+		&& Overhaul::tactics(myStats->type).ignoresFurniture;
 
 	for ( std::vector<list_t*>::iterator it = entLists.begin(); it != entLists.end(); ++it )
 	{
@@ -2015,7 +1964,7 @@ Entity* findEntityInLine( Entity* my, real_t x1, real_t y1, real_t angle, int en
 			if ( ignoreFurniture && 
 				(entity->behavior == &actFurniture 
 				|| entity->isDamageableCollider()
-				|| (entity->behavior == &::actDaedalusShrine && myStats->type == MINOTAUR)) )
+				|| (entity->behavior == &::actDaedalusShrine && Overhaul::tactics(myStats->type).smashes)) )
 			{
 				continue; // see through furniture cause we'll bust it down
 			}
@@ -2302,16 +2251,7 @@ real_t lineTrace( Entity* my, real_t x1, real_t y1, real_t angle, real_t range, 
 			stats = my->getStats();
 			if ( stats )
 			{
-				if ( stats->type == DEVIL )
-				{
-					ground = false;
-				}
-				else if ( stats->type == SENTRYBOT || stats->type == SPELLBOT || stats->type == BAT_SMALL 
-					|| stats->type == REVENANT_SKULL
-					|| stats->type == MONSTER_ADORCISED_WEAPON
-					|| stats->type == MOTH_SMALL
-					|| stats->type == FLAME_ELEMENTAL
-					|| stats->type == EARTH_ELEMENTAL )
+				if ( Overhaul::collides(stats->type, Overhaul::Collides::NoGround) )
 				{
 					ground = false;
 				}
@@ -2759,7 +2699,7 @@ int checkObstacle(long x, long y, Entity* my, Entity* target, bool useTileEntity
 						{
 							continue;
 						}
-						if ( isMonster && my->getMonsterTypeFromSprite() == MINOTAUR 
+						if ( isMonster && Overhaul::tactics(my->getMonsterTypeFromSprite()).smashes 
 							&& ((entity->isDamageableCollider()
 									&& (entity->colliderHasCollision & EditorEntityData_t::COLLIDER_COLLISION_FLAG_MINO))
 								|| entity->behavior == &::actDaedalusShrine
@@ -2781,13 +2721,7 @@ int checkObstacle(long x, long y, Entity* my, Entity* target, bool useTileEntity
 							continue;
 						}
 						if ( entity->behavior == &actMonster 
-							&& (entity->getMonsterTypeFromSprite() == BAT_SMALL 
-								|| entity->getMonsterTypeFromSprite() == REVENANT_SKULL
-								|| entity->getMonsterTypeFromSprite() == MONSTER_ADORCISED_WEAPON
-								|| entity->getMonsterTypeFromSprite() == HOLOGRAM
-								|| entity->getMonsterTypeFromSprite() == MOTH_SMALL
-								|| entity->getMonsterTypeFromSprite() == FLAME_ELEMENTAL
-								|| entity->getMonsterTypeFromSprite() == EARTH_ELEMENTAL) )
+							&& (Overhaul::collides(entity->getMonsterTypeFromSprite(), Overhaul::Collides::SightPasses)) )
 						{
 							continue;
 						}

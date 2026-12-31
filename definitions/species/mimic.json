@@ -15,5 +15,29 @@
   "exp": 0,
   "lvl": 10,
   "gold": 0,
-  "random_gold": 0
+  "random_gold": 0,
+  "sight": 256,
+  "blood": "red",
+  "damage_taken": {"sword": 0.5, "mace": 0.5, "axe": 1, "polearm": 0.5, "ranged": 0.5, "magic": 1.3, "unarmed": 0.5},
+  "sounds": {"spot": 619, "spot_count": 3, "idle": -1, "idle_count": 1},
+  "enemies": ["human", "rat", "goblin", "slime", "ghoul", "skeleton", "scorpion", "gnome", "succubus", "kobold", "scarab", "incubus", "vampire", "insectoid", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
+  "allies": ["mimic", "minimimic"],
+  "names": {"obituary": 2166, "name": 106, "plural": 127, "injury": 148},
+  "models": [1247, 1792],
+  "death": {"gibs": [{"count": 5}], "blood": true, "splinters": {"count": 10, "model": 187}, "sound": [625, 3, 64], "also_sound": [177, 1, 64]},
+  "immune": ["greasy", "confused", "curse_flesh"],
+  "charm_difficulty": 666,
+  "spell_immune": ["polymorph", "demon_illusion"],
+  "polymorph_into": false,
+  "attack_poses": [
+    {"weapon": "held", "state": "mimic_magic", "pose": "mimic_magic"},
+    {"weapon": "held", "pose": "melee1"},
+    {"weapon": "bare", "state": "mimic_magic", "pose": "mimic_magic"},
+    {"weapon": "bare", "pose": "melee1"}
+  ],
+  "windup_dex": {"melee1": 3},
+  "tactics": {"retreat": "never"},
+  "senses": {"quarter_turns": true, "short_rests": true, "wander_radius": 5},
+  "follower": {"tier": 2},
+  "traits": ["no_flanking"]
 }

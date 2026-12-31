@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "id": "revenant_skull",
+  "limbs": [
+    {"model": 1796, "size": 2, "z": 6, "tint": true, "face_body": true, "pivot": 1}
+  ]
+}

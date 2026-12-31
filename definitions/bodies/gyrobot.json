@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "gyrobot",
+  "limbs": [
+    {"model": 887, "size": 2, "face_body": true, "pivot": 1},
+    {"model": 888, "size": 2, "face_body": true, "pivot": 2},
+    {"model": -1, "size": 2, "hidden": true, "face_body": true, "pivot": 6}
+  ],
+  "models": {
+    "gib_1": 886,
+    "gib_2": 887,
+    "gib_3": 888,
+    "gib_4": 874
+  }
+}

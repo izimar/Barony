@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "bugbear",
+  "limbs": [
+    {"model": 1413, "tint": true, "pivot": 1},
+    {"model": 1419, "tint": true, "pivot": 2},
+    {"model": 1418, "tint": true, "pivot": 3},
+    {"model": 1415, "tint": true, "pivot": 4},
+    {"model": 1414, "tint": true, "pivot": 4},
+    {"model": -1, "tint": true, "gear": true, "pivot": 6, "pitch": 0.25},
+    {"model": -1, "tint": true, "gear": true, "pivot": 7}
+  ],
+  "held": {
+    "base": {"move_limb": 19, "arm_pitch": true},
+    "weapon_chop_limb": {"move_limb": 18},
+    "weapon_bent_follow": {}
+  },
+  "models": {
+    "right_arm_straight": 1415,
+    "right_arm": 1417,
+    "left_arm_straight": 1414,
+    "left_arm": 1416,
+    "steel_sword": 1422,
+    "steel_axe": 1424,
+    "steel_shield": 1420
+  }
+}

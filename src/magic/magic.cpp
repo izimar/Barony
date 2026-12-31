@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "../content/Species.hpp"
 #include "../main.hpp"
 #include "../game.hpp"
 #include "../stat.hpp"
@@ -838,12 +839,7 @@ void spellEffectStealWeapon(Entity& my, spellElement_t& element, Entity* parent,
 				return;
 			}
 
-			if ( hitstats->type == LICH 
-				|| hitstats->type == LICH_FIRE 
-				|| hitstats->type == LICH_ICE 
-				|| hitstats->type == DEVIL
-				|| hitstats->type == SHADOW
-				|| hitstats->type == SHOPKEEPER )
+			if ( Overhaul::spellImmune(*hitstats, Overhaul::SpellImmunity::StealWeapon) )
 			{
 				return;
 			}
@@ -1235,71 +1231,7 @@ spell_t* spellEffectVampiricAura(Entity* caster, spell_t* spell)
 
 int getCharmMonsterDifficulty(Entity& my, Stat& myStats)
 {
-	int difficulty = 0;
-
-	switch ( myStats.type )
-	{
-	default:
-		difficulty = 0;
-		break;
-	case HUMAN:
-	case RAT:
-	case SLIME:
-	case SPIDER:
-	case SKELETON:
-	case SCORPION:
-	case SHOPKEEPER:
-	case REVENANT_SKULL:
-		difficulty = 0;
-		break;
-	case GOBLIN:
-	case TROLL:
-	case GHOUL:
-	case GNOME:
-	case SCARAB:
-	case AUTOMATON:
-	case SUCCUBUS:
-	case GREMLIN:
-		difficulty = 1;
-		break;
-	case CREATURE_IMP:
-	case DEMON:
-	case KOBOLD:
-	case INCUBUS:
-	case INSECTOID:
-	case GOATMAN:
-	case BUGBEAR:
-	case MONSTER_ADORCISED_WEAPON:
-	case FLAME_ELEMENTAL:
-	case EARTH_ELEMENTAL:
-	case MOTH_SMALL:
-	case DRYAD:
-	case MYCONID:
-	case SALAMANDER:
-		difficulty = 2;
-		break;
-	case CRYSTALGOLEM:
-	case VAMPIRE:
-		difficulty = 5;
-		break;
-	case COCKATRICE:
-	case SHADOW:
-	case LICH:
-	case DEVIL:
-	case LICH_ICE:
-	case LICH_FIRE:
-	case MINOTAUR:
-	case MIMIC:
-	case BAT_SMALL:
-	case MINIMIMIC:
-	case HOLOGRAM:
-	case DUCK_SMALL:
-	case MONSTER_UNUSED_6:
-	case MONSTER_UNUSED_7:
-	case MONSTER_UNUSED_8:
-		difficulty = 666;
-		break;
-	}
+	int difficulty = Overhaul::charmDifficulty(myStats); // "charm_difficulty" in the species record
 
 	if ( my.monsterCanTradeWith(-1) )
 	{
@@ -1728,23 +1660,13 @@ Entity* spellEffectPolymorph(Entity* target, Entity* parent, bool fromMagicSpell
 
 	if ( customMonster == NOTHING )
 	{
-		if ( targetStats->type == LICH || targetStats->type == SHOPKEEPER || targetStats->type == DEVIL
-			|| targetStats->type == MINOTAUR || targetStats->type == LICH_FIRE || targetStats->type == LICH_ICE
+		if ( Overhaul::spellImmune(*targetStats, Overhaul::SpellImmunity::Polymorph)
 			|| (target->behavior == &actMonster && target->monsterAllySummonRank != 0)
 			|| target->monsterCanTradeWith(-1)
 			|| (targetStats->type == SKELETON && targetStats->getAttribute("revenant_skeleton") != "" )
-			|| targetStats->type == MIMIC || targetStats->type == BAT_SMALL
-			|| targetStats->type == MONSTER_ADORCISED_WEAPON
-			|| targetStats->type == MOTH_SMALL
-			|| targetStats->type == MINIMIMIC
-			|| targetStats->type == REVENANT_SKULL
-			|| targetStats->type == FLAME_ELEMENTAL
-			|| targetStats->type == EARTH_ELEMENTAL
 			|| (targetStats->type == VAMPIRE && (targetStats->getAttribute("special_npc") == "bram kindly"))
 			|| (targetStats->type == INCUBUS && (targetStats->getAttribute("special_npc") == "johann"))
 			|| (targetStats->type == INCUBUS && !strncmp(targetStats->name, "inner demon", strlen("inner demon")))
-			|| targetStats->type == SENTRYBOT || targetStats->type == SPELLBOT || targetStats->type == GYROBOT
-			|| targetStats->type == DUMMYBOT
 			)
 		{
 			if ( parent && parent->behavior == &actPlayer )
@@ -1770,27 +1692,14 @@ Entity* spellEffectPolymorph(Entity* target, Entity* parent, bool fromMagicSpell
 		}
 		else
 		{
-	        std::set<Monster> typesToSkip
+			std::set<Monster> typesToSkip{ NOTHING };
+			for ( int i = 0; i < NUMMONSTERS; ++i )
 			{
-	            LICH, SHOPKEEPER, DEVIL, MIMIC, CRAB, BAT_SMALL,
-	            MINOTAUR, LICH_FIRE, LICH_ICE, NOTHING,
-	            HUMAN, SENTRYBOT, SPELLBOT, GYROBOT,
-	            DUMMYBOT, REVENANT_SKULL,
-				MINIMIMIC,
-				MONSTER_ADORCISED_WEAPON,
-				FLAME_ELEMENTAL,
-				HOLOGRAM,
-				EARTH_ELEMENTAL,
-				DUCK_SMALL,
-				MYCONID,
-				DRYAD,
-				GREMLIN,
-				SALAMANDER,
-				MONSTER_UNUSED_6,
-				MONSTER_UNUSED_7,
-				MONSTER_UNUSED_8,
-				MOTH_SMALL
-	        };
+				if ( !Overhaul::polymorphsInto(i) )
+				{
+					typesToSkip.insert(static_cast<Monster>(i));
+				}
+			}
 			typesToSkip.insert(targetStats->type);
 			if ( target->monsterAllyGetPlayerLeader() )
 			{
@@ -1812,49 +1721,9 @@ Entity* spellEffectPolymorph(Entity* target, Entity* parent, bool fromMagicSpell
 		bool summonCanEquipItems = false;
 		bool hitMonsterCanTransferEquipment = false;
 
-		switch ( monsterSummonType )
-		{
-			case RAT:
-			case SLIME:
-			case TROLL:
-			case SPIDER:
-			case GHOUL:
-			case SCORPION:
-			case CREATURE_IMP:
-			case DEMON:
-			case SCARAB:
-			case CRYSTALGOLEM:
-			case SHADOW:
-			case COCKATRICE:
-			case BUGBEAR:
-				summonCanEquipItems = false;
-				break;
-			default:
-				summonCanEquipItems = true;
-				break;
-		}
+		summonCanEquipItems = Overhaul::equipsItems(monsterSummonType);
 
-		switch ( targetStats->type )
-		{
-			case RAT:
-			case SLIME:
-			case TROLL:
-			case SPIDER:
-			case GHOUL:
-			case SCORPION:
-			case CREATURE_IMP:
-			case DEMON:
-			case SCARAB:
-			case CRYSTALGOLEM:
-			case SHADOW:
-			case COCKATRICE:
-			case BUGBEAR:
-				hitMonsterCanTransferEquipment = false;
-				break;
-			default:
-				hitMonsterCanTransferEquipment = true;
-				break;
-		}
+		hitMonsterCanTransferEquipment = Overhaul::equipsItems(targetStats->type);
 
 		bool fellToDeath = false;
 		bool tryReposition = false;
@@ -2819,16 +2688,7 @@ bool spellEffectDemonIllusion(Entity& my, spellElement_t& element, Entity* paren
 				return false;
 			}
 
-			if ( hitstats->type == INCUBUS || hitstats->type == SUCCUBUS 
-				|| hitstats->type == AUTOMATON || hitstats->type == DEVIL || hitstats->type == DEMON || hitstats->type == CREATURE_IMP
-				|| hitstats->type == SHADOW
-				|| hitstats->type == MIMIC
-				|| hitstats->type == MINIMIMIC
-				|| hitstats->type == MONSTER_ADORCISED_WEAPON
-				|| hitstats->type == MOTH_SMALL
-				|| hitstats->type == REVENANT_SKULL
-				|| hitstats->type == FLAME_ELEMENTAL
-				|| hitstats->type == EARTH_ELEMENTAL
+			if ( Overhaul::spellImmune(*hitstats, Overhaul::SpellImmunity::DemonIllusion)
 				|| (hitstats->type == SKELETON && hitstats->getAttribute("revenant_skeleton") != "")
 				|| (hitstats->type == INCUBUS && !strncmp(hitstats->name, "inner demon", strlen("inner demon"))) )
 			{
@@ -2913,16 +2773,9 @@ bool spellEffectDemonIllusion(Entity& my, spellElement_t& element, Entity* paren
 
 					monster->parent = parent->getUID();
 					monster->monsterIllusionTauntingThisUid = static_cast<Sint32>(target->getUID());
-					switch ( target->getRace() )
+					if ( !Overhaul::spellImmune(target->getRace(), Overhaul::SpellImmunity::DemonTaunt) )
 					{
-						case LICH:
-						case LICH_FIRE:
-						case LICH_ICE:
-						case MINOTAUR:
-							break;
-						default:
-							target->monsterAcquireAttackTarget(*monster, MONSTER_STATE_PATH);
-							break;
+						target->monsterAcquireAttackTarget(*monster, MONSTER_STATE_PATH);
 					}
 					monster->lookAtEntity(*target);
 					Stat* monsterStats = monster->getStats();
@@ -3858,7 +3711,7 @@ bool applyGenericMagicDamage(Entity* caster, Entity* hitentity, Entity& damageSo
 			alertTarget = hitentity->monsterAlertBeforeHit(caster);
 
 			// alert the monster!
-			if ( hitentity->monsterState != MONSTER_STATE_ATTACK && (targetStats->type < LICH || targetStats->type >= SHOPKEEPER)
+			if ( hitentity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(targetStats->type, Overhaul::Trait::IgnoresHitAlerts)
 				&& targetStats->type != GYROBOT )
 			{
 				if ( alertTarget )

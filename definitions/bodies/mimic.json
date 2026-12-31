@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "mimic",
+  "limbs": [
+    {"model": 1247, "size": 2, "z": 6, "tint": true, "face_body": true, "pivot": 1},
+    {"model": 1248, "size": 2, "tint": true, "face_body": true, "pivot": 2}
+  ],
+  "models": {
+    "body": 1247,
+    "void": 1792
+  }
+}

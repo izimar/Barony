@@ -32,5 +32,25 @@
   "slot_inv_3": 1,
   "slot_inv_3_chance": 20,
   "slot_inv_4": 1,
-  "slot_inv_4_chance": 5
+  "slot_inv_4_chance": 5,
+  "sight": 256,
+  "blood": "red",
+  "damage_taken": {"sword": 1.6, "mace": 1.1, "axe": 1.3, "polearm": 1.8, "ranged": 0.5, "magic": 0.5, "unarmed": 0.8},
+  "sounds": {"spot": 385, "spot_count": 3, "idle": 382, "idle_count": 2},
+  "enemies": ["human", "bat", "kobold", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot"],
+  "allies": ["cockatrice"],
+  "death": {"gibs": [{"models": [413, 414, 415, 416, 417, 418, 419, 420], "poof": true}, {"count": 4}], "blood": true, "sound": [388, 2, 128]},
+  "names": {"obituary": 2156, "name": 2006, "plural": 2056, "injury": 2106},
+  "models": [413],
+  "immune": ["asleep", "paralyzed", "pacify"],
+  "charm_difficulty": 666,
+  "equips_items": false,
+  "attack_poses": [
+    {"weapon": "spellbook", "cooldown": 250, "pose": "magic2"},
+    {"weapon": "spellbook", "pose": "magic1"},
+    {"weapon": "bare", "cooldown": 100, "pose": "melee3"},
+    {"weapon": "bare", "pose": ["melee1", "melee2"]}
+  ],
+  "follower": {"tier": 3, "takes_food": true},
+  "traits": ["hunting_prey"]
 }

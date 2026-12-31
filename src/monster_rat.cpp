@@ -9,6 +9,9 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Rig.hpp"
+#include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -31,10 +34,7 @@ void initRat(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 29;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = 29;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, RAT);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
@@ -106,30 +106,8 @@ void initRat(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-				case 4:
-				case 3:
-				case 2:
-				case 1:
-					if ( rng.rand() % 4 )
-					{
-						if ( rng.rand() % 2 )
-						{
-							newItem(FOOD_MEAT, EXCELLENT, 0, 1, rng.rand(), false, &myStats->inventory);
-						}
-						else
-						{
-							newItem(FOOD_CHEESE, DECREPIT, 0, 1, rng.rand(), false, &myStats->inventory);
-						}
-					}
-					break;
-				default:
-					break;
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_rat.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 	if ( multiplayer != CLIENT && myStats )
@@ -150,91 +128,12 @@ void ratAnimate(Entity* my, double dist)
         }
     }
 
-	// walk cycle
-	if (dist >= 0.1 && !MONSTER_ATTACK) {
-	    if (my->ticks % 10 == 0)
-	    {
-	        // normal rat walk cycle
-		    if ( my->sprite == 131 ) {
-			    my->sprite = 265;
-		    } else if (my->sprite == 265) {
-			    my->sprite = 131;
-		    }
-
-		    // algernon walk cycle
-		    if ( my->sprite == 1068 ) {
-			    my->sprite = 1069;
-		    } else if (my->sprite == 1069) {
-			    my->sprite = 1068;
-		    }
-	    }
-	}
-
-    // attack cycle
-	if (MONSTER_ATTACK) {
-	    const int frame = TICKS_PER_SECOND / 10;
-	    const bool algernon = my->sprite >= 1068;
-	    if (MONSTER_ATTACKTIME == frame * 0) { // frame 1
-	        my->sprite = algernon ? 1070 : 1063;
-            my->z = 4.5;
-	    }
-	    if (MONSTER_ATTACKTIME == frame * 1) { // frame 2
-	        my->sprite = algernon ? 1071 : 1064;
-            my->z = 3.5;
-	    }
-	    if (MONSTER_ATTACKTIME == frame * 2) { // frame 3
-	        my->sprite = algernon ? 1072 : 1065;
-            my->z = 2.5;
-	    }
-	    if (MONSTER_ATTACKTIME == frame * 4) { // frame 4
-	        my->sprite = algernon ? 1073 : 1066;
-            my->z = 2;
-	        const Sint32 temp = MONSTER_ATTACKTIME;
-	        my->attack(1, 0, nullptr); // munch
-	        MONSTER_ATTACKTIME = temp;
-	    }
-	    if (MONSTER_ATTACKTIME == frame * 6) { // frame 5
-	        my->sprite = algernon ? 1074 : 1067;
-            my->z = 3;
-	    }
-	    if (MONSTER_ATTACKTIME == frame * 7) { // end
-	        if (algernon) {
-	            my->sprite = 1068;
-	            my->z = 5.5;
-	        } else {
-	            my->sprite = 131;
-	            my->z = 6;
-	        }
-	        MONSTER_ATTACK = 0;
-	        MONSTER_ATTACKTIME = 0;
-	    }
-	    else {
-		    ++MONSTER_ATTACKTIME;
-        }
-	}
-	my->new_z = my->z;
-	my->creatureHandleLiftZ();
+	// The walk and bite frames are in definitions/bodies/rat.json.
+	Overhaul::Rigs::run(my, my->getStats(), dist, RAT);
 }
 
 void ratDie(Entity* my)
 {
-	Entity* gib = spawnGib(my);
-	gib->skill[5] = 1; // poof
-	gib->sprite = my->sprite;
-	gib->pitch = 0.0;
-	serverSpawnGibForClient(gib);
-	for ( int c = 0; c < 5; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood();
-
-	playSoundEntity(my, 30, 64);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/rat.json.
+	Overhaul::die(*my, RAT);
 }

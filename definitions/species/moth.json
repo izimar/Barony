@@ -14,5 +14,25 @@
   "exp": 0,
   "lvl": 10,
   "gold": 0,
-  "random_gold": 0
+  "random_gold": 0,
+  "sight": 128,
+  "blood": "green",
+  "damage_taken": {"sword": 1, "mace": 1, "axe": 1, "polearm": 1, "ranged": 1, "magic": 1, "unarmed": 1},
+  "sounds": {"spot": -1, "spot_count": 1, "idle": -1, "idle_count": 3},
+  "enemies": ["human", "goblin", "slime", "bat", "spider", "ghoul", "skeleton", "gnome", "minotaur", "crystalgolem", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
+  "allies": ["moth"],
+  "names": {"obituary": 6698, "name": 6583, "plural": 6592, "injury": 6601},
+  "models": [1819, 1822],
+  "death": {"gibs": [{"models": [{"offset": 0}, {"offset": 1}, {"offset": 2}], "poof": true}], "blood": true, "sound": [670, 2, 128]},
+  "immune": ["curse_flesh"],
+  "charm_difficulty": 2,
+  "spell_immune": ["polymorph", "demon_illusion"],
+  "polymorph_into": false,
+  "attack_poses": [
+    {"weapon": "held", "pose": "melee1"},
+    {"weapon": "bare", "cooldown": 250, "pose": "moth_magic"},
+    {"weapon": "bare", "pose": "moth_melee"}
+  ],
+  "tactics": {"retreat": "never", "any_range_stances": ["moth_flight"], "ignores_furniture": true, "follows_closely": true},
+  "collision": ["over_pits", "through_creatures", "through_colliders", "over_furniture", "missiles_pass", "no_ground", "sight_passes"]
 }

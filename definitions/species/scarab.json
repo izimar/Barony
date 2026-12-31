@@ -20,5 +20,22 @@
   "slot_inv_1": 1,
   "slot_inv_1_chance": 50,
   "skill_sorcery": 50,
-  "skill_mysticism": 50
+  "skill_mysticism": 50,
+  "sight": 512,
+  "blood": "green",
+  "damage_taken": {"sword": 1.5, "mace": 1.1, "axe": 1.4, "polearm": 0.7, "ranged": 1.1, "magic": 0.2, "unarmed": 1.4},
+  "sounds": {"spot": 310, "spot_count": 3, "idle": 306, "idle_count": 2},
+  "enemies": ["human", "goblin", "slime", "troll", "bat", "ghoul", "skeleton", "gnome", "demon", "minotaur", "shopkeeper", "kobold", "crystalgolem", "vampire", "cockatrice", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
+  "allies": ["rat", "spider", "scorpion", "devil", "scarab", "insectoid"],
+  "death": {"gibs": [{"count": 1, "model": "self", "poof": true}, {"count": 2}], "blood": 212, "sound": [308, 2, 64]},
+  "names": {"obituary": 2151, "name": 2001, "plural": 2051, "injury": 2101},
+  "models": [429, 430, 1075, 1078, 1079],
+  "charm_difficulty": 1,
+  "equips_items": false,
+  "attack_poses": [
+    {"weapon": "bare", "sprites": [1078, 1079], "pose": "swing_vertical"},
+    {"weapon": "bare", "pose": "melee1"}
+  ],
+  "follower": {"tier": 1, "takes_food": true},
+  "traits": ["hunting_prey", "small_target"]
 }

@@ -9,7 +9,10 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
+#include "content/Bodies.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -34,10 +37,7 @@ void initRevenantSkull(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, REVENANT_SKULL);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
@@ -71,39 +71,13 @@ void initRevenantSkull(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			if ( myStats->getAttribute("revenant_skull") != "" )
-			{
-				myStats->HP = 80 + std::max(0, (myStats->LVL - 5)) * 4;
-				myStats->MAXHP = myStats->HP;
-				myStats->OLDHP = myStats->HP;
-				myStats->STR = 10 + std::max(0, (myStats->LVL - 5)) / 3;
-				myStats->DEX = 3 + std::max(0, (myStats->LVL - 5)) / 3;
-				myStats->CON = 5 + std::max(0, (myStats->LVL - 5)) / 4;
-				myStats->PER = 8 + std::max(0, (myStats->LVL - 5)) / 3;
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_revenant_skull.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
-	// body
-	Entity* entity = newEntity(1796, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[REVENANT_SKULL][1][0];
-	entity->focaly = limbs[REVENANT_SKULL][1][1];
-	entity->focalz = limbs[REVENANT_SKULL][1][2];
-	entity->behavior = &actRevenantSkullLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, REVENANT_SKULL, actRevenantSkullLimb);
 }
 
 void initAdorcisedWeapon(Entity* my, Stat* myStats)
@@ -116,10 +90,7 @@ void initAdorcisedWeapon(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, MONSTER_ADORCISED_WEAPON);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
@@ -153,56 +124,13 @@ void initAdorcisedWeapon(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			if ( myStats->weapon == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1 )
-			{
-				int pick = rng.rand() % 8;
-				switch ( pick )
-				{
-				case 0:
-				case 1:
-					myStats->weapon = newItem(IRON_SWORD, static_cast<Status>(DECREPIT + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-					break;
-				case 2:
-				case 3:
-					myStats->weapon = newItem(IRON_SPEAR, static_cast<Status>(DECREPIT + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-					break;
-				case 4:
-				case 5:
-					myStats->weapon = newItem(IRON_MACE, static_cast<Status>(DECREPIT + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-					break;
-				case 6:
-				case 7:
-					myStats->weapon = newItem(IRON_AXE, static_cast<Status>(DECREPIT + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-					break;
-				case 8:
-				case 9:
-					myStats->weapon = newItem(MAGICSTAFF_FIRE, static_cast<Status>(DECREPIT + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-					break;
-				}
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_monster_adorcised_weapon.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
-	// body
-	Entity* entity = newEntity(15, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MONSTER_ADORCISED_WEAPON][1][0];
-	entity->focaly = limbs[MONSTER_ADORCISED_WEAPON][1][1];
-	entity->focalz = limbs[MONSTER_ADORCISED_WEAPON][1][2];
-	entity->behavior = &actAdorcisedWeaponLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, MONSTER_ADORCISED_WEAPON, actAdorcisedWeaponLimb);
 }
 
 void initFlameElemental(Entity* my, Stat* myStats)
@@ -215,10 +143,7 @@ void initFlameElemental(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, FLAME_ELEMENTAL);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
@@ -251,30 +176,13 @@ void initFlameElemental(Entity* my, Stat* myStats)
 			int defaultItems = countDefaultItems(myStats);
 
 			my->setHardcoreStats(*myStats);
+
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
-	// body
-	Entity* entity = newEntity(1804, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	//entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[FLAME_ELEMENTAL][1][0];
-	entity->focaly = limbs[FLAME_ELEMENTAL][1][1];
-	entity->focalz = limbs[FLAME_ELEMENTAL][1][2];
-	entity->behavior = &actFlameElementalLimb;
-	entity->parent = my->getUID();
-	entity->lightBonus = vec4_t{ 0.25, 0.25, 0.25, 0.0 };
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, FLAME_ELEMENTAL, actFlameElementalLimb);
 }
 
 void actRevenantSkullLimb(Entity* my)
@@ -366,7 +274,7 @@ void revenantSkullDie(Entity* my)
 				entity->skill[5] = 1; // poof
 				break;
 			default:
-				entity->sprite = 2354;
+				entity->sprite = Overhaul::Bodies::model(EARTH_ELEMENTAL, "poof_rock", 0);
 				break;
 			}
 			entity->x = gibx;
@@ -383,10 +291,8 @@ void revenantSkullDie(Entity* my)
 
 void adorcisedWeaponDie(Entity* my)
 {
-	my->removeMonsterDeathNodes();
-	spawnPoof(my->x, my->y, my->z, 1.0, true);
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/monster_adorcised_weapon.json.
+	Overhaul::die(*my, MONSTER_ADORCISED_WEAPON);
 }
 
 void flameElementalDie(Entity* my)
@@ -1270,10 +1176,8 @@ void revenantSkullAnimate(Entity* my, Stat* myStats, double dist)
 
 void hologramDie(Entity* my)
 {
-	my->removeMonsterDeathNodes();
-	spawnPoof(my->x, my->y, my->z, 1.0, true);
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/hologram.json.
+	Overhaul::die(*my, HOLOGRAM);
 }
 
 void initHologram(Entity* my, Stat* myStats)
@@ -1286,10 +1190,7 @@ void initHologram(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, HOLOGRAM);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
@@ -1322,34 +1223,13 @@ void initHologram(Entity* my, Stat* myStats)
 			int defaultItems = countDefaultItems(myStats);
 
 			my->setHardcoreStats(*myStats);
+
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
-	// body
-	for ( int i = 0; i < 30; ++i )
-	{
-		Entity* entity = newEntity(-1, 1, map.entities, nullptr); //Limb entity.
-		entity->sizex = 2;
-		entity->sizey = 2;
-		entity->skill[2] = my->getUID();
-		entity->flags[PASSABLE] = true;
-		entity->flags[NOUPDATE] = true;
-		entity->flags[INVISIBLE] = true;
-		entity->flags[INVISIBLE_DITHER] = false;
-		entity->yaw = my->yaw;
-		entity->z = 6;
-		entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-		entity->focalx = 0.0;
-		entity->focaly = 0.0;
-		entity->focalz = 0.0;
-		entity->behavior = &actHologramLimb;
-		entity->parent = my->getUID();
-		node = list_AddNodeLast(&my->children);
-		node->element = entity;
-		node->deconstructor = &emptyDeconstructor;
-		node->size = sizeof(Entity*);
-		my->bodyparts.push_back(entity);
-	}
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, HOLOGRAM, actHologramLimb);
 
 	my->mistformGLRender = 2.0;
 }
@@ -1553,12 +1433,12 @@ void initEarthElemental(Entity* my, Stat* myStats)
 
 	my->z = 0;
 
-	int sprite = 1871; // default sprite, summon anim
+	int sprite = Overhaul::Bodies::model(EARTH_ELEMENTAL, "summoning", 0); // default sprite, summon anim
 	if ( multiplayer != CLIENT )
 	{
 		if ( MONSTER_INIT )
 		{
-			sprite = 1876; // no summon anim
+			sprite = Overhaul::Bodies::model(EARTH_ELEMENTAL, "body", 0); // no summon anim
 		}
 	}
 	my->initMonster(sprite);
@@ -1567,10 +1447,7 @@ void initEarthElemental(Entity* my, Stat* myStats)
 	my->flags[PASSABLE] = true;
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 797;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = 800;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, EARTH_ELEMENTAL);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
@@ -1604,171 +1481,18 @@ void initEarthElemental(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			if ( myStats->getAttribute("SUMMONED_CREATURE") == "1" )
-			{
-				// min 5, max 20
-				myStats->HP = 40 + std::max(0, (myStats->LVL - 5)) * 5; //40 - 115
-				myStats->MAXHP = myStats->HP;
-				myStats->OLDHP = myStats->HP;
-				myStats->STR = 5 + std::max(0, (myStats->LVL - 5)) * 1; //5-35
-				myStats->DEX = myStats->LVL / 5; // 1-5
-				myStats->CON = 5 + myStats->LVL; // 10-25
-				myStats->PER = 5 + myStats->LVL / 4; // 6-10
-
-				if ( Entity* leader = my->monsterAllyGetPlayerLeader() )
+			// The rolled gear and drops are in lua/builtin/spawn_earth_elemental.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
+			if ( Entity* leader = my->monsterAllyGetPlayerLeader() )
 				{
 					serverUpdateAllyStat(leader->skill[2], my->getUID(), myStats->LVL, myStats->HP, myStats->MAXHP, myStats->type);
 				}
-			}
 		}
 	}
 
 	// body
-	Entity* entity = newEntity(1872, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = monsterChangesColorWhenAlly(myStats, my) ? my->flags[USERFLAG2] : false;
-	entity->focalx = limbs[EARTH_ELEMENTAL][3][0];
-	entity->focaly = limbs[EARTH_ELEMENTAL][3][1];
-	entity->focalz = limbs[EARTH_ELEMENTAL][3][2];
-	entity->behavior = &actEarthElementalLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// eyes
-	entity = newEntity(1873, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = monsterChangesColorWhenAlly(myStats, my) ? my->flags[USERFLAG2] : false;
-	entity->focalx = limbs[EARTH_ELEMENTAL][1][0];
-	entity->focaly = limbs[EARTH_ELEMENTAL][1][1];
-	entity->focalz = limbs[EARTH_ELEMENTAL][1][2];
-	entity->behavior = &actEarthElementalLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	//fistleft
-	entity = newEntity(1875, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = monsterChangesColorWhenAlly(myStats, my) ? my->flags[USERFLAG2] : false;
-	entity->focalx = limbs[EARTH_ELEMENTAL][6][0];
-	entity->focaly = limbs[EARTH_ELEMENTAL][6][1];
-	entity->focalz = limbs[EARTH_ELEMENTAL][6][2];
-	entity->behavior = &actEarthElementalLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	//fistright
-	entity = newEntity(1875, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = monsterChangesColorWhenAlly(myStats, my) ? my->flags[USERFLAG2] : false;
-	entity->focalx = limbs[EARTH_ELEMENTAL][6][0];
-	entity->focaly = limbs[EARTH_ELEMENTAL][6][1];
-	entity->focalz = limbs[EARTH_ELEMENTAL][6][2];
-	entity->behavior = &actEarthElementalLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	//pebble1
-	entity = newEntity(1874, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = monsterChangesColorWhenAlly(myStats, my) ? my->flags[USERFLAG2] : false;
-	entity->focalx = limbs[EARTH_ELEMENTAL][9][0];
-	entity->focaly = limbs[EARTH_ELEMENTAL][9][1];
-	entity->focalz = limbs[EARTH_ELEMENTAL][9][2];
-	entity->behavior = &actEarthElementalLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	//pebble1
-	entity = newEntity(1874, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = monsterChangesColorWhenAlly(myStats, my) ? my->flags[USERFLAG2] : false;
-	entity->focalx = limbs[EARTH_ELEMENTAL][9][0];
-	entity->focaly = limbs[EARTH_ELEMENTAL][9][1];
-	entity->focalz = limbs[EARTH_ELEMENTAL][9][2];
-	entity->behavior = &actEarthElementalLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	//pebble1
-	entity = newEntity(1874, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = monsterChangesColorWhenAlly(myStats, my) ? my->flags[USERFLAG2] : false;
-	entity->focalx = limbs[EARTH_ELEMENTAL][9][0];
-	entity->focaly = limbs[EARTH_ELEMENTAL][9][1];
-	entity->focalz = limbs[EARTH_ELEMENTAL][9][2];
-	entity->behavior = &actEarthElementalLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// Which limbs, and their stock models, are in definitions/bodies/earth_elemental.json.
+	Overhaul::Bodies::create(*my, myStats, EARTH_ELEMENTAL, actEarthElementalLimb);
 }
 
 #define EARTH_BODY 2
@@ -1892,7 +1616,7 @@ void earthElementalAnimate(Entity* my, Stat* myStats, double dist)
 		{
 			body = entity;
 
-			if ( my->sprite == 1876 )
+			if ( my->sprite == Overhaul::Bodies::model(EARTH_ELEMENTAL, "body", 0) )
 			{
 				// skip spawn anim
 				EARTH_SPAWN_ANIM = 0.0;

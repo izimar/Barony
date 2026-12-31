@@ -9,7 +9,10 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
+#include "content/Bodies.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -33,10 +36,7 @@ void initBugbear(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 679;
-		MONSTER_SPOTVAR = 2;
-		MONSTER_IDLESND = 673;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, BUGBEAR);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
@@ -69,238 +69,14 @@ void initBugbear(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-				case 4:
-				case 3:
-				case 2:
-				case 1:
-					break;
-				default:
-					break;
-			}
-
-			bool hasAlly = false;
-			if ( myStats->leader_uid == 0 && !my->flags[USERFLAG2] && rng.rand() % 5 == 0 )
-			{
-				Entity* entity = summonMonster(BUGBEAR, my->x, my->y);
-				if ( entity )
-				{
-					hasAlly = true;
-					entity->parent = my->getUID();
-					if ( Stat* followerStats = entity->getStats() )
-					{
-						followerStats->leader_uid = entity->parent;
-					}
-					my->parent = entity->getUID(); // so I know my ally
-					entity->seedEntityRNG(rng.getU32());
-				}
-			}
-
-			if ( myStats->weapon == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1 )
-			{
-				if ( myStats->leader_uid != 0 ) // minion
-				{
-					if ( Entity* leader = uidToEntity(myStats->leader_uid) )
-					{
-						if ( leader->hasRangedWeapon() || rng.rand() % 2 == 0 )
-						{
-							if ( rng.rand() % 2 == 0 )
-							{
-								myStats->weapon = newItem(STEEL_SWORD, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-							}
-							else
-							{
-								myStats->weapon = newItem(STEEL_AXE, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-							}
-						}
-						else
-						{
-							myStats->weapon = newItem(HEAVY_CROSSBOW, static_cast<Status>(rng.rand() % 2 + WORN), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-						}
-					}
-				}
-				else
-				{
-					if ( rng.rand() % 4 == 0 && !hasAlly )
-					{
-						myStats->weapon = newItem(HEAVY_CROSSBOW, static_cast<Status>(rng.rand() % 2 + WORN), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
-					}
-					else
-					{
-						if ( rng.rand() % 2 == 0 )
-						{
-							myStats->weapon = newItem(STEEL_SWORD, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-						}
-						else
-						{
-							myStats->weapon = newItem(STEEL_AXE, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-						}
-					}
-				}
-			}
-
-			if ( myStats->shield == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_SHIELD] == 1 )
-			{
-				if ( myStats->leader_uid != 0 ) // minion
-				{
-					if ( Entity* leader = uidToEntity(myStats->leader_uid) )
-					{
-						if ( !leader->hasRangedWeapon() && rng.rand() % 4 == 0 )
-						{
-							myStats->shield = newItem(STEEL_SHIELD, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-						}
-					}
-				}
-				else
-				{
-					if ( (hasAlly && rng.rand() % 4 == 0) || (!hasAlly && rng.rand() % 3 > 0) )
-					{
-						myStats->shield = newItem(STEEL_SHIELD, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, false, nullptr);
-					}
-				}
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_bugbear.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems, { { "noFollowers", my->flags[USERFLAG2] } });
 		}
 	}
 
 	// torso
-	Entity* entity = newEntity(1413, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BUGBEAR][1][0]; // 0
-	entity->focaly = limbs[BUGBEAR][1][1]; // 0
-	entity->focalz = limbs[BUGBEAR][1][2]; // 0
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// right leg
-	entity = newEntity(1419, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BUGBEAR][2][0]; // 1
-	entity->focaly = limbs[BUGBEAR][2][1]; // 0
-	entity->focalz = limbs[BUGBEAR][2][2]; // 2
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left leg
-	entity = newEntity(1418, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BUGBEAR][3][0]; // 1
-	entity->focaly = limbs[BUGBEAR][3][1]; // 0
-	entity->focalz = limbs[BUGBEAR][3][2]; // 2
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// right arm
-	entity = newEntity(1415, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BUGBEAR][4][0]; // -.25
-	entity->focaly = limbs[BUGBEAR][4][1]; // 0
-	entity->focalz = limbs[BUGBEAR][4][2]; // 3
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left arm
-	entity = newEntity(1414, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[BUGBEAR][4][0]; // -.25
-	entity->focaly = limbs[BUGBEAR][4][1]; // 0
-	entity->focalz = limbs[BUGBEAR][4][2]; // 3
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// world weapon
-	entity = newEntity(-1, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->noColorChangeAllyLimb = 1.0;
-	entity->focalx = limbs[BUGBEAR][6][0];
-	entity->focaly = limbs[BUGBEAR][6][1];
-	entity->focalz = limbs[BUGBEAR][6][2];
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	entity->pitch = .25;
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// shield
-	entity = newEntity(-1, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->noColorChangeAllyLimb = 1.0;
-	entity->focalx = limbs[BUGBEAR][7][0];
-	entity->focaly = limbs[BUGBEAR][7][1];
-	entity->focalz = limbs[BUGBEAR][7][2];
-	entity->behavior = &actBugbearLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// Which limbs, and their stock models, are in definitions/bodies/bugbear.json.
+	Overhaul::Bodies::create(*my, myStats, BUGBEAR, actBugbearLimb);
 }
 
 void actBugbearLimb(Entity* my)
@@ -310,24 +86,8 @@ void actBugbearLimb(Entity* my)
 
 void bugbearDie(Entity* my)
 {
-	for ( int c = 0; c < 12; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		if (c < 6) {
-		    gib->sprite = 1412 + c;
-		    gib->skill[5] = 1; // poof
-		}
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood();
-
-	playSoundEntity(my, 676 + local_rng.rand() % 3, 128);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/bugbear.json.
+	Overhaul::die(*my, BUGBEAR);
 }
 
 #define BUGBEARWALKSPEED .12
@@ -793,7 +553,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->focalx = limbs[BUGBEAR][4][0];
 						entity->focaly = limbs[BUGBEAR][4][1];
 						entity->focalz = limbs[BUGBEAR][4][2];
-						entity->sprite = 1415;
+						entity->sprite = Overhaul::Bodies::model(BUGBEAR, "right_arm_straight", my->sprite);
 
 						entity->x += limbs[BUGBEAR][16][0] * cos(my->yaw + PI / 2) + limbs[BUGBEAR][16][1] * cos(my->yaw);
 						entity->y += limbs[BUGBEAR][16][0] * sin(my->yaw + PI / 2) + limbs[BUGBEAR][16][1] * sin(my->yaw);
@@ -812,7 +572,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->focalx = limbs[BUGBEAR][15][0];
 						entity->focaly = limbs[BUGBEAR][15][1];
 						entity->focalz = limbs[BUGBEAR][15][2];
-						entity->sprite = 1417;
+						entity->sprite = Overhaul::Bodies::model(BUGBEAR, "right_arm", my->sprite);
 
 						entity->x += limbs[BUGBEAR][12][0] * cos(my->yaw + PI / 2) + limbs[BUGBEAR][12][1] * cos(my->yaw);
 						entity->y += limbs[BUGBEAR][12][0] * sin(my->yaw + PI / 2) + limbs[BUGBEAR][12][1] * sin(my->yaw);
@@ -844,7 +604,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->focalx = limbs[BUGBEAR][4][0];
 						entity->focaly = limbs[BUGBEAR][4][1];
 						entity->focalz = limbs[BUGBEAR][4][2];
-						entity->sprite = 1414;
+						entity->sprite = Overhaul::Bodies::model(BUGBEAR, "left_arm_straight", my->sprite);
 
 						entity->x += -limbs[BUGBEAR][16][0] * cos(my->yaw + PI / 2) + limbs[BUGBEAR][16][1] * cos(my->yaw);
 						entity->y += -limbs[BUGBEAR][16][0] * sin(my->yaw + PI / 2) + limbs[BUGBEAR][16][1] * sin(my->yaw);
@@ -856,7 +616,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->focalx = limbs[BUGBEAR][5][0];
 						entity->focaly = limbs[BUGBEAR][5][1];
 						entity->focalz = limbs[BUGBEAR][5][2];
-						entity->sprite = 1416;
+						entity->sprite = Overhaul::Bodies::model(BUGBEAR, "left_arm", my->sprite);
 						entity->x += limbs[BUGBEAR][8][0] * cos(my->yaw + PI / 2) + limbs[BUGBEAR][8][1] * cos(my->yaw);
 						entity->y += limbs[BUGBEAR][8][0] * sin(my->yaw + PI / 2) + limbs[BUGBEAR][8][1] * sin(my->yaw);
 						entity->z += limbs[BUGBEAR][8][2];
@@ -917,7 +677,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						if ( keystatus[SDLK_KP_8] )
 						{
 							keystatus[SDLK_KP_8] = 0;
-							entity->sprite = 1422;
+							entity->sprite = Overhaul::Bodies::model(BUGBEAR, "steel_sword", my->sprite);
 							if ( !myStats->weapon )
 							{
 								myStats->weapon = newItem(STEEL_SWORD, EXCELLENT, 0, 1, 0, false, nullptr);
@@ -930,7 +690,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						if ( keystatus[SDLK_KP_9] )
 						{
 							keystatus[SDLK_KP_9] = 0;
-							entity->sprite = 1424;
+							entity->sprite = Overhaul::Bodies::model(BUGBEAR, "steel_axe", my->sprite);
 							if ( !myStats->weapon )
 							{
 								myStats->weapon = newItem(STEEL_AXE, EXCELLENT, 0, 1, 0, false, nullptr);
@@ -964,11 +724,11 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->flags[INVISIBLE] = false;
 						if ( myStats->weapon->type == STEEL_AXE )
 						{
-							entity->sprite = 1424;
+							entity->sprite = Overhaul::Bodies::model(BUGBEAR, "steel_axe", my->sprite);
 						}
 						else if ( myStats->weapon->type == STEEL_SWORD )
 						{
-							entity->sprite = 1422;
+							entity->sprite = Overhaul::Bodies::model(BUGBEAR, "steel_sword", my->sprite);
 						}
 						else if ( myStats->weapon->type == HEAVY_CROSSBOW )
 						{
@@ -1040,7 +800,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->focalx += 4.0;
 						entity->focalz += 2;
 					}
-					else if ( entity->sprite == 1424 )
+					else if ( entity->sprite == Overhaul::Bodies::model(BUGBEAR, "steel_axe", my->sprite) )
 					{
 						entity->focalz += 1;
 					}
@@ -1062,7 +822,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 				//	if ( keystatus[SDLK_KP_3] )
 				//	{
 				//		keystatus[SDLK_KP_3] = 0;
-				//		entity->sprite = 1420;
+				//		entity->sprite = Overhaul::Bodies::model(BUGBEAR, "steel_shield", my->sprite);
 				//		if ( !myStats->shield )
 				//		{
 				//			myStats->shield = newItem(STEEL_SHIELD, EXCELLENT, 0, 1, 0, false, nullptr);
@@ -1090,7 +850,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->flags[INVISIBLE] = false;
 						if ( myStats->shield->type == STEEL_SHIELD )
 						{
-							entity->sprite = 1420;
+							entity->sprite = Overhaul::Bodies::model(BUGBEAR, "steel_shield", my->sprite);
 						}
 						else
 						{
@@ -1196,75 +956,7 @@ void Entity::bugbearChooseWeapon(const Entity* target, double dist)
 		}
 		return;
 	}
-
-	if ( monsterSpecialTimer == 0
-		&& (ticks % 10 == 0)
-		&& (dist < STRIKERANGE * 2 || hasRangedWeapon()) )
-	{
-		Stat* targetStats = target->getStats();
-		if ( !targetStats )
-		{
-			return;
-		}
-
-		int specialRoll = -1;
-		int bonusFromHP = 0;
-		specialRoll = local_rng.rand() % 40;
-		if ( myStats->HP <= myStats->MAXHP * 0.8 )
-		{
-			bonusFromHP += 2; // +% chance if on low health
-		}
-		if ( myStats->HP <= myStats->MAXHP * 0.4 )
-		{
-			bonusFromHP += 3; // +extra % chance if on lower health
-		}
-
-		int requiredRoll = (2 + bonusFromHP);
-
-		if ( dist < STRIKERANGE )
-		{
-			requiredRoll += 5;
-		}
-
-		if ( specialRoll < requiredRoll )
-		{
-			Entity* leader = nullptr;
-			if ( myStats->leader_uid != 0 )
-			{
-				leader = uidToEntity(myStats->leader_uid);
-			}
-			else if ( parent != 0 )
-			{
-				leader = uidToEntity(parent);
-			}
-
-			if ( leader && leader->monsterSpecialState == BUGBEAR_DEFENSE )
-			{
-				if ( local_rng.rand() % 2 != 0 || leader->monsterSpecialTimer >= MONSTER_SPECIAL_COOLDOWN_BUGBEAR - TICKS_PER_SECOND )
-				{
-					return;
-				}
-			}
-
-			monsterSpecialState = BUGBEAR_DEFENSE;
-			monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_BUGBEAR;
-
-			if ( leader )
-			{
-				if ( leader->monsterStrafeDirection != 0 )
-				{
-					if ( local_rng.rand() % 2 == 0 )
-					{
-						monsterStrafeDirection = 0;
-						return;
-					}
-				}
-			}
-
-			setBugbearStrafeDir(true);
-			//monsterStrafeDirection = -1 + ((local_rng.rand() % 2 == 0) ? 2 : 0);
-		}
-	}
+	// Raising its guard is lua/builtin/bugbear.lua.
 }
 
 void Entity::setBugbearStrafeDir(bool forceDirection)

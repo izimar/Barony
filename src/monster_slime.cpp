@@ -9,6 +9,8 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -211,10 +213,7 @@ void initSlime(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 68;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, SLIME);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
@@ -275,19 +274,8 @@ void initSlime(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-				case 4:
-				case 3:
-				case 2:
-				case 1:
-					break;
-				default:
-					break;
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_slime.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 }
@@ -667,94 +655,6 @@ void slimeAnimate(Entity* my, Stat* myStats, double dist)
 
 void slimeDie(Entity* my)
 {
-	for ( int c = 0; c < 10; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		serverSpawnGibForClient(gib);
-	}
-
-	auto color = MonsterData_t::getKeyFromSprite(my->sprite, SLIME);
-    if ( color == "slime green" )
-    {
-        // green blood
-	    my->spawnBlood(212);
-    }
-    else if ( color == "slime blue" )
-    {
-        // blue blood
-	    my->spawnBlood(214);
-    }
-	else if ( color == "slime red" )
-	{
-		// todo blood
-		my->spawnBlood(1398);
-	}
-	else if ( color == "slime tar" )
-	{
-		// todo blood
-		my->spawnBlood(1399);
-	}
-	else if ( color == "slime metal" )
-	{
-		// todo blood
-		my->spawnBlood(1400);
-	}
-
-	playSoundEntity(my, 69, 64);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
-}
-
-void Entity::slimeChooseWeapon(const Entity* target, double dist)
-{
-	Stat* myStats = getStats();
-	if ( !myStats )
-	{
-		return;
-	}
-
-	if ( monsterSpecialState != 0 && monsterSpecialTimer != 0 )
-	{
-		return;
-	}
-
-	if ( monsterSpecialTimer == 0 
-		&& (ticks % 10 == 0) 
-		&& (monsterAttack == 0 || ((monsterAttack == 1) && monsterAttackTime >= 25))
-		&& dist < 48 )
-	{
-		Stat* targetStats = target->getStats();
-		if ( !targetStats )
-		{
-			return;
-		}
-
-		// try to charm enemy.
-		int specialRoll = -1;
-		int bonusFromHP = 0;
-		specialRoll = local_rng.rand() % 40;
-		if ( myStats->HP <= myStats->MAXHP * 0.8 )
-		{
-			bonusFromHP += 2; // +% chance if on low health
-		}
-		if ( myStats->HP <= myStats->MAXHP * 0.4 )
-		{
-			bonusFromHP += 3; // +extra % chance if on lower health
-		}
-
-		int requiredRoll = (2 + bonusFromHP);
-
-		if ( dist < STRIKERANGE )
-		{
-			requiredRoll += 5;
-		}
-
-		if ( specialRoll < requiredRoll )
-		{
-			monsterSpecialState = SLIME_CAST;
-		}
-	}
+	// What it leaves behind is "death" in definitions/species/slime.json.
+	Overhaul::die(*my, SLIME);
 }

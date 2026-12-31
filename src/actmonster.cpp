@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include <algorithm>
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -30,299 +31,41 @@
 #include "ui/MainMenu.hpp"
 #include "menu.hpp"
 #include "content/GameScripts.hpp"
+#include "content/Species.hpp"
 #include "content/Enemies.hpp"
 
 float limbs[NUMMONSTERS][30][3];
 
-// determines which monsters fight which
-bool swornenemies[NUMMONSTERS][NUMMONSTERS] =
-{
-//    N  H  R  G  S  T  B  S  G  S  S  I  C  G  D  S  M  L  M  D  S  K  S  G  I  V  S  C  I  G  A  L  L  S  S  G  D  B  D  M  S  G 	R  M  A  U  U  U  U  U  U  U  U
-//    O  U  A  O  L  R  A  P  H  K  C  M  R  N  E  U  I  I  I  E  H  O  C  O  N  A  H  O  N  O  U  I  I  N  P  Y  U  U  D  M  S  G 	E  I  D  N  N  N  N  N  N  N  N
-//    T  M  T  B  I  O  T  I  O  E  O  P  A  O  M  C  M  C  N  V  P  B  A  L  C  M  A  C  S  A  T  F  I  T  L  R  M  G  D  M  S  G  V  N  O  1  2  3  4  5  6  7  8
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // NOTHING
-	{ 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // HUMAN
-	{ 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // RAT
-	{ 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // GOBLIN
-	{ 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SLIME
-	{ 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // TROLL
-	{ 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // BAT_SMALL
-	{ 0, 1, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SPIDER
-	{ 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // GHOUL
-	{ 0, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SKELETON
-	{ 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SCORPION
-	{ 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // IMP
-	{ 0, 1, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // CRAB
-	{ 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // GNOME
-	{ 0, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // DEMON
-	{ 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SUCCUBUS
-	{ 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MIMIC
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // LICH
-	{ 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MINOTAUR
-	{ 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // DEVIL
-	{ 0, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SHOPKEEPER
-	{ 0, 1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // KOBOLD
-	{ 0, 1, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SCARAB
-	{ 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // CRYSTALGOLEM
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // INCUBUS
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // VAMPIRE
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SHADOW
-	{ 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // COCKATRICE
-	{ 0, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // INSECTOID
-	{ 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // GOATMAN
-	{ 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // AUTOMATON
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // LICH_ICE
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // LICH_FIRE
-	{ 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SENTRYBOT
-	{ 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SPELLBOT
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // GYROBOT
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // DUMMYBOT
-	{ 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // BUGBEAR
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // DRYAD
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MYCONID
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SALAMANDER
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // GREMLIN
-	{ 0, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // REVENANT_SKULL
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MINIMIMIC
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MONSTER_ADORCISED_WEAPON
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // FLAME_ELEMENTAL
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // HOLOGRAM
-	{ 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MOTH_SMALL
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // EARTH_ELEMENTAL
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // DUCK_SMALL
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MONSTER_UNUSED_6
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MONSTER_UNUSED_7
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }  // MONSTER_UNUSED_8
-//    N  H  R  G  S  T  B  S  G  S  S  I  C  G  D  S  M  L  M  D  S  K  S  G  I  V  S  C  I  G  A  L  L  S  S  G  D  B  D  M  S  G  R  M  A  F  H  M  E  D  U  U  U
-//    O  U  A  O  L  R  A  P  H  K  C  M  R  N  E  U  I  I  I  E  H  O  C  O  N  A  H  O  N  O  U  I  I  N  P  Y  U  U  D  M  S  G  E  I  D  L  O  T  R  U  N  N  N
-//    T  M  T  B  I  O  T  I  O  E  O  P  A  O  M  C  M  C  N  V  P  B  A  L  C  M  A  C  S  A  T  F  I  T  L  R  M  G 	D  M  S  G  V  N  O  M  L  H  F  C  6  7  8
-};
-
-// determines which monsters come to the aid of other monsters
-bool monsterally[NUMMONSTERS][NUMMONSTERS] =
-{
-//    N  H  R  G  S  T  B  S  G  S  S  I  C  G  D  S  M  L  M  D  S  K  S  G  I  V  S  C  I  G  A  L  L  S  S  G  D  B  D  M  S  G  R  M  A  U  U  U  U  U  U  U  U
-//    O  U  A  O  L  R  A  P  H  K  C  M  R  N  E  U  I  I  I  E  H  O  C  O  N  A  H  O  N  O  U  I  I  N  P  Y  U  U  D  M  S  G  E  I  D  N  N  N  N  N  N  N  N 
-//    T  M  T  B  I  O  T  I  O  E  O  P  A  O  M  C  M  C  N  V  P  B  A  L  C  M  A  C  S  A  T  F  I  T  L  R  M  G  D  M  S  G  V  N  O  1  2  3  4  5  6  7  8  
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // NOTHING
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // HUMAN
-	{ 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // RAT
-	{ 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // GOBLIN
-	{ 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SLIME
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // TROLL
-	{ 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // BAT_SMALL
-	{ 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SPIDER
-	{ 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // GHOUL
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SKELETON
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SCORPION
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // IMP
-	{ 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // CRAB
-	{ 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // GNOME
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // DEMON
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SUCCUBUS
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MIMIC
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // LICH
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MINOTAUR
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // DEVIL
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SHOPKEEPER
-	{ 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // KOBOLD
-	{ 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SCARAB
-	{ 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // CRYSTALGOLEM
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // INCUBUS
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // VAMPIRE
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SHADOW
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // COCKATRICE
-	{ 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // INSECTOID
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // GOATMAN
-	{ 0, 1, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // AUTOMATON
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // LICH_ICE
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // LICH_FIRE
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SENTRYBOT
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SPELLBOT
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // GYROBOT
-	{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // DUMMYBOT
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // BUGBEAR
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // DRYAD
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MYCONID
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SALAMANDER
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // GREMLIN
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // REVENANT_SKULL
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MINIMIMIC
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MONSTER_ADORCISED_WEAPON
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0 }, // FLAME_ELEMENTAL
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // HOLOGRAM
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 }, // MOTH_SMALL
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0 }, // EARTH_ELEMENTAL
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // DUCK_SMALL
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MONSTER_UNUSED_6
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // MONSTER_UNUSED_7
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }  // MONSTER_UNUSED_8
-//    N  H  R  G  S  T  B  S  G  S  S  I  C  G  D  S  M  L  M  D  S  K  S  G  I  V  S  C  I  G  A  L  L  S  S  G  D  B  D  M  S  G  R  M  A  F  H  M  E  D  U  U  U
-//    O  U  A  O  L  R  A  P  H  K  C  M  R  N  E  U  I  I  I  E  H  O  C  O  N  A  H  O  N  O  U  I  I  N  P  Y  U  U  D  M  S  G  E  I  D  L  O  T  R  U  N  N  N
-//    T  M  T  B  I  O  T  I  O  E  O  P  A  O  M  C  M  C  N  V  P  B  A  L  C  M  A  C  S  A  T  F  I  T  L  R  M  G 	D  M  S  G  V  N  O  M  L  H  F  C  6  7  8
-};
-
-// monster sight ranges
-double sightranges[NUMMONSTERS] =
-{
-	256,  // NOTHING
-	256,  // HUMAN
-	128,  // RAT
-	256,  // GOBLIN
-	80,   // SLIME
-	32,   // TROLL
-	128,    // BAT_SMALL
-	96,   // SPIDER
-	128,  // GHOUL
-	192,  // SKELETON
-	96,   // SCORPION
-	256,  // IMP
-	96,   // CRAB
-	128,  // GNOME
-	256,  // DEMON
-	256,  // SUCCUBUS
-	256,  // MIMIC
-	512,  // LICH
-	512,  // MINOTAUR
-	1024, // DEVIL
-	256,  // SHOPKEEPER
-	192,  // KOBOLD
-	512,  // SCARAB
-	192,  // CRYSTALGOLEM
-	256,  // INCUBUS
-	192,  // VAMPIRE
-	768,  // SHADOW
-	256,  // COCKATRICE
-	256,  // INSECTOID
-	256,  // GOATMAN
-	192,  // AUTOMATON
-	512,  // LICH_ICE
-	512,  // LICH_FIRE
-	256,  // SENTRYBOT
-	192,  // SPELLBOT
-	256,  // GYROBOT
-	32,   // DUMMYBOT
-	128,  // BUGBEAR
-	256,  // DRYAD
-	256,  // MYCONID
-	256,  // SALAMANDER
-	256,  // GREMLIN
-	192,  // REVENANT_SKULL
-	256,  // MINIMIMIC
-	64,  // ADORCISED_WEAPON
-	128, // FLAME_ELEMENTAL
-	256, // HOLOGRAM
-	128, // MOTH_SMALL
-	128, // EARTH_ELEMENTAL
-	256, // DUCK_SMALL
-	256, // MONSTER_UNUSED_6
-	256, // MONSTER_UNUSED_7
-	256  // MONSTER_UNUSED_8
-};
-
 int monsterGlobalAnimationMultiplier = 10;
 int monsterGlobalAttackTimeMultiplier = 1;
 
+// Names, plurals and injury words are "names" in definitions/species/*.json.
+static std::string monsterWord(Monster creature, int which, const char* fallback)
+{
+	const bool arachnophobia = (!intro && arachnophobia_filter) || (intro && MainMenu::arachnophobia_filter);
+	const char* text = nullptr;
+	int line = -1;
+	if ( !Overhaul::speciesWord(creature, which, arachnophobia, text, line) ) { return fallback; }
+	return text ? text : Language::get(line);
+}
+
 std::string getMonsterLocalizedName(Monster creature, Stat* optionalStats)
 {
-	if ( creature == BUGBEAR )
-	{
-		return Language::get(6256);
-	}
-	else if ( creature == MOTH_SMALL && optionalStats && MonsterData_t::nameMatchesSpecialNPCName(*optionalStats, "fire sprite") )
+	if ( creature == MOTH_SMALL && optionalStats && MonsterData_t::nameMatchesSpecialNPCName(*optionalStats, "fire sprite") )
 	{
 		return optionalStats->name;
 	}
-	else if ( creature >= DRYAD && creature <= GREMLIN )
-	{
-		return Language::get(6358 + (creature - DRYAD));
-	}
-	else if ( creature >= REVENANT_SKULL && creature <= MINIMIMIC )
-	{
-		return Language::get(6568 + (creature - REVENANT_SKULL));
-	}
-	else if ( creature >= MONSTER_ADORCISED_WEAPON && creature <= MONSTER_UNUSED_8 )
-	{
-		return Language::get(6580 + (creature - MONSTER_ADORCISED_WEAPON));
-	}
-	else if ( creature < KOBOLD )
-	{
-	    if (creature == SPIDER && ((!intro && arachnophobia_filter) || (intro && MainMenu::arachnophobia_filter)) ) {
-		    return Language::get(102);
-	    } else {
-		    return Language::get(90 + creature);
-	    }
-	}
-	else
-	{
-		return Language::get(2000 + creature - KOBOLD);
-	}
-	return "nothing";
+	return monsterWord(creature, 0, "nothing");
 }
 
 std::string getMonsterLocalizedPlural(Monster creature)
 {
-	if ( creature == BUGBEAR )
-	{
-		return Language::get(6257);
-	}
-	else if ( creature >= DRYAD && creature <= GREMLIN )
-	{
-		return Language::get(6362 + (creature - DRYAD));
-	}
-	else if ( creature >= REVENANT_SKULL && creature <= MINIMIMIC )
-	{
-		return Language::get(6570 + (creature - REVENANT_SKULL));
-	}
-	else if ( creature >= MONSTER_ADORCISED_WEAPON && creature <= MONSTER_UNUSED_8 )
-	{
-		return Language::get(6589 + (creature - MONSTER_ADORCISED_WEAPON));
-	}
-	if ( creature < KOBOLD )
-	{
-	    if (creature == SPIDER && ((!intro && arachnophobia_filter) || (intro && MainMenu::arachnophobia_filter))) {
-		    return Language::get(123);
-	    } else {
-		    return Language::get(111 + creature);
-	    }
-	}
-	else
-	{
-		return Language::get(2050 + creature - KOBOLD);
-	}
-	return "nothings";
+	return monsterWord(creature, 1, "nothings");
 }
+
 std::string getMonsterLocalizedInjury(Monster creature)
 {
-	if ( creature == BUGBEAR )
-	{
-		return Language::get(6258);
-	}
-	else if ( creature >= DRYAD && creature <= GREMLIN )
-	{
-		return Language::get(6366 + (creature - DRYAD));
-	}
-	else if ( creature >= REVENANT_SKULL && creature <= MINIMIMIC )
-	{
-		return Language::get(6572 + (creature - REVENANT_SKULL));
-	}
-	else if ( creature >= MONSTER_ADORCISED_WEAPON && creature <= MONSTER_UNUSED_8 )
-	{
-		return Language::get(6598 + (creature - MONSTER_ADORCISED_WEAPON));
-	}
-	if ( creature < KOBOLD )
-	{
-	    if (creature == SPIDER && ((!intro && arachnophobia_filter) || (intro && MainMenu::arachnophobia_filter)) ) {
-		    return Language::get(144);
-	    } else {
-		    return Language::get(132 + creature);
-	    }
-	}
-	else
-	{
-		return Language::get(2100 + creature - KOBOLD);
-	}
-	return "hit type";
+	return monsterWord(creature, 2, "hit type");
 }
 
 void ShopkeeperPlayerHostility_t::reset()
@@ -1684,8 +1427,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 				Stat* followerStats = follower->getStats();
 				if ( followerStats )
 				{
-					if ( !(followerStats->type == SENTRYBOT || followerStats->type == GYROBOT
-						|| followerStats->type == SPELLBOT || followerStats->type == DUMMYBOT) )
+					if ( !Overhaul::follower(followerStats->type).uncounted )
 					{
 						++numFollowers;
 					}
@@ -1696,43 +1438,29 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 		{
 			//Can control humans & goblins & goatmen & insectoids.
 			//TODO: Control humanoids in general? Or otherwise something from each tileset.
-			if ( (stats[monsterclicked]->type == HUMAN && race == HUMAN)
-				|| race == GOBLIN
-				|| (race == AUTOMATON && !(stats[monsterclicked]->type == DRYAD 
-											|| stats[monsterclicked]->type == MYCONID
-											|| stats[monsterclicked]->type == GREMLIN))
-				|| race == GOATMAN
-				|| race == INSECTOID
-				|| race == GYROBOT )
-			{
-				canAlly = true;
-			}
-
-			//TODO: If enemies (e.g. goblin or an angry human), require the player to be unseen by this creature to gain control of it.
-
-			if ( stats[monsterclicked]->type == SKELETON )
-			{
-				if ( race == GHOUL )
+			// "follower" in the species records: what joins whom
+				const Overhaul::Follower& recruit = Overhaul::follower(race);
+				const Overhaul::Follower& leader = Overhaul::follower(stats[monsterclicked]->type);
+				const std::string raceName = race > NOTHING && race < NUMMONSTERS ? monstertypename[race] : "";
+				const std::string bodyName = monstertypename[stats[monsterclicked]->type];
+				const bool welcome = std::find(recruit.notBy.begin(), recruit.notBy.end(), bodyName) == recruit.notBy.end();
+				const bool kin = std::find(leader.leads.begin(), leader.leads.end(), raceName) != leader.leads.end()
+					&& !(race == VAMPIRE && myStats->getAttribute("special_npc") == "bram kindly")
+					&& !(race == CREATURE_IMP && (!strncmp(map.name, "Boss", 4) || !strncmp(map.name, "Hell Boss", 9)));
+				if ( recruit.joinsLegends && welcome )
 				{
 					canAlly = true;
 				}
-			}
-			else if ( stats[monsterclicked]->type == VAMPIRE )
-			{
-				if ( race == VAMPIRE && !(myStats->getAttribute("special_npc") == "bram kindly") )
+				if ( kin )
 				{
 					canAlly = true;
 				}
-			}
-			else if ( stats[monsterclicked]->type == INCUBUS || stats[monsterclicked]->type == SUCCUBUS )
-			{
-				if ( race == INCUBUS || race == SUCCUBUS )
+				else if ( (stats[monsterclicked]->type == SUCCUBUS || stats[monsterclicked]->type == INCUBUS)
+					&& !(race == INCUBUS || race == SUCCUBUS) )
 				{
-					canAlly = true;
-				}
-				else if ( race == HUMAN && (myStats->getEffectActive(EFF_DRUNK) || myStats->getEffectActive(EFF_CONFUSED))
+					if ( race == HUMAN && (myStats->getEffectActive(EFF_DRUNK) || myStats->getEffectActive(EFF_CONFUSED))
 					&& stats[monsterclicked]->type != INCUBUS )
-				{
+					{
 					canAlly = true;
 					if ( stats[monsterclicked]->type == SUCCUBUS )
 					{
@@ -1743,91 +1471,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 						my->setEffect(EFF_CONFUSED, false, 0, true);
 					}
 				}
-			}
-			else if ( stats[monsterclicked]->type == GOATMAN )
-			{
-				if ( race == GOATMAN )
-				{
-					canAlly = true;
 				}
-			}
-			else if ( stats[monsterclicked]->type == GOBLIN )
-			{
-				if ( race == GOBLIN )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == AUTOMATON )
-			{
-				if ( race == AUTOMATON || race == HUMAN )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == RAT )
-			{
-				if ( race == RAT )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == SPIDER )
-			{
-				if ( race == SPIDER	|| race == SCARAB || race == SCORPION )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == INSECTOID )
-			{
-				if ( race == INSECTOID || race == SCARAB || race == SCORPION )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == TROLL )
-			{
-				if ( race == TROLL )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == DRYAD )
-			{
-				if ( race == DRYAD )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == MYCONID )
-			{
-				if ( race == MYCONID )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == SALAMANDER )
-			{
-				if ( race == SALAMANDER )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == GREMLIN )
-			{
-				if ( race == GREMLIN )
-				{
-					canAlly = true;
-				}
-			}
-			else if ( stats[monsterclicked]->type == CREATURE_IMP )
-			{
-				if ( race == CREATURE_IMP && !(!strncmp(map.name, "Boss", 4) || !strncmp(map.name, "Hell Boss", 9)) )
-				{
-					canAlly = true; // non-boss imps
-				}
-			}
 			if ( myStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_RECRUITABLE
 				|| (myStats->getEffectActive(EFF_PENANCE) >= 1 
 					&& myStats->getEffectActive(EFF_PENANCE) < 1 + MAXPLAYERS) )
@@ -1837,7 +1481,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 			if ( stats[monsterclicked]->mask && stats[monsterclicked]->mask->type == MASK_MOUTH_ROSE
 				&& players[monsterclicked]->entity->effectShapeshift == NOTHING )
 			{
-				if ( race == INCUBUS || race == SUCCUBUS )
+				if ( Overhaul::follower(race).charmedByRose )
 				{
 					canAlly = true;
 					roseEvent = true;
@@ -1862,7 +1506,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 		if ( stats[monsterclicked]->mask && stats[monsterclicked]->mask->type == MASK_MOUTH_ROSE
 			&& players[monsterclicked]->entity->effectShapeshift == NOTHING )
 		{
-			if ( race == INCUBUS || race == SUCCUBUS )
+			if ( Overhaul::follower(race).charmedByRose )
 			{
 				tryAlly = true;
 			}
@@ -1894,8 +1538,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 						Stat* followerStats = follower->getStats();
 						if ( followerStats )
 						{
-							if ( !(followerStats->type == SENTRYBOT || followerStats->type == GYROBOT
-								|| followerStats->type == SPELLBOT || followerStats->type == DUMMYBOT) )
+							if ( !Overhaul::follower(followerStats->type).uncounted )
 							{
 								++numFollowers;
 							}
@@ -1904,43 +1547,29 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 				}
 				if ( allowedFollowers > numFollowers )
 				{
-					if ( race == AUTOMATON && !(stats[monsterclicked]->type == DRYAD
-						|| stats[monsterclicked]->type == MYCONID
-						|| stats[monsterclicked]->type == GREMLIN) )
-					{
-						canAlly = true;
-					}
-					if ( race == GYROBOT )
-					{
-						canAlly = true;
-					}
-					if ( stats[monsterclicked]->type == HUMAN )
-					{
-						canAlly = true;
-					}
-					else if ( stats[monsterclicked]->type == SKELETON )
-					{
-						if ( race == GHOUL )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == VAMPIRE )
-					{
-						if ( race == VAMPIRE && !(myStats->getAttribute("special_npc") == "bram kindly") )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == SUCCUBUS || stats[monsterclicked]->type == INCUBUS )
-					{
-						if ( race == INCUBUS || race == SUCCUBUS )
-						{
-							canAlly = true;
-						}
-						else if ( race == HUMAN && (myStats->getEffectActive(EFF_DRUNK) || myStats->getEffectActive(EFF_CONFUSED))
+					// "follower" in the species records: what joins whom
+				const Overhaul::Follower& recruit = Overhaul::follower(race);
+				const Overhaul::Follower& leader = Overhaul::follower(stats[monsterclicked]->type);
+				const std::string raceName = race > NOTHING && race < NUMMONSTERS ? monstertypename[race] : "";
+				const std::string bodyName = monstertypename[stats[monsterclicked]->type];
+				const bool welcome = std::find(recruit.notBy.begin(), recruit.notBy.end(), bodyName) == recruit.notBy.end();
+				const bool kin = std::find(leader.leads.begin(), leader.leads.end(), raceName) != leader.leads.end()
+					&& !(race == VAMPIRE && myStats->getAttribute("special_npc") == "bram kindly")
+					&& !(race == CREATURE_IMP && (!strncmp(map.name, "Boss", 4) || !strncmp(map.name, "Hell Boss", 9)));
+				if ( recruit.joinsFriends && welcome )
+				{
+					canAlly = true;
+				}
+				if ( leader.leadsAnyFriend || kin )
+				{
+					canAlly = true;
+				}
+				else if ( (stats[monsterclicked]->type == SUCCUBUS || stats[monsterclicked]->type == INCUBUS)
+					&& !(race == INCUBUS || race == SUCCUBUS) )
+				{
+					if ( race == HUMAN && (myStats->getEffectActive(EFF_DRUNK) || myStats->getEffectActive(EFF_CONFUSED))
 							&& stats[monsterclicked]->type != INCUBUS )
-						{
+					{
 							canAlly = true;
 							if ( stats[monsterclicked]->type == SUCCUBUS )
 							{
@@ -1951,91 +1580,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 								my->setEffect(EFF_CONFUSED, false, 0, true);
 							}
 						}
-					}
-					else if ( stats[monsterclicked]->type == GOATMAN )
-					{
-						if ( race == GOATMAN )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == GOBLIN )
-					{
-						if ( race == GOBLIN )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == RAT )
-					{
-						if ( race == RAT )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == AUTOMATON )
-					{
-						if ( race == AUTOMATON || race == HUMAN )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == SPIDER )
-					{
-						if ( race == SPIDER	|| race == SCARAB || race == SCORPION )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == INSECTOID )
-					{
-						if ( race == INSECTOID || race == SCARAB || race == SCORPION )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == TROLL )
-					{
-						if ( race == TROLL )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == DRYAD )
-					{
-						if ( race == DRYAD )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == MYCONID )
-					{
-						if ( race == MYCONID )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == SALAMANDER )
-					{
-						if ( race == SALAMANDER )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == GREMLIN )
-					{
-						if ( race == GREMLIN )
-						{
-							canAlly = true;
-						}
-					}
-					else if ( stats[monsterclicked]->type == CREATURE_IMP )
-					{
-						if ( race == CREATURE_IMP && !(!strncmp(map.name, "Boss", 4) || !strncmp(map.name, "Hell Boss", 9)) )
-						{
-							canAlly = true; // non-boss imps
-						}
-					}
+				}
 					if ( myStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_RECRUITABLE )
 					{
 						canAlly = true;
@@ -2049,7 +1594,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 					if ( stats[monsterclicked]->mask && stats[monsterclicked]->mask->type == MASK_MOUTH_ROSE
 						&& players[monsterclicked]->entity->effectShapeshift == NOTHING )
 					{
-						if ( race == INCUBUS || race == SUCCUBUS )
+						if ( Overhaul::follower(race).charmedByRose )
 						{
 							canAlly = true;
 							roseEvent = true;
@@ -2944,7 +2489,7 @@ void actMonster(Entity* my)
 	// levitation
 	bool levitating = isLevitating(myStats);
 
-	if ( myStats->type == MINOTAUR )
+	if ( Overhaul::tactics(myStats->type).huntsPlayers == Overhaul::Tactics::AlwaysHunts )
 	{
 		int c;
 		for ( c = 0; c < MAXPLAYERS; c++ )
@@ -3793,10 +3338,10 @@ void actMonster(Entity* my)
 			for ( int c = item->count; c > 0; c-- )
 			{
 				bool wasDroppable = item->isDroppable;
-				if ( myStats->type == SHOPKEEPER )
+				if ( const int oneIn = Overhaul::inventoryDropOneIn(myStats->type) )
 				{
 					auto& rng = my->entity_rng ? *my->entity_rng : local_rng;
-					if ( rng.rand() % 2 && !items[item->type].hasAttribute("UNVOIDABLE") )
+					if ( rng.rand() % oneIn && !items[item->type].hasAttribute("UNVOIDABLE") )
 					{
 						item->isDroppable = false; // sometimes don't drop inventory
 					}
@@ -5343,20 +4888,19 @@ void actMonster(Entity* my)
 
 							// skip if light level is too low and distance is too high
 							int light = entity->entityLightAfterReductions(*hitstats, my);
-							if ( (myStats->type >= LICH && myStats->type < KOBOLD) || myStats->type == LICH_FIRE 
-								|| myStats->type == LICH_ICE || myStats->type == SHADOW || myStats->type == MONSTER_ADORCISED_WEAPON )
+							if ( Overhaul::senses(myStats->type).seesInDark )
 							{
 								//See invisible.
 								light = 1000;
 							}
-							else if ( myStats->type == SENTRYBOT || myStats->type == SPELLBOT )
+							else
 							{
-								light += 150;
+								light += Overhaul::senses(myStats->type).lightBonus;
 							}
 							double targetdist = sqrt( pow(my->x - entity->x, 2) + pow(my->y - entity->y, 2) );
 
-							real_t monsterVisionRange = sightranges[myStats->type];
-							if ( hitstats->type == DUMMYBOT || hitstats->type == HOLOGRAM )
+							real_t monsterVisionRange = Overhaul::sightRange(*myStats);
+							if ( Overhaul::senses(hitstats->type).conspicuous )
 							{
 								monsterVisionRange = std::max(monsterVisionRange, 96.0);
 							}
@@ -5410,7 +4954,7 @@ void actMonster(Entity* my)
 							{
 								visiontest = true;
 							}
-							else if ( hitstats->type == DUMMYBOT || hitstats->type == HOLOGRAM || myStats->type == SENTRYBOT || myStats->type == SPELLBOT
+							else if ( Overhaul::senses(hitstats->type).conspicuous || Overhaul::senses(myStats->type).wideView
 								|| (ringConflictHolder && ringConflictHolder == entity) )
 							{
 								if ( dir >= -13 * PI / 16 && dir <= 13 * PI / 16 )
@@ -5418,16 +4962,9 @@ void actMonster(Entity* my)
 									visiontest = true;
 								}
 							}
-							else if ( myStats->type != SPIDER )
-							{
-								if ( dir >= -7 * PI / 16 && dir <= 7 * PI / 16 )
-								{
-									visiontest = true;
-								}
-							}
 							else
 							{
-								if ( dir >= -13 * PI / 16 && dir <= 13 * PI / 16 )
+								if ( dir >= -7 * PI / 16 && dir <= 7 * PI / 16 )
 								{
 									visiontest = true;
 								}
@@ -5435,7 +4972,7 @@ void actMonster(Entity* my)
 
 							if ( visiontest )   // vision cone
 							{
-								if ( (myStats->type >= LICH && myStats->type < KOBOLD) || myStats->type == LICH_FIRE || myStats->type == LICH_ICE || myStats->type == SHADOW )
+								if ( Overhaul::senses(myStats->type).bodiesBlockSight )
 								{
 									//See invisible
 									lineTrace(my, my->x, my->y, tangent, monsterVisionRange, 0, false);
@@ -5456,7 +4993,7 @@ void actMonster(Entity* my)
 
 									if ( MONSTER_SOUND == nullptr )
 									{
-										if ( myStats->type != MINOTAUR )
+										if ( !Overhaul::tactics(myStats->type).quiet )
 										{
 											if ( myStats->type == SENTRYBOT || myStats->type == SPELLBOT )
 											{
@@ -5531,10 +5068,7 @@ void actMonster(Entity* my)
 			// minotaurs and liches chase players relentlessly.
 			if (myReflex)
 			{
-				if (myStats->type == MINOTAUR 
-					|| myStats->type == LICH 
-					|| myStats->type == LICH_FIRE 
-					|| myStats->type == LICH_ICE 
+				if ( Overhaul::tactics(myStats->type).huntsPlayers
 					|| (myStats->type == CREATURE_IMP && strstr(map.name, "Boss") && !my->monsterAllyGetPlayerLeader())
 					|| (myStats->type == AUTOMATON && strstr(myStats->name, "corrupted automaton"))
 					|| (myStats->type == SHADOW && !strncmp(map.name, "Hell Boss", 9) && uidToEntity(my->parent) && uidToEntity(my->parent)->getRace() == DEVIL) )
@@ -5626,10 +5160,10 @@ void actMonster(Entity* my)
 					real_t followy = leader->y;
 
 					int followDist = WAIT_FOLLOWDIST;
-					if ( myStats->type == GYROBOT || myStats->type == DUCK_SMALL
+					if ( Overhaul::tactics(myStats->type).fliesAfterLeader
 						|| (myStats->type == MOTH_SMALL && myStats->getAttribute("fire_sprite") != "") )
 					{
-						if ( myStats->type == MOTH_SMALL || myStats->type == DUCK_SMALL )
+						if ( Overhaul::tactics(myStats->type).followsClosely )
 						{
 							followDist /= 2;
 						}
@@ -5697,7 +5231,7 @@ void actMonster(Entity* my)
 						{
 							my->monsterReleaseAttackTarget();
 							std::pair<int, int> followPos;
-							if ( myStats->type == GYROBOT || myStats->type == DUCK_SMALL
+							if ( Overhaul::tactics(myStats->type).fliesAfterLeader
 								|| (myStats->type == MOTH_SMALL && myStats->getAttribute("fire_sprite") != "") )
 							{
 								if ( my->monsterSetPathToLocation(static_cast<int>(followx) / 16, static_cast<int>(followy) / 16, 0,
@@ -5726,13 +5260,13 @@ void actMonster(Entity* my)
 							return;
 						}
 					}
-					else if ( !(myStats->type == GYROBOT || myStats->type == DUCK_SMALL
+					else if ( !(Overhaul::tactics(myStats->type).fliesAfterLeader
 						|| (myStats->type == MOTH_SMALL && myStats->getAttribute("fire_sprite") != "")) )
 					{
 						tangent = atan2( leader->y - my->y, leader->x - my->x );
 						bool oldPassable = leader->flags[PASSABLE]; // hack for ghosts
 						leader->flags[PASSABLE] = false;
-						lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], 0, true);
+						lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), 0, true);
 						leader->flags[PASSABLE] = oldPassable;
 						if ( hit.entity != leader )
 						{
@@ -5778,7 +5312,8 @@ void actMonster(Entity* my)
 			{
 				my->monsterLookTime = 0;
 				my->monsterMoveTime--;
-				if ( myStats->type != GHOUL && (myStats->type != SPIDER || (myStats->type == SPIDER && my->monsterAllyGetPlayerLeader()))
+				const Overhaul::Senses::Looks looks = Overhaul::senses(myStats->type).looks;
+				if ( looks != Overhaul::Senses::NeverLooks && (looks != Overhaul::Senses::LooksWhenLed || my->monsterAllyGetPlayerLeader())
 					&& !myStats->getEffectActive(EFF_FEAR) && !isIllusionTaunt )
 				{
 					if ( monsterIsImmobileTurret(my, myStats) )
@@ -5792,7 +5327,7 @@ void actMonster(Entity* my)
 							my->monsterLookDir = (local_rng.rand() % 360) * PI / 180;
 						}
 					}
-					else if ( myStats->type == MIMIC )
+					else if ( Overhaul::senses(myStats->type).quarterTurns )
 					{
 						my->monsterLookDir = 90 * (local_rng.rand() % 4) * PI / 180;
 					}
@@ -5815,7 +5350,7 @@ void actMonster(Entity* my)
 					}
 					else
 					{
-						real_t dist = sightranges[myStats->type];
+						real_t dist = Overhaul::sightRange(*myStats);
 						if ( myStats->type == MONSTER_ADORCISED_WEAPON && myStats->getAttribute("spirit_weapon") != "" )
 						{
 							dist = 40;
@@ -5827,10 +5362,10 @@ void actMonster(Entity* my)
 							{
 								real_t oldDist = dist;
 								dist = sqrt(pow(my->x - target->x, 2) + pow(my->y - target->y, 2));
-								if ( dist < sightranges[myStats->type] && dist <= oldDist )
+								if ( dist < Overhaul::sightRange(*myStats) && dist <= oldDist )
 								{
 									double tangent = atan2(target->y - my->y, target->x - my->x);
-									lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], linetraceTargetEnemyFlags, false);
+									lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), linetraceTargetEnemyFlags, false);
 									if ( hit.entity == target )
 									{
 										//my->monsterLookTime = 1;
@@ -5854,7 +5389,7 @@ void actMonster(Entity* my)
 				{
 					if ( !MONSTER_SOUND )
 					{
-						if ( myStats->type != MINOTAUR )
+						if ( !Overhaul::tactics(myStats->type).quiet )
 						{
 							if ( (local_rng.rand() % 3 == 0 && !my->monsterAllyGetPlayerLeader()) || (my->monsterAllyGetPlayerLeader() && local_rng.rand() % 8 == 0) || myStats->type == DUMMYBOT )
 							{
@@ -5921,7 +5456,7 @@ void actMonster(Entity* my)
 			{
 				std::vector<std::pair<int, int>> possibleCoordinates;
 				my->monsterMoveTime = local_rng.rand() % 30;
-				if ( myStats->type == MIMIC || myStats->type == BAT_SMALL )
+				if ( Overhaul::senses(myStats->type).shortRests )
 				{
 					my->monsterMoveTime = 2 + local_rng.rand() % 4;
 				}
@@ -5931,15 +5466,11 @@ void actMonster(Entity* my)
 
 				int searchLimitX = (map.width / 2);
 				int searchLimitY = (map.height / 2);
-				if ( myStats->type == MIMIC )
+				const int wanderRadius = Overhaul::senses(myStats->type).wanderRadius;
+				if ( wanderRadius )
 				{
-					searchLimitX = 5;
-					searchLimitY = 5;
-				}
-				else if ( myStats->type == BAT_SMALL )
-				{
-					searchLimitX = 7;
-					searchLimitY = 7;
+					searchLimitX = wanderRadius;
+					searchLimitY = wanderRadius;
 				}
 				else if ( !strcmp(map.name, "Citadel") )
 				{
@@ -6097,20 +5628,19 @@ void actMonster(Entity* my)
 			{
 				// skip if light level is too low and distance is too high
 				int light = entity->entityLightAfterReductions(*hitstats, my);
-				if ( (myStats->type >= LICH && myStats->type < KOBOLD) || myStats->type == LICH_FIRE || myStats->type == LICH_ICE 
-					|| myStats->type == SHADOW || myStats->type == MONSTER_ADORCISED_WEAPON )
+				if ( Overhaul::senses(myStats->type).seesInDark )
 				{
 					//See invisible.
 					light = 1000;
 				}
-				else if ( myStats->type == SENTRYBOT || myStats->type == SPELLBOT )
+				else
 				{
-					light += 150;
+					light += Overhaul::senses(myStats->type).lightBonus;
 				}
 				double targetdist = sqrt( pow(my->x - entity->x, 2) + pow(my->y - entity->y, 2) );
 
-				real_t monsterVisionRange = sightranges[myStats->type];
-				if ( hitstats && (hitstats->type == DUMMYBOT || hitstats->type == HOLOGRAM) )
+				real_t monsterVisionRange = Overhaul::sightRange(*myStats);
+				if ( hitstats && Overhaul::senses(hitstats->type).conspicuous )
 				{
 					monsterVisionRange = std::max(monsterVisionRange, 96.0);
 				}
@@ -6362,16 +5892,8 @@ timeToGoAgain:
 								}
 							}
 
-							int chaseRange = 16;
-							if ( myStats->type == BUGBEAR )
-							{
-								chaseRange = 20;
-							}
-							if ( myStats->type == DUCK_SMALL )
-							{
-								chaseRange = 32;
-							}
-							if ( myStats->weapon && (myStats->weapon->type == TOOL_WHIP || myStats->weapon->type == STEEL_FLAIL) )
+							int chaseRange = Overhaul::tactics(myStats->type).chaseDistance;
+		if ( myStats->weapon && (myStats->weapon->type == TOOL_WHIP || myStats->weapon->type == STEEL_FLAIL) )
 							{
 								chaseRange = TOUCHRANGE;
 							}
@@ -6409,7 +5931,7 @@ timeToGoAgain:
 								}
 								else
 								{
-									if ( myStats->type == BUGBEAR && my->monsterStrafeDirection != 0 )
+									if ( Overhaul::tactics(myStats->type).circles && my->monsterStrafeDirection != 0 )
 									{
 										double strafeTangent = tangent2;
 										if ( dist < 24 )
@@ -6455,7 +5977,7 @@ timeToGoAgain:
 										}
 										else if ( hit.entity->behavior == &actIronDoor )
 										{
-											if ( myStats->type == MINOTAUR )
+											if ( Overhaul::tactics(myStats->type).smashes )
 											{
 												hit.entity->doorHealth = 0;    // minotaurs smash doors instantly
 												my->monsterAttack = my->getAttackPose(); // random attack motion
@@ -6504,7 +6026,7 @@ timeToGoAgain:
 													hit.entity->doorHealth -= static_cast<int>(std::max((myStats->STR - 20), 0) / 3); // decrease door health
 													hit.entity->doorHealth = std::max(hit.entity->doorHealth, 0);
 												}
-												if ( myStats->type == MINOTAUR )
+												if ( Overhaul::tactics(myStats->type).smashes )
 												{
 													hit.entity->doorHealth = 0;    // minotaurs smash doors instantly
 												}
@@ -6526,17 +6048,17 @@ timeToGoAgain:
 											}
 										}
 									}
-									else if ( hit.entity->behavior == &actFurniture && myStats->type == MINOTAUR )
+									else if ( hit.entity->behavior == &actFurniture && Overhaul::tactics(myStats->type).smashes )
 									{
 										hit.entity->furnitureHealth = 0;
 										playSoundEntity(hit.entity, 28, 64);
 									}
-									else if ( hit.entity->behavior == &actChest && myStats->type == MINOTAUR )
+									else if ( hit.entity->behavior == &actChest && Overhaul::tactics(myStats->type).smashes )
 									{
 										hit.entity->skill[3] = 0; // chestHealth
 										playSoundEntity(hit.entity, 28, 64);
 									}
-									else if ( hit.entity->isDamageableCollider() && myStats->type == MINOTAUR )
+									else if ( hit.entity->isDamageableCollider() && Overhaul::tactics(myStats->type).smashes )
 									{
 										hit.entity->colliderCurrentHP = 0;
 										hit.entity->colliderKillerUid = 0;
@@ -6560,7 +6082,7 @@ timeToGoAgain:
 											playSoundEntity(hit.entity, 28, 64);
 										}
 									}
-									else if ( hit.entity->isDamageableCollider() && myStats->type != GYROBOT && myStats->type != BAT_SMALL )
+									else if ( hit.entity->isDamageableCollider() && !Overhaul::tactics(myStats->type).sparesObstacles )
 									{
 										// break it down!
 										my->monsterHitTime++;
@@ -6586,7 +6108,7 @@ timeToGoAgain:
 											playSoundEntity(hit.entity, sound, 64);
 										}
 									}
-									else if ( (hit.entity->behavior == &actBoulder || hit.entity->behavior == &::actDaedalusShrine) && !hit.entity->flags[PASSABLE] && myStats->type == MINOTAUR )
+									else if ( (hit.entity->behavior == &actBoulder || hit.entity->behavior == &::actDaedalusShrine) && !hit.entity->flags[PASSABLE] && Overhaul::tactics(myStats->type).smashes )
 									{
 										// asplode the rock
 										magicDig(nullptr, nullptr, 0, 1);
@@ -6673,7 +6195,7 @@ timeToGoAgain:
 											MONSTER_VELX = maxVelX;
 											MONSTER_VELY = maxVelY;
 
-											if ( myStats->type == BUGBEAR && my->monsterStrafeDirection != 0 )
+											if ( Overhaul::tactics(myStats->type).circles && my->monsterStrafeDirection != 0 )
 											{
 												double strafeTangent = tangent2;
 												if ( dist < 24 )
@@ -6710,7 +6232,7 @@ timeToGoAgain:
 								}
 								else
 								{
-									if ( myStats->type == BUGBEAR && my->monsterStrafeDirection != 0 )
+									if ( Overhaul::tactics(myStats->type).circles && my->monsterStrafeDirection != 0 )
 									{
 										double strafeTangent = tangent2;
 										if ( dist < 24 )
@@ -6762,7 +6284,7 @@ timeToGoAgain:
 							hasrangedweapon = my->hasRangedWeapon(); // re-update this status check if weapon was consumed/stowed away
 
 							// rotate monster
-							if ( myStats->type == BUGBEAR && previousStrafeDirection != 0 )
+							if ( Overhaul::tactics(myStats->type).circles && previousStrafeDirection != 0 )
 							{
 								real_t tempVelX = cos(tangent2) * .045 * (myDex + 10) * weightratio;
 								real_t tempVelY = sin(tangent2) * .045 * (myDex + 10) * weightratio;
@@ -7180,16 +6702,15 @@ timeToGoAgain:
 
 							// skip if light level is too low and distance is too high
 							int light = entity->entityLightAfterReductions(*hitstats, my);
-							if ( (myStats->type >= LICH && myStats->type < KOBOLD) || myStats->type == LICH_FIRE || myStats->type == LICH_ICE || myStats->type == SHADOW
-								|| myStats->type == MONSTER_ADORCISED_WEAPON )
+							if ( Overhaul::senses(myStats->type).seesInDark )
 							{
 								//See invisible.
 								light = 1000;
 							}
 							double targetdist = sqrt( pow(my->x - entity->x, 2) + pow(my->y - entity->y, 2) );
 
-							real_t monsterVisionRange = sightranges[myStats->type];
-							if ( hitstats->type == DUMMYBOT || hitstats->type == HOLOGRAM )
+							real_t monsterVisionRange = Overhaul::sightRange(*myStats);
+							if ( Overhaul::senses(hitstats->type).conspicuous )
 							{
 								monsterVisionRange = std::max(monsterVisionRange, 96.0);
 							}
@@ -7243,14 +6764,14 @@ timeToGoAgain:
 							{
 								visiontest = true;
 							}
-							else if ( hitstats->type == DUMMYBOT || hitstats->type == HOLOGRAM || myStats->type == SENTRYBOT || myStats->type == SPELLBOT )
+							else if ( Overhaul::senses(hitstats->type).conspicuous || Overhaul::senses(myStats->type).wideView )
 							{
 								if ( dir >= -13 * PI / 16 && dir <= 13 * PI / 16 )
 								{
 									visiontest = true;
 								}
 							}
-							else if ( myStats->type != SPIDER )
+							else
 							{
 								if ( my->monsterAllyGetPlayerLeader() || achievementObserver.checkUidIsFromPlayer(myStats->leader_uid) >= 0 )
 								{
@@ -7265,13 +6786,6 @@ timeToGoAgain:
 									{
 										visiontest = true;
 									}
-								}
-							}
-							else
-							{
-								if ( dir >= -13 * PI / 16 && dir <= 13 * PI / 16 )
-								{
-									visiontest = true;
 								}
 							}
 							if ( visiontest )   // vision cone
@@ -7331,7 +6845,7 @@ timeToGoAgain:
 
 												if ( MONSTER_SOUND == NULL )
 												{
-													if ( myStats->type != MINOTAUR )
+													if ( !Overhaul::tactics(myStats->type).quiet )
 													{
 														if ( myStats->type != LICH || local_rng.rand() % 3 == 0 )
 														{
@@ -7381,9 +6895,8 @@ timeToGoAgain:
 			}
 
 			// minotaurs and liches chase players relentlessly.
-			if ( myStats->type == MINOTAUR 
-				|| (myStats->type == LICH && my->monsterSpecialTimer <= 0)
-				|| ((myStats->type == LICH_FIRE || myStats->type == LICH_ICE) && my->monsterSpecialTimer <= 0 )
+			if ( Overhaul::tactics(myStats->type).huntsPlayers == Overhaul::Tactics::AlwaysHunts
+				|| (Overhaul::tactics(myStats->type).huntsPlayers == Overhaul::Tactics::HuntsBetweenSpecials && my->monsterSpecialTimer <= 0)
 				|| (myStats->type == CREATURE_IMP && strstr(map.name, "Boss") && !my->monsterAllyGetPlayerLeader())
 				|| (myStats->type == AUTOMATON && strstr(myStats->name, "corrupted automaton")) )
 			{
@@ -7502,10 +7015,10 @@ timeToGoAgain:
 					int followDist = HUNT_FOLLOWDIST;
 					real_t followx = leader->x;
 					real_t followy = leader->y;
-					if ( myStats->type == GYROBOT || myStats->type == DUCK_SMALL
+					if ( Overhaul::tactics(myStats->type).fliesAfterLeader
 						|| (myStats->type == MOTH_SMALL && myStats->getAttribute("fire_sprite") != "") )
 					{
-						if ( myStats->type == MOTH_SMALL || myStats->type == DUCK_SMALL )
+						if ( Overhaul::tactics(myStats->type).followsClosely )
 						{
 							followDist /= 2;
 						}
@@ -7569,7 +7082,7 @@ timeToGoAgain:
 
 						if ( doFollow )
 						{
-							if ( myStats->type == GYROBOT || myStats->type == DUCK_SMALL
+							if ( Overhaul::tactics(myStats->type).fliesAfterLeader
 								|| (myStats->type == MOTH_SMALL && myStats->getAttribute("fire_sprite") != "") )
 							{
 								my->monsterSetPathToLocation(static_cast<int>(followx) / 16, static_cast<int>(followy) / 16, 0,
@@ -7592,7 +7105,7 @@ timeToGoAgain:
 							return;
 						}
 					}
-					else if ( !(myStats->type == GYROBOT || myStats->type == DUCK_SMALL
+					else if ( !(Overhaul::tactics(myStats->type).fliesAfterLeader
 						|| (myStats->type == MOTH_SMALL && myStats->getAttribute("fire_sprite") != "")) )
 					{
 						bool doFollow = true;
@@ -7607,7 +7120,7 @@ timeToGoAgain:
 							Entity* ohitentity = hit.entity;
 							bool oldPassable = leader->flags[PASSABLE]; // hack for ghosts
 							leader->flags[PASSABLE] = false;
-							lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], 0, true);
+							lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), 0, true);
 							leader->flags[PASSABLE] = oldPassable;
 							if ( hit.entity != leader )
 							{
@@ -7662,7 +7175,7 @@ timeToGoAgain:
 							{
 								if ( !MONSTER_SOUND )
 								{
-									if ( myStats->type != MINOTAUR )
+									if ( !Overhaul::tactics(myStats->type).quiet )
 									{
 										if ( !my->monsterAllyGetPlayerLeader() || (my->monsterAllyGetPlayerLeader() && local_rng.rand() % 3 == 0) )
 										{
@@ -7738,7 +7251,7 @@ timeToGoAgain:
 									}
 									else if ( hit.entity->behavior == &actIronDoor )
 									{
-										if ( myStats->type == MINOTAUR )
+										if ( Overhaul::tactics(myStats->type).smashes )
 										{
 											hit.entity->doorHealth = 0;    // minotaurs smash doors instantly
 											my->monsterAttack = my->getAttackPose(); // random attack motion
@@ -7785,7 +7298,7 @@ timeToGoAgain:
 												hit.entity->doorHealth -= static_cast<int>(std::max((myStats->STR - 20), 0) / 3); // decrease door health
 												hit.entity->doorHealth = std::max(hit.entity->doorHealth, 0);
 											}
-											if ( myStats->type == MINOTAUR )
+											if ( Overhaul::tactics(myStats->type).smashes )
 											{
 												hit.entity->doorHealth = 0;    // minotaurs smash doors instantly
 											}
@@ -7823,14 +7336,14 @@ timeToGoAgain:
 											hit.entity->furnitureHealth -= static_cast<int>(std::max((myStats->STR - 20), 0) / 3); // decrease door health
 											hit.entity->furnitureHealth = std::max(hit.entity->furnitureHealth, 0);
 										}
-										if ( myStats->type == MINOTAUR )
+										if ( Overhaul::tactics(myStats->type).smashes )
 										{
 											hit.entity->furnitureHealth = 0;    // minotaurs smash furniture instantly
 										}
 										playSoundEntity(hit.entity, 28, 64);
 									}
 								}
-								else if ( hit.entity->isDamageableCollider() && myStats->type != GYROBOT && myStats->type != BAT_SMALL )
+								else if ( hit.entity->isDamageableCollider() && !Overhaul::tactics(myStats->type).sparesObstacles )
 								{
 									// break it down!
 									my->monsterHitTime++;
@@ -7856,7 +7369,7 @@ timeToGoAgain:
 										playSoundEntity(hit.entity, sound, 64);
 									}
 								}
-								else if ( hit.entity->behavior == &actChest && myStats->type == MINOTAUR )
+								else if ( hit.entity->behavior == &actChest && Overhaul::tactics(myStats->type).smashes )
 								{
 									hit.entity->skill[3] = 0; // chestHealth
 								}
@@ -7895,12 +7408,12 @@ timeToGoAgain:
 										my->monsterMoveBackwardsAndPath(true);
 									}
 								}
-								else if ( hit.entity->isDamageableCollider() && myStats->type == MINOTAUR )
+								else if ( hit.entity->isDamageableCollider() && Overhaul::tactics(myStats->type).smashes )
 								{
 									hit.entity->colliderCurrentHP = 0;
 									hit.entity->colliderKillerUid = 0;
 								}
-								else if ( (hit.entity->behavior == &actBoulder || hit.entity->behavior == &::actDaedalusShrine) && !hit.entity->flags[PASSABLE] && myStats->type == MINOTAUR )
+								else if ( (hit.entity->behavior == &actBoulder || hit.entity->behavior == &::actDaedalusShrine) && !hit.entity->flags[PASSABLE] && Overhaul::tactics(myStats->type).smashes )
 								{
 									// asplode the rock
 									magicDig(nullptr, nullptr, 0, 1);
@@ -8212,7 +7725,7 @@ timeToGoAgain:
 							{
 								//messagePlayer(0, "Sent a move to command, defending here!");
 								// scan for enemies after reaching move point.
-								real_t dist = sightranges[myStats->type];
+								real_t dist = Overhaul::sightRange(*myStats);
 								for ( node = map.creatures->first; node != nullptr; node = node->next )
 								{
 									Entity* target = (Entity*)node->element;
@@ -8220,10 +7733,10 @@ timeToGoAgain:
 									{
 										real_t oldDist = dist;
 										dist = sqrt(pow(my->x - target->x, 2) + pow(my->y - target->y, 2));
-										if ( dist < sightranges[myStats->type] && dist <= oldDist )
+										if ( dist < Overhaul::sightRange(*myStats) && dist <= oldDist )
 										{
 											double tangent = atan2(target->y - my->y, target->x - my->x);
-											lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], linetraceTargetEnemyFlags, false);
+											lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), linetraceTargetEnemyFlags, false);
 											if ( hit.entity == target )
 											{
 												my->monsterLookTime = 1;
@@ -8253,7 +7766,7 @@ timeToGoAgain:
 						else if ( !target && (my->monsterAllyGetPlayerLeader() || achievementObserver.checkUidIsFromPlayer(myStats->leader_uid) >= 0) )
 						{
 							// scan for enemies after reaching move point.
-							real_t dist = sightranges[myStats->type];
+							real_t dist = Overhaul::sightRange(*myStats);
 							for ( node = map.creatures->first; node != nullptr; node = node->next )
 							{
 								Entity* target = (Entity*)node->element;
@@ -8261,10 +7774,10 @@ timeToGoAgain:
 								{
 									real_t oldDist = dist;
 									dist = sqrt(pow(my->x - target->x, 2) + pow(my->y - target->y, 2));
-									if ( dist < sightranges[myStats->type] && dist <= oldDist )
+									if ( dist < Overhaul::sightRange(*myStats) && dist <= oldDist )
 									{
 										double tangent = atan2(target->y - my->y, target->x - my->x);
-										lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], linetraceTargetEnemyFlags, false);
+										lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), linetraceTargetEnemyFlags, false);
 										if ( hit.entity == target )
 										{
 											my->monsterLookTime = 1;
@@ -8365,7 +7878,7 @@ timeToGoAgain:
 						{
 							//messagePlayer(0, "Issued move command, defending here.");
 							// scan for enemies after reaching move point.
-							real_t dist = sightranges[myStats->type];
+							real_t dist = Overhaul::sightRange(*myStats);
 							for ( node = map.creatures->first; node != nullptr; node = node->next )
 							{
 								Entity* target = (Entity*)node->element;
@@ -8373,10 +7886,10 @@ timeToGoAgain:
 								{
 									real_t oldDist = dist;
 									dist = sqrt(pow(my->x - target->x, 2) + pow(my->y - target->y, 2));
-									if ( dist < sightranges[myStats->type] && dist <= oldDist )
+									if ( dist < Overhaul::sightRange(*myStats) && dist <= oldDist )
 									{
 										double tangent = atan2(target->y - my->y, target->x - my->x);
-										lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], linetraceTargetEnemyFlags, false);
+										lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), linetraceTargetEnemyFlags, false);
 										if ( hit.entity == target )
 										{
 											my->monsterLookTime = 1;
@@ -9456,7 +8969,7 @@ timeToGoAgain:
 			if ( target )
 			{
 				real_t tangent2 = atan2(target->y - my->y, target->x - my->x);
-				real_t dist = lineTraceTarget(my, my->x, my->y, tangent2, sightranges[myStats->type], 0, false, target);
+				real_t dist = lineTraceTarget(my, my->x, my->y, tangent2, Overhaul::sightRange(*myStats), 0, false, target);
 				if ( hit.entity == target )
 				{
 					tangent = tangent2;
@@ -9586,7 +9099,7 @@ timeToGoAgain:
 						if ( target )
 						{
 							tangent = atan2(target->y - my->y, target->x - my->x);
-							lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], 0, false);
+							lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), 0, false);
 							/*if ( hit.entity )
 							{
 								messagePlayer(0, "sprite: %d", hit.entity->sprite);
@@ -9719,7 +9232,7 @@ timeToGoAgain:
 						if ( target )
 						{
 							tangent = atan2(target->y - my->y, target->x - my->x);
-							lineTrace(my, my->x, my->y, tangent, sightranges[myStats->type], 0, false);
+							lineTrace(my, my->x, my->y, tangent, Overhaul::sightRange(*myStats), 0, false);
 							switch ( local_rng.rand() % 4 )
 							{
 								case 0:
@@ -9905,7 +9418,7 @@ timeToGoAgain:
 							}
 
 							bool visiontest = false;
-							real_t monsterVisionRange = 40.0; //sightranges[myStats->type];
+							real_t monsterVisionRange = 40.0; //Overhaul::sightRange(*myStats);
 							if ( entity->behavior == &actPlayer && players[entity->skill[2]]->mechanics.ensemblePlaying >= 0 )
 							{
 								monsterVisionRange = std::max(monsterVisionRange, 5 * 16.0);
@@ -10049,7 +9562,7 @@ timeToGoAgain:
 							int light = entity->entityLightAfterReductions(*hitstats, my);
 							double targetdist = sqrt(pow(my->x - entity->x, 2) + pow(my->y - entity->y, 2));
 
-							real_t monsterVisionRange = 24.0; //sightranges[myStats->type];
+							real_t monsterVisionRange = 24.0; //Overhaul::sightRange(*myStats);
 							if ( entity->behavior == &actPlayer && players[entity->skill[2]]->mechanics.ensemblePlaying >= 0 )
 							{
 								monsterVisionRange = std::max(monsterVisionRange, 3 * 16.0);
@@ -10285,6 +9798,40 @@ timeToGoAgain:
 	}
 }
 
+// Melee up close and, for those that shoot, ranged otherwise: the record's "weapon_switching".
+void Entity::switchWeapons(const Entity* target, double dist)
+{
+	Stat* myStats = getStats();
+	if ( !myStats ) { return; }
+	const Overhaul::WeaponSwitching& hands = Overhaul::weaponSwitching(myStats->type);
+	if ( !hands.switches || (hands.keepsSpellbook && myStats->weapon && itemCategory(myStats->weapon) == SPELLBOOK)
+		|| (!hands.unlessNamed.empty() && !strncmp(myStats->name, hands.unlessNamed.c_str(), hands.unlessNamed.size())) )
+	{
+		return;
+	}
+
+	if ( monsterInMeleeRange(target, dist) )
+	{
+		if ( myStats->weapon && isMeleeWeapon(*myStats->weapon) ) { return; }
+		node_t* const weaponNode = getMeleeWeaponItemNodeInInventory(myStats);
+		if ( !weaponNode )
+		{
+			if ( !hands.stows.empty() && myStats->weapon && hands.stows == itemNameStrings[myStats->weapon->type + 2] )
+			{
+				monsterUnequipSlotFromCategory(myStats, &myStats->weapon, itemCategory(myStats->weapon));
+			}
+			return; // fists
+		}
+		// If that fails, a ranged weapon will still do at close quarters.
+		if ( swapMonsterWeaponWithInventoryItem(this, myStats, weaponNode, false, false) ) { return; }
+	}
+
+	if ( hands.ranged && (!myStats->weapon || isMeleeWeapon(*myStats->weapon)) )
+	{
+		swapMonsterWeaponWithInventoryItem(this, myStats, getRangedWeaponItemNodeInInventory(myStats, true), false, false);
+	}
+}
+
 void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 {
 	Stat* hitstats = nullptr;
@@ -10336,7 +9883,7 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 	}
 
 	//TODO: I don't like this function getting called every frame. Find a better place to put it.
-	if ( !Overhaul::GameScripts::monsterThink(*this, *myStats, dist) )
+	if ( !Overhaul::GameScripts::monsterThink(*this, *myStats, target, dist) )
 	{
 		chooseWeapon(target, dist);
 	}
@@ -10350,47 +9897,18 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 			lichRangeCheckOverride = true;
 		}
 	}
-	if ( myStats->type == REVENANT_SKULL 
-		|| myStats->type == MONSTER_ADORCISED_WEAPON 
-		|| myStats->type == FLAME_ELEMENTAL
-		|| myStats->type == EARTH_ELEMENTAL )
+	const std::vector<std::string>& anyRange = Overhaul::tactics(myStats->type).anyRangeStances;
+	if ( !anyRange.empty() )
 	{
-		if ( monsterSpecialState == SKULL_CAST )
+		for ( const std::string& stance : anyRange )
 		{
-			lichRangeCheckOverride = true;
+			const int state = monsterStanceState(myStats->type, stance.c_str());
+			if ( state && monsterSpecialState == state )
+			{
+				lichRangeCheckOverride = true;
+			}
 		}
-
-		if ( (myStats->type == MONSTER_ADORCISED_WEAPON && myStats->getAttribute("spirit_weapon") != "") )
-		{
-			lichRangeCheckOverride = true;
-		}
-	}
-	else if ( myStats->type == MOTH_SMALL )
-	{
-		if ( monsterSpecialState == MOTH_CAST )
-		{
-			lichRangeCheckOverride = true;
-		}
-	}
-	else if ( myStats->type == DRYAD )
-	{
-		if ( (monsterSpecialState >= MONSTER_D_SPECIAL_CAST1
-			&& monsterSpecialState <= MONSTER_D_SPECIAL_CAST3) )
-		{
-			lichRangeCheckOverride = true;
-		}
-	}
-	else if ( myStats->type == MYCONID )
-	{
-		if ( (monsterSpecialState >= MONSTER_M_SPECIAL_CAST1
-			&& monsterSpecialState <= MONSTER_M_SPECIAL_CAST3) )
-		{
-			lichRangeCheckOverride = true;
-		}
-	}
-	else if ( myStats->type == GREMLIN )
-	{
-		if ( monsterSpecialState == MONSTER_G_SPECIAL_CAST1 )
+		if ( myStats->type == MONSTER_ADORCISED_WEAPON && myStats->getAttribute("spirit_weapon") != "" )
 		{
 			lichRangeCheckOverride = true;
 		}
@@ -10453,7 +9971,13 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 	{
 		meleeDist = TOUCHRANGE - 1; // so you can't melee range-cheese
 	}
-	if ( myStats->type == BUGBEAR && monsterSpecialState == BUGBEAR_DEFENSE )
+	bool noMelee = false;
+	for ( const std::string& stance : Overhaul::tactics(myStats->type).noMeleeStances )
+	{
+		const int state = monsterStanceState(myStats->type, stance.c_str());
+		noMelee = noMelee || (state && monsterSpecialState == state);
+	}
+	if ( noMelee )
 	{
 		meleeDist = TOUCHRANGE - 1;
 	}
@@ -11315,10 +10839,7 @@ bool forceFollower(Entity& leader, Entity& follower)
 
 bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double dist, bool forceDeinit)
 {
-	int specialRoll = 0;
 	node_t* node = nullptr;
-	int enemiesNearby = 0;
-	int bonusFromHP = 0;
 	bool hasrangedweapon = this->hasRangedWeapon();
 
 	if ( myStats != nullptr )
@@ -11359,302 +10880,6 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					}
 				}
 				return true;
-			}
-
-			switch ( myStats->type )
-			{
-				case BUGBEAR:
-					break;
-				case SUCCUBUS:
-					if ( monsterSpecialState == SUCCUBUS_CHARM )
-					{
-						// special handled in succubusChooseWeapon()
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SUCCUBUS_CHARM;
-						break;
-					}
-					break;
-				case COCKATRICE:
-					specialRoll = local_rng.rand() % 20;
-					//specialRoll = 0;
-					// check for paralyze first
-					enemiesNearby = std::min(numTargetsAroundEntity(this, STRIKERANGE * 2, PI, MONSTER_TARGET_ENEMY), 4);
-					
-					if ( myStats->HP <= myStats->MAXHP * 0.5 )
-					{
-						bonusFromHP = 4; // +20% chance if on low health
-					}
-					if ( specialRoll < (enemiesNearby * 2 + bonusFromHP) ) // +10% for each enemy, capped at 40%
-					{
-						node = itemNodeInInventory(myStats, -1, SPELLBOOK);
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_COCKATRICE_STONE;
-						}
-						break;
-					}
-
-					// nothing selected, look for double attack.
-					specialRoll = local_rng.rand() % 20;
-					if ( myStats->HP > myStats->MAXHP * 0.8 )
-					{
-						if ( specialRoll < 2 ) // 10%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_COCKATRICE_ATK;
-						}
-					}
-					else if ( myStats->HP > myStats->MAXHP * 0.6 )
-					{
-						if ( specialRoll < 2 ) // 10%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_COCKATRICE_ATK;
-						}
-					}
-					else if ( myStats->HP > myStats->MAXHP * 0.4 )
-					{
-						if ( specialRoll < 3 ) // 15%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_COCKATRICE_ATK;
-						}
-					}
-					else if ( myStats->HP > myStats->MAXHP * 0.2 )
-					{
-						if ( specialRoll < 4 ) // 20%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_COCKATRICE_ATK;
-						}
-					}
-					else if ( myStats->HP <= myStats->MAXHP * 0.2 )
-					{
-						if ( specialRoll < 5 ) // 25%
-						{
-							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_COCKATRICE_ATK;
-						}
-					}
-					break;
-				case SLIME:
-					// spray magic
-					if ( monsterSpecialState == SLIME_CAST )
-					{
-						// special handled in slimeChooseWeapon()
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SLIME_SPRAY;
-					}
-					break;
-				case REVENANT_SKULL:
-					// magic
-					specialRoll = local_rng.rand() % 10;
-					if ( specialRoll == 0 )
-					{
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SKULL_CAST;
-					}
-					break;
-				case FLAME_ELEMENTAL:
-					// magic
-					specialRoll = local_rng.rand() % 10;
-					if ( specialRoll == 0 )
-					{
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SKULL_CAST;
-					}
-					break;
-				case MOTH_SMALL:
-					// magic
-					if ( monsterSpecialState == MOTH_CAST )
-					{
-						// special handled in mothChooseWeapon()
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MOTH_CAST;
-					}
-					break;
-				case DRYAD:
-					// magic
-					if ( (monsterSpecialState >= MONSTER_D_SPECIAL_CAST1
-						&& monsterSpecialState <= MONSTER_D_SPECIAL_CAST3) )
-					{
-						// special handled in monsterDChooseWeapon()
-						if ( monsterSpecialState == MONSTER_D_SPECIAL_CAST2 )
-						{
-							monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MONSTER_D_PUSH;
-						}
-						else
-						{
-							monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MONSTER_D;
-						}
-					}
-					break;
-				case MYCONID:
-					// special handled in monsterMChooseWeapon()
-					if ( monsterSpecialState == MONSTER_M_SPECIAL_THROW )
-					{
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MONSTER_M_THROW;
-					}
-					else if ( (monsterSpecialState >= MONSTER_M_SPECIAL_CAST1
-						&& monsterSpecialState <= MONSTER_M_SPECIAL_CAST3) )
-					{
-						if ( monsterSpecialState == MONSTER_M_SPECIAL_CAST1 )
-						{
-							monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_SHORT;
-						}
-						else
-						{
-							monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_LONG;
-						}
-					}
-					break;
-				case GREMLIN:
-					// special handled in monsterGChooseWeapon()
-					if ( monsterSpecialState == MONSTER_G_SPECIAL_THROW )
-					{
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MONSTER_G_THROW;
-					}
-					else if ( monsterSpecialState == MONSTER_G_SPECIAL_CAST1 )
-					{
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MONSTER_G_CAST;
-					}
-					break;
-				case SPIDER:
-					// spray web
-					if ( dist < STRIKERANGE * 2 )
-					{
-						specialRoll = local_rng.rand() % 20;
-						enemiesNearby = std::min(numTargetsAroundEntity(this, STRIKERANGE * 2, PI, MONSTER_TARGET_ENEMY), 4);
-						//messagePlayer(0, "spider roll %d", specialRoll);
-						if ( myStats->getAttribute("special_npc") != "" )
-						{
-							if ( myStats->HP <= myStats->MAXHP * 0.4 )
-							{
-								bonusFromHP = 20; // +100% chance
-							}
-							else if ( myStats->HP <= myStats->MAXHP * 1.0 )
-							{
-								bonusFromHP = 10; // +50% chance
-							}
-						}
-						else 
-						{
-							if ( myStats->HP <= myStats->MAXHP * 0.4 )
-							{
-								bonusFromHP = 8; // +40% chance
-							}
-							else if ( myStats->HP <= myStats->MAXHP * 0.8 )
-							{
-								bonusFromHP = 4; // +20% chance
-							}
-						}
-						if ( specialRoll < (enemiesNearby * 2 + bonusFromHP) ) // +10% for each enemy, capped at 40%
-						{
-							node = itemNodeInInventory(myStats, -1, SPELLBOOK);
-							if ( node != nullptr )
-							{
-								monsterSpecialState = SPIDER_CAST;
-								swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-								this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SPIDER_CAST;
-								serverUpdateEntitySkill(this, 33); // for clients to handle animation
-							}
-							else
-							{
-								if ( myStats->weapon && itemCategory(myStats->weapon) == SPELLBOOK )
-								{
-									monsterSpecialState = SPIDER_CAST;
-									this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SPIDER_CAST;
-									serverUpdateEntitySkill(this, 33); // for clients to handle animation
-								}
-							}
-							break;
-						}
-					}
-					break;
-				case INSECTOID:
-					if ( monsterSpecialState == INSECTOID_DOUBLETHROW_FIRST || monsterSpecialState == INSECTOID_DOUBLETHROW_SECOND )
-					{
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INSECTOID_THROW;
-						break;
-					}
-
-					// spray acid
-					if ( dist < STRIKERANGE * 2 )
-					{
-						specialRoll = local_rng.rand() % 20;
-						enemiesNearby = std::min(numTargetsAroundEntity(this, STRIKERANGE * 2, PI, MONSTER_TARGET_ENEMY), 4);
-						//messagePlayer(0, "insectoid roll %d", specialRoll);
-						if ( myStats->HP <= myStats->MAXHP * 0.8 )
-						{
-							bonusFromHP = 4; // +20% chance if on low health
-						}
-						if ( specialRoll < (enemiesNearby * 2 + bonusFromHP) ) // +10% for each enemy, capped at 40%
-						{
-							node = itemNodeInInventory(myStats, -1, SPELLBOOK);
-							if ( node != nullptr )
-							{
-								monsterSpecialState = INSECTOID_ACID;
-								swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-								this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INSECTOID_ACID;
-								serverUpdateEntitySkill(this, 33); // for clients to handle animation
-							}
-							else
-							{
-								if ( myStats->weapon && itemCategory(myStats->weapon) == SPELLBOOK )
-								{
-									monsterSpecialState = INSECTOID_ACID;
-									this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INSECTOID_ACID;
-									serverUpdateEntitySkill(this, 33); // for clients to handle animation
-								}
-							}
-							break;
-						}
-					}
-					// throwing weapon special handled in insectoidChooseWeapon()
-					break;
-				case INCUBUS:
-					if ( monsterSpecialState == INCUBUS_CONFUSION )
-					{
-						// throwing weapon special handled in incubusChooseWeapon()
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INCUBUS_CONFUSION;
-						break;
-					}
-					else if ( monsterSpecialState == INCUBUS_STEAL )
-					{
-						// special handled in incubusChooseWeapon()
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INCUBUS_STEAL;
-						break;
-					}
-					else if ( monsterSpecialState == INCUBUS_TELEPORT )
-					{
-						// special handled in incubusChooseWeapon()
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INCUBUS_TELEPORT_TARGET;
-						break;
-					}
-					else if ( monsterSpecialState == INCUBUS_CHARM )
-					{
-						// special handled in incubusChooseWeapon()
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INCUBUS_CHARM;
-						break;
-					}
-					break;
-				case VAMPIRE:
-					if ( monsterSpecialState == VAMPIRE_CAST_AURA )
-					{
-						// special handled in vampireChooseWeapon()
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_VAMPIRE_AURA;
-					}
-					else if ( monsterSpecialState == VAMPIRE_CAST_DRAIN )
-					{
-						// special handled in vampireChooseWeapon()
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_VAMPIRE_DRAIN;
-					}
-					break;
-				case SHADOW:
-					if ( monsterSpecialState == SHADOW_SPELLCAST )
-					{
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SHADOW_SPELLCAST;
-					}
-					else if ( monsterSpecialState == SHADOW_TELEPORT_ONLY )
-					{
-						// special handled in shadowChooseWeapon(), teleport code in path state.
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SHADOW_TELEPORT;
-						break;
-					}
-					break;
-				default:
-					break;
 			}
 
 			if ( monsterSpecialTimer > 0 )
@@ -11698,282 +10923,6 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					monsterSpecialAttackUnequipSafeguard = (real_t)MONSTER_SPECIAL_SAFEGUARD_TIMER_BASE;
 					return true;
 				}
-			}
-
-			switch ( myStats->type )
-			{
-				case GNOME:
-					break;
-				case SUCCUBUS:
-					if ( monsterSpecialState == SUCCUBUS_CHARM || forceDeinit )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to handle animation
-						deinitSuccess = true;
-					}
-					break;
-				case SLIME:
-					if ( monsterSpecialState == SLIME_CAST || forceDeinit )
-					{
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to handle animation
-						shouldAttack = false;
-						deinitSuccess = true;
-					}
-					break;
-				case REVENANT_SKULL:
-				case FLAME_ELEMENTAL:
-					if ( monsterSpecialState == SKULL_CAST || forceDeinit )
-					{
-						monsterSpecialState = 0;
-						shouldAttack = false;
-						deinitSuccess = true;
-					}
-					break;
-				case MOTH_SMALL:
-					if ( monsterSpecialState == MOTH_CAST || forceDeinit )
-					{
-						monsterSpecialState = 0;
-						shouldAttack = false;
-						deinitSuccess = true;
-					}
-					break;
-				case DRYAD:
-					if ( (monsterSpecialState >= MONSTER_D_SPECIAL_CAST1 
-						&& monsterSpecialState <= MONSTER_D_SPECIAL_CAST3)
-						|| forceDeinit )
-					{
-						monsterSpecialState = 0;
-						shouldAttack = false;
-						deinitSuccess = true;
-					}
-					break;
-				case SPIDER:
-					if ( monsterSpecialState == SPIDER_CAST || forceDeinit )
-					{
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to handle animation
-						monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						shouldAttack = false;
-						deinitSuccess = true;
-					}
-					break;
-				case INSECTOID:
-					if ( monsterSpecialState == INSECTOID_ACID || forceDeinit )
-					{
-						monsterSpecialState = 0;
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						shouldAttack = false;
-						serverUpdateEntitySkill(this, 33); // for clients to handle animation
-						deinitSuccess = true;
-					}
-					else if ( monsterSpecialState == INSECTOID_DOUBLETHROW_SECOND )
-					{
-						monsterSpecialState = 0;
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, THROWN);
-						}
-						shouldAttack = false;
-						serverUpdateEntitySkill(this, 33); // for clients to handle animation
-						deinitSuccess = true;
-					}
-					break;
-				case COCKATRICE:
-					monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-					deinitSuccess = true;
-					break;
-				case INCUBUS:
-					if ( monsterSpecialState == INCUBUS_CONFUSION )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, POTION);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					else if ( monsterSpecialState == INCUBUS_STEAL )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					else if ( monsterSpecialState == INCUBUS_TELEPORT_STEAL )
-					{
-						// this flag will be cleared in incubusChooseWeapon
-					}
-					else if ( monsterSpecialState == INCUBUS_TELEPORT )
-					{
-						// this flag will be cleared in incubusChooseWeapon
-					}
-					else if ( monsterSpecialState == INCUBUS_CHARM || forceDeinit )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					break;
-				case VAMPIRE:
-					if ( monsterSpecialState == VAMPIRE_CAST_AURA || forceDeinit )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					else if ( monsterSpecialState == VAMPIRE_CAST_DRAIN )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					break;
-				case SHADOW:
-					if ( monsterSpecialState == SHADOW_SPELLCAST || forceDeinit ) //TODO: This code is destroying spells?
-					{
-						//TODO: Nope, this code isn't destroying spells. Something *before* this code is.
-						//messagePlayer(clientnum, "[DEBUG: handleMonsterSpecialAttack()] Resolving shadow's spellcast.");
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						/*Item *spellbook = newItem(static_cast<ItemType>(0), static_cast<Status>(0), 0, 1, local_rng.rand(), 0, &myStats->inventory);
-						copyItem(spellbook, myStats->weapon);
-						dropItemMonster(myStats->weapon, this, myStats, 1);*/
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SHADOW_SPELLCAST;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					break;
-				case MYCONID:
-					if ( (monsterSpecialState >= MONSTER_M_SPECIAL_CAST1
-						&& monsterSpecialState <= MONSTER_M_SPECIAL_CAST3) )
-					{
-						monsterSpecialState = 0;
-						shouldAttack = false;
-						deinitSuccess = true;
-					}
-					else if ( monsterSpecialState == MONSTER_M_SPECIAL_THROW || forceDeinit )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, THROWN);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					break;
-				case GREMLIN:
-					if ( monsterSpecialState == MONSTER_G_SPECIAL_CAST1 )
-					{
-						monsterSpecialState = 0;
-						shouldAttack = false;
-						deinitSuccess = true;
-					}
-					else if ( monsterSpecialState == MONSTER_G_SPECIAL_THROW || forceDeinit )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, THROWN);
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, POTION);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					break;
-				default:
-					break;
 			}
 
 			if ( deinitSuccess )
@@ -14024,29 +12973,12 @@ bool Entity::monsterAllyEquipmentInClass(const Item& item) const
 	if ( monsterAllyIndex >= 0 && monsterAllyIndex < MAXPLAYERS )
 	{
 		// player ally.
-		bool hats = true;
-		bool helm = true;
-		bool gloves = false;
-		bool breastplate = true;
-		if ( myStats->type == HUMAN || myStats->type == VAMPIRE )
-		{
-			gloves = true;
-		}
-		if ( myStats->type == GOATMAN || myStats->type == GNOME || myStats->type == INCUBUS 
-			|| myStats->type == SUCCUBUS || myStats->type == INSECTOID || myStats->type == VAMPIRE
-			|| myStats->type == KOBOLD )
-		{
-			hats = false;
-			helm = false;
-		}
-		if ( myStats->type == VAMPIRE )
-		{
-			breastplate = false;
-		}
-		if ( myStats->type == AUTOMATON )
-		{
-			hats = false;
-		}
+		// "ally_gear" in the species record
+		const Overhaul::AllyGear& gear = Overhaul::allyGear(myStats->type);
+		const bool hats = gear.hats;
+		const bool helm = gear.helms;
+		const bool gloves = gear.gloves;
+		const bool breastplate = gear.breastplates;
 
 		if ( item.interactNPCUid == getUID() )
 		{
@@ -14056,7 +12988,7 @@ bool Entity::monsterAllyEquipmentInClass(const Item& item) const
 				case ARMOR:
 					if ( checkEquipType(&item) == TYPE_HAT )
 					{
-						if ( myStats->type == KOBOLD && 
+						if ( gear.hoods && 
 							(item.type == HAT_HOOD
 								|| item.type == HAT_HOOD_SILVER
 								|| item.type == HAT_HOOD_RED
@@ -14160,26 +13092,10 @@ bool Entity::monsterAllyEquipmentInClass(const Item& item) const
 					return false;
 					break;
 				case THROWN:
-					if ( myStats->type == GOATMAN )
-					{
-						return true;
-					}
-					return false;
+					return gear.rangedThrows;
 					break;
 				case POTION:
-					if ( myStats->type == GOATMAN )
-					{
-						switch ( item.type )
-						{
-							case POTION_BOOZE:
-								return true;
-							case POTION_HEALING:
-								return true;
-							default:
-								return false;
-						}
-					}
-					return false;
+					return gear.rangedDrinks(item.type);
 					break;
 				case TOOL:
 					if ( itemTypeIsQuiver(item.type) )
@@ -14288,9 +13204,9 @@ int Entity::monsterGetDexterityForMovement()
 		{
 			myDex += 30;
 		}
-		if ( myStats->type == MIMIC && monsterAttack == MONSTER_POSE_MELEE_WINDUP1 )
+		if ( monsterAttack >= MONSTER_POSE_MELEE_WINDUP1 && monsterAttack <= MONSTER_POSE_MELEE_WINDUP3 )
 		{
-			myDex += 3;
+			myDex += Overhaul::windupDex(myStats->type, monsterAttack - MONSTER_POSE_MELEE_WINDUP1 + 1);
 		}
 	}
 	return myDex;
@@ -14542,18 +13458,13 @@ void Entity::monsterGenerateQuiverItem(Stat* myStats, bool lesserMonster)
 int Entity::getMonsterEffectiveDistanceOfRangedWeapon(Item* weapon)
 {
 	int distance = 160;
-	if ( Stat* myStats = getStats() )
+	if ( const Stat* myStats = getStats() )
 	{
-		if ( myStats->type == DRYAD )
+		for ( const auto& variant : Overhaul::shooting(myStats->type).variants )
 		{
-			if ( myStats->getAttribute("monster_d_type") == "watcher" )
+			if ( myStats->getAttribute("monster_d_type") == variant.name )
 			{
-				distance = 64;
-				if ( monsterStrafeDirection > 0 && monsterSpecialState == 0 )
-				{
-					distance = STRIKERANGE;
-				}
-				return distance;
+				return monsterStrafeDirection > 0 && monsterSpecialState == 0 ? variant.strafing : variant.distance;
 			}
 		}
 	}
@@ -14563,13 +13474,11 @@ int Entity::getMonsterEffectiveDistanceOfRangedWeapon(Item* weapon)
 		return distance;
 	}
 
-	if ( getMonsterTypeFromSprite() == SENTRYBOT )
+	const int spriteType = getMonsterTypeFromSprite();
+	const int own = Overhaul::shooting(spriteType).distance;
+	if ( own )
 	{
-		return sightranges[SENTRYBOT];
-	}
-	else if ( getMonsterTypeFromSprite() == SPELLBOT )
-	{
-		return sightranges[SPELLBOT];
+		return own < 0 ? static_cast<int>(sightranges[spriteType]) : own;
 	}
 
 	switch ( weapon->type )

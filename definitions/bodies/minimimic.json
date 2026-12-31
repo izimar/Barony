@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "id": "minimimic",
+  "limbs": [
+    {"model": 1794, "size": 2, "z": 6, "tint": true, "face_body": true, "pivot": 1},
+    {"model": 1795, "size": 2, "tint": true, "face_body": true, "pivot": 2}
+  ]
+}

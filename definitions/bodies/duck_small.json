@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "duck_small",
+  "limbs": [
+    {"model": 2226, "size": 2, "z": 6, "face_body": true, "pivot": 1, "variants": {"1": 2232, "2": 2238, "3": 2308}},
+    {"model": 2225, "size": 2, "face_body": true, "pivot": 2, "variants": {"1": 2231, "2": 2237, "3": 2307}},
+    {"model": 2227, "size": 2, "face_body": true, "pivot": 3, "variants": {"1": 2233, "2": 2239, "3": 2309}},
+    {"model": 2228, "size": 2, "face_body": true, "pivot": 4, "variants": {"1": 2234, "2": 2240, "3": 2310}},
+    {"model": 2229, "size": 2, "face_body": true, "pivot": 20},
+    {"model": 2230, "size": 2, "face_body": true, "pivot": 22}
+  ],
+  "models": {
+    "body_0": 2226,
+    "head_0": 2225,
+    "left_wing_0": 2227,
+    "right_wing_0": 2228,
+    "left_foot_0": 2229,
+    "right_foot_0": 2230,
+    "swimming_foot_0": 2243,
+    "body_1": 2232,
+    "head_1": 2231,
+    "left_wing_1": 2233,
+    "right_wing_1": 2234,
+    "left_foot_1": 2235,
+    "right_foot_1": 2236,
+    "swimming_foot_1": 2244,
+    "body_2": 2238,
+    "head_2": 2237,
+    "left_wing_2": 2239,
+    "right_wing_2": 2240,
+    "left_foot_2": 2241,
+    "right_foot_2": 2242,
+    "swimming_foot_2": 2245,
+    "body_3": 2308,
+    "head_3": 2307,
+    "left_wing_3": 2309,
+    "right_wing_3": 2310,
+    "left_foot_3": 2311,
+    "right_foot_3": 2312,
+    "swimming_foot_3": 2313
+  }
+}

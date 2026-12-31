@@ -9,6 +9,9 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Bodies.hpp"
+#include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -34,10 +37,7 @@ void initMimic(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 619;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, MIMIC);
 	}
 
 	my->monsterSpecialState = MIMIC_INERT;
@@ -82,49 +82,13 @@ void initMimic(Entity* my, Stat* myStats)
 			{
 				my->setEffect(EFF_MIMIC_LOCKED, true, -1, false);
 			}
+
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
-	// trunk
-	Entity* entity = newEntity(1247, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MIMIC][1][0];
-	entity->focaly = limbs[MIMIC][1][1];
-	entity->focalz = limbs[MIMIC][1][2];
-	entity->behavior = &actMimicLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// lid
-	entity = newEntity(1248, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MIMIC][2][0];
-	entity->focaly = limbs[MIMIC][2][1];
-	entity->focalz = limbs[MIMIC][2][2];
-	entity->behavior = &actMimicLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, MIMIC, actMimicLimb);
 
 	if ( multiplayer == CLIENT || MONSTER_INIT )
 	{
@@ -141,10 +105,7 @@ void initMiniMimic(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 619;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, MINIMIMIC);
 	}
 
 	my->monsterSpecialState = MIMIC_INERT;
@@ -189,49 +150,13 @@ void initMiniMimic(Entity* my, Stat* myStats)
 			{
 				my->setEffect(EFF_MIMIC_LOCKED, true, -1, false);
 			}
+
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
-	// trunk
-	Entity* entity = newEntity(1794, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->z = 6;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MINIMIMIC][1][0];
-	entity->focaly = limbs[MINIMIMIC][1][1];
-	entity->focalz = limbs[MINIMIMIC][1][2];
-	entity->behavior = &actMiniMimicLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// lid
-	entity = newEntity(1795, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 2;
-	entity->sizey = 2;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->yaw = my->yaw;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[MINIMIMIC][2][0];
-	entity->focaly = limbs[MINIMIMIC][2][1];
-	entity->focalz = limbs[MINIMIMIC][2][2];
-	entity->behavior = &actMiniMimicLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, MINIMIMIC, actMiniMimicLimb);
 
 	if ( multiplayer == CLIENT || MONSTER_INIT )
 	{
@@ -251,86 +176,14 @@ void actMiniMimicLimb(Entity* my)
 
 void mimicDie(Entity* my)
 {
-	int c;
-	for ( c = 0; c < 5; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		if ( entity )
-		{
-			serverSpawnGibForClient(entity);
-		}
-	}
-
-	my->spawnBlood();
-
-	// wood chunk particles
-	for ( c = 0; c < 10; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		entity->skill[5] = 1; // poof
-		entity->flags[INVISIBLE] = false;
-		entity->sprite = 187; // Splinter.vox
-		entity->x = my->x;
-		entity->y = my->y;
-		entity->z = -7 + local_rng.rand() % 14;
-		entity->yaw = (local_rng.rand() % 360) * PI / 180.0;
-		entity->pitch = (local_rng.rand() % 360) * PI / 180.0;
-		entity->roll = (local_rng.rand() % 360) * PI / 180.0;
-		entity->vel_x = cos(entity->yaw) * (0.5 + (local_rng.rand() % 100) / 100.f);
-		entity->vel_y = sin(entity->yaw) * (0.5 + (local_rng.rand() % 100) / 100.f);
-		entity->vel_z = -.25;
-		entity->fskill[3] = 0.04;
-		serverSpawnGibForClient(entity);
-	}
-	playSoundEntity(my, 625 + local_rng.rand() % 3, 64);
-	playSoundEntity(my, 177, 64);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/mimic.json.
+	Overhaul::die(*my, MIMIC);
 }
 
 void miniMimicDie(Entity* my)
 {
-	int c;
-	for ( c = 0; c < 5; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		if ( entity )
-		{
-			serverSpawnGibForClient(entity);
-		}
-	}
-
-	my->spawnBlood();
-
-	// wood chunk particles
-	for ( c = 0; c < 10; c++ )
-	{
-		Entity* entity = spawnGib(my);
-		entity->skill[5] = 1; // poof
-		entity->flags[INVISIBLE] = false;
-		entity->sprite = 187; // Splinter.vox
-		entity->x = my->x;
-		entity->y = my->y;
-		entity->z = -7 + local_rng.rand() % 14;
-		entity->yaw = (local_rng.rand() % 360) * PI / 180.0;
-		entity->pitch = (local_rng.rand() % 360) * PI / 180.0;
-		entity->roll = (local_rng.rand() % 360) * PI / 180.0;
-		entity->vel_x = cos(entity->yaw) * (0.5 + (local_rng.rand() % 100) / 100.f);
-		entity->vel_y = sin(entity->yaw) * (0.5 + (local_rng.rand() % 100) / 100.f);
-		entity->vel_z = -.25;
-		entity->fskill[3] = 0.04;
-		serverSpawnGibForClient(entity);
-	}
-	playSoundEntity(my, 625 + local_rng.rand() % 3, 64);
-	playSoundEntity(my, 177, 64);
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/minimimic.json.
+	Overhaul::die(*my, MINIMIMIC);
 }
 
 #define MIMIC_TRUNK 2
@@ -382,16 +235,16 @@ void mimicAnimate(Entity* my, Stat* myStats, double dist)
 		{
 			if ( myStats && myStats->getEffectActive(EFF_MIMIC_VOID) )
 			{
-				my->sprite = 1792;
+				my->sprite = Overhaul::Bodies::model(MIMIC, "void", 0);
 			}
 			else
 			{
-				if ( my->sprite == 1792 )
+				if ( my->sprite == Overhaul::Bodies::model(MIMIC, "void", 0) )
 				{
 					createParticleErupt(my, 625);
 					serverSpawnMiscParticles(my, PARTICLE_EFFECT_ERUPT, 625);
 				}
-				my->sprite = 1247;
+				my->sprite = Overhaul::Bodies::model(MIMIC, "body", 0);
 			}
 		}
 	}

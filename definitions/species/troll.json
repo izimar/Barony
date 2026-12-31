@@ -20,5 +20,24 @@
   "gold": 0,
   "hunger": 900,
   "slot_inv_1": 1,
-  "slot_inv_1_chance": 33
+  "slot_inv_1_chance": 33,
+  "sight": 32,
+  "blood": "red",
+  "damage_taken": {"sword": 1.1, "mace": 0.8, "axe": 1.1, "polearm": 0.8, "ranged": 0.9, "magic": 1, "unarmed": 0.8},
+  "sounds": {"spot": 79, "spot_count": 1, "idle": -1, "idle_count": 1},
+  "enemies": ["human", "rat", "goblin", "slime", "troll", "spider", "ghoul", "skeleton", "scorpion", "imp", "succubus", "minotaur", "devil", "scarab", "insectoid", "goatman", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
+  "allies": ["gnome", "kobold", "crystalgolem"],
+  "death": {"gibs": [{"models": [204, 205, 206, 207, 208, 209], "poof": true}, {"count": 6}], "blood": true, "sound": [80, 1, 128], "variants": {"1132": [{"models": [1130, 1131, 1132, 1133, 1134, 1135], "poof": true}, {"count": 6}]}},
+  "names": {"obituary": 1515, "name": 95, "plural": 116, "injury": 137},
+  "models": [204, 817, 1132],
+  "sleep": {"one_in": 4, "turns": 1800, "extra": 3600},
+  "charm_difficulty": 1,
+  "equips_items": false,
+  "player_race": {"spares": ["troll", "gnome"], "friends": ["troll"]},
+  "attack_poses": [
+    {"weapon": "bare", "pose": "melee1"}
+  ],
+  "follower": {"tier": 1, "takes_food": true, "leads": ["troll"]},
+  "player_head": {"male": 817},
+  "traits": ["hunting_prey"]
 }

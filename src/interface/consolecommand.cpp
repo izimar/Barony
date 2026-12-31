@@ -1806,6 +1806,7 @@ namespace ConsoleCommands {
 						Overhaul::Enemies::assign(*monster->getStats(), enemy.id.c_str());
 					}
 					messagePlayer(clientnum, MESSAGE_MISC, Language::get(monster ? 302 : 303), name.c_str());
+					if (monster) { printlog("[Content] summoned %s (uid %u)", name.c_str(), monster->getUID()); }
 				}
 				return;
 			}
@@ -1877,6 +1878,7 @@ namespace ConsoleCommands {
 
 				//Spawn monster
 				Entity* monster = summonMonster(static_cast<Monster>(creature), players[clientnum]->entity->x + 32 * cos(players[clientnum]->entity->yaw), players[clientnum]->entity->y + 32 * sin(players[clientnum]->entity->yaw));
+				if (monster) { printlog("[Content] summoned %s (uid %u)", monstertypename[creature], monster->getUID()); }
 				if (monster)
 				{
 					messagePlayer(clientnum, MESSAGE_MISC, Language::get(302), getMonsterLocalizedName((Monster)creature).c_str());

@@ -22,6 +22,50 @@
 #include "../../ui/MainMenu.hpp"
 #include "../../mod_tools.hpp"
 #include "../../ui/Button.hpp"
+#include "../../content/ContentManager.hpp"
+#ifndef EDITOR
+#include "../../content/Enemies.hpp"
+#endif
+#include <map>
+
+#ifdef USE_FMOD
+// A stock sound, or from Overhaul::enemySoundBase on one of the content package's, read the
+// first time it is played.
+static FMOD::Sound* soundNumbered(Uint16 snd)
+{
+	if ( snd < Overhaul::enemySoundBase ) { return snd < numsounds ? sounds[snd] : nullptr; }
+#ifndef EDITOR
+	static std::map<std::string, FMOD::Sound*> loaded;
+	const auto& files = Overhaul::package().enemySounds;
+	const size_t index = snd - Overhaul::enemySoundBase;
+	if ( index >= files.size() ) { return nullptr; }
+	const auto found = loaded.find(files[index]);
+	if ( found != loaded.end() ) { return found->second; }
+	FMOD::Sound*& sound = loaded[files[index]];
+	sound = nullptr;
+	const std::string path = "content/" + files[index];
+	PHYSFS_File* const file = PHYSFS_openRead(path.c_str());
+	std::string bytes(file ? static_cast<size_t>(PHYSFS_fileLength(file)) : 0, '\0');
+	const bool read = !bytes.empty() && PHYSFS_readBytes(file, &bytes[0], bytes.size()) == static_cast<PHYSFS_sint64>(bytes.size());
+	if ( file ) { PHYSFS_close(file); }
+	FMOD_CREATESOUNDEXINFO info = {};
+	info.cbsize = sizeof(info);
+	info.length = static_cast<unsigned int>(bytes.size());
+	if ( !read || fmod_system->createSound(bytes.data(), FMOD_3D | FMOD_OPENMEMORY | FMOD_CREATESAMPLE, &info, &sound) != FMOD_OK )
+	{
+		sound = nullptr;
+		printlog("[Content] cannot play sound %s", path.c_str());
+	}
+	else
+	{
+		printlog("[Content] loaded sound %s", path.c_str());
+	}
+	return sound;
+#else
+	return nullptr;
+#endif
+}
+#endif
 
 /*-------------------------------------------------------------------------------
 
@@ -173,11 +217,8 @@ FMOD::Channel* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol)
 	{
 		return nullptr;
 	}
-	if (snd < 0 || snd >= numsounds)
-	{
-		return nullptr;
-	}
-	if (sounds[snd] == nullptr || vol == 0)
+	FMOD::Sound* const sound = soundNumbered(snd);
+	if (sound == nullptr || vol == 0)
 	{
 		return nullptr;
 	}
@@ -252,9 +293,9 @@ FMOD::Channel* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol)
 	unsigned int percentBuffered = 0;
 	bool starving = false;
 	bool diskbusy = false;
-	sounds[snd]->getOpenState(&openState, &percentBuffered, &starving, &diskbusy);
+	sound->getOpenState(&openState, &percentBuffered, &starving, &diskbusy);
 	printlog("Sound: %d state: %d pc: %d starving: %d diskbusy: %d", snd, openState, percentBuffered, starving, diskbusy);*/
-	fmod_result = fmod_system->playSound(sounds[snd], getChannelGroupForSoundIndex(snd), true, &channel);
+	fmod_result = fmod_system->playSound(sound, getChannelGroupForSoundIndex(snd), true, &channel);
 	if (FMODErrorCheck())
 	{
 		return nullptr;
@@ -279,6 +320,9 @@ FMOD::Channel* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol)
 
 FMOD::Channel* playSoundEntity(Entity* entity, Uint16 snd, Uint8 vol)
 {
+#ifndef EDITOR
+	if ( entity ) { snd = Overhaul::Enemies::sound(entity->getUID(), snd); }
+#endif
 	if (no_sound)
 	{
 		return nullptr;
@@ -293,12 +337,35 @@ FMOD::Channel* playSoundEntity(Entity* entity, Uint16 snd, Uint8 vol)
 
 FMOD::Channel* playSoundEntityLocal(Entity* entity, Uint16 snd, Uint8 vol)
 {
+#ifndef EDITOR
+	if ( entity ) { snd = Overhaul::Enemies::sound(entity->getUID(), snd); }
+#endif
 	if ( entity == nullptr )
 	{
 		return nullptr;
 	}
 	return playSoundPosLocal(entity->x, entity->y, snd, vol);
 }
+
+#ifdef USE_OPENAL
+static OPENAL_BUFFER* soundNumbered(Uint16 snd)
+{
+	if ( snd < Overhaul::enemySoundBase ) { return snd < numsounds ? sounds[snd] : nullptr; }
+#ifndef EDITOR
+	static std::map<std::string, OPENAL_BUFFER*> loaded;
+	const auto& files = Overhaul::package().enemySounds;
+	const size_t index = snd - Overhaul::enemySoundBase;
+	if ( index >= files.size() || files[index].rfind(".ogg") != files[index].size() - 4 ) { return nullptr; }
+	OPENAL_BUFFER*& sound = loaded[files[index]];
+	const std::string name = "content/" + files[index];
+	const char* const directory = PHYSFS_getRealDir(name.c_str());
+	if ( !sound && directory ) { OPENAL_CreateSound((std::string(directory) + "/" + name).c_str(), true, &sound); }
+	return sound;
+#else
+	return nullptr;
+#endif
+}
+#endif
 
 /*-------------------------------------------------------------------------------
 
@@ -318,16 +385,17 @@ FMOD::Channel* playSound(Uint16 snd, Uint8 vol)
 #ifndef SOUND
 	return nullptr;
 #endif
-	if (!fmod_system || snd < 0 || snd >= numsounds || !getChannelGroupForSoundIndex(snd) )
+	FMOD::Sound* const sound = fmod_system ? soundNumbered(snd) : nullptr;
+	if (sound == nullptr || !getChannelGroupForSoundIndex(snd) )
 	{
 		return nullptr;
 	}
-	if (sounds[snd] == nullptr || vol == 0)
+	if (vol == 0)
 	{
 		return nullptr;
 	}
 	FMOD::Channel* channel = nullptr;
-	fmod_result = fmod_system->playSound(sounds[snd], getChannelGroupForSoundIndex(snd), true, &channel);
+	fmod_result = fmod_system->playSound(sound, getChannelGroupForSoundIndex(snd), true, &channel);
     if (fmod_result == FMOD_OK && channel) {
         //Faux 3D. Set to 0 and then set the channel's mode to be relative  to the player's head to achieve global sound.
         FMOD_VECTOR position;
@@ -461,11 +529,11 @@ OPENAL_SOUND* playSoundPos(real_t x, real_t y, Uint16 snd, Uint8 vol)
 	{
 		return NULL;
 	}
-	if (snd < 0 || snd >= numsounds)
+	if (soundNumbered(snd) == NULL)
 	{
 		return NULL;
 	}
-	if (sounds[snd] == NULL || vol == 0)
+	if (soundNumbered(snd) == NULL || vol == 0)
 	{
 		return NULL;
 	}
@@ -495,7 +563,7 @@ OPENAL_SOUND* playSoundPos(real_t x, real_t y, Uint16 snd, Uint8 vol)
 		return NULL;
 	}
 
-	channel = OPENAL_CreateChannel(sounds[snd]);
+	channel = OPENAL_CreateChannel(soundNumbered(snd));
 	OPENAL_Channel_SetVolume(channel, vol / 255.f);
 	OPENAL_Channel_Set3DAttributes(channel, -y / 16.0, 0, -x / 16.0);
 	OPENAL_Channel_SetChannelGroup(channel, getChannelGroupForSoundIndex(snd));
@@ -521,11 +589,11 @@ OPENAL_SOUND* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol)
 	{
 		return NULL;
 	}
-	if (snd < 0 || snd >= numsounds)
+	if (soundNumbered(snd) == NULL)
 	{
 		return NULL;
 	}
-	if (sounds[snd] == NULL || vol == 0)
+	if (soundNumbered(snd) == NULL || vol == 0)
 	{
 		return NULL;
 	}
@@ -535,7 +603,7 @@ OPENAL_SOUND* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol)
 		return NULL;
 	}
 
-	channel = OPENAL_CreateChannel(sounds[snd]);
+	channel = OPENAL_CreateChannel(soundNumbered(snd));
 	OPENAL_Channel_SetVolume(channel, vol / 255.f);
 	OPENAL_Channel_Set3DAttributes(channel, -y / 16.0, 0, -x / 16.0);
 	OPENAL_Channel_SetChannelGroup(channel, getChannelGroupForSoundIndex(snd));
@@ -555,6 +623,9 @@ OPENAL_SOUND* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol)
 
 OPENAL_SOUND* playSoundEntity(Entity* entity, Uint16 snd, Uint8 vol)
 {
+#ifndef EDITOR
+	if ( entity ) { snd = Overhaul::Enemies::sound(entity->getUID(), snd); }
+#endif
 	if (no_sound)
 	{
 		return NULL;
@@ -569,6 +640,9 @@ OPENAL_SOUND* playSoundEntity(Entity* entity, Uint16 snd, Uint8 vol)
 
 OPENAL_SOUND* playSoundEntityLocal(Entity* entity, Uint16 snd, Uint8 vol)
 {
+#ifndef EDITOR
+	if ( entity ) { snd = Overhaul::Enemies::sound(entity->getUID(), snd); }
+#endif
 	if ( entity == NULL )
 	{
 		return NULL;
@@ -594,15 +668,15 @@ OPENAL_SOUND* playSound(Uint16 snd, Uint8 vol)
 #ifndef SOUND
 	return NULL;
 #endif
-	if (!openal_context || snd < 0 || snd >= numsounds || !getChannelGroupForSoundIndex(snd) )
+	if (!openal_context || soundNumbered(snd) == NULL || !getChannelGroupForSoundIndex(snd) )
 	{
 		return NULL;
 	}
-	if (sounds[snd] == NULL || vol == 0)
+	if (soundNumbered(snd) == NULL || vol == 0)
 	{
 		return NULL;
 	}
-	OPENAL_SOUND* channel = OPENAL_CreateChannel(sounds[snd]);
+	OPENAL_SOUND* channel = OPENAL_CreateChannel(soundNumbered(snd));
 	OPENAL_Channel_SetVolume(channel, vol / 255.f);
 
 	OPENAL_Channel_SetChannelGroup(channel, getChannelGroupForSoundIndex(snd));
@@ -1120,6 +1194,9 @@ void* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol)
 
 void* playSoundEntity(Entity* entity, Uint16 snd, Uint8 vol)
 {
+#ifndef EDITOR
+	if ( entity ) { snd = Overhaul::Enemies::sound(entity->getUID(), snd); }
+#endif
 	if (entity == NULL)
 	{
 		return NULL;
@@ -1129,6 +1206,9 @@ void* playSoundEntity(Entity* entity, Uint16 snd, Uint8 vol)
 
 void* playSoundEntityLocal(Entity* entity, Uint16 snd, Uint8 vol)
 {
+#ifndef EDITOR
+	if ( entity ) { snd = Overhaul::Enemies::sound(entity->getUID(), snd); }
+#endif
 	if ( entity == NULL )
 	{
 		return NULL;

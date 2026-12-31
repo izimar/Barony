@@ -20,5 +20,27 @@
   "skill_axe": 60,
   "skill_polearm": 60,
   "skill_mace": 60,
-  "slot_weapon": 1
+  "slot_weapon": 1,
+  "sight": 64,
+  "blood": "none",
+  "damage_taken": {"sword": 0.5, "mace": 1, "axe": 0.7, "polearm": 0.5, "ranged": 0.5, "magic": 1.5, "unarmed": 0.5},
+  "sounds": {"spot": -1, "spot_count": 1, "idle": -1, "idle_count": 1},
+  "names": {"obituary": 6672, "name": 6580, "plural": 6589, "injury": 6598},
+  "models": [1797],
+  "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true},
+  "death": {"gibs": [], "smoke": 1.0},
+  "immune": ["curse_flesh"],
+  "smite_weak": true,
+  "charm_difficulty": 2,
+  "spell_immune": ["polymorph", "demon_illusion"],
+  "polymorph_into": false,
+  "attack_poses": [
+    {"weapon": "held", "pose": "melee1"},
+    {"weapon": "bare", "cooldown": 250, "pose": "magic1"},
+    {"weapon": "bare", "pose": "melee1"}
+  ],
+  "tactics": {"retreat": "never", "backs_away": "never", "any_range_stances": ["skull_cast"], "ignores_furniture": true},
+  "senses": {"sees_in_dark": true},
+  "collision": ["over_pits", "through_creatures", "through_colliders", "over_furniture", "missiles_pass", "no_ground", "sight_passes"],
+  "traits": ["no_flanking"]
 }

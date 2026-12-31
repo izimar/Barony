@@ -18,5 +18,25 @@
   "exp": 0,
   "lvl": 10,
   "gold": 0,
-  "hunger": 900
+  "hunger": 900,
+  "sight": 192,
+  "blood": "bone",
+  "damage_taken": {"sword": 0.7, "mace": 1.5, "axe": 0.8, "polearm": 0.8, "ranged": 0.8, "magic": 1.3, "unarmed": 0.7},
+  "sounds": {"spot": -1, "spot_count": 1, "idle": -1, "idle_count": 1},
+  "enemies": ["human", "rat", "goblin", "troll", "spider", "gnome", "minotaur", "devil", "kobold", "scarab", "crystalgolem", "insectoid", "sentrybot", "spellbot", "gyrobot", "dummybot"],
+  "allies": ["ghoul", "skeleton", "lich", "incubus", "vampire", "goatman", "lichice", "lichfire", "revenant_skull"],
+  "names": {"obituary": 6669, "name": 6568, "plural": 6570, "injury": 6572},
+  "models": [1796],
+  "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true},
+  "immune": ["curse_flesh"],
+  "smite_weak": true,
+  "spell_immune": ["polymorph", "demon_illusion"],
+  "polymorph_into": false,
+  "attack_poses": [
+    {"weapon": "held", "pose": "melee1"},
+    {"weapon": "bare", "cooldown": 250, "pose": "magic1"},
+    {"weapon": "bare", "pose": "melee1"}
+  ],
+  "tactics": {"retreat": "never", "any_range_stances": ["skull_cast"], "ignores_furniture": true},
+  "collision": ["over_pits", "through_creatures", "through_colliders", "over_furniture", "missiles_pass", "no_ground", "sight_passes"]
 }

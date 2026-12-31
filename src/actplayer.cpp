@@ -24,6 +24,7 @@
 #include "net.hpp"
 #include "collision.hpp"
 #include "player.hpp"
+#include "content/Species.hpp"
 #include "colors.hpp"
 #include "draw.hpp"
 #include "mod_tools.hpp"
@@ -5738,93 +5739,36 @@ void doStatueEditor(int player)
 }
 
 int playerHeadSprite(Monster race, sex_t sex, int appearance, int frame, int player) {
-    if (race == HUMAN) {
-        if (appearance < 5) {
-            return 113 + 12 * sex + appearance;
-        }
-        else if (appearance == 5) {
-            return 332 + sex;
-        }
-        else if (appearance >= 6 && appearance < 12) {
-            return 341 + sex * 13 + appearance - 6;
-        }
-        else if (appearance >= 12) {
-            return 367 + sex * 13 + appearance - 12;
-        }
-        else {
-            return 113; // default human head
-        }
-    }
-    else if (race == SKELETON) {
-        return sex == FEMALE ? 1049 : 686;
-    }
-    else if (race == RAT) {
-        return frame ?
-            (frame < 5 ? 1043 :
-            (frame < 9 ? 1044 : 814)) :
-            814;
-    }
-    else if (race == TROLL) {
-        return 817;
-    }
-    else if (race == SPIDER) {
-        return arachnophobia_filter ? 1001 : 823;
-    }
-    else if (race == CREATURE_IMP) {
-        return 827;
-    }
-    else if (race == GOBLIN) {
-        return sex == FEMALE ? 752 : 694;
-    }
-    else if (race == INCUBUS) {
-        return 702;
-    }
-    else if (race == SUCCUBUS) {
-        return 710;
-    }
-    else if (race == VAMPIRE) {
-        return sex == FEMALE ? 756 : 718;
-    }
-    else if (race == INSECTOID) {
-        return sex == FEMALE ? 760 : 726;
-    }
-    else if (race == GOATMAN) {
-        return sex == FEMALE ? 768 : 734;
-    }
-    else if (race == AUTOMATON) {
-        return sex == FEMALE ? 770 : 742;
-    }
-	else if ( race == DRYAD ) {
-		return sex == FEMALE ? 1992 : 1963;
+	// "player_head" in the species record
+	const Overhaul::PlayerHead& head = Overhaul::playerHead(race);
+	const std::vector<int>& models = sex == FEMALE ? head.female : head.male;
+	if ( models.empty() )
+	{
+		return 481; // shadow head due to unknown creature
 	}
-	else if ( race == MYCONID ) {
-		return sex == MALE ? 1998 : 1997;
-	}
-	else if ( race == GREMLIN ) {
-		return sex == FEMALE ? 2048 : 2047;
-	}
-	else if ( race == SALAMANDER ) {
-		if ( player >= 0 && player < MAXPLAYERS )
+	if ( frame )
+	{
+		for ( const auto& attack : head.frames )
 		{
-			Uint8 effectStrength = stats[player]->getEffectActive(EFF_SALAMANDER_HEART);
-			if ( effectStrength == 1 || effectStrength == 2 )
+			if ( frame < attack.below ) { return attack.model; }
+		}
+	}
+	if ( head.filtered && arachnophobia_filter )
+	{
+		return head.filtered;
+	}
+	if ( player >= 0 && player < MAXPLAYERS )
+	{
+		for ( const auto& state : head.during )
+		{
+			const int strength = stats[player]->getEffectActive(state.effect);
+			if ( std::find(state.strengths.begin(), state.strengths.end(), strength) != state.strengths.end() )
 			{
-				return sex == FEMALE ? 2017 : 2016;
-			}
-			else if ( effectStrength == 3 || effectStrength == 4 )
-			{
-				return sex == FEMALE ? 2019 : 2018;
+				return sex == FEMALE ? state.female : state.male;
 			}
 		}
-		return sex == FEMALE ? 2015 : 2014;
 	}
-	else if ( race == GNOME )
-	{
-		return sex == FEMALE ? 2214 : 2213;
-	}
-    else {
-        return 481; // shadow head due to unknown creature
-    }
+	return models[appearance >= 0 && appearance < static_cast<int>(models.size()) ? appearance : 0];
 }
 
 bool shieldSpriteIsSpellbook(int sprite)
@@ -15118,87 +15062,7 @@ void Entity::playerLevelEntrySpeechSecond()
 
 bool Entity::isPlayerHeadSprite(const int sprite)
 {
-	switch ( sprite )
-	{
-		case 113:
-		case 114:
-		case 115:
-		case 116:
-		case 117:
-		case 125:
-		case 126:
-		case 127:
-		case 128:
-		case 129:
-		case 332:
-		case 333:
-		case 341:
-		case 342:
-		case 343:
-		case 344:
-		case 345:
-		case 346:
-		case 354:
-		case 355:
-		case 356:
-		case 357:
-		case 358:
-		case 359:
-		case 367:
-		case 368:
-		case 369:
-		case 370:
-		case 371:
-		case 372:
-		case 380:
-		case 381:
-		case 382:
-		case 383:
-		case 384:
-		case 385:
-		case 686:
-		case 694:
-		case 702:
-		case 710:
-		case 718:
-		case 726:
-		case 734:
-		case 742:
-		case 752:
-		case 756:
-		case 760:
-		case 768:
-		case 770:
-		case 814:
-		case 817:
-		case 823:
-		case 827:
-		case 1001:
-		case 1043:
-		case 1044:
-		case 1049:
-		case 1963:
-		case 1964:
-		case 1992:
-		case 1993:
-		case 1997:
-		case 1998:
-		case 2014:
-		case 2015:
-		case 2016:
-		case 2017:
-		case 2018:
-		case 2019:
-		case 2047:
-		case 2048:
-		case 2213:
-		case 2214:
-			return true;
-			break;
-		default:
-			break;
-	}
-	return false;
+	return Overhaul::playerHeadModel(sprite);
 }
 
 bool Entity::isPlayerHeadSprite() const

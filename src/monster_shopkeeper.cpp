@@ -9,7 +9,10 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
+#include "content/Bodies.hpp"
+#include "content/Motion.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -148,10 +151,7 @@ void initShopkeeper(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 1;
+		Overhaul::applySounds(*my, myStats, SHOPKEEPER);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
@@ -198,10 +198,10 @@ void initShopkeeper(Entity* my, Stat* myStats)
 			// boss variants
 
 			// random effects
-			if ( rng.rand() % 20 == 0 )
+			if ( Overhaul::rollsAsleep(rng, SHOPKEEPER) )
 			{
 				myStats->setEffectActive(EFF_ASLEEP, 1);
-				myStats->EFFECTS_TIMERS[EFF_ASLEEP] = 1800 + rng.rand() % 3600;
+				myStats->EFFECTS_TIMERS[EFF_ASLEEP] = Overhaul::sleepTurns(rng, SHOPKEEPER);
 			}
 
 			// generates equipment and weapons if available from editor
@@ -1149,209 +1149,8 @@ void initShopkeeper(Entity* my, Stat* myStats)
 	}
 
 	// torso
-	Entity* entity = newEntity(218, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[SHOPKEEPER][1][0]; // 0
-	entity->focaly = limbs[SHOPKEEPER][1][1]; // 0
-	entity->focalz = limbs[SHOPKEEPER][1][2]; // 0
-	entity->behavior = &actShopkeeperLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// right leg
-	entity = newEntity(222, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[SHOPKEEPER][2][0]; // 0
-	entity->focaly = limbs[SHOPKEEPER][2][1]; // 0
-	entity->focalz = limbs[SHOPKEEPER][2][2]; // 2
-	entity->behavior = &actShopkeeperLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left leg
-	entity = newEntity(221, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[SHOPKEEPER][3][0]; // 0
-	entity->focaly = limbs[SHOPKEEPER][3][1]; // 0
-	entity->focalz = limbs[SHOPKEEPER][3][2]; // 2
-	entity->behavior = &actShopkeeperLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// right arm
-	entity = newEntity(220, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[SHOPKEEPER][4][0]; // 0
-	entity->focaly = limbs[SHOPKEEPER][4][1]; // 0
-	entity->focalz = limbs[SHOPKEEPER][4][2]; // 1.5
-	entity->behavior = &actShopkeeperLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left arm
-	entity = newEntity(219, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[SHOPKEEPER][5][0]; // 0
-	entity->focaly = limbs[SHOPKEEPER][5][1]; // 0
-	entity->focalz = limbs[SHOPKEEPER][5][2]; // 1.5
-	entity->behavior = &actShopkeeperLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// world weapon
-	entity = newEntity(-1, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->noColorChangeAllyLimb = 1.0;
-	entity->focalx = limbs[SHOPKEEPER][6][0]; // 1.5
-	entity->focaly = limbs[SHOPKEEPER][6][1]; // 0
-	entity->focalz = limbs[SHOPKEEPER][6][2]; // -.5
-	entity->behavior = &actShopkeeperLimb;
-	entity->parent = my->getUID();
-	entity->pitch = .25;
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// shield
-	entity = newEntity(-1, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->noColorChangeAllyLimb = 1.0;
-	entity->focalx = limbs[SHOPKEEPER][7][0]; // 2
-	entity->focaly = limbs[SHOPKEEPER][7][1]; // 0
-	entity->focalz = limbs[SHOPKEEPER][7][2]; // 0
-	entity->behavior = &actShopkeeperLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// cloak
-	entity = newEntity(-1, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->scalex = 1.01;
-	entity->scaley = 1.01;
-	entity->scalez = 1.01;
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->noColorChangeAllyLimb = 1.0;
-	entity->focalx = limbs[SHOPKEEPER][8][0]; // 0
-	entity->focaly = limbs[SHOPKEEPER][8][1]; // 0
-	entity->focalz = limbs[SHOPKEEPER][8][2]; // 4
-	entity->behavior = &actShopkeeperLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// helmet
-	entity = newEntity(-1, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->scalex = 1.01;
-	entity->scaley = 1.01;
-	entity->scalez = 1.01;
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->noColorChangeAllyLimb = 1.0;
-	entity->focalx = limbs[SHOPKEEPER][9][0]; // 0
-	entity->focaly = limbs[SHOPKEEPER][9][1]; // 0
-	entity->focalz = limbs[SHOPKEEPER][9][2]; // -1.75
-	entity->behavior = &actShopkeeperLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// mask
-	entity = newEntity(-1, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 4;
-	entity->sizey = 4;
-	entity->skill[2] = my->getUID();
-	entity->scalex = .99;
-	entity->scaley = .99;
-	entity->scalez = .99;
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->noColorChangeAllyLimb = 1.0;
-	entity->focalx = limbs[SHOPKEEPER][10][0]; // 0
-	entity->focaly = limbs[SHOPKEEPER][10][1]; // 0
-	entity->focalz = limbs[SHOPKEEPER][10][2]; // .5
-	entity->behavior = &actShopkeeperLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// Which limbs, and their stock models, are in definitions/bodies/shopkeeper.json.
+	Overhaul::Bodies::create(*my, myStats, SHOPKEEPER, actShopkeeperLimb);
 }
 
 void actShopkeeperLimb(Entity* my)
@@ -1361,21 +1160,6 @@ void actShopkeeperLimb(Entity* my)
 
 void shopkeeperDie(Entity* my)
 {
-	int c;
-	for ( c = 0; c < 10; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		if (c < 6) {
-		    gib->sprite = 217 + c;
-		    gib->skill[5] = 1; // poof
-		}
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood();
-
-	my->removeMonsterDeathNodes();
-
 	for ( int i = 0; i < MAXPLAYERS; ++i )
 	{
 		if ( players[i]->isLocalPlayer() && shopkeeper[i] == my->getUID() )
@@ -1394,21 +1178,58 @@ void shopkeeperDie(Entity* my)
 		}
 	}
 
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/shopkeeper.json.
+	Overhaul::die(*my, SHOPKEEPER);
 }
 
 #define SHOPKEEPERWALKSPEED .15
 
+namespace
+{
+void holdShield(Entity& body, Entity& shield, Entity*)
+{
+	Entity* my = &body;
+	Entity* entity2 = nullptr;
+	shield.x -= 2.5 * cos(my->yaw + PI / 2) + .20 * cos(my->yaw);
+	shield.y -= 2.5 * sin(my->yaw + PI / 2) + .20 * sin(my->yaw);
+	shield.z += 2.5;
+	if ( shield.sprite == items[TOOL_LANTERN].index )
+	{
+		shield.z += 2;
+	}
+	if ( flickerLights || my->ticks % TICKS_PER_SECOND == 1 )
+	{
+		if ( shield.sprite == items[TOOL_TORCH].index )
+		{
+			if ( entity2 = spawnFlame(&shield, SPRITE_FLAME) )
+			{
+				entity2->x += 2 * cos(my->yaw);
+				entity2->y += 2 * sin(my->yaw);
+				entity2->z -= 2;
+			}
+		}
+		else if ( shield.sprite == items[TOOL_CRYSTALSHARD].index )
+		{
+			/*entity2 = spawnFlame(&shield, SPRITE_CRYSTALFLAME);
+			entity2->x += 2 * cos(my->yaw);
+			entity2->y += 2 * sin(my->yaw);
+			entity2->z -= 2;*/
+		}
+		else if ( shield.sprite == items[TOOL_LANTERN].index )
+		{
+			if ( entity2 = spawnFlame(&shield, SPRITE_FLAME) )
+			{
+				entity2->x += 2 * cos(my->yaw);
+				entity2->y += 2 * sin(my->yaw);
+				entity2->z += 1;
+			}
+		}
+	}
+}
+}
+
 void shopkeeperMoveBodyparts(Entity* my, Stat* myStats, double dist)
 {
-	node_t* node;
-	Entity* entity = nullptr, *entity2 = nullptr;
-	Entity* rightbody = nullptr;
-	Entity* weaponarm = nullptr;
-	int bodypart;
-	bool wearingring = false;
-
 	if ( multiplayer != CLIENT && myStats->MISC_FLAGS[STAT_FLAG_MYSTERIOUS_SHOPKEEP] > 0 )
 	{
 		if ( my->ticks == 5 * TICKS_PER_SECOND )
@@ -1426,698 +1247,9 @@ void shopkeeperMoveBodyparts(Entity* my, Stat* myStats, double dist)
 		}
 	}
 
-	// set invisibility //TODO: isInvisible()?
-	if ( multiplayer != CLIENT )
-	{
-		if ( myStats->ring != nullptr )
-			if ( myStats->ring->type == RING_INVISIBILITY )
-			{
-				wearingring = true;
-			}
-		if ( myStats->cloak != nullptr )
-			if ( myStats->cloak->type == CLOAK_INVISIBILITY )
-			{
-				wearingring = true;
-			}
-		if ( myStats->getEffectActive(EFF_INVISIBLE) || wearingring == true )
-		{
-			my->flags[INVISIBLE] = true;
-			my->flags[BLOCKSIGHT] = false;
-			bodypart = 0;
-			for ( node = my->children.first; node != nullptr; node = node->next )
-			{
-				if ( bodypart < 2 )
-				{
-					bodypart++;
-					continue;
-				}
-				if ( bodypart >= 7 )
-				{
-					break;
-				}
-				entity = (Entity*)node->element;
-				if ( !entity->flags[INVISIBLE] )
-				{
-					entity->flags[INVISIBLE] = true;
-					serverUpdateEntityBodypart(my, bodypart);
-				}
-				bodypart++;
-			}
-		}
-		else
-		{
-			my->flags[INVISIBLE] = false;
-			my->flags[BLOCKSIGHT] = true;
-			bodypart = 0;
-			for ( node = my->children.first; node != nullptr; node = node->next )
-			{
-				if ( bodypart < 2 )
-				{
-					bodypart++;
-					continue;
-				}
-				if ( bodypart >= 7 )
-				{
-					break;
-				}
-				entity = (Entity*)node->element;
-				if ( entity->flags[INVISIBLE] )
-				{
-					entity->flags[INVISIBLE] = false;
-					serverUpdateEntityBodypart(my, bodypart);
-					serverUpdateEntityFlag(my, INVISIBLE);
-				}
-				bodypart++;
-			}
-		}
-
-		// sleeping
-		if ( myStats->getEffectActive(EFF_ASLEEP) )
-		{
-			my->z = 1.5;
-			my->pitch = PI / 4;
-		}
-		else
-		{
-			my->z = -1;
-			my->pitch = 0;
-		}
-		my->creatureHandleLiftZ();
-	}
-
-	Entity* helmet = nullptr;
-
-	//Move bodyparts
-	for (bodypart = 0, node = my->children.first; node != NULL; node = node->next, bodypart++)
-	{
-		if ( bodypart < LIMB_HUMANOID_TORSO )
-		{
-			continue;
-		}
-		entity = (Entity*)node->element;
-		entity->x = my->x;
-		entity->y = my->y;
-		entity->z = my->z;
-		if ( MONSTER_ATTACK == MONSTER_POSE_MAGIC_WINDUP1 && bodypart == LIMB_HUMANOID_RIGHTARM )
-		{
-			// don't let the creatures's yaw move the casting arm
-		}
-		else
-		{
-			entity->yaw = my->yaw;
-		}
-		if ( bodypart == LIMB_HUMANOID_RIGHTLEG || bodypart == LIMB_HUMANOID_LEFTARM )
-		{
-			my->humanoidAnimateWalk(entity, node, bodypart, SHOPKEEPERWALKSPEED, dist, 0.4);
-		}
-		else if ( bodypart == LIMB_HUMANOID_LEFTLEG || bodypart == LIMB_HUMANOID_RIGHTARM || bodypart == LIMB_HUMANOID_CLOAK )
-		{
-			// left leg, right arm, cloak.
-			if ( bodypart == LIMB_HUMANOID_RIGHTARM )
-			{
-				weaponarm = entity;
-				if ( my->monsterAttack > 0 )
-				{
-					my->handleWeaponArmAttack(weaponarm);
-				}
-			}
-			my->humanoidAnimateWalk(entity, node, bodypart, SHOPKEEPERWALKSPEED, dist, 0.4);
-
-			if ( bodypart == LIMB_HUMANOID_CLOAK )
-			{
-				entity->fskill[0] = entity->pitch;
-				entity->roll = my->roll - fabs(entity->pitch) / 2;
-				entity->pitch = 0;
-			}
-		}
-		switch ( bodypart )
-		{
-			// torso
-			case 2:
-				if ( multiplayer != CLIENT )
-				{
-					if ( myStats->breastplate == nullptr || !itemModel(myStats->breastplate, false, my) )
-					{
-						entity->sprite = 218;
-					}
-					else
-					{
-						entity->sprite = itemModel(myStats->breastplate, false, my);
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
-				}
-				entity->x -= .25 * cos(my->yaw);
-				entity->y -= .25 * sin(my->yaw);
-				entity->z += 2.5;
-				break;
-			// right leg
-			case LIMB_HUMANOID_RIGHTLEG:
-				if ( multiplayer != CLIENT )
-				{
-					if ( myStats->shoes == nullptr )
-					{
-						entity->sprite = 222;
-					}
-					else
-					{
-						my->setBootSprite(entity, SPRITE_BOOT_RIGHT_OFFSET);
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
-				}
-				entity->x += 1 * cos(my->yaw + PI / 2) + .25 * cos(my->yaw);
-				entity->y += 1 * sin(my->yaw + PI / 2) + .25 * sin(my->yaw);
-				entity->z += 5;
-				if ( my->z >= 1.4 && my->z <= 1.6 )
-				{
-					entity->yaw += PI / 8;
-					entity->pitch = -PI / 2;
-				}
-				break;
-			// left leg
-			case LIMB_HUMANOID_LEFTLEG:
-				if ( multiplayer != CLIENT )
-				{
-					if ( myStats->shoes == nullptr )
-					{
-						entity->sprite = 221;
-					}
-					else
-					{
-						my->setBootSprite(entity, SPRITE_BOOT_LEFT_OFFSET);
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
-				}
-				entity->x -= 1 * cos(my->yaw + PI / 2) - .25 * cos(my->yaw);
-				entity->y -= 1 * sin(my->yaw + PI / 2) - .25 * sin(my->yaw);
-				entity->z += 5;
-				if ( my->z >= 1.4 && my->z <= 1.6 )
-				{
-					entity->yaw -= PI / 8;
-					entity->pitch = -PI / 2;
-				}
-				break;
-			// right arm
-			case LIMB_HUMANOID_RIGHTARM:
-			{
-				node_t* weaponNode = list_Node(&my->children, LIMB_HUMANOID_WEAPON);
-				if ( weaponNode )
-				{
-					Entity* weapon = (Entity*)weaponNode->element;
-					if ( MONSTER_ARMBENDED || (weapon->flags[INVISIBLE] && my->monsterState != MONSTER_STATE_ATTACK) )
-					{
-						// if weapon invisible and I'm not attacking, relax arm.
-						entity->focalx = limbs[SHOPKEEPER][4][0]; // 0
-						entity->focaly = limbs[SHOPKEEPER][4][1]; // 0
-						entity->focalz = limbs[SHOPKEEPER][4][2]; // 1.5
-						entity->sprite = 220;
-					}
-					else
-					{
-						// else flex arm.
-						entity->focalx = limbs[SHOPKEEPER][4][0] + 0.75;
-						entity->focaly = limbs[SHOPKEEPER][4][1];
-						entity->focalz = limbs[SHOPKEEPER][4][2] - 0.75;
-						entity->sprite = 111;
-					}
-				}
-				entity->x += 2.25 * cos(my->yaw + PI / 2) - .20 * cos(my->yaw);
-				entity->y += 2.25 * sin(my->yaw + PI / 2) - .20 * sin(my->yaw);
-				entity->z += 1.5;
-				entity->yaw += MONSTER_WEAPONYAW;
-				if ( my->z >= 1.4 && my->z <= 1.6 )
-				{
-					entity->pitch = 0;
-				}
-				break;
-			}
-			// left arm
-			case LIMB_HUMANOID_LEFTARM:
-			{
-				node_t* shieldNode = list_Node(&my->children, 8);
-				if ( shieldNode )
-				{
-					Entity* shield = (Entity*)shieldNode->element;
-					if ( shield->flags[INVISIBLE] && (my->monsterState != MONSTER_STATE_ATTACK) )
-					{
-						// if shield invisible and I'm not attacking, relax arm.
-						entity->focalx = limbs[SHOPKEEPER][5][0]; // 0
-						entity->focaly = limbs[SHOPKEEPER][5][1]; // 0
-						entity->focalz = limbs[SHOPKEEPER][5][2]; // 1.5
-						entity->sprite = 219;
-					}
-					else
-					{
-						// else flex arm.
-						entity->focalx = limbs[SHOPKEEPER][5][0] + 0.75;
-						entity->focaly = limbs[SHOPKEEPER][5][1];
-						entity->focalz = limbs[SHOPKEEPER][5][2] - 0.75;
-						entity->sprite = 112;
-					}
-				}
-				entity->x -= 2.25 * cos(my->yaw + PI / 2) + .20 * cos(my->yaw);
-				entity->y -= 2.25 * sin(my->yaw + PI / 2) + .20 * sin(my->yaw);
-				entity->z += 1.5;
-				if ( my->z >= 1.4 && my->z <= 1.6 )
-				{
-					entity->pitch = 0;
-				}
-				break;
-			}
-				// weapon
-			case LIMB_HUMANOID_WEAPON:
-				if ( multiplayer != CLIENT )
-				{
-					if ( myStats->weapon == nullptr || myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-					else
-					{
-						entity->sprite = itemModel(myStats->weapon);
-						if ( itemCategory(myStats->weapon) == SPELLBOOK )
-						{
-							entity->flags[INVISIBLE] = true;
-						}
-						else
-						{
-							entity->flags[INVISIBLE] = false;
-						}
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->skill[11] != entity->flags[INVISIBLE] )
-							{
-								entity->skill[11] = entity->flags[INVISIBLE];
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
-				}
-				else
-				{
-					if ( entity->sprite <= 0 )
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-				}
-				if ( weaponarm != nullptr )
-				{
-					my->handleHumanoidWeaponLimb(entity, weaponarm);
-				}
-				break;
-				// shield
-			case LIMB_HUMANOID_SHIELD:
-				if ( multiplayer != CLIENT )
-				{
-					if ( myStats->shield == nullptr )
-					{
-						entity->flags[INVISIBLE] = true;
-						entity->sprite = 0;
-					}
-					else
-					{
-						entity->flags[INVISIBLE] = false;
-						entity->sprite = itemModel(myStats->shield);
-						if ( itemTypeIsQuiver(myStats->shield->type) )
-						{
-							entity->handleQuiverThirdPersonModel(*myStats);
-						}
-					}
-					if ( myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->skill[11] != entity->flags[INVISIBLE] )
-							{
-								entity->skill[11] = entity->flags[INVISIBLE];
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
-				}
-				else
-				{
-					if ( entity->sprite <= 0 )
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-				}
-				entity->x -= 2.5 * cos(my->yaw + PI / 2) + .20 * cos(my->yaw);
-				entity->y -= 2.5 * sin(my->yaw + PI / 2) + .20 * sin(my->yaw);
-				entity->z += 2.5;
-				if ( entity->sprite == items[TOOL_LANTERN].index )
-				{
-				    entity->z += 2;
-				}
-	            if ( flickerLights || my->ticks % TICKS_PER_SECOND == 1 )
-	            {
-				    if ( entity->sprite == items[TOOL_TORCH].index )
-				    {
-						if ( entity2 = spawnFlame(entity, SPRITE_FLAME) )
-						{
-							entity2->x += 2 * cos(my->yaw);
-							entity2->y += 2 * sin(my->yaw);
-							entity2->z -= 2;
-						}
-				    }
-				    else if ( entity->sprite == items[TOOL_CRYSTALSHARD].index )
-				    {
-					    /*entity2 = spawnFlame(entity, SPRITE_CRYSTALFLAME);
-					    entity2->x += 2 * cos(my->yaw);
-					    entity2->y += 2 * sin(my->yaw);
-					    entity2->z -= 2;*/
-				    }
-				    else if ( entity->sprite == items[TOOL_LANTERN].index )
-				    {
-						if ( entity2 = spawnFlame(entity, SPRITE_FLAME) )
-						{
-							entity2->x += 2 * cos(my->yaw);
-							entity2->y += 2 * sin(my->yaw);
-							entity2->z += 1;
-						}
-				    }
-				}
-				break;
-				// cloak
-			case LIMB_HUMANOID_CLOAK:
-				if ( multiplayer != CLIENT )
-				{
-					if ( myStats->cloak == nullptr || myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-					else
-					{
-						entity->flags[INVISIBLE] = false;
-						entity->sprite = itemModel(myStats->cloak);
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->skill[11] != entity->flags[INVISIBLE] )
-							{
-								entity->skill[11] = entity->flags[INVISIBLE];
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
-				}
-				else
-				{
-					if ( entity->sprite <= 0 )
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-				}
-				entity->x -= cos(my->yaw);
-				entity->y -= sin(my->yaw);
-				entity->yaw += PI / 2;
-				break;
-			// helm
-			case LIMB_HUMANOID_HELMET:
-				helmet = entity;
-				entity->focalx = limbs[SHOPKEEPER][9][0]; // 0
-				entity->focaly = limbs[SHOPKEEPER][9][1]; // 0
-				entity->focalz = limbs[SHOPKEEPER][9][2]; // -1.75
-				entity->pitch = my->pitch;
-				entity->roll = 0;
-				if ( multiplayer != CLIENT )
-				{
-					entity->sprite = itemModel(myStats->helmet);
-					if ( myStats->helmet == nullptr || myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-					else
-					{
-						entity->flags[INVISIBLE] = false;
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->skill[11] != entity->flags[INVISIBLE] )
-							{
-								entity->skill[11] = entity->flags[INVISIBLE];
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
-				}
-				else
-				{
-					if ( entity->sprite <= 0 )
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-				}
-				my->setHelmetLimbOffset(entity);
-				break;
-			// mask
-			case LIMB_HUMANOID_MASK:
-				entity->focalx = limbs[SHOPKEEPER][10][0]; // 0
-				entity->focaly = limbs[SHOPKEEPER][10][1]; // 0
-				entity->focalz = limbs[SHOPKEEPER][10][2]; // .5
-				entity->pitch = my->pitch;
-				entity->roll = PI / 2;
-				if ( multiplayer != CLIENT )
-				{
-					if ( myStats->mask == nullptr || myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-					else
-					{
-						entity->flags[INVISIBLE] = false;
-					}
-					if ( myStats->mask != nullptr )
-					{
-						if ( myStats->mask->type == TOOL_GLASSES )
-						{
-							entity->sprite = 165; // GlassesWorn.vox
-						}
-						else if ( myStats->mask->type == MONOCLE )
-						{
-							entity->sprite = 1196; // monocleWorn.vox
-						}
-						else
-						{
-							entity->sprite = itemModel(myStats->mask);
-						}
-					}
-					if ( multiplayer == SERVER )
-					{
-						// update sprites for clients
-						if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-						{
-							bool updateBodypart = false;
-							if ( entity->skill[10] != entity->sprite )
-							{
-								entity->skill[10] = entity->sprite;
-								updateBodypart = true;
-							}
-							if ( entity->skill[11] != entity->flags[INVISIBLE] )
-							{
-								entity->skill[11] = entity->flags[INVISIBLE];
-								updateBodypart = true;
-							}
-							if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-							{
-								updateBodypart = true;
-							}
-							if ( updateBodypart )
-							{
-								serverUpdateEntityBodypart(my, bodypart);
-							}
-						}
-					}
-				}
-				else
-				{
-					if ( entity->sprite <= 0 )
-					{
-						entity->flags[INVISIBLE] = true;
-					}
-				}
-
-				if ( entity->sprite != 165 && entity->sprite != 1196 )
-				{
-					if ( entity->sprite == items[MASK_SHAMAN].index )
-					{
-						entity->roll = 0;
-						my->setHelmetLimbOffset(entity);
-						my->setHelmetLimbOffsetWithMask(helmet, entity);
-					}
-					else if ( EquipmentModelOffsets.modelOffsetExists(SHOPKEEPER, entity->sprite, my->sprite) )
-					{
-						my->setHelmetLimbOffset(entity);
-						my->setHelmetLimbOffsetWithMask(helmet, entity);
-					}
-					else
-					{
-						entity->focalx = limbs[SHOPKEEPER][10][0] + .35; // .35
-						entity->focaly = limbs[SHOPKEEPER][10][1] - 2; // -2
-						entity->focalz = limbs[SHOPKEEPER][10][2]; // .5
-					}
-				}
-				else
-				{
-					entity->focalx = limbs[SHOPKEEPER][10][0] + .25; // .25
-					entity->focaly = limbs[SHOPKEEPER][10][1] - 2.25; // -2.25
-					entity->focalz = limbs[SHOPKEEPER][10][2]; // .5
-				}
-				break;
-		}
-	}
-	// rotate shield a bit
-	node_t* shieldNode = list_Node(&my->children, LIMB_HUMANOID_SHIELD);
-	if ( shieldNode )
-	{
-		Entity* shieldEntity = (Entity*)shieldNode->element;
-		if ( shieldEntity->sprite != items[TOOL_TORCH].index && shieldEntity->sprite != items[TOOL_LANTERN].index && shieldEntity->sprite != items[TOOL_CRYSTALSHARD].index )
-		{
-			shieldEntity->yaw -= PI / 6;
-		}
-	}
-	if ( MONSTER_ATTACK > 0 && MONSTER_ATTACK <= MONSTER_POSE_MAGIC_CAST3 )
-	{
-		MONSTER_ATTACKTIME++;
-	}
-	else if ( MONSTER_ATTACK == 0 )
-	{
-		MONSTER_ATTACKTIME = 0;
-	}
-	else
-	{
-		// do nothing, don't reset attacktime or increment it.
-	}
+	Overhaul::Motions::Hooks hooks;
+	hooks.shield = holdShield;
+	Overhaul::Motions::humanoid(my, myStats, dist, SHOPKEEPER, hooks);
 }
 
 void shopkeeperMysteriousGenerateInventory(ItemType orb)

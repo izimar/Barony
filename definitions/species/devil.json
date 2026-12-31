@@ -19,5 +19,22 @@
   "hunger": 900,
   "levitating": true,
   "skill_sorcery": 100,
-  "skill_mysticism": 100
+  "skill_mysticism": 100,
+  "sight": 1024,
+  "blood": "red",
+  "damage_taken": {"sword": 2, "mace": 2, "axe": 2, "polearm": 2, "ranged": 1, "magic": 1, "unarmed": 1},
+  "sounds": {"spot": -1, "spot_count": 3, "idle": -1, "idle_count": 3},
+  "enemies": ["human", "rat", "goblin", "slime", "troll", "bat", "spider", "ghoul", "skeleton", "scorpion", "crab", "gnome", "devil", "shopkeeper", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
+  "allies": ["imp", "demon", "succubus", "minotaur", "incubus", "vampire", "shadow", "insectoid", "lichice", "lichfire"],
+  "names": {"obituary": 1526, "name": 109, "plural": 130, "injury": 151},
+  "models": [304],
+  "immune": ["greasy", "confused", "stasis", "asleep", "paralyzed", "pacify", "knockback", "blind", "webbed", "lift", "disoriented", "rooted", "penance", "command", "fear", "cowardice", "curse_flesh"],
+  "smite_weak": true,
+  "boss": true,
+  "charm_difficulty": 666,
+  "spell_immune": ["steal_weapon", "polymorph", "demon_illusion", "disarm"],
+  "polymorph_into": false,
+  "senses": {"sees_in_dark": true, "bodies_block_sight": true},
+  "collision": ["no_ground"],
+  "traits": ["ignores_hit_alerts"]
 }

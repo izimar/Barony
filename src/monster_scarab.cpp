@@ -9,6 +9,10 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Rig.hpp"
+#include "content/Bodies.hpp"
+#include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -38,10 +42,7 @@ void initScarab(Entity* my, Stat* myStats)
 
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 310;
-		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 306;
-		MONSTER_IDLEVAR = 2;
+		Overhaul::applySounds(*my, myStats, SCARAB);
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
@@ -135,60 +136,8 @@ void initScarab(Entity* my, Stat* myStats)
 					++playerCount;
 				}
 			}
-
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-				case 6:
-				case 5:
-				case 4:
-				case 3:
-				case 2:
-				case 1:
-					if ( rng.rand() % 2 || playerCount > 1 )
-					{
-						if ( rng.rand() % 3 > 0 )
-						{
-							newItem(FOOD_TOMALLEY, static_cast<Status>(DECREPIT + rng.rand() % 4), 0, 1, rng.rand(), false, &myStats->inventory);
-						}
-						else
-						{
-							ItemType gem = GEM_GLASS;
-							switch( rng.rand() % 7 )
-							{
-								case 0:
-									gem = GEM_OPAL;
-									break;
-								case 1:
-									gem = GEM_JADE;
-									break;
-								case 2:
-									gem = GEM_AMETHYST;
-									break;
-								case 3:
-									gem = GEM_FLUORITE;
-									break;
-								case 4:
-									gem = GEM_JETSTONE;
-									break;
-								case 5:
-									gem = GEM_OBSIDIAN;
-									break;
-								default:
-									gem = GEM_GLASS;
-									break;
-							}
-							newItem(gem, static_cast<Status>(DECREPIT + rng.rand()%2), (rng.rand()%4 == 0), 1, rng.rand(), false, &myStats->inventory);
-						}
-						if ( playerCount > 2 )
-						{
-							newItem(FOOD_TOMALLEY, static_cast<Status>(DECREPIT + rng.rand() % 4), 0, 1 + rng.rand() % 2, rng.rand(), false, &myStats->inventory);
-						}
-					}
-					break;
-				default:
-					break;
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_scarab.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems, { { "playerCount", playerCount } });
 		}
 	}
 
@@ -200,337 +149,18 @@ void initScarab(Entity* my, Stat* myStats)
 		}
 	}
 
-	// right wing
-	Entity* entity = newEntity(my->sprite == 1078 ? 1077 : 483, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 5;
-	entity->sizey = 11;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[SCARAB][1][0]; // 0
-	entity->focaly = limbs[SCARAB][1][1] + 2; // 0
-	entity->focalz = limbs[SCARAB][1][2]; // 0
-	entity->behavior = &actScarabLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
-
-	// left wing
-	entity = newEntity(my->sprite == 1078 ? 1076 : 484, 1, map.entities, nullptr); //Limb entity.
-	entity->sizex = 5;
-	entity->sizey = 11;
-	entity->skill[2] = my->getUID();
-	entity->flags[PASSABLE] = true;
-	entity->flags[NOUPDATE] = true;
-	entity->flags[USERFLAG2] = my->flags[USERFLAG2];
-	entity->focalx = limbs[SCARAB][2][0]; // 0
-	entity->focaly = limbs[SCARAB][2][1] - 2; // 0
-	entity->focalz = limbs[SCARAB][2][2]; // 0
-	entity->behavior = &actScarabLimb;
-	entity->parent = my->getUID();
-	node = list_AddNodeLast(&my->children);
-	node->element = entity;
-	node->deconstructor = &emptyDeconstructor;
-	node->size = sizeof(Entity*);
-	my->bodyparts.push_back(entity);
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, SCARAB, actScarabLimb);
 }
 
 void scarabAnimate(Entity* my, Stat* myStats, double dist)
 {
-	node_t* node;
-	int bodypart;
-	Entity* entity = nullptr;
-
-	// set invisibility //TODO: isInvisible()?
+	// The wings are in definitions/bodies/scarab.json. A xyggi's sprites are its own.
+	const bool xyggi = (my->sprite == Overhaul::Bodies::model(SCARAB, "xyggi", 0) || my->sprite == Overhaul::Bodies::model(SCARAB, "xyggi_step", 0));
+	Overhaul::Rigs::run(my, myStats, dist, SCARAB);
 	if ( multiplayer != CLIENT )
 	{
-		if ( myStats->getEffectActive(EFF_INVISIBLE) )
-		{
-			my->flags[INVISIBLE] = true;
-			my->flags[BLOCKSIGHT] = false;
-			bodypart = 0;
-			for ( node = my->children.first; node != nullptr; node = node->next )
-			{
-				if ( bodypart >= 3 )
-				{
-					break;
-				}
-				entity = (Entity*)node->element;
-				if ( !entity->flags[INVISIBLE] )
-				{
-					entity->flags[INVISIBLE] = true;
-					serverUpdateEntityBodypart(my, bodypart);
-				}
-				++bodypart;
-			}
-		}
-		else
-		{
-			my->flags[INVISIBLE] = false;
-			//my->flags[BLOCKSIGHT] = true; //No. It never blocks sight.
-			bodypart = 0;
-			for ( node = my->children.first; node != NULL; node = node->next )
-			{
-				if ( bodypart < 2 )
-				{
-					continue;
-				}
-				entity = (Entity*)node->element;
-				if ( entity->flags[INVISIBLE] )
-				{
-					entity->flags[INVISIBLE] = false;
-					serverUpdateEntityBodypart(my, bodypart);
-					serverUpdateEntityFlag(my, INVISIBLE);
-				}
-				bodypart++;
-			}
-		}
-	}
-
-	const bool xyggi = (my->sprite == 1078 || my->sprite == 1079);
-
-	// move wings
-	for ( bodypart = 0, node = my->children.first; node != nullptr; node = node->next, ++bodypart )
-	{
-		//messagePlayer(0, "bodypart - %d", bodypart);
-		if ( bodypart < 2 )
-		{
-
-		}
-		else
-		{
-			//if ( bodypart == 2 || bodypart == 3 )
-			//{
-			//messagePlayer(0, "bodypart - %d", bodypart);
-			entity = (Entity*)node->element;
-			entity->x = my->x - 1.1 * cos(my->yaw);
-			entity->y = my->y - 1.1 * sin(my->yaw);
-			entity->z = my->z - 3.4;
-			entity->yaw = my->yaw;
-
-			if ( bodypart == 2 )
-			{
-				if ( MONSTER_ATTACK == 1 )
-				{
-					if ( MONSTER_ATTACKTIME == 0 )
-					{
-						entity->pitch = 0;
-						entity->roll = 0;
-						entity->skill[0] = 0;
-					}
-					else
-					{
-						if ( entity->skill[0] == 0 )
-						{
-							if ( MONSTER_ATTACKTIME <= 5 )
-							{
-								entity->pitch = 1;
-								entity->roll = -1;
-							}
-							else
-							{
-								entity->skill[0] = 1;
-							}
-						}
-						else if ( entity->skill[0] == 1 )
-						{
-							entity->pitch -= 0.1;
-							if ( entity->roll < 0)
-							{
-								entity->roll += 0.1;
-							}
-							if ( entity->pitch <= 0 && entity->roll >= 0)
-							{
-								entity->skill[0] = 0;
-								entity->pitch = 0;
-								entity->roll = 0;
-								MONSTER_ATTACK = 0;
-							}
-						}
-					}
-				}
-				else if ( my->monsterState == 1 )
-				{
-					if ( entity->pitch < 0.5 )
-					{
-						entity->pitch += 0.1;
-					}
-					else
-					{
-						entity->pitch = 0.5;
-					}
-
-					if ( entity->roll > -0.2 )
-					{
-						entity->roll -= 0.1;
-					}
-					else
-					{
-						entity->roll = -0.2;
-					}
-				}
-				else if ( my->monsterState == 0 )
-				{
-					if ( entity->pitch > 0 )
-					{
-						entity->pitch -= 0.1;
-					}
-					else
-					{
-						entity->pitch = 0;
-					}
-
-					if ( entity->roll < 0 )
-					{
-						entity->roll += 0.1;
-					}
-					else
-					{
-						entity->roll = 0;
-					}
-				}
-
-				if ( multiplayer == SERVER )
-				{
-					// update sprites for clients
-					if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-					{
-						bool updateBodypart = false;
-						if ( entity->skill[10] != entity->sprite )
-						{
-							entity->skill[10] = entity->sprite;
-							updateBodypart = true;
-						}
-						if ( entity->skill[11] != entity->flags[INVISIBLE] )
-						{
-							entity->skill[11] = entity->flags[INVISIBLE];
-							updateBodypart = true;
-						}
-						if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-						{
-							updateBodypart = true;
-						}
-						if ( updateBodypart )
-						{
-							serverUpdateEntityBodypart(my, bodypart);
-						}
-					}
-				}
-			}
-			else if ( bodypart == 3 )
-			{
-				if ( MONSTER_ATTACK == 1 )
-				{
-					if ( MONSTER_ATTACKTIME == 0 )
-					{
-						entity->pitch = 0;
-						entity->roll = 0;
-						entity->skill[0] = 0;
-					}
-					else
-					{
-						if ( entity->skill[0] == 0 )
-						{
-							if ( MONSTER_ATTACKTIME <= 5 )
-							{
-								entity->pitch = 1;
-								entity->roll = 1;
-							}
-							else
-							{
-								entity->skill[0] = 1;
-							}
-						}
-						else if ( entity->skill[0] == 1 )
-						{
-							entity->pitch -= 0.1;
-							if ( entity->roll > 0 )
-							{
-								entity->roll -= 0.1;
-							}
-							if ( entity->pitch <= 0 && entity->roll <= 0 )
-							{
-								entity->skill[0] = 0;
-								entity->pitch = 0;
-								entity->roll = 0;
-								MONSTER_ATTACK = 0;
-							}
-						}
-					}
-				}
-				else if ( my->monsterState == 1 )
-				{
-					if ( entity->pitch < 0.5 )
-					{
-						entity->pitch += 0.1;
-					}
-					else
-					{
-						entity->pitch = 0.5;
-					}
-
-					if ( entity->roll < 0.2 )
-					{
-						entity->roll += 0.1;
-					}
-					else
-					{
-						entity->roll = 0.2;
-					}
-				}
-				else if ( my->monsterState == 0 )
-				{
-					if ( entity->pitch > 0 )
-					{
-						entity->pitch -= 0.1;
-					}
-					else
-					{
-						entity->pitch = 0;
-					}
-
-					if ( entity->roll > 0 )
-					{
-						entity->roll -= 0.1;
-					}
-					else
-					{
-						entity->roll = 0;
-					}
-				}
-
-				if ( multiplayer == SERVER )
-				{
-					// update sprites for clients
-					if ( entity->ticks >= *cvar_entity_bodypart_sync_tick )
-					{
-						bool updateBodypart = false;
-						if ( entity->skill[10] != entity->sprite )
-						{
-							entity->skill[10] = entity->sprite;
-							updateBodypart = true;
-						}
-						if ( entity->skill[11] != entity->flags[INVISIBLE] )
-						{
-							entity->skill[11] = entity->flags[INVISIBLE];
-							updateBodypart = true;
-						}
-						if ( entity->getUID() % (TICKS_PER_SECOND * 10) == ticks % (TICKS_PER_SECOND * 10) )
-						{
-							updateBodypart = true;
-						}
-						if ( updateBodypart )
-						{
-							serverUpdateEntityBodypart(my, bodypart);
-						}
-					}
-				}
-			}
-		}
+		my->flags[BLOCKSIGHT] = false; // a scarab never blocks sight
 	}
 
     auto& scarabFly = my->fskill[24];
@@ -540,7 +170,8 @@ void scarabAnimate(Entity* my, Stat* myStats, double dist)
 	{
 	    if ( (ticks % 10 == 0 && dist > 0.1) )
 	    {
-		    my->sprite = my->sprite == 1078 ? 1079 : 1078;
+		    my->sprite = my->sprite == Overhaul::Bodies::model(SCARAB, "xyggi", 0)
+			    ? Overhaul::Bodies::model(SCARAB, "xyggi_step", 0) : Overhaul::Bodies::model(SCARAB, "xyggi", 0);
 		}
 	} else {
         if (MONSTER_ATTACK)
@@ -556,7 +187,7 @@ void scarabAnimate(Entity* my, Stat* myStats, double dist)
 	                my->attack(1, 0, nullptr); // munch
 	            }
 	        }
-	        my->sprite = 1075;
+	        my->sprite = Overhaul::Bodies::model(SCARAB, "flying", 0);
 		    my->focalz = -1;
 	    }
 	    else
@@ -565,16 +196,17 @@ void scarabAnimate(Entity* my, Stat* myStats, double dist)
                 scarabFly -= PI / TICKS_PER_SECOND;
                 if (scarabFly <= 0.0) {
                     scarabFly = 0.0;
-	                my->sprite = 429;
+	                my->sprite = Overhaul::Bodies::model(SCARAB, "body", 0);
 	                my->focalz = limbs[SCARAB][0][2];
 	                MONSTER_ATTACK = 0;
 	                MONSTER_ATTACKTIME = 0;
                 }
             }
-            if (my->sprite == 429 || my->sprite == 430) {
+            if (my->sprite == Overhaul::Bodies::model(SCARAB, "body", 0) || my->sprite == Overhaul::Bodies::model(SCARAB, "body_step", 0)) {
                 if (ticks % 10 == 0 && dist > 0.1)
                 {
-	                my->sprite = my->sprite == 429 ? 430 : 429;
+	                my->sprite = my->sprite == Overhaul::Bodies::model(SCARAB, "body", 0)
+	                    ? Overhaul::Bodies::model(SCARAB, "body_step", 0) : Overhaul::Bodies::model(SCARAB, "body", 0);
 	            }
 	        }
 	    }
@@ -590,22 +222,6 @@ void actScarabLimb(Entity* my)
 
 void scarabDie(Entity* my)
 {
-	Entity* gib = spawnGib(my);
-	gib->sprite = my->sprite;
-	gib->skill[5] = 1; // poof
-	serverSpawnGibForClient(gib);
-	for ( int c = 0; c < 2; c++ )
-	{
-		Entity* gib = spawnGib(my);
-		serverSpawnGibForClient(gib);
-	}
-
-	my->spawnBlood(212);
-
-	playSoundEntity(my, 308 + local_rng.rand() % 2, 64); //TODO: Scarab death sound effect.
-
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/scarab.json.
+	Overhaul::die(*my, SCARAB);
 }

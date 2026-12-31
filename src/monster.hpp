@@ -11,6 +11,9 @@
 
 #pragma once
 
+#include <cstring>
+#include <utility>
+
 #include "stat.hpp"
 #include "json.hpp"
 
@@ -79,296 +82,10 @@ enum Monster : int
 const int NUMMONSTERS = MAX_MONSTER;
 extern int kills[NUMMONSTERS];
 
-static std::vector<Sint32> monsterSprites[NUMMONSTERS] = {
-    // NOTHING
-    {
-        0,
-    },
-
-    // HUMAN
-    {
-        113, 114, 115, 116, 117,
-        125, 126, 127, 128, 129,
-        332, 333,
-        341, 342, 343, 344, 345, 346,
-        354, 355, 356, 357, 358, 359,
-        367, 368, 369, 370, 371, 372,
-        380, 381, 382, 383, 384, 385,
-    },
-
-    // RAT
-    {
-        131, 265,                       // normal rat walk cycle
-        814,                            // player rat head
-        1043,                           // player rat head attack 1
-        1044,                           // player rat head attack 2
-        1063, 1064, 1065, 1066, 1067,   // normal rat attack frames
-        1068, 1069,                     // algernon walk cycle
-        1070, 1071, 1072, 1073, 1074,   // algernon attack frames
-    },
-
-    // GOBLIN
-    {
-        180, 694, 752, 1035, 1039,
-    },
-
-    // SLIME
-    {
-        189, 1108, 1109, 1110, 1111, 1112, // blue
-        210, 1113, 1114, 1115, 1116, 1117, // green
-		1380, 1383, 1384, 1385, 1386, 1387, // red
-		1381, 1388, 1389, 1390, 1391, 1392, // tar
-		1382, 1393, 1394, 1395, 1396, 1397, // metal
-    },
-
-    // TROLL
-    {
-        204,    // normal troll
-        817,    // player troll
-        1132,   // thumpus
-    },
-
-    // BAT_SMALL
-    {
-		1408
-    },
-
-    // SPIDER
-    {
-        267,    // normal spider body
-        997,    // normal crab body
-        823,    // player spider body
-        1001,   // player crab body
-        1118,   // shelob body
-		1189,	// bubbles body
-    },
-
-    // GHOUL
-    {
-        246,
-        1017, // coral grimes
-    },
-
-    // SKELETON
-    {
-        229,        // normal
-        686,        // player
-        1049,       // player (mouldy, female)
-        1103,       // mouldy (female)
-        1107,       // funny bones
-    },
-
-    // SCORPION
-    {
-        196, 266,           // normal body and tail
-        1080, 1081, 1082    // skrabblag body1, body2, tail
-    },
-
-    // CREATURE_IMP
-    {
-        289, 827
-    },
-
-    // CRAB
-    {
-    },
-
-    // GNOME
-    {
-        295, 1426, 1430, 2213, 2214
-    },
-
-    // DEMON
-    {
-        258,    // normal demon
-        1008,   // deu-debreau
-    },
-
-    // SUCCUBUS
-    {
-        190,        // normal succubus
-        710,        // player succubus
-        1126,       // lilith
-    },
-
-    // MIMIC
-    {
-		1247,
-		1792
-    },
-
-    // LICH
-    {
-        274,
-    },
-
-    // MINOTAUR
-    {
-        239,
-    },
-
-    // DEVIL
-    {
-        304,
-    },
-
-    // SHOPKEEPER
-    {
-        217,
-    },
-
-    // KOBOLD
-    {
-        421,
-    },
-
-    // SCARAB
-    {
-        429, 430,   // scarab bodies
-        1075,       // scarab attack
-        1078, 1079  // xyggi 1, xyggi 2
-    },
-
-    // CRYSTALGOLEM
-    {
-        475,
-    },
-
-    // INCUBUS
-    {
-        445, 702, 1826
-    },
-
-    // VAMPIRE
-    {
-        437,    // normal
-        718,    // player male
-        756,    // player female
-        1136,   // bram
-        1137,   // female
-    },
-
-    // SHADOW
-    {
-        481,    // normal shadow head
-        1087,   // artemisia head
-        1095,   // baratheon head
-    },
-
-    // COCKATRICE
-    {
-        413,
-    },
-
-    // INSECTOID
-    {
-        455, 726, 760, 1057,
-    },
-
-    // GOATMAN
-    {
-        463, 734, 768, 1025, 1029,
-    },
-
-    // AUTOMATON
-    {
-        467, 742, 770, 1007,
-    },
-
-    // LICH_ICE
-    {
-        650,
-    },
-
-    // LICH_FIRE
-    {
-        646,
-    },
-
-    // SENTRYBOT
-    {
-        872,
-    },
-
-    // SPELLBOT
-    {
-        885,
-    },
-
-    // GYROBOT
-    {
-        886,
-    },
-
-    // DUMMYBOT
-    {
-        889,
-    },
-
-	// BUGBEAR
-	{
-		1412,
-	},
-
-	//DRYAD
-	{
-		1485, 1486, 1514, 1515,
-		1963, 1964, 1992, 1993
-	},
-	//MYCONID
-	{
-		1519, 1520,
-		1997, 1998
-	},
-	//SALAMANDER
-	{
-		1536, 1538, 1540, 1537, 1539, 1541,
-		2014, 2015, 2016, 2017, 2018, 2019
-	},
-	//GREMLIN
-	{
-		1569, 1570, 2047, 2048
-	},
-	//REVENANT_SKULL
-	{
-		1796
-	},
-	//MINIMIMIC
-	{
-		1794
-	},
-	//MONSTER_ADORCISED_WEAPON
-	{
-		1797
-	},
-	//FLAME_ELEMENTAL
-	{
-		1804
-	},
-	//HOLOGRAM
-	{
-		1803
-	},
-	//MOTH__SMALL
-	{
-		1819, 1822
-	},
-	//EARTH_ELEMENTAL
-	{
-		1871, 1876
-	},
-	// DUCK_SMALL
-	{
-		2225, 2226, 2231, 2232, 2237, 2238, 2307, 2308
-	},
-	//MONSTER_UNUSED_6
-	{
-	},
-	//MONSTER_UNUSED_7
-	{
-	},
-	//MONSTER_UNUSED_8
-};
+// The voxel models that count as each species: "models" in definitions/species/*.json,
+// filled by Overhaul::loadSpeciesTables, which also advances the generation.
+extern std::vector<Sint32> monsterSprites[NUMMONSTERS];
+extern unsigned monsterSpritesGeneration;
 
 static char monstertypename[][32] =
 {
@@ -430,126 +147,12 @@ static char monstertypename[][32] =
 // body part focal points
 extern float limbs[NUMMONSTERS][30][3];
 
-// 0: nothing
-// 1: red blood
-// 2: green blood
-// 3: slime
-static char gibtype[NUMMONSTERS] =
-{
-	0,	//NOTHING,
-	1,	//HUMAN,
-	1,	//RAT,
-	1,	//GOBLIN,
-	3,	//SLIME,
-	1,	//TROLL,
-	1,	//BAT_SMALL,
-	2,	//SPIDER,
-	2,	//GHOUL,
-	5,	//SKELETON,
-	2,	//SCORPION,
-	1,	//CREATURE_IMP
-	2,	//CRAB,
-	1,	//GNOME,
-	1,	//DEMON,
-	1,	//SUCCUBUS,
-	1,	//MIMIC,
-	2,	//LICH,
-	1,	//MINOTAUR,
-	1,	//DEVIL,
-	1,	//SHOPKEEPER,
-	1,	//KOBOLD,
-	2,	//SCARAB,
-	0,	//CRYSTALGOLEM,
-	1,	//INCUBUS,
-	1,	//VAMPIRE,
-	4,	//SHADOW,
-	1,	//COCKATRICE
-	2,	//INSECTOID,
-	1,	//GOATMAN,
-	0,	//AUTOMATON,
-	2,	//LICH_ICE,
-	2,	//LICH_FIRE
-	0,	//SENTRYBOT
-	0,	//SPELLBOT
-	0,  //GYROBOT
-	0,	//DUMMYBOT
-	1,	//BUGBEAR
-	1,	//DRYAD
-	1,	//MYCONID
-	1,	//SALAMANDER
-	1,	//GREMLIN
-	5,  //REVENANT_SKULL
-	1,  //MINIMIMIC
-	0,  //MONSTER_ADORCISED_WEAPON
-	0,  //FLAME_ELEMENTAL
-	0,  //HOLOGRAM
-	2,  //MOTH_SMALL
-	0,  //EARTH_ELEMENTAL
-	0,  //DUCK_SMALL
-	1,  //MONSTER_UNUSED_6
-	1,  //MONSTER_UNUSED_7
-	1   //MONSTER_UNUSED_8
-};
-
-// columns go like this:
-// sword, mace, axe, polearm, ranged, magic, unarmed
-// lower number means less effective, higher number means more effective
-static double damagetables[NUMMONSTERS][7] =
-{
-	{ 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f }, // nothing
-	{ 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f }, // human
-	{ 1.1, 1.1, 0.9, 0.9, 1.2, 1.f, 1.3 }, // rat
-	{ 0.9, 1.f, 1.1, 1.1, 1.1, 1.f, 0.8 }, // goblin
-	{ 1.4, 0.5, 1.3, 0.7, 0.5, 1.3, 0.5 }, // slime
-	{ 1.1, 0.8, 1.1, 0.8, 0.9, 1.f, 0.8 }, // troll
-	{ 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 0.5 }, // bat
-	{ 1.f, 1.1, 1.f, 1.2, 1.1, 1.f, 1.1 }, // spider
-	{ 1.f, 1.2, 0.8, 1.1, 0.6, 0.8, 1.1 }, // ghoul
-	{ 0.5, 1.4, 0.8, 1.3, 0.5, 0.8, 1.1 }, // skeleton
-	{ 0.9, 1.1, 1.f, 1.3, 1.f, 1.f, 1.2 }, // scorpion
-	{ 1.1, 1.f, 0.8, 1.f, 1.f, 1.2, 1.f }, // imp
-	{ 1.f, 1.1, 1.f, 1.2, 1.1, 1.f, 1.1 }, // crab
-	{ 0.9, 1.f, 1.f, 0.9, 1.1, 1.1, 1.f }, // gnome
-	{ 0.9, 0.8, 1.f, 0.8, 0.9, 1.1, 0.8 }, // demon
-	{ 1.2, 1.f, 1.f, 0.9, 1.f, 0.8, 1.f }, // succubus
-	{ 0.5, 0.5, 1.0, 0.5, 0.5, 1.3, 0.5 }, // mimic
-	{ 2.5, 2.5, 2.5, 2.5, 1.3, 1.f, 1.8 }, // lich
-	{ 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f }, // minotaur
-	{ 2.f, 2.f, 2.f, 2.f, 1.f, 1.f, 1.f }, // devil
-	{ 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5 }, // shopkeeper
-	{ 0.9, 1.2, 1.2, 0.9, 1.1, 0.2, 0.8 }, // kobold
-	{ 1.5, 1.1, 1.4, 0.7, 1.1, 0.2, 1.4 }, // scarab
-	{ 1.f, 1.5, 1.3, 0.8, 0.6, 0.6, 0.6 }, // crystal golem
-	{ 1.2, 1.f, 1.f, 0.7, 1.3, 0.8, 1.f }, // incubus
-	{ 0.8, 1.2, 0.8, 1.1, 0.5, 0.8, 1.f }, // vampire
-	{ 0.5, 0.5, 0.5, 0.5, 0.5, 2.0, 0.5 }, // shadow
-	{ 1.6, 1.1, 1.3, 1.8, 0.5, 0.5, 0.8 }, // cockatrice
-	{ 1.f, 0.7, 1.3, 1.3, 1.1, 1.f, 0.8 }, // insectoid
-	{ 0.9, 1.f, 1.1, 1.1, 1.1, 1.4, 1.f }, // goatman
-	{ 1.f, 1.4, 1.3, 1.f, 0.8, 1.2, 0.8 }, // automaton
-	{ 1.5, 1.5, 1.5, 1.5, 1.5, 0.7, 1.2 }, // lich ice
-	{ 1.8, 1.8, 1.8, 1.8, 1.5, 1.f, 1.4 }, // lich fire
-	{ 1.f, 1.f, 1.f, 1.f, 0.5, 0.5, 1.f }, // sentrybot
-	{ 1.f, 1.f, 1.f, 1.f, 0.5, 0.5, 1.f }, // sentrybot
-	{ 1.f, 1.f, 1.f, 1.f, 0.5, 0.5, 1.f }, // gyrobot
-	{ 1.f, 1.f, 1.f, 1.f, 0.5, 1.2, 0.5 }, // dummybot
-	{ 1.3, 1.2, 1.2, 0.7, 0.8, 1.f, 0.7 }, // bugbear
-	{ 1.3, 1.f, 1.3, 0.9, 0.7, 1.1, 0.8 }, // monster_d
-	{ 1.3, 0.7, 1.1, 1.f, 1.f, 0.7, 1.f }, // monster_m
-	{ 0.8, 1.f, 1.f, 1.2, 1.1, 1.f, 0.9 }, // monster_s
-	{ 1.3, 0.9, 1.1, 0.8, 0.9, 0.8, 0.9 }, // monster_g
-	{ 0.7, 1.5, 0.8, 0.8, 0.8, 1.3, 0.7 }, // revenant_skull
-	{ 0.5, 0.5, 1.0, 0.5, 0.5, 1.3, 0.5 }, // minimimic
-	{ 0.5, 1.f, 0.7, 0.5, 0.5, 1.5, 0.5 }, // monster_adorcised_weapon
-	{ 0.5, 0.5, 0.5, 0.5, 0.5, 1.5, 0.5 }, // flame_elemental
-	{ 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f }, // hologram
-	{ 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f }, // moth_small
-	{ 0.7, 1.5, 1.f, 1.f, 0.7, 1.5, 0.7 }, // earth_elemental
-	{ 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f }, // duck_small
-	{ 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f }, // monster_unused_6
-	{ 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f }, // monster_unused_7
-	{ 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f }  // monster_unused_8
-};
+// Filled from definitions/species/*.json by Overhaul::loadSpeciesTables.
+// Blood and gib kind. 0: nothing, 1: red blood, 2: green blood, 3: slime, 4: shadow, 5: bone
+extern char gibtype[NUMMONSTERS];
+// Damage taken by weapon type: sword, mace, axe, polearm, ranged, magic, unarmed.
+// A lower number means less effective.
+extern double damagetables[NUMMONSTERS][7];
 
 enum DamageTableType : int
 {
@@ -1446,3 +1049,22 @@ extern MimicGenerator mimic_generator;
 bool monsterDebugModels(Entity* my, real_t* dist);
 
 extern double sightranges[NUMMONSTERS];
+
+// What a stance's name sets monsterSpecialState to; numbers mean different things by species.
+inline int monsterStanceState(int type, const char* name)
+{
+	const std::pair<const char*, int> stances[] = {
+		{ "both_arms", VAMPIRE_CAST_DRAIN }, { "acid", INSECTOID_ACID }, { "web", SPIDER_CAST },
+		{ "double_throw", INSECTOID_DOUBLETHROW_FIRST }, { "single_throw", INSECTOID_DOUBLETHROW_SECOND },
+		{ "special_throw", MONSTER_M_SPECIAL_THROW }, { "slime_spray", SLIME_CAST }, { "moth_flight", MOTH_CAST },
+		{ "far_cast", MONSTER_D_SPECIAL_CAST1 }, { "push", MONSTER_D_SPECIAL_CAST2 },
+		{ "near_cast", MONSTER_D_SPECIAL_CAST3 }, { "spores_near", MONSTER_M_SPECIAL_CAST1 },
+		{ "spores_far", MONSTER_M_SPECIAL_CAST3 }, { "frenzy", MONSTER_G_SPECIAL_CAST1 },
+		{ "defensive_stance", BUGBEAR_DEFENSE }, { "mimic_magic", MIMIC_MAGIC }, { "skull_cast", SKULL_CAST },
+		{ "teleport", type == SHADOW ? SHADOW_TELEPORT_ONLY : INCUBUS_TELEPORT } };
+	for ( const auto& stance : stances )
+	{
+		if ( !strcmp(stance.first, name) ) { return stance.second; }
+	}
+	return 0;
+}

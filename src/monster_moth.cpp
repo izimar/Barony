@@ -9,6 +9,9 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Bodies.hpp"
+#include "content/Species.hpp"
+#include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -37,10 +40,7 @@ void initMoth(Entity* my, Stat* myStats)
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = -1;
-		MONSTER_SPOTVAR = 1;
-		MONSTER_IDLESND = -1;
-		MONSTER_IDLEVAR = 3;
+		Overhaul::applySounds(*my, myStats, MOTH_SMALL);
 	}
 
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
@@ -75,118 +75,13 @@ void initMoth(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			if ( myStats->getAttribute("special_npc") == "fire sprite" )
-			{
-				// min 1, max 10
-				myStats->HP = myStats->LVL * 10; //10-100
-				myStats->MAXHP = myStats->HP;
-				myStats->OLDHP = myStats->HP;
-				myStats->STR = myStats->LVL - 6; //-5-5
-				myStats->DEX = myStats->LVL; // 1-10
-				myStats->INT = myStats->LVL; // 1-10
-				myStats->CON = myStats->LVL; // 1-10
-				myStats->PER = 3 + myStats->LVL; // 3-13
-			}
+			// The rolled gear and drops are in lua/builtin/spawn_moth.lua.
+			Overhaul::GameScripts::monsterSpawn(*my, *myStats, defaultItems);
 		}
 	}
 
-	for ( int i = 0; i < 6; ++i )
-	{
-		if ( i >= 1 && my->sprite == 1822 )
-		{
-			continue;
-		}
-
-		// body
-		Entity* entity = newEntity(my->sprite, 1, map.entities, nullptr); //Limb entity.
-		entity->sizex = 2;
-		entity->sizey = 2;
-		entity->skill[2] = my->getUID();
-		entity->flags[PASSABLE] = true;
-		entity->flags[NOUPDATE] = true;
-		entity->flags[INVISIBLE] = true;
-		entity->yaw = my->yaw;
-		entity->z = 6;
-		entity->flags[USERFLAG2] = monsterChangesColorWhenAlly(myStats, my) ? my->flags[USERFLAG2] : false;
-		entity->focalx = limbs[MOTH_SMALL][1][0];
-		entity->focaly = limbs[MOTH_SMALL][1][1];
-		entity->focalz = limbs[MOTH_SMALL][1][2];
-		entity->behavior = &actMothLimb;
-
-		// animation offsets
-		entity->fskill[1] = (2 * PI) * i / 6.0; // flapping
-
-		if ( i == 1 || i == 3 )
-		{
-			entity->fskill[6] = i == 1 ? 1.0 : -1.0; // left/right
-		}
-		else if ( i == 0 || i == 2 )
-		{
-			entity->fskill[7] = i == 2 ? 1.0 : -1.0; // up/down
-		}
-		else if ( i == 4 )
-		{
-			entity->fskill[8] = -3.0; // circling
-			entity->fskill[7] = 2.0; // up/down
-		}
-		else if ( i == 5 )
-		{
-			entity->fskill[8] = 3.0; // circling
-			entity->fskill[7] = -2.0; // up/down
-			entity->fskill[9] = PI; // current circling
-		}
-
-		entity->parent = my->getUID();
-		node = list_AddNodeLast(&my->children);
-		node->element = entity;
-		node->deconstructor = &emptyDeconstructor;
-		node->size = sizeof(Entity*);
-		my->bodyparts.push_back(entity);
-
-		// wingleft
-		entity = newEntity(my->sprite + 1, 1, map.entities, nullptr); //Limb entity.
-		entity->sizex = 2;
-		entity->sizey = 2;
-		entity->skill[2] = my->getUID();
-		entity->flags[PASSABLE] = true;
-		entity->flags[NOUPDATE] = true;
-		entity->flags[INVISIBLE] = true;
-		entity->yaw = my->yaw;
-		entity->z = 6;
-		entity->flags[USERFLAG2] = monsterChangesColorWhenAlly(myStats, my) ? my->flags[USERFLAG2] : false;
-		entity->focalx = limbs[MOTH_SMALL][3][0];
-		entity->focaly = limbs[MOTH_SMALL][3][1];
-		entity->focalz = limbs[MOTH_SMALL][3][2];
-		entity->behavior = &actMothLimb;
-		entity->parent = my->getUID();
-		node = list_AddNodeLast(&my->children);
-		node->element = entity;
-		node->deconstructor = &emptyDeconstructor;
-		node->size = sizeof(Entity*);
-		my->bodyparts.push_back(entity);
-
-		// wingright
-		entity = newEntity(my->sprite + 2, 1, map.entities, nullptr); //Limb entity.
-		entity->sizex = 2;
-		entity->sizey = 2;
-		entity->skill[2] = my->getUID();
-		entity->flags[PASSABLE] = true;
-		entity->flags[NOUPDATE] = true;
-		entity->flags[INVISIBLE] = true;
-		entity->yaw = my->yaw;
-		entity->z = 6;
-		entity->flags[USERFLAG2] = monsterChangesColorWhenAlly(myStats, my) ? my->flags[USERFLAG2] : false;
-		entity->focalx = limbs[MOTH_SMALL][4][0];
-		entity->focaly = limbs[MOTH_SMALL][4][1];
-		entity->focalz = limbs[MOTH_SMALL][4][2];
-		entity->behavior = &actMothLimb;
-		entity->parent = my->getUID();
-		node = list_AddNodeLast(&my->children);
-		node->element = entity;
-		node->deconstructor = &emptyDeconstructor;
-		node->size = sizeof(Entity*);
-		my->bodyparts.push_back(entity);
-	}
+	// The limbs are listed in definitions/bodies.
+	Overhaul::Bodies::create(*my, myStats, MOTH_SMALL, actMothLimb);
 }
 
 void actMothLimb(Entity* my)
@@ -204,45 +99,13 @@ void mothDie(Entity* my)
 	if ( myStats && myStats->getAttribute("fire_sprite") != "" )
 	{
 		spawnPoof(my->x, my->y, my->z, 0.25, true);
-	}
-	else
-	{
-		int c;
-		for ( c = 0; c < 3; c++ )
-		{
-			Entity* entity = spawnGib(my);
-			if ( entity )
-			{
-				entity->skill[5] = 1; // poof
-
-				switch ( c )
-				{
-				case 0:
-					entity->sprite = my->sprite;
-					break;
-				case 1:
-					entity->sprite = my->sprite + 1;
-					break;
-				case 2:
-					entity->sprite = my->sprite + 2;
-					break;
-				default:
-					break;
-				}
-
-				serverSpawnGibForClient(entity);
-			}
-		}
-
-		my->spawnBlood();
-
-		playSoundEntity(my, 670 + local_rng.rand() % 2, 128);
+		my->removeMonsterDeathNodes();
+		list_RemoveNode(my->mynode);
+		return;
 	}
 
-	my->removeMonsterDeathNodes();
-
-	list_RemoveNode(my->mynode);
-	return;
+	// What it leaves behind is "death" in definitions/species/moth.json.
+	Overhaul::die(*my, MOTH_SMALL);
 }
 
 #define MOTH_BODY 2
@@ -1188,62 +1051,6 @@ void mothAnimate(Entity* my, Stat* myStats, double dist)
 		else
 		{
 			// do nothing, don't reset attacktime or increment it.
-		}
-	}
-}
-
-void Entity::mothChooseWeapon(const Entity* target, double dist)
-{
-	Stat* myStats = getStats();
-	if ( !myStats )
-	{
-		return;
-	}
-
-	if ( monsterSpecialState != 0 && monsterSpecialTimer != 0 )
-	{
-		return;
-	}
-
-	if ( monsterSpecialTimer == 0
-		&& (ticks % 10 == 0)
-		&& (monsterAttack == 0 || ((monsterAttack == 1) && monsterAttackTime >= 25))
-		&& dist < 128 )
-	{
-		Stat* targetStats = target->getStats();
-		if ( !targetStats )
-		{
-			return;
-		}
-
-		// try to charm enemy.
-		int specialRoll = -1;
-		int bonusFromHP = 0;
-		specialRoll = local_rng.rand() % 40;
-		if ( myStats && myStats->getAttribute("fire_sprite") != "" )
-		{
-			specialRoll = 0;
-		}
-		if ( myStats->HP <= myStats->MAXHP * 0.8 )
-		{
-			bonusFromHP += 2; // +% chance if on low health
-		}
-		if ( myStats->HP <= myStats->MAXHP * 0.4 )
-		{
-			bonusFromHP += 3; // +extra % chance if on lower health
-		}
-
-		int requiredRoll = (2 + bonusFromHP);
-
-		if ( dist < STRIKERANGE )
-		{
-			requiredRoll += 5;
-		}
-
-
-		if ( specialRoll < requiredRoll )
-		{
-			monsterSpecialState = MOTH_CAST;
 		}
 	}
 }

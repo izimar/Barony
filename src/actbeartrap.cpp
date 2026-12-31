@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -184,7 +185,7 @@ void actBeartrap(Entity* my)
 					//messagePlayer(0, "dmg: %d", damage);
 					entity->modHP(-damage);
 					//// alert the monster! DOES NOT WORK DURING PARALYZE.
-					//if ( entity->behavior == &actMonster && entity->monsterState != MONSTER_STATE_ATTACK && (stat->type < LICH || stat->type >= SHOPKEEPER) )
+					//if ( entity->behavior == &actMonster && entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(stat->type, Overhaul::Trait::IgnoresHitAlerts) )
 					//{
 					//	Entity* attackTarget = uidToEntity(my->parent);
 					//	if ( attackTarget )

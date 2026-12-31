@@ -9,7 +9,12 @@ See LICENSE for details.
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
+#include "content/Bodies.hpp"
+#include "content/Animations.hpp"
+#include "content/Enemies.hpp"
+#include "content/ContentManager.hpp"
 #include "content/GameScripts.hpp"
 #include "content/ContentManager.hpp"
 #include "content/ClassNames.hpp"
@@ -357,170 +362,37 @@ void Entity::killedByMonsterObituary(Entity* victim, bool fromSpell)
 	else
 	{
 		hitstats->killer = KilledBy::MONSTER;
-		switch ( myStats->type )
+		if ( myStats->type == SHOPKEEPER )
 		{
-			case HUMAN:
-				victim->setObituary(Language::get(1511));
-				break;
-			case RAT:
-				victim->setObituary(Language::get(1512));
-				break;
-			case GOBLIN:
-				victim->setObituary(Language::get(1513));
-				break;
-			case SLIME:
-				victim->setObituary(Language::get(1514));
-				break;
-			case TROLL:
-				victim->setObituary(Language::get(1515));
-				break;
-			case SPIDER:
-			    if (arachnophobia_filter) {
-				    victim->setObituary(Language::get(4090));
-			    } else {
-				    victim->setObituary(Language::get(1516));
-			    }
-				break;
-			case GHOUL:
-				victim->setObituary(Language::get(1517));
-				break;
-			case SKELETON:
-				victim->setObituary(Language::get(1518));
-				break;
-			case SCORPION:
-				victim->setObituary(Language::get(1519));
-				break;
-			case CREATURE_IMP:
-				victim->setObituary(Language::get(1520));
-				break;
-			case GNOME:
-				victim->setObituary(Language::get(1521));
-				break;
-			case DEMON:
-				victim->setObituary(Language::get(1522));
-				break;
-			case SUCCUBUS:
-				victim->setObituary(Language::get(1523));
-				break;
-			case LICH:
-				victim->setObituary(Language::get(1524));
-				break;
-			case MINOTAUR:
-				victim->setObituary(Language::get(1525));
-				break;
-			case DEVIL:
-				victim->setObituary(Language::get(1526));
-				break;
-			case SHOPKEEPER:
-				if ( victim->behavior == &actPlayer )
+			if ( victim->behavior == &actPlayer )
+			{
+				if ( hitstats->type != HUMAN )
 				{
-					if ( hitstats->type != HUMAN )
-					{
-						snprintf(hitstats->obituary, 127, Language::get(3244), getMonsterLocalizedPlural(hitstats->type).c_str(), myStats->name);
-						hitstats->killer = KilledBy::TRESPASSING;
-					}
-					else
-					{
-						victim->setObituary(Language::get(1527)); // attempts a robbery.
-						hitstats->killer = KilledBy::ATTEMPTED_ROBBERY;
-					}
+					snprintf(hitstats->obituary, 127, Language::get(3244), getMonsterLocalizedPlural(hitstats->type).c_str(), myStats->name);
+					hitstats->killer = KilledBy::TRESPASSING;
 				}
 				else
 				{
 					victim->setObituary(Language::get(1527)); // attempts a robbery.
 					hitstats->killer = KilledBy::ATTEMPTED_ROBBERY;
 				}
-				break;
-			case KOBOLD:
-				victim->setObituary(Language::get(2150));
-				break;
-			case SCARAB:
-				victim->setObituary(Language::get(2151));
-				break;
-			case CRYSTALGOLEM:
-				victim->setObituary(Language::get(2152));
-				break;
-			case INCUBUS:
-				victim->setObituary(Language::get(2153));
-				break;
-			case VAMPIRE:
-				victim->setObituary(Language::get(2154));
-				break;
-			case SHADOW:
-				victim->setObituary(Language::get(2155));
-				break;
-			case COCKATRICE:
-				victim->setObituary(Language::get(2156));
-				break;
-			case INSECTOID:
-				victim->setObituary(Language::get(2157));
-				break;
-			case GOATMAN:
-				victim->setObituary(Language::get(2158));
-				break;
-			case AUTOMATON:
-				victim->setObituary(Language::get(2159));
-				break;
-			case LICH_ICE:
-				victim->setObituary(Language::get(2160));
-				break;
-			case LICH_FIRE:
-				victim->setObituary(Language::get(2161));
-				break;
-			case SENTRYBOT:
-				victim->setObituary(Language::get(2162));
-				break;
-			case SPELLBOT:
-				victim->setObituary(Language::get(2163));
-				break;
-			case GYROBOT:
-				victim->setObituary(Language::get(2164));
-				break;
-			case DUMMYBOT:
-				victim->setObituary(Language::get(2165));
-				break;
-			case MIMIC:
-				victim->setObituary(Language::get(2166));
-				break;
-			case BAT_SMALL:
-				victim->setObituary(Language::get(6254));
-				break;
-			case BUGBEAR:
-				victim->setObituary(Language::get(6255));
-				break;
-			case REVENANT_SKULL:
-				victim->setObituary(Language::get(6669));
-				break;
-			case MINIMIMIC:
-				victim->setObituary(Language::get(6670));
-				break;
-			case MONSTER_ADORCISED_WEAPON:
-				victim->setObituary(Language::get(6672));
-				break;
-			case FLAME_ELEMENTAL:
-				victim->setObituary(Language::get(6671));
-				break;
-			case MOTH_SMALL:
-				victim->setObituary(Language::get(6698));
-				break;
-			case EARTH_ELEMENTAL:
-				victim->setObituary(Language::get(6737));
-				break;
-			case DRYAD:
-				victim->setObituary(Language::get(6738));
-				break;
-			case GREMLIN:
-				victim->setObituary(Language::get(6739));
-				break;
-			case MYCONID:
-				victim->setObituary(Language::get(6740));
-				break;
-			case SALAMANDER:
-				victim->setObituary(Language::get(6741));
-				break;
-			default:
-				victim->setObituary(Language::get(1500));
-				break;
+			}
+			else
+			{
+				victim->setObituary(Language::get(1527)); // attempts a robbery.
+				hitstats->killer = KilledBy::ATTEMPTED_ROBBERY;
+			}
+		}
+		else
+		{
+			// names.obituary in the species record
+			const char* text = nullptr;
+			int line = -1;
+			if ( !Overhaul::speciesWord(myStats->type, 3, arachnophobia_filter, text, line) )
+			{
+				line = 1500;
+			}
+			victim->setObituary(text ? text : Language::get(line));
 		}
 	}
 	hitstats->killer_monster = myStats->type;
@@ -9726,24 +9598,12 @@ bool Entity::isWaterWalking() const
 			{
 				return true;
 			}
-			if ( stats->type == SLIME )
-			{
-				if ( stats->getAttribute("slime_type") == "terrain_spawn_override" )
-				{
-					return true;
-				}
-				auto& color = MonsterData_t::getKeyFromSprite(sprite, SLIME);
-				if ( color == "slime blue"
-					|| color == "slime tar" )
-				{
-					return true;
-				}
-			}
-			else if ( stats->type == EARTH_ELEMENTAL )
+			if ( stats->type == SLIME && stats->getAttribute("slime_type") == "terrain_spawn_override" )
 			{
 				return true;
 			}
-			else if ( stats->type == DUCK_SMALL )
+			// "water_walking" in the species record
+			if ( Overhaul::walksOnWater(stats->type, sprite) )
 			{
 				return true;
 			}
@@ -9761,23 +9621,12 @@ bool Entity::isLavaWalking() const
 			{
 				return true;
 			}
-			if ( stats->type == SLIME )
-			{
-				if ( stats->getAttribute("slime_type") == "terrain_spawn_override" )
-				{
-					return true;
-				}
-				auto& color = MonsterData_t::getKeyFromSprite(sprite, SLIME);
-				if ( color == "slime red" )
-				{
-					return true;
-				}
-			}
-			else if ( stats->type == EARTH_ELEMENTAL )
+			if ( stats->type == SLIME && stats->getAttribute("slime_type") == "terrain_spawn_override" )
 			{
 				return true;
 			}
-			else if ( stats->type == DUCK_SMALL )
+			// "lava_walking" in the species record
+			if ( Overhaul::walksOnLava(stats->type, sprite) )
 			{
 				return true;
 			}
@@ -10091,6 +9940,104 @@ void getItemsOnTile(int x, int y, list_t** list)
 	}*/
 
 	//return return_val;
+}
+
+// A piece of the victim's armor goes into the thief's pack, and the thief teleports away.
+void Entity::stealArmorFrom(Entity& victim)
+{
+	Stat* const myStats = getStats();
+	Stat* const hitstats = victim.getStats();
+	if ( !myStats || !hitstats ) { return; }
+	const int playerhit = victim.behavior == &actPlayer ? victim.skill[2] : -1;
+
+	Item* armor = nullptr;
+	int armornum = 0;
+	if ( behavior == &actPlayer 
+		|| (victim.behavior == &actMonster
+			&& ( (victim.monsterAllySummonRank != 0 && hitstats->type == SKELETON)
+			|| victim.monsterIsTinkeringCreation())) )
+	{
+		armor = nullptr;
+	}
+	else
+	{
+		if ( !monsterAllyGetPlayerLeader() )
+		{
+			if ( currentlevel >= 10 )
+			{
+				armornum = hitstats->pickRandomEquippedItem(&armor, true, false, false, false);
+			}
+			else
+			{
+				if ( local_rng.rand() % 4 == 0 )
+				{
+					armornum = hitstats->pickRandomEquippedItem(&armor, true, false, false, false);
+				}
+			}
+		}
+		else
+		{
+			if ( local_rng.rand() % 8 == 0 )
+			{
+				armornum = hitstats->pickRandomEquippedItem(&armor, true, false, false, false);
+			}
+		}
+	}
+	if ( armor != nullptr )
+	{
+		int startCount = armor->count;
+		int qty = 1;
+		if ( itemTypeIsQuiver(armor->type) )
+		{
+			qty = armor->count;
+			armor->count = 0;
+		}
+		else
+		{
+			armor->count--;
+		}
+		messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(688), armor->getName());
+		Item* stolenArmor = newItem(armor->type, armor->status, armor->beatitude, qty, armor->appearance, armor->identified, &myStats->inventory);
+		stolenArmor->ownerUid = victim.getUID();
+		if ( playerhit > 0 && multiplayer == SERVER && !players[playerhit]->isLocalPlayer() )
+		{
+			strcpy((char*)net_packet->data, "STLA");
+			net_packet->data[4] = armornum;
+			SDLNet_Write32(static_cast<Uint32>(armor->type), &net_packet->data[5]);
+			SDLNet_Write32(static_cast<Uint32>(armor->status), &net_packet->data[9]);
+			SDLNet_Write32(static_cast<Uint32>(armor->beatitude), &net_packet->data[13]);
+			SDLNet_Write32(static_cast<Uint32>(startCount), &net_packet->data[17]);
+			SDLNet_Write32(static_cast<Uint32>(armor->appearance), &net_packet->data[21]);
+			net_packet->data[25] = armor->identified;
+			net_packet->address.host = net_clients[playerhit - 1].host;
+			net_packet->address.port = net_clients[playerhit - 1].port;
+			net_packet->len = 26;
+			sendPacketSafe(net_sock, -1, net_packet, playerhit - 1);
+		}
+
+		if ( armor->count <= 0 )
+		{
+			Item** slot = itemSlot(hitstats, armor);
+			if ( slot )
+			{
+				*slot = NULL;
+			}
+			if ( armor->node )
+			{
+				list_RemoveNode(armor->node);
+			}
+			else
+			{
+				free(armor);
+			}
+		}
+
+		teleportRandom();
+
+		// the succubus loses interest after this
+		monsterState = 0;
+		monsterTarget = 0;
+	}
 }
 
 /*-------------------------------------------------------------------------------
@@ -11826,7 +11773,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 					bool alertTarget = hit.entity->monsterAlertBeforeHit(this);
 
 					// alert the monster!
-					if ( hit.entity->monsterState != MONSTER_STATE_ATTACK && (hitstats->type < LICH || hitstats->type >= SHOPKEEPER) )
+					if ( hit.entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(hitstats->type, Overhaul::Trait::IgnoresHitAlerts) )
 					{
 						if ( alertTarget )
 						{
@@ -12873,7 +12820,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 					bool backstab = false;
 					bool flanking = false;
 					if ( player >= 0 && !monsterIsImmobileTurret(hit.entity, hitstats) && !hitstats->getEffectActive(EFF_STASIS)
-						&& !(hitstats->type == MIMIC || hitstats->type == MINIMIMIC || hitstats->type == MONSTER_ADORCISED_WEAPON) )
+						&& !(Overhaul::hasTrait(hitstats->type, Overhaul::Trait::NoFlanking)) )
 					{
 						real_t hitAngle = hit.entity->yawDifferenceFromEntity(this);
 						if ( (hitAngle >= 0 && hitAngle <= 2 * PI / 3) ) // 120 degree arc
@@ -14478,166 +14425,14 @@ void Entity::attack(int pose, int charge, Entity* target)
 						|| hitstats->getEffectActive(EFF_FEAR) 
 						|| hitstats->getEffectActive(EFF_COWARDICE) ) && local_rng.rand() % 4 == 0 )
 					{
-						switch ( myStats->type )
+#ifndef EDITOR
+						// what a species' own blow does is lua/builtin's monster_strike
+						const bool charged = behavior == &actPlayer && charge >= Stat::getMaxAttackCharge(myStats) - 3;
+						if ( Overhaul::GameScripts::monsterStrike(*this, *myStats, *hit.entity, false, charged).poisoned )
 						{
-						case SCORPION:
-							hitstats->setEffectActive(EFF_PARALYZED, 1);
-							hitstats->EFFECTS_TIMERS[EFF_PARALYZED] = std::max(50, 150 - hit.entity->getCON() * 5);
-							messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(684));
-							messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(685));
-							serverUpdateEffects(playerhit);
-							break;
-						case SCARAB:
-							if ( myStats->getAttribute("SCARAB_GREATER_CURSE") != "" )
-							{
-								if ( hit.entity->setEffect(EFF_WEAKNESS, (Uint8)5, hitstats->EFFECTS_TIMERS[EFF_WEAKNESS] + 30 * TICKS_PER_SECOND,
-									false, true, false) )
-								{
-									messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(6964));
-									spawnMagicEffectParticles(hit.entity->x, hit.entity->y, hit.entity->z, 2367);
-								}
-							}
-							else
-							{
-								if ( hit.entity->setEffect(EFF_WEAKNESS, (Uint8)2, hitstats->EFFECTS_TIMERS[EFF_WEAKNESS] + 15 * TICKS_PER_SECOND,
-									false, true, false) )
-								{
-									messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(6963));
-									spawnMagicEffectParticles(hit.entity->x, hit.entity->y, hit.entity->z, 2367);
-								}
-							}
-							break;
-						case SPIDER:
-						{
-							bool applyPoison = true;
-							if ( behavior == &actPlayer )
-							{
-								if ( charge >= Stat::getMaxAttackCharge(myStats) - 3 ) // fully charged strike injects venom.
-								{
-									applyPoison = true;
-								}
-								else
-								{
-									applyPoison = false;
-								}
-							}
-							if ( applyPoison )
-							{
-								playerPoisonedTarget = true;
-								hitstats->setEffectActive(EFF_POISONED, 1);
-								hitstats->EFFECTS_TIMERS[EFF_POISONED] = std::max(200, 600 - hit.entity->getCON() * 20);
-								hitstats->poisonKiller = getUID();
-								if ( arachnophobia_filter ) {
-									messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(4089));
-								}
-								else {
-									messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(686));
-								}
-								//messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(687));
-								serverUpdateEffects(playerhit);
-								for ( int tmp = 0; tmp < 3; ++tmp )
-								{
-									Entity* gib = spawnGib(hit.entity, 211);
-									serverSpawnGibForClient(gib);
-								}
-							}
-							break;
+							playerPoisonedTarget = true;
 						}
-						case SUCCUBUS:
-						{
-							Item* armor = nullptr;
-							int armornum = 0;
-							if ( behavior == &actPlayer 
-								|| (hit.entity->behavior == &actMonster
-									&& ( (hit.entity->monsterAllySummonRank != 0 && hitstats->type == SKELETON)
-									|| hit.entity->monsterIsTinkeringCreation())) )
-							{
-								armor = nullptr;
-							}
-							else
-							{
-								if ( !monsterAllyGetPlayerLeader() )
-								{
-									if ( currentlevel >= 10 )
-									{
-										armornum = hitstats->pickRandomEquippedItem(&armor, true, false, false, false);
-									}
-									else
-									{
-										if ( local_rng.rand() % 4 == 0 )
-										{
-											armornum = hitstats->pickRandomEquippedItem(&armor, true, false, false, false);
-										}
-									}
-								}
-								else
-								{
-									if ( local_rng.rand() % 8 == 0 )
-									{
-										armornum = hitstats->pickRandomEquippedItem(&armor, true, false, false, false);
-									}
-								}
-							}
-							if ( armor != nullptr )
-							{
-								int startCount = armor->count;
-								int qty = 1;
-								if ( itemTypeIsQuiver(armor->type) )
-								{
-									qty = armor->count;
-									armor->count = 0;
-								}
-								else
-								{
-									armor->count--;
-								}
-								messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(688), armor->getName());
-								Item* stolenArmor = newItem(armor->type, armor->status, armor->beatitude, qty, armor->appearance, armor->identified, &myStats->inventory);
-								stolenArmor->ownerUid = hit.entity->getUID();
-								if ( playerhit > 0 && multiplayer == SERVER && !players[playerhit]->isLocalPlayer() )
-								{
-									strcpy((char*)net_packet->data, "STLA");
-									net_packet->data[4] = armornum;
-									SDLNet_Write32(static_cast<Uint32>(armor->type), &net_packet->data[5]);
-									SDLNet_Write32(static_cast<Uint32>(armor->status), &net_packet->data[9]);
-									SDLNet_Write32(static_cast<Uint32>(armor->beatitude), &net_packet->data[13]);
-									SDLNet_Write32(static_cast<Uint32>(startCount), &net_packet->data[17]);
-									SDLNet_Write32(static_cast<Uint32>(armor->appearance), &net_packet->data[21]);
-									net_packet->data[25] = armor->identified;
-									net_packet->address.host = net_clients[playerhit - 1].host;
-									net_packet->address.port = net_clients[playerhit - 1].port;
-									net_packet->len = 26;
-									sendPacketSafe(net_sock, -1, net_packet, playerhit - 1);
-								}
-
-								if ( armor->count <= 0 )
-								{
-									Item** slot = itemSlot(hitstats, armor);
-									if ( slot )
-									{
-										*slot = NULL;
-									}
-									if ( armor->node )
-									{
-										list_RemoveNode(armor->node);
-									}
-									else
-									{
-										free(armor);
-									}
-								}
-
-								teleportRandom();
-
-								// the succubus loses interest after this
-								monsterState = 0;
-								monsterTarget = 0;
-							}
-							break;
-						}
-						default:
-							break;
-						}
+#endif
 
 						if ( myStats->weapon && myStats->weapon->type == BRANCH_STAFF && !shapeshifted )
 						{
@@ -14665,54 +14460,12 @@ void Entity::attack(int pose, int charge, Entity* target)
 						// special chance effects when damage is 0.
 						if ( local_rng.rand() % 20 == 0 )
 						{
-							switch ( myStats->type )
+#ifndef EDITOR
+							if ( Overhaul::GameScripts::monsterStrike(*this, *myStats, *hit.entity, true, false).inflicted )
 							{
-								case SCORPION:
-									hitstats->setEffectActive(EFF_PARALYZED, 1);
-									hitstats->EFFECTS_TIMERS[EFF_PARALYZED] = std::max(50, 150 - hit.entity->getCON() * 5);
-									messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(684));
-									messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(685));
-									serverUpdateEffects(playerhit);
-									statusInflicted = true;
-									break;
-								case SCARAB:
-									if ( myStats->getAttribute("SCARAB_GREATER_CURSE") != "" )
-									{
-										if ( hit.entity->setEffect(EFF_WEAKNESS, (Uint8)5, hitstats->EFFECTS_TIMERS[EFF_WEAKNESS] + 30 * TICKS_PER_SECOND,
-											false, true, false) )
-										{
-											messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(6964));
-											spawnMagicEffectParticles(hit.entity->x, hit.entity->y, hit.entity->z, 2367);
-										}
-									}
-									else
-									{
-										if ( hit.entity->setEffect(EFF_WEAKNESS, (Uint8)2, hitstats->EFFECTS_TIMERS[EFF_WEAKNESS] + 15 * TICKS_PER_SECOND,
-											false, true, false) )
-										{
-											messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(6963));
-											spawnMagicEffectParticles(hit.entity->x, hit.entity->y, hit.entity->z, 2367);
-										}
-									}
-									break;
-								case SPIDER:
-									if ( behavior != &actPlayer )
-									{
-										hitstats->setEffectActive(EFF_POISONED, 1);
-										hitstats->EFFECTS_TIMERS[EFF_POISONED] = std::max(200, 300 - hit.entity->getCON() * 20);
-										if (arachnophobia_filter) {
-										    messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(4089));
-										} else {
-										    messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(686));
-										}
-										//messagePlayer(playerhit, MESSAGE_COMBAT, Language::get(687));
-										serverUpdateEffects(playerhit);
-										statusInflicted = true;
-									}
-									break;
-								default:
-									break;
+								statusInflicted = true;
 							}
+#endif
 						}
 					}
 
@@ -15196,7 +14949,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 								bool alertTarget = hit.entity->monsterAlertBeforeHit(this);
 
 								// alert the monster!
-								if ( hit.entity->monsterState != MONSTER_STATE_ATTACK && (hitstats->type < LICH || hitstats->type >= SHOPKEEPER) )
+								if ( hit.entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(hitstats->type, Overhaul::Trait::IgnoresHitAlerts) )
 								{
 									if ( alertTarget )
 									{
@@ -17839,14 +17592,10 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 
 	if ( src->behavior == &actMonster 
 		&& (src->monsterAllySummonRank != 0
-			|| srcStats->type == REVENANT_SKULL
-			|| srcStats->type == MONSTER_ADORCISED_WEAPON
+			|| Overhaul::xpRules(*srcStats).noKillXp
 			|| (srcStats->type == MOTH_SMALL && srcStats->getAttribute("fire_sprite") != "")
 			|| (srcStats->type == SKELETON && srcStats->getAttribute("revenant_skeleton") != "")
-			|| srcStats->type == FLAME_ELEMENTAL
-			|| srcStats->type == DUCK_SMALL
 			|| (srcStats->type == EARTH_ELEMENTAL && src->monsterAllyGetPlayerLeader())
-			|| srcStats->type == HOLOGRAM
 			|| src->monsterIsTinkeringCreation()) )
 	{
 		if ( root )
@@ -17912,19 +17661,8 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 	}
 
 	// calculate XP gain
-	int baseXp = 10;
-	if ( srcStats->type == BAT_SMALL )
-	{
-		baseXp = 1 + local_rng.rand() % 2;
-	}
-	/*else if ( srcStats->type == SLIME )
-	{
-		baseXp = 5;
-	}*/
-	else if ( srcStats->type == GNOME )
-	{
-		baseXp = 5;
-	}
+	const Overhaul::XpRules rules = Overhaul::xpRules(*srcStats);
+	int baseXp = rules.kill + (rules.extra > 0 ? local_rng.rand() % rules.extra : 0);
 	int baseXpTop = baseXp;
 
 	static ConsoleVariable<bool> cvar_level_curve("/levelcurve", true);
@@ -18093,13 +17831,11 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 						if ( follower && entityDist(this, follower) < shareRange && follower != src )
 						{
 							if ( follower->monsterIsTinkeringCreation()
-								|| (follower->getStats() && follower->getStats()->type == REVENANT_SKULL)
-								|| (follower->getStats() && follower->getStats()->type == MONSTER_ADORCISED_WEAPON)
+								|| (follower->getStats() && Overhaul::xpRules(*follower->getStats()).noFollowerXp)
 								|| (follower->getStats() && follower->getStats()->type == SKELETON && follower->getStats()->getAttribute("revenant_skeleton") != "")
 								|| (follower->getStats() && follower->getStats()->type == MOTH_SMALL && follower->getStats()->getAttribute("fire_sprite") != "")
 								|| (follower->getStats() && follower->getStats()->type == EARTH_ELEMENTAL && follower->monsterAllyGetPlayerLeader())
-								|| (follower->getStats() && follower->getStats()->type == FLAME_ELEMENTAL)
-								|| (follower->getStats() && follower->getStats()->type == DUCK_SMALL) )
+								)
 							{
 								continue; // no award xp
 							}
@@ -18162,14 +17898,10 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 
 	// award XP to main victor
 	if ( !(this->monsterIsTinkeringCreation()
-		|| destStats->type == REVENANT_SKULL
-		|| destStats->type == MONSTER_ADORCISED_WEAPON
+		|| Overhaul::xpRules(*destStats).noVictorXp
 		|| (destStats->type == MOTH_SMALL && destStats->getAttribute("fire_sprite") != "" )
 		|| (destStats->type == SKELETON && destStats->getAttribute("revenant_skeleton") != "")
-		|| destStats->type == FLAME_ELEMENTAL
-		|| destStats->type == DUCK_SMALL
 		|| (destStats->type == EARTH_ELEMENTAL && monsterAllyGetPlayerLeader())
-		|| destStats->type == HOLOGRAM
 		)
 		)
 	{
@@ -18930,7 +18662,7 @@ bool Entity::checkEnemy(Entity* your)
 		}
 	}
 
-	if ( myStats->type == GYROBOT )
+	if ( Overhaul::neverHostile(myStats->type) )
 	{
 		return false;
 	}
@@ -19114,321 +18846,37 @@ bool Entity::checkEnemy(Entity* your)
 			{
 				result = ShopkeeperPlayerHostility.isPlayerEnemy(this->skill[2]);
 			}
-			else if ( myStats->type == BAT_SMALL && your->behavior == &actPlayer )
+			else if ( Overhaul::hostileToPlayers(myStats->type) && your->behavior == &actPlayer )
 			{
 				result = true;
 			}
-			else if ( yourStats->type == BAT_SMALL && behavior == &actPlayer )
+			else if ( Overhaul::hostileToPlayers(yourStats->type) && behavior == &actPlayer )
 			{
 				result = true;
 			}
 			else if ( behavior == &actPlayer && myStats->type != HUMAN )
 			{
-				result = swornenemies[HUMAN][yourStats->type];
-				if ( (yourStats->type == HUMAN || yourStats->type == SHOPKEEPER) 
-					&& !(myStats->type == AUTOMATON || myStats->type == DRYAD || myStats->type == MYCONID || myStats->type == SALAMANDER
-						|| myStats->type == GNOME) )
-				{
-					// enemies.
-					result = true;
-				}
-				else
-				{
-					switch ( myStats->type )
-					{
-						case SKELETON:
-							if ( yourStats->type == GHOUL )
-							{
-								result = false;
-							}
-							break;
-						case RAT:
-							if ( yourStats->type == RAT )
-							{
-								result = false;
-							}
-							break;
-						case SPIDER:
-							if ( yourStats->type == SPIDER
-								|| yourStats->type == SCARAB || yourStats->type == SCORPION )
-							{
-								result = false;
-							}
-							break;
-						case TROLL:
-							if ( yourStats->type == TROLL )
-							{
-								result = false;
-							}
-							if ( yourStats->type == GNOME )
-							{
-								result = false;
-							}
-							break;
-						case CREATURE_IMP:
-							if ( yourStats->type == CREATURE_IMP )
-							{
-								result = false;
-							}
-							break;
-						case GOBLIN:
-							if ( yourStats->type == GOBLIN )
-							{
-								result = false;
-							}
-							if ( yourStats->type == GREMLIN )
-							{
-								result = false;
-							}
-							break;
-						case GOATMAN:
-							if ( yourStats->type == GOATMAN )
-							{
-								result = false;
-							}
-							break;
-						case INCUBUS:
-						case SUCCUBUS:
-							if ( yourStats->type == SUCCUBUS || yourStats->type == INCUBUS )
-							{
-								result = false;
-							}
-							break;
-						case INSECTOID:
-							if ( yourStats->type == SCARAB || yourStats->type == INSECTOID || yourStats->type == SCORPION )
-							{
-								result = false;
-							}
-							break;
-						case VAMPIRE:
-							if ( yourStats->type == VAMPIRE )
-							{
-								result = false;
-							}
-							break;
-						case AUTOMATON:
-							if ( yourStats->type == INCUBUS || yourStats->type == SUCCUBUS )
-							{
-								result = false;
-							}
-							break;
-						case MYCONID:
-							if ( yourStats->type == MYCONID )
-							{
-								result = false;
-							}
-							if ( yourStats->type == AUTOMATON )
-							{
-								result = true;
-							}
-							break;
-						case DRYAD:
-							if ( yourStats->type == DRYAD )
-							{
-								result = false;
-							}
-							if ( yourStats->type == AUTOMATON )
-							{
-								result = true;
-							}
-							break;
-						case SALAMANDER:
-							if ( yourStats->type == SALAMANDER )
-							{
-								result = false;
-							}
-							break;
-						case GREMLIN:
-							if ( yourStats->type == GREMLIN )
-							{
-								result = false;
-							}
-							if ( yourStats->type == GOBLIN )
-							{
-								result = false;
-							}
-							if ( yourStats->type == AUTOMATON )
-							{
-								result = true;
-							}
-							break;
-						case GNOME:
-							if ( yourStats->type == TROLL )
-							{
-								result = false;
-							}
-							break;
-						default:
-							break;
-					}
-				}
+				// "player_race" in the species record
+				result = Overhaul::raceIsEnemy(myStats->type, yourStats->type, swornenemies[HUMAN][yourStats->type]);
 			}
 			else if ( behavior == &actMonster && your->behavior == &actPlayer && yourStats->type != HUMAN )
 			{
-				result = swornenemies[myStats->type][HUMAN];
-				if ( (myStats->type == HUMAN || myStats->type == SHOPKEEPER) && 
-					!(yourStats->type == AUTOMATON || yourStats->type == DRYAD || yourStats->type == MYCONID || yourStats->type == SALAMANDER
-						|| yourStats->type == GNOME) )
-				{
-					// enemies.
-					result = true;
-				}
-				else
-				{
-					switch ( yourStats->type )
-					{
-						case SKELETON:
-							if ( myStats->type == GHOUL )
-							{
-								result = false;
-							}
-							break;
-						case RAT:
-							if ( myStats->type == RAT )
-							{
-								result = false;
-							}
-							break;
-						case SPIDER:
-							if ( myStats->type == SPIDER
-								|| myStats->type == SCARAB || myStats->type == SCORPION )
-							{
-								result = false;
-							}
-							break;
-						case TROLL:
-							if ( myStats->type == TROLL )
-							{
-								result = false;
-							}
-							if ( myStats->type == GNOME )
-							{
-								result = false;
-							}
-							break;
-						case CREATURE_IMP:
-							if ( myStats->type == CREATURE_IMP )
-							{
-								result = false;
-							}
-							break;
-						case GOBLIN:
-							if ( myStats->type == GOBLIN )
-							{
-								result = false;
-							}
-							if ( myStats->type == GREMLIN )
-							{
-								result = false;
-							}
-							break;
-						case GOATMAN:
-							if ( myStats->type == GOATMAN )
-							{
-								result = false;
-							}
-							break;
-						case INCUBUS:
-						case SUCCUBUS:
-							if ( myStats->type == SUCCUBUS || myStats->type == INCUBUS )
-							{
-								result = false;
-							}
-							break;
-						case INSECTOID:
-							if ( myStats->type == SCARAB 
-								|| myStats->type == INSECTOID || myStats->type == SCORPION )
-							{
-								result = false;
-							}
-							break;
-						case VAMPIRE:
-							if ( myStats->type == VAMPIRE )
-							{
-								result = false;
-							}
-							break;
-						case AUTOMATON:
-							if ( myStats->type == INCUBUS || myStats->type == SUCCUBUS )
-							{
-								result = false;
-							}
-							break;
-						case MYCONID:
-							if ( myStats->type == MYCONID )
-							{
-								result = false;
-							}
-							if ( myStats->type == AUTOMATON )
-							{
-								result = true;
-							}
-							break;
-						case DRYAD:
-							if ( myStats->type == DRYAD )
-							{
-								result = false;
-							}
-							if ( myStats->type == AUTOMATON )
-							{
-								result = true;
-							}
-							break;
-						case SALAMANDER:
-							if ( myStats->type == SALAMANDER )
-							{
-								result = false;
-							}
-							break;
-						case GREMLIN:
-							if ( myStats->type == GREMLIN )
-							{
-								result = false;
-							}
-							if ( myStats->type == GOBLIN )
-							{
-								result = false;
-							}
-							if ( myStats->type == AUTOMATON )
-							{
-								result = true;
-							}
-							break;
-						case GNOME:
-							if ( myStats->type == TROLL )
-							{
-								result = false;
-							}
-							break;
-						default:
-							break;
-					}
-				}
+				// "player_race" in the species record
+				result = Overhaul::raceIsEnemy(yourStats->type, myStats->type, swornenemies[myStats->type][HUMAN]);
 			}
 
 			if ( result )
 			{
+				// some disguises calm those who see them ("calmed_by_masks" in the species record)
 				if ( !(behavior == &actPlayer && effectShapeshift != NOTHING)
-					&& myStats->mask && (myStats->mask->type == MASK_MASQUERADE || myStats->mask->type == MASK_MOUTH_ROSE)
-					&& (yourStats->type == INCUBUS || yourStats->type == SUCCUBUS) && your->behavior == &actMonster )
+					&& myStats->mask && your->behavior == &actMonster
+					&& Overhaul::calmedByMask(yourStats->type, myStats->mask->type) )
 				{
 					result = false;
 				}
 				else if ( !(your->behavior == &actPlayer && your->effectShapeshift != NOTHING)
-					&& yourStats->mask && (yourStats->mask->type == MASK_MASQUERADE || yourStats->mask->type == MASK_MOUTH_ROSE)
-					&& (myStats->type == INCUBUS || myStats->type == SUCCUBUS) && behavior == &actMonster )
-				{
-					result = false;
-				}
-				else if ( !(behavior == &actPlayer && effectShapeshift != NOTHING)
-					&& myStats->mask && myStats->mask->type == MASK_SPOOKY
-					&& (yourStats->type == GHOUL || yourStats->type == SHADOW) && your->behavior == &actMonster )
-				{
-					result = false;
-				}
-				else if ( !(your->behavior == &actPlayer && your->effectShapeshift != NOTHING)
-					&& yourStats->mask && yourStats->mask->type == MASK_SPOOKY
-					&& (myStats->type == GHOUL || myStats->type == SHADOW) && behavior == &actMonster )
+					&& yourStats->mask && behavior == &actMonster
+					&& Overhaul::calmedByMask(myStats->type, yourStats->mask->type) )
 				{
 					result = false;
 				}
@@ -19560,7 +19008,7 @@ bool Entity::checkFriend(Entity* your)
 		return true;
 	}
 
-	if ( myStats->type == GYROBOT )
+	if ( Overhaul::neverHostile(myStats->type) )
 	{
 		return true;
 	}
@@ -19737,257 +19185,13 @@ bool Entity::checkFriend(Entity* your)
 			}
 			else if ( behavior == &actPlayer && myStats->type != HUMAN )
 			{
-				result = monsterally[HUMAN][yourStats->type];
-				if ( (yourStats->type == HUMAN || yourStats->type == SHOPKEEPER) 
-					&& !(myStats->type == AUTOMATON || myStats->type == DRYAD || myStats->type == MYCONID || myStats->type == SALAMANDER
-						|| myStats->type == GNOME) )
-				{
-					result = false;
-				}
-				else
-				{
-					result = false;
-					switch ( myStats->type )
-					{
-						case SKELETON:
-							if ( yourStats->type == GHOUL )
-							{
-								result = true;
-							}
-							break;
-						case RAT:
-							if ( yourStats->type == RAT )
-							{
-								result = true;
-							}
-							break;
-						case SPIDER:
-							if ( yourStats->type == SPIDER || yourStats->type == SCARAB || yourStats->type == SCORPION )
-							{
-								result = true;
-							}
-							break;
-						case TROLL:
-							if ( yourStats->type == TROLL )
-							{
-								result = true;
-							}
-							break;
-						case CREATURE_IMP:
-							if ( yourStats->type == CREATURE_IMP )
-							{
-								result = true;
-							}
-							break;
-						case GOBLIN:
-							if ( yourStats->type == GOBLIN )
-							{
-								result = true;
-							}
-							break;
-						case GOATMAN:
-							if ( yourStats->type == GOATMAN )
-							{
-								result = true;
-							}
-							break;
-						case INCUBUS:
-						case SUCCUBUS:
-							if ( yourStats->type == SUCCUBUS || yourStats->type == INCUBUS )
-							{
-								result = true;
-							}
-							break;
-						case INSECTOID:
-							if ( yourStats->type == SCARAB 
-								|| yourStats->type == INSECTOID || yourStats->type == SCORPION )
-							{
-								result = true;
-							}
-							break;
-						case VAMPIRE:
-							if ( yourStats->type == VAMPIRE )
-							{
-								result = true;
-							}
-							break;
-						case AUTOMATON:
-							if ( yourStats->type == SHOPKEEPER )
-							{
-								result = monsterally[SHOPKEEPER][AUTOMATON];
-							}
-							else if ( yourStats->type == HUMAN )
-							{
-								result = true;
-							}
-							break;
-						case MYCONID:
-							if ( yourStats->type == MYCONID )
-							{
-								result = true;
-							}
-							if ( yourStats->type == AUTOMATON )
-							{
-								result = false;
-							}
-							break;
-						case DRYAD:
-							if ( yourStats->type == DRYAD )
-							{
-								result = true;
-							}
-							if ( yourStats->type == AUTOMATON )
-							{
-								result = false;
-							}
-							break;
-						case SALAMANDER:
-							if ( yourStats->type == SALAMANDER )
-							{
-								result = true;
-							}
-							break;
-						case GREMLIN:
-							if ( yourStats->type == GREMLIN )
-							{
-								result = true;
-							}
-							if ( yourStats->type == AUTOMATON )
-							{
-								result = false;
-							}
-							break;
-						default:
-							break;
-					}
-				}
+				// "player_race" in the species record
+				result = Overhaul::raceIsFriend(myStats->type, yourStats->type, false);
 			}
 			else if ( behavior == &actMonster && your->behavior == &actPlayer && yourStats->type != HUMAN )
 			{
-				result = monsterally[myStats->type][HUMAN];
-				if ( (myStats->type == HUMAN || myStats->type == SHOPKEEPER)
-					&& !(yourStats->type == AUTOMATON || yourStats->type == DRYAD || yourStats->type == MYCONID || yourStats->type == SALAMANDER
-						|| yourStats->type == GNOME) )
-				{
-					result = false;
-				}
-				else
-				{
-					switch ( yourStats->type )
-					{
-						case SKELETON:
-							if ( myStats->type == GHOUL )
-							{
-								result = true;
-							}
-							break;
-						case RAT:
-							if ( myStats->type == RAT )
-							{
-								result = true;
-							}
-							break;
-						case SPIDER:
-							if ( myStats->type == SPIDER
-								|| myStats->type == SCARAB || myStats->type == SCORPION )
-							{
-								result = true;
-							}
-							break;
-						case TROLL:
-							if ( myStats->type == TROLL )
-							{
-								result = true;
-							}
-							break;
-						case CREATURE_IMP:
-							if ( myStats->type == CREATURE_IMP )
-							{
-								result = true;
-							}
-							break;
-						case GOBLIN:
-							if ( myStats->type == GOBLIN )
-							{
-								result = true;
-							}
-							break;
-						case GOATMAN:
-							if ( myStats->type == GOATMAN )
-							{
-								result = true;
-							}
-							break;
-						case INCUBUS:
-						case SUCCUBUS:
-							if ( myStats->type == SUCCUBUS || myStats->type == INCUBUS )
-							{
-								result = true;
-							}
-							break;
-						case INSECTOID:
-							if ( myStats->type == SCARAB 
-								|| myStats->type == INSECTOID || myStats->type == SCORPION )
-							{
-								result = true;
-							}
-							break;
-						case VAMPIRE:
-							if ( myStats->type == VAMPIRE )
-							{
-								result = true;
-							}
-							break;
-						case AUTOMATON:
-							if ( myStats->type == SHOPKEEPER )
-							{
-								result = monsterally[SHOPKEEPER][AUTOMATON];
-							}
-							else if ( myStats->type == HUMAN )
-							{
-								result = true;
-							}
-							break;
-						case MYCONID:
-							if ( myStats->type == MYCONID )
-							{
-								result = true;
-							}
-							if ( myStats->type == AUTOMATON )
-							{
-								result = false;
-							}
-							break;
-						case DRYAD:
-							if ( myStats->type == DRYAD )
-							{
-								result = true;
-							}
-							if ( myStats->type == AUTOMATON )
-							{
-								result = false;
-							}
-							break;
-						case SALAMANDER:
-							if ( myStats->type == SALAMANDER )
-							{
-								result = true;
-							}
-							break;
-						case GREMLIN:
-							if ( myStats->type == GREMLIN )
-							{
-								result = true;
-							}
-							if ( myStats->type == AUTOMATON )
-							{
-								result = false;
-							}
-							break;
-						default:
-							break;
-					}
-				}
+				// "player_race" in the species record
+				result = Overhaul::raceIsFriend(yourStats->type, myStats->type, monsterally[myStats->type][HUMAN]);
 			}
 		}
 	}
@@ -21156,8 +20360,7 @@ int Entity::getAttackPose() const
 	}
 
 	int pose = 0;
-
-	if ( myStats->weapon != nullptr )
+	if ( myStats->weapon != nullptr && (myStats->type == LICH_FIRE || myStats->type == LICH_ICE) )
 	{
 		if ( myStats->type == LICH_FIRE )
 		{
@@ -21235,387 +20438,63 @@ int Entity::getAttackPose() const
 					break;
 			}
 		}
-		else if ( myStats->type == SENTRYBOT )
-		{
-			pose = MONSTER_POSE_RANGED_WINDUP1;
-		}
-		else if ( myStats->type == SPELLBOT )
-		{
-			pose = MONSTER_POSE_MAGIC_WINDUP1;
-		}
-		else if ( myStats->type == REVENANT_SKULL 
-			|| myStats->type == MONSTER_ADORCISED_WEAPON 
-			|| myStats->type == FLAME_ELEMENTAL
-			|| myStats->type == EARTH_ELEMENTAL
-			|| myStats->type == MOTH_SMALL )
-		{
-			pose = MONSTER_POSE_MELEE_WINDUP1;
-		}
-		else if ( myStats->type == MIMIC || myStats->type == MINIMIMIC )
-		{
-			pose = MONSTER_POSE_MELEE_WINDUP1;
-			if ( monsterSpecialState == MIMIC_MAGIC )
-			{
-				pose = MONSTER_POSE_MIMIC_MAGIC1;
-			}
-		}
-		else if ( myStats->type == DRYAD 
-			&& (this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_D
-			|| this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_D_PUSH) )
-		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_D )
-			{
-				pose = MONSTER_POSE_RANGED_WINDUP3;
-			}
-			else
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP1;
-			}
-		}
-		else if ( myStats->type == MYCONID
-			&& (this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_SHORT
-			|| this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_LONG) )
-		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_SHORT )
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP1;
-			}
-			else if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_LONG )
-			{
-				pose = MONSTER_POSE_SPECIAL_WINDUP1;
-			}
-		}
-		else if ( myStats->type == GREMLIN
-			&& this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_G_CAST )
-		{
-			pose = MONSTER_POSE_MAGIC_WINDUP1;
-		}
-		else if ( itemCategory(myStats->weapon) == MAGICSTAFF )
-		{
-			if ( myStats->type == KOBOLD || myStats->type == AUTOMATON 
-				|| myStats->type == GOATMAN || myStats->type == INSECTOID 
-				|| myStats->type == INCUBUS || myStats->type == VAMPIRE
-				|| myStats->type == HUMAN || myStats->type == GOBLIN
-				|| myStats->type == SKELETON || myStats->type == GNOME
-				|| myStats->type == SUCCUBUS || myStats->type == SHOPKEEPER
-				|| myStats->type == DRYAD || myStats->type == MYCONID
-				|| myStats->type == SALAMANDER || myStats->type == GREMLIN
-				|| myStats->type == SHADOW )
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP1;
-			}
-			else
-			{
-				pose = 3;  // jab
-			}
-		}
-		else if ( itemCategory(myStats->weapon) == SPELLBOOK )
-		{
-			if ( myStats->type == INSECTOID && this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_INSECTOID_ACID )
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP3;
-			}
-			else if ( myStats->type == INCUBUS && this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_INCUBUS_STEAL )
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP3;
-			}
-			else if ( myStats->type == COCKATRICE && this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_COCKATRICE_STONE )
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP2;
-			}
-			else if ( myStats->type == VAMPIRE )
-			{
-				if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_VAMPIRE_DRAIN )
-				{
-					pose = MONSTER_POSE_VAMPIRE_DRAIN;
-				}
-				else if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_VAMPIRE_AURA )
-				{
-					pose = MONSTER_POSE_VAMPIRE_AURA_CHARGE;
-				}
-				else
-				{
-					pose = MONSTER_POSE_MAGIC_WINDUP1;
-				}
-			}
-			else if ( myStats->type == KOBOLD || myStats->type == AUTOMATON 
-				|| myStats->type == GOATMAN || myStats->type == INSECTOID 
-				|| myStats->type == COCKATRICE || myStats->type == INCUBUS 
-				|| myStats->type == VAMPIRE || myStats->type == HUMAN
-				|| myStats->type == GOBLIN || myStats->type == SKELETON 
-				|| myStats->type == GNOME || myStats->type == SUCCUBUS
-				|| myStats->type == SPIDER
-				|| myStats->type == CRAB
-				|| myStats->type == SHOPKEEPER || myStats->type == SHADOW )
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP1;
-			}
-			else if ( myStats->type == DEMON || myStats->type == CREATURE_IMP || myStats->type == GHOUL )
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP1;
-			}
-			else
-			{
-				pose = 1;  // vertical swing
-			}
-		}
-		else if ( itemCategory(myStats->weapon) == POTION )
-		{
-			if ( myStats->type == GOATMAN )
-			{
-				pose = MONSTER_POSE_RANGED_WINDUP3; // drunk or thrown
-			}
-			else if ( myStats->type == GREMLIN )
-			{
-				if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_G_THROW )
-				{
-					pose = MONSTER_POSE_RANGED_WINDUP3;
-				}
-			}
-			else if ( myStats->type == INCUBUS )
-			{
-				if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_INCUBUS_CONFUSION )
-				{
-					pose = MONSTER_POSE_SPECIAL_WINDUP1;
-				}
-			}
-			else
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP1;
-			}
-		}
-		else if ( this->hasRangedWeapon(true) && myStats->weapon )
-		{
-			if ( myStats->type == KOBOLD || myStats->type == AUTOMATON 
-				|| myStats->type == GOATMAN || myStats->type == INSECTOID 
-				|| myStats->type == INCUBUS || myStats->type == VAMPIRE
-				|| myStats->type == HUMAN || myStats->type == GOBLIN 
-				|| myStats->type == SKELETON || myStats->type == GNOME
-				|| myStats->type == SUCCUBUS || myStats->type == SHOPKEEPER
-				|| myStats->type == BUGBEAR 
-				|| myStats->type == DRYAD || myStats->type == MYCONID
-				|| myStats->type == SALAMANDER || myStats->type == GREMLIN
-
-				|| myStats->type == SHADOW )
-			{
-				if ( myStats->weapon->type == CROSSBOW || myStats->weapon->type == HEAVY_CROSSBOW 
-					|| myStats->weapon->type == BLACKIRON_CROSSBOW )
-				{
-					pose = MONSTER_POSE_RANGED_WINDUP1;
-				}
-				else if ( itemCategory(myStats->weapon) == THROWN )
-				{
-					if ( myStats->type == INSECTOID )
-					{
-						if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_INSECTOID_THROW )
-						{
-							pose = MONSTER_POSE_RANGED_WINDUP3;
-						}
-						else
-						{
-							pose = MONSTER_POSE_MELEE_WINDUP1;
-						}
-					}
-					else if ( myStats->type == MYCONID )
-					{
-						if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_THROW )
-						{
-							pose = MONSTER_POSE_RANGED_WINDUP3;
-						}
-					}
-					else if ( myStats->type == GREMLIN )
-					{
-						if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_G_THROW )
-						{
-							pose = MONSTER_POSE_RANGED_WINDUP3;
-						}
-					}
-					else
-					{
-						pose = MONSTER_POSE_MELEE_WINDUP1;
-					}
-				}
-				else
-				{
-					pose = MONSTER_POSE_RANGED_WINDUP2;
-				}
-			}
-			else
-			{
-				pose = 0;
-			}
-		}
-		else
-		{
-			if ( myStats->type == KOBOLD || myStats->type == AUTOMATON 
-				|| myStats->type == GOATMAN || myStats->type == INSECTOID 
-				|| myStats->type == INCUBUS || myStats->type == VAMPIRE
-				|| myStats->type == HUMAN || myStats->type == GOBLIN
-				|| myStats->type == SKELETON || myStats->type == GNOME
-				|| myStats->type == SUCCUBUS || myStats->type == SHOPKEEPER
-				|| myStats->type == BUGBEAR
-				|| myStats->type == DRYAD || myStats->type == MYCONID
-				|| myStats->type == SALAMANDER || myStats->type == GREMLIN
-				|| myStats->type == SHADOW )
-			{
-				if ( getWeaponSkill(myStats->weapon) == PRO_AXE || getWeaponSkill(myStats->weapon) == PRO_MACE
-					|| myStats->weapon->type == TOOL_WHIP )
-				{
-					if ( myStats->weapon->type == STEEL_FLAIL )
-					{
-						if ( local_rng.rand() % 5 == 0 )
-						{
-							pose = MONSTER_POSE_FLAIL_SWING_WINDUP;
-						}
-						else
-						{
-							pose = MONSTER_POSE_MELEE_WINDUP1;
-						}
-					}
-					else
-					{
-						// axes and maces don't stab
-						pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2;
-					}
-				}
-				else
-				{
-					pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 3;
-				}
-			}
-			else
-			{
-				pose = local_rng.rand() % 3 + 1;
-			}
-		}
+		return pose;
 	}
-	// fists
-	else
+
+	// Everything else follows the species record's "attack_poses".
+	using Overhaul::Attacks::Held;
+	Held held = Held::Bare;
+	if ( const Item* const weapon = myStats->weapon )
 	{
-	    const auto type = myStats->type;
-		if ( myStats->type == SLIME && this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_SLIME_SPRAY )
+		if ( itemCategory(weapon) == MAGICSTAFF ) { held = Held::Magicstaff; }
+		else if ( itemCategory(weapon) == SPELLBOOK ) { held = Held::Spellbook; }
+		else if ( itemCategory(weapon) == POTION ) { held = Held::Potion; }
+		else if ( hasRangedWeapon(true) )
 		{
-			pose = MONSTER_POSE_MAGIC_WINDUP2;
+			held = weapon->type == CROSSBOW || weapon->type == HEAVY_CROSSBOW || weapon->type == BLACKIRON_CROSSBOW
+				? Held::Crossbow : itemCategory(weapon) == THROWN ? Held::Thrown : Held::Bow;
 		}
-		else if ( (myStats->type == REVENANT_SKULL 
-			|| myStats->type == MONSTER_ADORCISED_WEAPON 
-			|| myStats->type == FLAME_ELEMENTAL) && this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_SKULL_CAST )
+		else if ( getWeaponSkill(weapon) == PRO_AXE || getWeaponSkill(weapon) == PRO_MACE || weapon->type == TOOL_WHIP )
 		{
-			pose = MONSTER_POSE_MAGIC_WINDUP1;
+			held = weapon->type == STEEL_FLAIL ? Held::Flail : Held::AxeMaceWhip;
 		}
-		else if ( myStats->type == DRYAD && (this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_D
-			|| this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_D_PUSH) )
-		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_D )
-			{
-				pose = MONSTER_POSE_RANGED_WINDUP3;
-			}
-			else
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP1;
-			}
-		}
-		else if ( myStats->type == MYCONID && (this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_SHORT
-			|| this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_LONG) )
-		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_SHORT )
-			{
-				pose = MONSTER_POSE_MAGIC_WINDUP1;
-			}
-			else if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_M_CAST_LONG )
-			{
-				pose = MONSTER_POSE_SPECIAL_WINDUP1;
-			}
-		}
-		else if ( myStats->type == GREMLIN && this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MONSTER_G_CAST )
-		{
-			pose = MONSTER_POSE_MAGIC_WINDUP1;
-		}
-		else if (type == KOBOLD || type == AUTOMATON ||
-			type == GOATMAN || type == INSECTOID ||
-			type == INCUBUS || type == VAMPIRE ||
-			type == HUMAN || type == GOBLIN ||
-			type == GHOUL || type == SKELETON ||
-			type == GNOME || type == DEMON ||
-			type == CREATURE_IMP || type == SUCCUBUS ||
-			type == SHOPKEEPER || type == MINOTAUR ||
-			type == SHADOW || type == RAT || type == SPIDER || type == CRAB ||
-			type == MIMIC || type == MINIMIMIC ||
-			type == BAT_SMALL ||
-			type == DRYAD || type == MYCONID ||
-			type == SALAMANDER || type == GREMLIN ||
-			type == REVENANT_SKULL || type == MONSTER_ADORCISED_WEAPON ||
-			type == FLAME_ELEMENTAL ||
-			type == SLIME || (type == SCARAB && sprite != 1078 && sprite != 1079))
-		{
-			pose = MONSTER_POSE_MELEE_WINDUP1;
-			if ( (type == MIMIC || type == MINIMIMIC) && monsterSpecialState == MIMIC_MAGIC )
-			{
-				pose = MONSTER_POSE_MIMIC_MAGIC1;
-			}
-		}
-		else if ( myStats->type == CRYSTALGOLEM )
-		{
-			pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2; // the slam comes from a script
-		}
-		else if ( myStats->type == COCKATRICE )
-		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_COCKATRICE_ATK )
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP3;
-			}
-			else
-			{
-				pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2;
-			}
-		}
-		else if ( myStats->type == TROLL )
-		{
-			pose = MONSTER_POSE_MELEE_WINDUP1;
-		}
-		else if ( myStats->type == BUGBEAR )
-		{
-			pose = MONSTER_POSE_MELEE_WINDUP1;
-		}
-		else if ( myStats->type == MOTH_SMALL )
-		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_MOTH_CAST )
-			{
-				pose = mothGetAttackPose(const_cast<Entity*>(this), MONSTER_POSE_MAGIC_WINDUP1);
-			}
-			else
-			{
-				pose = mothGetAttackPose(const_cast<Entity*>(this), MONSTER_POSE_MELEE_WINDUP1);
-			}
-		}
-		else if ( myStats->type == EARTH_ELEMENTAL )
-		{
-			switch ( local_rng.rand() % 4 )
-			{
-			case 0:
-				pose = MONSTER_POSE_MELEE_WINDUP1;
-				break;
-			case 1:
-				pose = MONSTER_POSE_MELEE_WINDUP2;
-				break;
-			case 2:
-				pose = MONSTER_POSE_MELEE_WINDUP3;
-				break;
-			case 3:
-				pose = MONSTER_POSE_RANGED_WINDUP1;
-				break;
-			default:
-				pose = MONSTER_POSE_MELEE_WINDUP1;
-				break;
-			}
-		}
-		else
-		{
-			pose = 1;
-		}
+		else { held = Held::Blade; }
 	}
 
-	return pose;
+	static const int poses[] = { 0, 1, 2, 3, MONSTER_POSE_MELEE_WINDUP1, MONSTER_POSE_MELEE_WINDUP2,
+		MONSTER_POSE_MELEE_WINDUP3, MONSTER_POSE_MAGIC_WINDUP1, MONSTER_POSE_MAGIC_WINDUP2,
+		MONSTER_POSE_MAGIC_WINDUP3, MONSTER_POSE_RANGED_WINDUP1, MONSTER_POSE_RANGED_WINDUP2,
+		MONSTER_POSE_RANGED_WINDUP3, MONSTER_POSE_SPECIAL_WINDUP1, MONSTER_POSE_FLAIL_SWING_WINDUP,
+		MONSTER_POSE_VAMPIRE_DRAIN, MONSTER_POSE_VAMPIRE_AURA_CHARGE, MONSTER_POSE_MIMIC_MAGIC1,
+		MONSTER_POSE_MAGIC_WINDUP1, MONSTER_POSE_MELEE_WINDUP1 };
+	static_assert(sizeof(poses) / sizeof(poses[0]) == sizeof(Overhaul::Attacks::poseNames) / sizeof(Overhaul::Attacks::poseNames[0]),
+		"one value for each pose name");
+	const int found = Overhaul::Attacks::choose(Overhaul::attackPoses(myStats->type), held, monsterSpecialTimer, sprite,
+		[this, myStats](const char* stance)
+		{
+			const int state = monsterStanceState(myStats->type, stance);
+			return state && monsterSpecialState == state;
+		},
+		[](int count) { return local_rng.rand() % count; });
+	if ( found >= 0 )
+	{
+		const bool moth = !std::strcmp(Overhaul::Attacks::poseNames[found], "moth_magic")
+			|| !std::strcmp(Overhaul::Attacks::poseNames[found], "moth_melee");
+		return moth ? mothGetAttackPose(const_cast<Entity*>(this), poses[found]) : poses[found];
+	}
+
+	// what a species does unless its record says otherwise
+	switch ( held )
+	{
+		case Held::Bare:
+		case Held::Spellbook: return 1; // vertical swing
+		case Held::Magicstaff: return 3; // jab
+		case Held::Potion: return MONSTER_POSE_MELEE_WINDUP1;
+		case Held::Crossbow:
+		case Held::Thrown:
+		case Held::Bow: return 0;
+		default: return local_rng.rand() % 3 + 1;
+	}
 }
 
 bool Entity::hasRangedWeapon(bool ignoreMonsterNPCType) const
@@ -21681,545 +20560,30 @@ monsterArmbended = 0;
 monsterAttack = 0;
 }*/
 
+// The motions are in definitions/animations/.
 void Entity::handleWeaponArmAttack(Entity* weaponarm)
 {
 	if ( weaponarm == nullptr )
 	{
 		return;
 	}
-
-	Entity* rightbody = nullptr;
-	// set rightbody to left leg.
-	node_t* rightbodyNode = list_Node(&this->children, LIMB_HUMANOID_LEFTLEG);
-	if ( rightbodyNode )
+	// The left leg, which the arm falls back in step with.
+	node_t* legNode = list_Node(&this->children, LIMB_HUMANOID_LEFTLEG);
+	if ( legNode )
 	{
-		rightbody = (Entity*)rightbodyNode->element;
+		Overhaul::Animations::weaponArm(*this, *weaponarm, *static_cast<Entity*>(legNode->element));
 	}
-	else
-	{
-		return;
-	}
-
-	// vertical chop windup
-	if ( monsterAttack == MONSTER_POSE_MELEE_WINDUP1 )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			weaponarm->pitch = 0;
-			this->monsterArmbended = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->roll = 0;
-			weaponarm->skill[1] = 0;
-		}
-
-		limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.25, 5 * PI / 4, false, 0.0);
-
-		if ( monsterAttackTime >= ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				this->attack(1, 0, nullptr);
-			}
-		}
-	}
-	// vertical chop attack
-	else if ( monsterAttack == 1 )
-	{
-		if ( weaponarm->pitch >= 3 * PI / 2 )
-		{
-			this->monsterArmbended = 1;
-		}
-
-		if ( weaponarm->skill[1] == 0 )
-		{
-			// chop forwards
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.4, PI / 3, false, 0.0) )
-			{
-				weaponarm->skill[1] = 1;
-			}
-		}
-		else if ( weaponarm->skill[1] >= 1 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.25, 7 * PI / 4, false, 0.0) )
-			{
-				weaponarm->skill[0] = rightbody->skill[0];
-				this->monsterWeaponYaw = 0;
-				weaponarm->pitch = rightbody->pitch;
-				weaponarm->roll = 0;
-				this->monsterArmbended = 0;
-				monsterAttack = 0;
-				//returnWeaponarmToNeutral(weaponarm, rightbody);
-			}
-		}
-	}
-	// horizontal chop windup
-	else if ( monsterAttack == MONSTER_POSE_MELEE_WINDUP2 )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			weaponarm->pitch = PI / 4;
-			weaponarm->roll = 0;
-			this->monsterArmbended = 1;
-			weaponarm->skill[1] = 0;
-			this->monsterWeaponYaw = 6 * PI / 4;
-		}
-
-		limbAnimateToLimit(weaponarm, ANIMATE_ROLL, -0.2, 3 * PI / 2, false, 0.0);
-		limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.2, 0, false, 0.0);
-
-
-		if ( monsterAttackTime >= ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				this->attack(2, 0, nullptr);
-			}
-		}
-	}
-	// horizontal chop attack
-	else if ( monsterAttack == 2 )
-	{
-		if ( weaponarm->skill[1] == 0 )
-		{
-			// swing
-			// this->weaponyaw is OK to change for clients, as server doesn't update it for them.
-			if ( limbAnimateToLimit(this, ANIMATE_WEAPON_YAW, 0.3, 2 * PI / 8, false, 0.0) )
-			{
-				weaponarm->skill[1] = 1;
-			}
-		}
-		else if ( weaponarm->skill[1] >= 1 )
-		{
-			// post-swing return to normal weapon yaw
-			if ( limbAnimateToLimit(this, ANIMATE_WEAPON_YAW, -0.5, 0, false, 0.0) )
-			{
-				// restore pitch and roll after yaw is set
-				if ( limbAnimateToLimit(weaponarm, ANIMATE_ROLL, 0.4, 0, false, 0.0)
-					&& limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.4, 7 * PI / 4, false, 0.0) )
-				{
-					weaponarm->skill[0] = rightbody->skill[0];
-					this->monsterWeaponYaw = 0;
-					weaponarm->pitch = rightbody->pitch;
-					weaponarm->roll = 0;
-					this->monsterArmbended = 0;
-					monsterAttack = 0;
-				}
-			}
-		}
-	}
-	// stab windup
-	else if ( monsterAttack == MONSTER_POSE_MELEE_WINDUP3 )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			this->monsterArmbended = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->roll = 0;
-			weaponarm->pitch = 0;
-			weaponarm->skill[1] = 0;
-		}
-
-		limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.5, 2 * PI / 3, false, 0.0);
-
-		if ( monsterAttackTime >= ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				this->attack(3, 0, nullptr);
-			}
-		}
-	}
-	// stab attack - refer to weapon limb code for additional animation
-	else if ( monsterAttack == 3 )
-	{
-		if ( weaponarm->skill[1] == 0 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.3, 0, false, 0.0) )
-			{
-				weaponarm->skill[1] = 1;
-			}
-		}
-		else if ( weaponarm->skill[1] == 1 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.3, 2 * PI / 3, false, 0.0) )
-			{
-				weaponarm->skill[1] = 2;
-			}
-		}
-		else if ( weaponarm->skill[1] >= 2 )
-		{
-			// return to neutral
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.2, 0, false, 0.0) )
-			{
-				weaponarm->skill[0] = rightbody->skill[0];
-				this->monsterWeaponYaw = 0;
-				weaponarm->pitch = rightbody->pitch;
-				weaponarm->roll = 0;
-				this->monsterArmbended = 0;
-				monsterAttack = 0;
-			}
-		}
-	}
-	// ranged weapons
-	else if ( monsterAttack == MONSTER_POSE_RANGED_WINDUP1 )
-	{
-		// crossbow
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			this->monsterArmbended = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->roll = 0;
-			weaponarm->skill[1] = 0;
-		}
-
-		// draw the crossbow level... slowly
-		if ( weaponarm->pitch > PI || weaponarm->pitch < 0 )
-		{
-			limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.1, 0, false, 0.0);
-		}
-		else
-		{
-			limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.1, 0, false, 0.0);
-		}
-
-		if ( monsterAttackTime >= ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				this->attack(MONSTER_POSE_RANGED_SHOOT1, 0, nullptr);
-			}
-		}
-	}
-	// shoot crossbow
-	else if ( monsterAttack == MONSTER_POSE_RANGED_SHOOT1 )
-	{
-		// recoil upwards
-		if ( weaponarm->skill[1] == 0 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.2, 15 * PI / 8, false, 0.0) )
-			{
-				weaponarm->skill[1] = 1;
-			}
-		}
-		// recoil downwards
-		else if ( weaponarm->skill[1] == 1 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.1, PI / 3, false, 0.0) )
-			{
-				weaponarm->skill[1] = 2;
-			}
-		}
-		else if ( weaponarm->skill[1] >= 2 )
-		{
-			// limbAngleWithinRange cuts off animation early so it doesn't snap too far back to position.
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.2, 0, false, 0.0) || limbAngleWithinRange(weaponarm->pitch, -0.2, rightbody->pitch) )
-			{
-				weaponarm->skill[0] = rightbody->skill[0];
-				this->monsterWeaponYaw = 0;
-				//if ( this->hasRangedWeapon() && this->monsterState == MONSTER_STATE_ATTACK )
-				//{
-				//	// don't move ranged weapons so far if ready to attack
-				//	weaponarm->pitch = rightbody->pitch * 0.25;
-				//}
-				//else
-				//{
-				//	weaponarm->pitch = rightbody->pitch;
-				//}
-				weaponarm->roll = 0;
-				this->monsterArmbended = 0;
-				monsterAttack = 0;
-			}
-		}
-	}
-	// shortbow/sling
-	else if ( monsterAttack == MONSTER_POSE_RANGED_WINDUP2 )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			this->monsterArmbended = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->roll = 0;
-			weaponarm->skill[1] = 0;
-		}
-
-		// draw the weapon level... slowly and shake
-		if ( weaponarm->pitch > PI || weaponarm->pitch < 0 )
-		{
-			limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.1, 0, true, 0.1);
-		}
-		else
-		{
-			limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.1, 0, true, 0.1);
-		}
-
-		if ( monsterAttackTime >= ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				this->attack(MONSTER_POSE_RANGED_SHOOT2, 0, nullptr);
-			}
-		}
-	}
-	// shoot shortbow/sling
-	else if ( monsterAttack == MONSTER_POSE_RANGED_SHOOT2 )
-	{
-		// recoil upwards
-		if ( weaponarm->skill[1] == 0 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.2, 14 * PI / 8, false, 0.0) )
-			{
-				weaponarm->skill[1] = 1;
-			}
-		}
-		// recoil downwards
-		else if ( weaponarm->skill[1] == 1 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.1, 1 * PI / 3, false, 0.0) )
-			{
-				weaponarm->skill[1] = 2;
-			}
-		}
-		else if ( weaponarm->skill[1] >= 2 )
-		{
-			// limbAngleWithinRange cuts off animation early so it doesn't snap too far back to position.
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.2, 0, false, 0.0) || limbAngleWithinRange(weaponarm->pitch, -0.2, rightbody->pitch) )
-			{
-				weaponarm->skill[0] = rightbody->skill[0];
-				this->monsterWeaponYaw = 0;
-				weaponarm->pitch = rightbody->pitch;
-				weaponarm->roll = 0;
-				this->monsterArmbended = 0;
-				monsterAttack = 0;
-				// play draw arrow sound
-				playSoundEntityLocal(this, 246, 16);
-			}
-		}
-	}
-	else if ( monsterAttack == MONSTER_POSE_MAGIC_WINDUP1 )
-	{
-		// magic wiggle hands
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			this->monsterArmbended = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->roll = 0;
-			weaponarm->pitch = 0;
-			weaponarm->yaw = this->yaw;
-			weaponarm->skill[1] = 0;
-			// casting particles
-			createParticleDot(this);
-			// play casting sound
-			playSoundEntityLocal(this, 170, 32);
-		}
-
-		double animationYawSetpoint = 0.f;
-		double animationYawEndpoint = 0.f;
-		double armSwingRate = 0.f;
-		double animationPitchSetpoint = 0.f;
-		double animationPitchEndpoint = 0.f;
-
-		switch ( this->monsterSpellAnimation )
-		{
-			case MONSTER_SPELLCAST_NONE:
-				break;
-			case MONSTER_SPELLCAST_SMALL_HUMANOID:
-				// smaller models so arms can wave in a larger radius and faster.
-				animationYawSetpoint = normaliseAngle2PI(this->yaw + 2 * PI / 8);
-				animationYawEndpoint = normaliseAngle2PI(this->yaw - 2 * PI / 8);
-				animationPitchSetpoint = 2 * PI / 8;
-				animationPitchEndpoint = 14 * PI / 8;
-				armSwingRate = 0.3;
-				if ( monsterAttackTime == 0 )
-				{
-					weaponarm->yaw = this->yaw - PI / 8;
-				}
-				break;
-			case MONSTER_SPELLCAST_HUMANOID:
-				animationYawSetpoint = normaliseAngle2PI(this->yaw + 1 * PI / 8);
-				animationYawEndpoint = normaliseAngle2PI(this->yaw - 1 * PI / 8);
-				animationPitchSetpoint = 1 * PI / 8;
-				animationPitchEndpoint = 15 * PI / 8;
-				armSwingRate = 0.15;
-				break;
-			default:
-				break;
-		}
-
-		if ( weaponarm->skill[1] == 0 )
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, armSwingRate, animationPitchSetpoint, false, 0.0) )
-			{
-				if ( limbAnimateToLimit(weaponarm, ANIMATE_YAW, armSwingRate, animationYawSetpoint, false, 0.0) )
-				{
-					weaponarm->skill[1] = 1;
-				}
-			}
-		}
-		else
-		{
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -armSwingRate, animationPitchEndpoint, false, 0.0) )
-			{
-				if ( limbAnimateToLimit(weaponarm, ANIMATE_YAW, -armSwingRate, animationYawEndpoint, false, 0.0) )
-				{
-					weaponarm->skill[1] = 0;
-				}
-			}
-		}
-
-		if ( monsterAttackTime >= 2 * ANIMATE_DURATION_WINDUP / (monsterGlobalAnimationMultiplier / 10.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				// swing the arm after we prepped the spell
-				this->attack(MONSTER_POSE_MAGIC_WINDUP2, 0, nullptr);
-			}
-		}
-	}
-	// swing arm to cast spell
-	else if ( monsterAttack == MONSTER_POSE_MAGIC_WINDUP2 )
-	{
-		if ( monsterAttackTime <= 1 )
-		{
-			// init rotations
-			weaponarm->pitch = 0;
-			this->monsterArmbended = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->roll = 0;
-			weaponarm->skill[1] = 0;
-		}
-
-		if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.3, 5 * PI / 4, false, 0.0) )
-		{
-			if ( multiplayer != CLIENT )
-			{
-				Stat* stats = this->getStats();
-				if ( stats && stats->type == SHADOW )
-				{
-					this->attack(MONSTER_POSE_MAGIC_CAST1, 0, nullptr);
-				}
-				else if ( stats && stats->type == DRYAD 
-					&& (monsterSpecialState >= MONSTER_D_SPECIAL_CAST1 && monsterSpecialState <= MONSTER_D_SPECIAL_CAST3) )
-				{
-					this->attack(MONSTER_POSE_MAGIC_WINDUP3, 0, nullptr);
-				}
-				else if ( stats && stats->type == MYCONID
-					&& (monsterSpecialState >= MONSTER_M_SPECIAL_CAST1 && monsterSpecialState <= MONSTER_M_SPECIAL_CAST3) )
-				{
-					this->attack(MONSTER_POSE_MAGIC_WINDUP3, 0, nullptr);
-				}
-				else if ( stats && stats->type == GREMLIN
-					&& monsterSpecialState == MONSTER_G_SPECIAL_CAST1 )
-				{
-					this->attack(MONSTER_POSE_MAGIC_WINDUP3, 0, nullptr);
-				}
-				else
-				{
-					this->attack(1, 0, nullptr);
-				}
-			}
-		}
-	}
-	else if ( monsterAttack == MONSTER_POSE_FLAIL_SWING_WINDUP )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			weaponarm->pitch = 0;
-			this->monsterArmbended = 1;
-			this->monsterWeaponYaw = 0.0;
-			weaponarm->roll = 0;
-			weaponarm->skill[1] = 0;
-			weaponarm->monsterAnimationLimbDirection = ANIMATE_DIR_NONE;
-		}
-
-		++monsterAttackTime; // manually increment counter
-
-		if ( weaponarm->skill[1] == 0 )
-		{
-			limbAnimateToLimit(this, ANIMATE_WEAPON_YAW, 0.15, PI / 4, false, 0.0);
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, -0.15, 5 * PI / 4, true, 0.05) )
-			{
-				if ( monsterAttackTime >= TICKS_PER_SECOND )
-				{
-					weaponarm->skill[1] = 1;
-					weaponarm->monsterAnimationLimbDirection = ANIMATE_DIR_NONE;
-				}
-			}
-		}
-		else if ( weaponarm->skill[1] == 1 )
-		{
-			limbAnimateToLimit(this, ANIMATE_WEAPON_YAW, -0.15, 0.0, false, 0.0);
-			if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.3, 7 * PI / 4, false, 0.0) )
-			{
-				if ( multiplayer != CLIENT )
-				{
-					monsterAttackTime = 0;
-					this->attack(MONSTER_POSE_FLAIL_SWING, 0, nullptr);
-				}
-			}
-		}
-	}
-	else if ( monsterAttack == MONSTER_POSE_FLAIL_SWING )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			this->monsterArmbended = 1;
-			this->monsterWeaponYaw = 0;
-			weaponarm->pitch = 13 * PI / 8;
-			weaponarm->roll = 0;
-			weaponarm->skill[1] = 0;
-		}
-
-		++monsterAttackTime; // manually increment counter
-		weaponarm->skill[1]++;
-
-		if ( multiplayer != CLIENT )
-		{
-			if ( monsterAttackTime >= 3 * TICKS_PER_SECOND )
-			{
-				this->attack(MONSTER_POSE_FLAIL_SWING_RETURN, 0, nullptr);
-			}
-			else if ( monsterAttackTime % 25 == 0 )
-			{
-				this->attack(MONSTER_POSE_FLAIL_SWING, 0, nullptr);
-			}
-		}
-	}
-	else if ( monsterAttack == MONSTER_POSE_FLAIL_SWING_RETURN )
-	{
-		if ( monsterAttackTime == 0 )
-		{
-			// init rotations
-			this->monsterArmbended = 1;
-			this->monsterWeaponYaw = 0;
-			weaponarm->pitch = 13 * PI / 8;
-			weaponarm->roll = 0;
-		}
-		if ( limbAnimateToLimit(weaponarm, ANIMATE_PITCH, 0.15, 7 * PI / 4, false, 0.0) )
-		{
-			weaponarm->skill[0] = rightbody->skill[0];
-			weaponarm->skill[1] = 0;
-			this->monsterWeaponYaw = 0;
-			weaponarm->pitch = rightbody->pitch;
-			weaponarm->roll = 0;
-			this->monsterArmbended = 0;
-			monsterAttack = 0;
-		}
-		++monsterAttackTime; // manually increment counter
-	}
-
-	return;
 }
 
 void Entity::humanoidAnimateWalk(Entity* limb, node_t* bodypartNode, int bodypart, double walkSpeed, double dist, double distForFootstepSound)
 {
+	// An enemy definition may step faster or swing its limbs further.
+	double swing = PI / 4.0;
+	if ( const auto* enemy = Overhaul::Enemies::of(getUID()) )
+	{
+		walkSpeed *= enemy->walkSpeed;
+		swing *= enemy->walkSwing;
+	}
 	if ( bodypart == LIMB_HUMANOID_RIGHTLEG || bodypart == LIMB_HUMANOID_LEFTARM )
 	{
 		Entity* rightbody = nullptr;
@@ -22244,9 +20608,9 @@ void Entity::humanoidAnimateWalk(Entity* limb, node_t* bodypartNode, int bodypar
 				if ( !rightbody->skill[0] )
 				{
 					limb->pitch -= dist * walkSpeed;
-					if ( limb->pitch < -PI / 4.0 )
+					if ( limb->pitch < -swing )
 					{
-						limb->pitch = -PI / 4.0;
+						limb->pitch = -swing;
 						if ( bodypart == LIMB_HUMANOID_RIGHTLEG )
 						{
 							if ( dist > distForFootstepSound )
@@ -22275,9 +20639,9 @@ void Entity::humanoidAnimateWalk(Entity* limb, node_t* bodypartNode, int bodypar
 				else
 				{
 					limb->pitch += dist * walkSpeed;
-					if ( limb->pitch > PI / 4.0 )
+					if ( limb->pitch > swing )
 					{
-						limb->pitch = PI / 4.0;
+						limb->pitch = swing;
 						if ( bodypart == LIMB_HUMANOID_RIGHTLEG )
 						{
 							if ( dist > distForFootstepSound )
@@ -22342,19 +20706,19 @@ void Entity::humanoidAnimateWalk(Entity* limb, node_t* bodypartNode, int bodypar
 				if ( limb->skill[0] )
 				{
 					limb->pitch -= dist * walkSpeed * armMoveSpeed;
-					if ( limb->pitch < -PI * armMoveSpeed / 4.0 )
+					if ( limb->pitch < -swing * armMoveSpeed )
 					{
 						limb->skill[0] = 0;
-						limb->pitch = -PI * armMoveSpeed / 4.0;
+						limb->pitch = -swing * armMoveSpeed;
 					}
 				}
 				else
 				{
 					limb->pitch += dist * walkSpeed * armMoveSpeed;
-					if ( limb->pitch > PI * armMoveSpeed / 4.0 )
+					if ( limb->pitch > swing * armMoveSpeed )
 					{
 						limb->skill[0] = 1;
-						limb->pitch = PI * armMoveSpeed / 4.0;
+						limb->pitch = swing * armMoveSpeed;
 					}
 				}
 			}
@@ -22449,6 +20813,42 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 		}
 	}
 
+	// Numbers for each case are "held" in the species' body record.
+	auto held = [this, monsterType](const char* name) -> const Overhaul::HeldAdjust*
+	{
+		const Overhaul::HeldAdjust* const adjust = Overhaul::Bodies::held(monsterType, name);
+		if ( !adjust || (!adjust->heads.empty()
+			&& std::find(adjust->heads.begin(), adjust->heads.end(), this->sprite) == adjust->heads.end()) )
+		{
+			return nullptr;
+		}
+		return adjust;
+	};
+	// Moves are along the arm's heading.
+	auto apply = [&held, weaponLimb, weaponArmLimb](const char* name)
+	{
+		const Overhaul::HeldAdjust* const adjust = held(name);
+		if ( !adjust ) { return; }
+		weaponLimb->x += adjust->move[0] * cos(weaponArmLimb->yaw + PI / 2) + adjust->move[1] * cos(weaponArmLimb->yaw);
+		weaponLimb->y += adjust->move[0] * sin(weaponArmLimb->yaw + PI / 2) + adjust->move[1] * sin(weaponArmLimb->yaw);
+		weaponLimb->z += adjust->move[2];
+		weaponLimb->focalx += adjust->focal[0];
+		weaponLimb->focaly += adjust->focal[1];
+		weaponLimb->focalz += adjust->focal[2];
+		weaponLimb->yaw += adjust->turn;
+		weaponLimb->roll += adjust->roll;
+		weaponLimb->pitch += adjust->tilt;
+	};
+	auto pivot = [weaponLimb, monsterType](int index)
+	{
+		weaponLimb->focalx = limbs[monsterType][index][0];
+		weaponLimb->focaly = limbs[monsterType][index][1];
+		weaponLimb->focalz = limbs[monsterType][index][2];
+	};
+	// An entry naming the limbs.txt offsets a chop follows, for creatures with their own.
+	const Overhaul::HeldAdjust* const chop = held("weapon_chop_limb");
+	const int chopLimb = chop ? chop->moveLimb : -1;
+
 	if ( weaponLimb->flags[INVISIBLE] == false || weaponLimb->flags[INVISIBLE_DITHER] ) //TODO: isInvisible()?
 	{
 		if ( weaponLimb->sprite == items[SHORTBOW].index
@@ -22523,9 +20923,9 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 				{
 					// cos(weaponArmLimb->pitch)) * cos(weaponArmLimb->yaw) allows forward/back motion dependent on the arm rotation.
 					real_t forward = 3.0;
-					if ( monsterType == BUGBEAR )
+					if ( chopLimb >= 0 )
 					{
-						forward = limbs[BUGBEAR][18][0];
+						forward = limbs[monsterType][chopLimb][0];
 					}
 
 					weaponLimb->x = weaponArmLimb->x + (forward * cos(weaponArmLimb->pitch)) * cos(weaponArmLimb->yaw);
@@ -22534,26 +20934,26 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 					if ( weaponArmLimb->pitch < PI / 3 )
 					{
 						// adjust the z point halfway through swing.
-						if ( monsterType == BUGBEAR )
+						if ( chopLimb >= 0 )
 						{
 							weaponLimb->z = weaponArmLimb->z;
-							weaponLimb->z += limbs[BUGBEAR][18][1] * sin(weaponArmLimb->pitch * 2);
+							weaponLimb->z += limbs[monsterType][chopLimb][1] * sin(weaponArmLimb->pitch * 2);
 						}
 						else
 						{
 							weaponLimb->z = weaponArmLimb->z + 1.5 - 2 * cos(weaponArmLimb->pitch / 2);
 						}
-						if ( monsterType == INCUBUS || monsterType == SUCCUBUS )
+						if ( const Overhaul::HeldAdjust* const raised = held("weapon_chop_raised") )
 						{
-							weaponLimb->z += 2;
+							weaponLimb->z += raised->move[2];
 						}
 					}
 					else
 					{
-						if ( monsterType == BUGBEAR )
+						if ( chopLimb >= 0 )
 						{
 							weaponLimb->z = weaponArmLimb->z;
-							weaponLimb->z += limbs[BUGBEAR][18][2] * sin(weaponArmLimb->pitch * 2);
+							weaponLimb->z += limbs[monsterType][chopLimb][2] * sin(weaponArmLimb->pitch * 2);
 						}
 						else
 						{
@@ -22567,26 +20967,25 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 						{
 							limbAnimateToLimit(weaponLimb, ANIMATE_PITCH, 0.5, PI * 0.5, false, 0);
 						}
-						if ( monsterType == INCUBUS || monsterType == SUCCUBUS )
+						if ( const Overhaul::HeldAdjust* const through = held("weapon_chop_through") )
 						{
-							weaponLimb->z += 1.25;
+							weaponLimb->z += through->move[2];
 						}
 					}
 				}
-				// hold sword with pitch aligned to arm rotation.
 				else
 				{
 					weaponLimb->x = weaponArmLimb->x + .5 * cos(weaponArmLimb->yaw) * (neutralPose);
 					weaponLimb->y = weaponArmLimb->y + .5 * sin(weaponArmLimb->yaw) * (neutralPose);
 					weaponLimb->z = weaponArmLimb->z - .5;
-					if ( monsterType == BUGBEAR )
+					if ( chopLimb >= 0 )
 					{
 						weaponLimb->z = weaponArmLimb->z;
 					}
 					weaponLimb->pitch = weaponArmLimb->pitch + .25 * (neutralPose);
-					if ( monsterType == INCUBUS || monsterType == SUCCUBUS )
+					if ( const Overhaul::HeldAdjust* const rest = held("weapon_chop_rest") )
 					{
-						weaponLimb->z += 1;
+						weaponLimb->z += rest->move[2];
 					}
 				}
 			}
@@ -22596,7 +20995,7 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 				weaponLimb->y = weaponArmLimb->y + .5 * sin(weaponArmLimb->yaw) * (neutralPose);
 				weaponLimb->z = weaponArmLimb->z - .5 * (neutralPose);
 				weaponLimb->pitch = weaponArmLimb->pitch + .25 * (neutralPose);
-				if ( monsterType == BUGBEAR )
+				if ( held("weapon_bent_follow") )
 				{
 					if ( !isPlayer && this->monsterArmbended )
 					{
@@ -22620,7 +21019,7 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 	weaponLimb->yaw = weaponArmLimb->yaw;
 	bool isPotion = false;
 
-	if ( myAttack == MONSTER_POSE_RANGED_WINDUP3 && monsterType == GOATMAN && !isPlayer )
+	if ( myAttack == MONSTER_POSE_RANGED_WINDUP3 && !isPlayer && held("weapon_windup_roll") )
 	{
 		// specific for potion throwing goatmen.
 		limbAnimateToLimit(weaponLimb, ANIMATE_ROLL, 0.25, 1 * PI / 4, false, 0.0);
@@ -22721,499 +21120,154 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 		weaponLimb->scalez = 0.8;
 	}
 
-	if ( isPlayer && monsterType == CREATURE_IMP )
+	const Sint32 model = weaponLimb->sprite;
+	const bool whip = model == items[TOOL_WHIP].index || model == items[TOOL_WHIP].index + 1;
+	const bool bomb = model >= items[TOOL_BOMB].index && model <= items[TOOL_TELEPORT_BOMB].index;
+	const bool shortbow = model == items[SHORTBOW].index || model == items[BONE_SHORTBOW].index;
+	const bool heavyBow = model == items[LONGBOW].index || model == items[BRANCH_BOW].index
+		|| model == items[BRANCH_BOW_INFECTED].index;
+	const bool longbow = heavyBow || model == items[ARTIFACT_BOW].index;
+
+	const Overhaul::HeldAdjust* const own = isPlayer ? held("weapon_player_pivot") : nullptr;
+	if ( own )
 	{
-		weaponLimb->focalx = limbs[monsterType][9][0];
-		weaponLimb->focaly = limbs[monsterType][9][1];
-		weaponLimb->focalz = limbs[monsterType][9][2];
-		weaponLimb->pitch += .5 + limbs[monsterType][10][0];
+		if ( own->focalLimb >= 0 ) { pivot(own->focalLimb); }
+		weaponLimb->pitch += own->tilt + (own->moveLimb >= 0 ? limbs[monsterType][own->moveLimb][0] : 0);
 	}
 	else if ( !armBended )
 	{
-		weaponLimb->focalx = limbs[monsterType][6][0]; // 2.5
-		weaponLimb->focaly = limbs[monsterType][6][1]; // 0
-		weaponLimb->focalz = limbs[monsterType][6][2]; // -.5
+		pivot(6); // 2.5, 0, -.5
 
 		if ( isPlayer && isPotion )
 		{
-			weaponLimb->focalz += 1;
-			if ( monsterType == INCUBUS || monsterType == SUCCUBUS )
-			{
-				weaponLimb->focaly += 1;
-				weaponLimb->focalz -= 1.5;
-			}
+			apply("weapon_potion");
 		}
-		else if ( weaponLimb->sprite == items[BOOMERANG].index )
+		else if ( model == items[BOOMERANG].index )
 		{
-			weaponLimb->focalx += 2;
-			weaponLimb->focaly += 0.25;
-			weaponLimb->focalz += 0;
-			weaponLimb->x += -1.2 * cos(weaponArmLimb->yaw + PI / 2) + -.6 * cos(weaponArmLimb->yaw);
-			weaponLimb->y += -1.2 * sin(weaponArmLimb->yaw + PI / 2) + -.6 * sin(weaponArmLimb->yaw);
-			weaponLimb->z += 0.25;
-			switch ( monsterType )
-			{
-				case SKELETON:
-				case AUTOMATON:
-				case GOATMAN:
-				case INSECTOID:
-				case GOBLIN:
-				case DRYAD:
-				case MYCONID:
-				case SALAMANDER:
-				case GREMLIN:
-				case GNOME:
-					weaponLimb->x += 0.5 * cos(weaponArmLimb->yaw + PI / 2);
-					weaponLimb->y += 0.5 * sin(weaponArmLimb->yaw + PI / 2);
-					break;
-				case INCUBUS:
-				case SUCCUBUS:
-					weaponLimb->x += 1.75 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-					weaponLimb->y += 1.75 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-					weaponLimb->z += 0;
-
-					weaponLimb->focalx += -0.75;
-					weaponLimb->focaly += 1;
-					weaponLimb->focalz += 0;
-					break;
-				default:
-					break;
-			}
+			apply("weapon_boomerang");
 		}
-		else if ( weaponLimb->sprite == items[TOOL_WHIP].index || weaponLimb->sprite == items[TOOL_WHIP].index + 1 )
+		else if ( whip )
 		{
-			weaponLimb->focalx += 1;
-			weaponLimb->focalz += 1.5;
+			apply("weapon_whip");
 		}
-		else if ( weaponLimb->sprite == items[TOOL_GYROBOT].index )
+		else if ( model == items[TOOL_GYROBOT].index )
 		{
-			weaponLimb->focalz += 1;
+			apply("weapon_gyrobot");
 		}
-		else if ( weaponLimb->sprite >= items[TOOL_BOMB].index && weaponLimb->sprite <= items[TOOL_TELEPORT_BOMB].index )
+		else if ( bomb )
 		{
-			weaponLimb->focalz += 2;
-			if ( monsterType == SKELETON )
-			{
-				weaponLimb->focalx -= 0.25;
-				weaponLimb->focaly += 0.1;
-			}
-			else if ( monsterType == AUTOMATON )
-			{
-				weaponLimb->focaly += 0.5;
-				weaponLimb->focalz -= 1;
-			}
+			apply("weapon_bomb");
 		}
-		else if ( weaponLimb->sprite == items[CROSSBOW].index 
-			|| weaponLimb->sprite == items[HEAVY_CROSSBOW].index
-			|| weaponLimb->sprite == items[BLACKIRON_CROSSBOW].index )
+		else if ( model == items[CROSSBOW].index
+			|| model == items[HEAVY_CROSSBOW].index
+			|| model == items[BLACKIRON_CROSSBOW].index )
 		{
-			weaponLimb->focalx += 2.1;
-			weaponLimb->focaly -= 0.1;
+			apply("weapon_crossbow");
 		}
-		else if ( weaponLimb->sprite == items[SHORTBOW].index || weaponLimb->sprite == items[ARTIFACT_BOW].index
-			|| weaponLimb->sprite == items[LONGBOW].index || weaponLimb->sprite == items[BRANCH_BOW].index
-			|| weaponLimb->sprite == items[BRANCH_BOW_INFECTED].index
-			|| weaponLimb->sprite == items[COMPOUND_BOW].index
-			|| weaponLimb->sprite == items[BONE_SHORTBOW].index )
+		else if ( shortbow || longbow || model == items[COMPOUND_BOW].index )
 		{
-			if ( weaponLimb->sprite == items[SHORTBOW].index
-				|| weaponLimb->sprite == items[BONE_SHORTBOW].index )
+			apply(shortbow ? "weapon_shortbow" : longbow ? "weapon_longbow" : "weapon_compound");
+			if ( heavyBow )
 			{
-				switch ( monsterType )
-				{
-					case HUMAN:
-					case VAMPIRE:
-					case SHOPKEEPER:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1.25;
-						weaponLimb->focalx += -0.5;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.75;
-						break;
-					case GOBLIN:
-					case GOATMAN:
-					case INSECTOID:
-					case SUCCUBUS:
-					case INCUBUS:
-					case DRYAD:
-					case MYCONID:
-					case SALAMANDER:
-					case GREMLIN:
-					case GNOME:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					case SKELETON:
-					case AUTOMATON:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.5 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.5 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1;
-						weaponLimb->focalx += -0.5;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1;
-						break;
-					default:
-						break;
-				}
+				apply("weapon_longbow_long");
 			}
-			else if ( weaponLimb->sprite == items[ARTIFACT_BOW].index
-				|| weaponLimb->sprite == items[LONGBOW].index
-				|| weaponLimb->sprite == items[BRANCH_BOW].index
-				|| weaponLimb->sprite == items[BRANCH_BOW_INFECTED].index )
-			{
-				switch ( monsterType )
-				{
-					case HUMAN:
-					case VAMPIRE:
-					case SHOPKEEPER:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.75 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.75 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1.25;
-						weaponLimb->focalx += -0.5;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.75;
-						if ( weaponLimb->sprite == items[LONGBOW].index
-							|| weaponLimb->sprite == items[BRANCH_BOW].index
-							|| weaponLimb->sprite == items[BRANCH_BOW_INFECTED].index )
-						{
-							weaponLimb->x += -0.25 * cos(weaponArmLimb->yaw);
-							weaponLimb->y += -0.25 * sin(weaponArmLimb->yaw);
-							weaponLimb->z += 0.25;
-							weaponLimb->focalx += 0.5;
-							weaponLimb->focaly += 0;
-							weaponLimb->focalz += -0.5;
-						}
-						break;
-					case GOBLIN:
-					case GOATMAN:
-					case INSECTOID:
-					case DRYAD:
-					case MYCONID:
-					case SALAMANDER:
-					case GREMLIN:
-					case GNOME:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.5 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.5 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					case SUCCUBUS:
-					case INCUBUS:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					case SKELETON:
-					case AUTOMATON:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1.25;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					default:
-						break;
-				}
-				if ( weaponLimb->sprite == items[LONGBOW].index
-					|| weaponLimb->sprite == items[BRANCH_BOW].index
-					|| weaponLimb->sprite == items[BRANCH_BOW_INFECTED].index )
-				{
-					// this applies to all offsets for all monsters.
-					weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.75 * cos(weaponArmLimb->yaw);
-					weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.75 * sin(weaponArmLimb->yaw);
-					weaponLimb->z += 0.25;
-					weaponLimb->focalx += -.75;
-					weaponLimb->focaly += 0;
-					weaponLimb->focalz += 0;
-				}
-			}
-			else if ( weaponLimb->sprite == items[COMPOUND_BOW].index )
-			{
-				switch ( monsterType )
-				{
-					case HUMAN:
-					case VAMPIRE:
-					case SHOPKEEPER:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.f * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.f * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1.25;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.75;
-						break;
-					case GOBLIN:
-					case GOATMAN:
-					case INSECTOID:
-					case DRYAD:
-					case MYCONID:
-					case SALAMANDER:
-					case GREMLIN:
-					case GNOME:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.5 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.5 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					case SUCCUBUS:
-					case INCUBUS:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					case SKELETON:
-					case AUTOMATON:
-						weaponLimb->x += -.1 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-						weaponLimb->y += -.1 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-						weaponLimb->z += -1.25;
-						weaponLimb->focalx += 0;
-						weaponLimb->focaly += 0;
-						weaponLimb->focalz += 1.25;
-						break;
-					default:
-						break;
-				}
-			}
-			/*weaponLimb->x += limbs[HUMAN][12][0] * cos(weaponArmLimb->yaw + PI / 2) + limbs[HUMAN][12][1] * cos(weaponArmLimb->yaw);
-			weaponLimb->y += limbs[HUMAN][12][0] * sin(weaponArmLimb->yaw + PI / 2) + limbs[HUMAN][12][1] * sin(weaponArmLimb->yaw);
-			weaponLimb->z += limbs[HUMAN][12][2];
-			weaponLimb->focalx += limbs[HUMAN][11][0];
-			weaponLimb->focaly += limbs[HUMAN][11][1];
-			weaponLimb->focalz += limbs[HUMAN][11][2];*/
 		}
 		else
 		{
-			switch ( monsterType )
+			if ( const Overhaul::HeldAdjust* const rest = held("weapon_default") )
 			{
-				case SUCCUBUS:
-				case INCUBUS:
-				case HUMAN:
-				case VAMPIRE:
-				case AUTOMATON:
-				case INSECTOID:
-				case GOBLIN:
-				case DRYAD:
-				case MYCONID:
-				case SALAMANDER:
-				case GREMLIN:
-				case GNOME:
-					weaponLimb->focaly -= 0.05; // minor z-fighting fix.
-					break;
-				default:
-					break;
-			}
-
-			if ( monsterType == DRYAD || monsterType == MYCONID || monsterType == SALAMANDER || monsterType == GREMLIN
-				|| monsterType == GNOME )
-			{
-				weaponLimb->x += limbs[monsterType][17][0] * cos(weaponArmLimb->yaw + PI / 2) + limbs[monsterType][17][1] * cos(weaponArmLimb->yaw);
-				weaponLimb->y += limbs[monsterType][17][0] * sin(weaponArmLimb->yaw + PI / 2) + limbs[monsterType][17][1] * sin(weaponArmLimb->yaw);
-				weaponLimb->z += limbs[monsterType][17][2];
-
-				weaponLimb->focalx += 0.5;
-				weaponLimb->focalz -= 0.5;
+				if ( rest->moveLimb >= 0 )
+				{
+					const float* const offset = limbs[monsterType][rest->moveLimb];
+					weaponLimb->x += offset[0] * cos(weaponArmLimb->yaw + PI / 2) + offset[1] * cos(weaponArmLimb->yaw);
+					weaponLimb->y += offset[0] * sin(weaponArmLimb->yaw + PI / 2) + offset[1] * sin(weaponArmLimb->yaw);
+					weaponLimb->z += offset[2];
+				}
+				apply("weapon_default");
 			}
 		}
 	}
 	else
 	{
-		if ( monsterType == INCUBUS || monsterType == SUCCUBUS )
+		pivot(6);
+		apply(isPlayer && held("weapon_bent_player") ? "weapon_bent_player" : "weapon_bent");
+		if ( isPlayer && isPotion )
 		{
-			weaponLimb->focalx = limbs[monsterType][6][0] + 2; // 3.5
-			weaponLimb->focaly = limbs[monsterType][6][1]; // 0
-			weaponLimb->focalz = limbs[monsterType][6][2] - 3.5; // -2.5
-			if ( isPlayer && isPotion )
-			{
-				weaponLimb->focalz += 4.5;
-			}
-		}
-		else if ( isPlayer && monsterType == HUMAN )
-		{
-			weaponLimb->focalx = limbs[monsterType][6][0] + 1.5;
-			weaponLimb->focaly = limbs[monsterType][6][1];
-			weaponLimb->focalz = limbs[monsterType][6][2] - 2;
-			if ( isPlayer && isPotion )
-			{
-				weaponLimb->focalz += 3;
-			}
-		}
-		else
-		{
-			weaponLimb->focalx = limbs[monsterType][6][0] + 1; // 3.5
-			weaponLimb->focaly = limbs[monsterType][6][1]; // 0
-			weaponLimb->focalz = limbs[monsterType][6][2] - 2; // -2.5
-			if ( isPlayer && isPotion )
-			{
-				weaponLimb->focalz += 3;
-			}
+			apply("weapon_bent_potion");
 		}
 
-		if ( weaponLimb->sprite == items[BOOMERANG].index )
+		if ( model == items[BOOMERANG].index )
 		{
-			weaponLimb->focalx += 2;
-			weaponLimb->focaly += 0.25;
-			weaponLimb->focalz += 2;
-			weaponLimb->x += -1.2 * cos(weaponArmLimb->yaw + PI / 2) + -.1 * cos(weaponArmLimb->yaw);
-			weaponLimb->y += -1.2 * sin(weaponArmLimb->yaw + PI / 2) + -.1 * sin(weaponArmLimb->yaw);
-			weaponLimb->z += 0.25;
-			switch ( monsterType )
-			{
-				case SKELETON:
-				case AUTOMATON:
-				case GOATMAN:
-				case INSECTOID:
-				case GOBLIN:
-				case DRYAD:
-				case MYCONID:
-				case SALAMANDER:
-				case GREMLIN:
-				case GNOME:
-					weaponLimb->x += 0.5 * cos(weaponArmLimb->yaw + PI / 2);
-					weaponLimb->y += 0.5 * sin(weaponArmLimb->yaw + PI / 2);
-					break;
-				case INCUBUS:
-				case SUCCUBUS:
-					weaponLimb->x += 1.75 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-					weaponLimb->y += 1.75 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-					weaponLimb->z += 0;
-
-					weaponLimb->focalx += -0.75;
-					weaponLimb->focaly += 1;
-					weaponLimb->focalz += 1.5;
-					break;
-				default:
-					break;
-			}
+			apply("weapon_bent_boomerang");
 		}
-		else if ( weaponLimb->sprite == items[TOOL_WHIP].index + 1 )
+		else if ( model == items[TOOL_WHIP].index + 1 )
 		{
-			weaponLimb->focalx += 5.5;
-			weaponLimb->focalz += 3.5;
+			apply("weapon_bent_whip_out");
 		}
-		else if ( weaponLimb->sprite == items[TOOL_WHIP].index )
+		else if ( model == items[TOOL_WHIP].index )
 		{
-			weaponLimb->focalx += 1.5;
-			weaponLimb->focalz += 2.5;
+			apply("weapon_bent_whip");
 		}
-		else if ( weaponLimb->sprite == items[TOOL_GYROBOT].index )
+		else if ( model == items[TOOL_GYROBOT].index )
 		{
-			weaponLimb->focalz += 1;
+			apply("weapon_bent_gyrobot");
 		}
-		else if ( weaponLimb->sprite >= items[TOOL_BOMB].index && weaponLimb->sprite <= items[TOOL_TELEPORT_BOMB].index )
+		else if ( bomb )
 		{
-			weaponLimb->focalz += 2;
+			apply("weapon_bent_bomb");
 		}
 
 		weaponLimb->yaw -= sin(weaponArmLimb->roll) * PI / 2;
 		weaponLimb->pitch += cos(weaponArmLimb->roll) * PI / 2;
 
-		if ( weaponLimb->sprite == items[STEEL_FLAIL].index + 1 )
+		if ( model == items[STEEL_FLAIL].index + 1 )
 		{
-			weaponLimb->x += 3.25 * cos(weaponArmLimb->yaw);
-			weaponLimb->y += 3.25 * sin(weaponArmLimb->yaw);
-
-			// overwrite the focals since this animation is fixed positioned
-			weaponLimb->focalx = -2;
-			weaponLimb->focaly = 2.25;
-			weaponLimb->focalz = 0.5;
-
-			weaponLimb->pitch += 4.75 * PI / 8;
-			//weaponLimb->roll += 0.0 * PI / 8;
-			weaponLimb->yaw += -1.5 * PI / 8;
-
-			switch ( monsterType )
-			{
-			case SKELETON:
-				weaponLimb->x += -0.25 * cos(weaponArmLimb->yaw + PI / 2) + 0.25 * cos(weaponArmLimb->yaw);
-				weaponLimb->y += -0.25 * sin(weaponArmLimb->yaw + PI / 2) + 0.25 * sin(weaponArmLimb->yaw);
-				break;
-			case SUCCUBUS:
-			case INCUBUS:
-				weaponLimb->x += -0.25 * cos(weaponArmLimb->yaw + PI / 2) + 0.5 * cos(weaponArmLimb->yaw);
-				weaponLimb->y += -0.25 * sin(weaponArmLimb->yaw + PI / 2) + 0.5 * sin(weaponArmLimb->yaw);
-				weaponLimb->z += 0.5;
-				break;
-			default:
-				break;
-			}
+			weaponLimb->focalx = 0;
+			weaponLimb->focaly = 0;
+			weaponLimb->focalz = 0;
+			apply("weapon_bent_flail");
 		}
 	}
 
-
-	if ( weaponLimb->sprite == items[BOLAS].index )
+	// Some things sit differently in any hand.
+	const Sint32 carried = weaponLimb->sprite;
+	if ( carried == items[BOLAS].index )
 	{
-		weaponLimb->focalx += 0.25;
-		weaponLimb->focalz += 2.75;
-		weaponLimb->focaly += -0.5;
+		apply("weapon_bolas");
 	}
-	else if ( weaponLimb->sprite == items[GREASE_BALL].index
-		|| weaponLimb->sprite == items[DUST_BALL].index 
-		|| weaponLimb->sprite == items[SLOP_BALL].index )
+	else if ( carried == items[GREASE_BALL].index
+		|| carried == items[DUST_BALL].index
+		|| carried == items[SLOP_BALL].index )
 	{
-		weaponLimb->focalz += 1;
+		apply("weapon_ball");
 	}
-	else if ( weaponLimb->sprite == items[BLACKIRON_DART].index )
+	else if ( carried == items[BLACKIRON_DART].index )
 	{
-		weaponLimb->focalx += 1.0;
-		weaponLimb->focalz += 1.5;
+		apply("weapon_dart");
 	}
-	else if ( weaponLimb->sprite == items[SILVER_PLUMBATA].index )
+	else if ( carried == items[SILVER_PLUMBATA].index )
 	{
-		weaponLimb->focalx += 1.5;
-		weaponLimb->focalz += 1.0;
+		apply("weapon_plumbata");
 	}
-	else if ( weaponLimb->sprite == items[SHILLELAGH_MACE].index )
+	else if ( carried == items[SHILLELAGH_MACE].index )
 	{
-		weaponLimb->focalx += 0.5;
-		weaponLimb->focalz -= 1.0;
+		apply("weapon_shillelagh");
 	}
-	else if ( weaponLimb->sprite == items[CLAYMORE_SWORD].index 
-		|| weaponLimb->sprite == items[SILVER_SWORD].index )
+	else if ( carried == items[CLAYMORE_SWORD].index
+		|| carried == items[SILVER_SWORD].index )
 	{
-		weaponLimb->focalz -= 0.5;
+		apply("weapon_greatsword");
 	}
-	else if ( weaponLimb->sprite == items[STEEL_FALSHION].index )
+	else if ( carried == items[STEEL_FALSHION].index )
 	{
-		weaponLimb->focalz -= 1.0;
+		apply("weapon_falshion");
 	}
-	else if ( weaponLimb->sprite == items[SILVER_AXE].index || weaponLimb->sprite == items[SILVER_GLAIVE].index )
+	else if ( carried == items[SILVER_AXE].index || carried == items[SILVER_GLAIVE].index )
 	{
-		weaponLimb->focalx += 0.5;
+		apply("weapon_silver_polearm");
 	}
 
-	if ( monsterType == DRYAD )
-	{
-		if ( sprite == 1514 || sprite == 1515 || sprite == 1992 || sprite == 1993 )
-		{
-			// short arm move weapon closer
-			weaponLimb->x += -0.5 * cos(weaponArmLimb->yaw + PI / 2);
-			weaponLimb->y += -0.5 * sin(weaponArmLimb->yaw + PI / 2);
-		}
-	}
-	else if ( monsterType == MYCONID )
-	{
-		if ( sprite == 1520 || sprite == 1998 )
-		{
-			// short arm move weapon closer
-			weaponLimb->x += -0.5 * cos(weaponArmLimb->yaw + PI / 2);
-			weaponLimb->y += -0.5 * sin(weaponArmLimb->yaw + PI / 2);
-		}
-	}
+	apply("weapon_head"); // particular head models hold things elsewhere
 
 	if ( isPlayer && myAttack == MONSTER_POSE_MAGIC_WINDUP1 && weaponLimb->ticks % 10 == 0 )
 	{
@@ -23233,17 +21287,11 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 			{
 				gib->z += 1.0;
 			}
-			if ( monsterType == CREATURE_IMP )
+			if ( const Overhaul::HeldAdjust* const spark = held("weapon_spark") )
 			{
-				gib->z += 3.0;
-				gib->x += 3.5 * cos(weaponArmLimb->yaw);
-				gib->y += 3.5 * sin(weaponArmLimb->yaw);
-			}
-			else if ( monsterType == TROLL )
-			{
-				gib->z += 2.0;
-				gib->x += 2.5 * cos(weaponArmLimb->yaw);
-				gib->y += 2.5 * sin(weaponArmLimb->yaw);
+				gib->z += spark->move[2];
+				gib->x += spark->move[1] * cos(weaponArmLimb->yaw);
+				gib->y += spark->move[1] * sin(weaponArmLimb->yaw);
 			}
 			gib->scalex = 0.25f; //MAKE 'EM SMALL PLEASE!
 			gib->scaley = 0.25f;
@@ -24064,6 +22112,11 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
 	}
 
 	Uint8 effectStrength = std::holds_alternative<bool>(value) ? (std::get<bool>(value) ? 1 : 0) : std::get<Uint8>(value);
+	// "immune" in the species record
+	if ( effectStrength > 0 && Overhaul::immuneTo(*myStats, effect) )
+	{
+		return false;
+	}
 	if ( effectStrength > 0 )
 	{
 		switch ( effect )
@@ -24092,76 +22145,10 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
 					return false;
 				}
 				break;
-			case EFF_GREASY:
-				if ( myStats->type == GOATMAN )
-				{
-					return false;
-				}
-				if ( myStats->type == LICH || myStats->type == DEVIL
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE
-					|| myStats->type == MINOTAUR || myStats->type == MIMIC || myStats->type == MINIMIMIC )
-				{
-					return false;
-				}
-				break;
-			case EFF_MAGIC_GREASE:
-				if ( myStats->type == GOATMAN )
-				{
-					return false;
-				}
-				break;
-			case EFF_CONFUSED:
-				if ( myStats->type == LICH || myStats->type == DEVIL
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE
-					|| myStats->type == MINOTAUR || myStats->type == MIMIC || myStats->type == MINIMIMIC )
-				{
-					return false;
-				}
-				break;
-			case EFF_STASIS:
-				if ( myStats->type == LICH || myStats->type == DEVIL
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE
-					|| myStats->type == SHADOW )
-				{
-					return false;
-				}
-				break;
-			case EFF_ASLEEP:
-			case EFF_PARALYZED:
-			case EFF_PACIFY:
-			case EFF_KNOCKBACK:
-			case EFF_BLIND:
-			case EFF_WEBBED:
-				if ( (myStats->type >= LICH && myStats->type < KOBOLD)
-					|| myStats->type == COCKATRICE || myStats->type == LICH_FIRE || myStats->type == LICH_ICE )
-				{
-					if ( !(effect == EFF_PACIFY && myStats->type == SHOPKEEPER) &&
-						!(effect == EFF_KNOCKBACK && myStats->type == COCKATRICE) &&
-						!(effect == EFF_WEBBED && myStats->type == COCKATRICE) &&
-						!(effect == EFF_BLIND && myStats->type == COCKATRICE) &&
-						!(effect == EFF_BLIND && myStats->type == SHOPKEEPER) )
-					{
-						return false;
-					}
-				}
-				break;
-			case EFF_LIFT:
-				if ( myStats->type == LICH || myStats->type == DEVIL
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE )
-				{
-					return false;
-				}
-				break;
 			case EFF_DISORIENTED:
 			case EFF_ROOTED:
 			case EFF_PENANCE:
 			case EFF_COMMAND:
-				if ( myStats->type == LICH || myStats->type == DEVIL
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE
-					|| myStats->type == SHADOW || myStats->type == SHOPKEEPER )
-				{
-					return false;
-				}
 				if ( myStats->type == MONSTER_ADORCISED_WEAPON )
 				{
 					if ( myStats->getEffectActive(EFF_ROOTED) && myStats->EFFECTS_TIMERS[EFF_ROOTED] < 0 )
@@ -24170,30 +22157,8 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
 					}
 				}
 				break;
-			case EFF_FEAR:
-			case EFF_COWARDICE:
-				if ( myStats->type == LICH || myStats->type == DEVIL 
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE
-					|| myStats->type == SHADOW || myStats->type == MINOTAUR )
-				{
-					return false;
-				}
-				break;
 			case EFF_CURSE_FLESH:
-				if ( myStats->type == LICH || myStats->type == DEVIL
-					|| myStats->type == SKELETON
-					|| myStats->type == REVENANT_SKULL
-					|| myStats->type == MONSTER_ADORCISED_WEAPON
-					|| myStats->type == HOLOGRAM
-					|| myStats->type == MOTH_SMALL
-					|| myStats->type == FLAME_ELEMENTAL
-					|| myStats->type == EARTH_ELEMENTAL
-					|| monsterIsTinkeringCreation()
-					|| myStats->type == MIMIC
-					|| myStats->type == MINIMIMIC
-					|| myStats->type == CRYSTALGOLEM
-					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE
-					|| myStats->type == SHADOW )
+				if ( monsterIsTinkeringCreation() )
 				{
 					return false;
 				}
@@ -24446,7 +22411,7 @@ void Entity::monsterAcquireAttackTarget(const Entity& target, Sint32 state, bool
 	{
 		if ( myStats->type != LICH_FIRE 
 			&& myStats->type != LICH_ICE
-			&& (myStats->type < LICH || myStats->type > DEVIL)
+			&& !Overhaul::hasTrait(myStats->type, Overhaul::Trait::IgnoresHitAlerts)
 			)
 		{
 			// check to see if holding ranged weapon, set hittime to be ready to attack.
@@ -24692,26 +22657,19 @@ void Entity::checkGroundForItems()
 bool Entity::canWieldItem(const Item& item) const
 {
 	Stat* myStats = getStats();
-	if ( !myStats )
+	if ( !myStats || !Overhaul::wieldsItems(myStats->type) )
 	{
 		return false;
 	}
 
-	switch ( myStats->type )
+	// an ally of a particular class takes only that class' gear
+	if ( !Overhaul::wieldsAnyClass(myStats->type)
+		&& monsterAllyIndex >= 0 && (monsterAllyClass != ALLY_CLASS_MIXED || item.interactNPCUid == getUID()) )
 	{
-		case GOBLIN:
-			return goblinCanWieldItem(item);
-		case HUMAN:
-			return humanCanWieldItem(item);
-		case GOATMAN:
-			return goatmanCanWieldItem(item);
-		case AUTOMATON:
-			return automatonCanWieldItem(item);
-		case SHADOW:
-			return shadowCanWieldItem(item);
-		default:
-			return false;
+		return monsterAllyEquipmentInClass(item);
 	}
+
+	return Overhaul::wields(myStats->type, item); // "wields" in the species record
 }
 
 bool Entity::monsterAddNearbyItemToInventory(Stat* myStats, int rangeToFind, int maxInventoryItems, Entity* forcePickupItem)
@@ -24976,7 +22934,7 @@ bool Entity::monsterAddNearbyItemToInventory(Stat* myStats, int rangeToFind, int
 					list_RemoveNode(entity->mynode);
 					pickedUpItemReturnValue = true;
 				}
-				else if ( myStats->type == SLIME )
+				else if ( Overhaul::looting(myStats->type).devours )
 				{
 					if ( item->identified )
 					{
@@ -24992,7 +22950,7 @@ bool Entity::monsterAddNearbyItemToInventory(Stat* myStats, int rangeToFind, int
 				}
 				else if ( shouldWield )
 				{
-					if ( (*shouldWield) && (*shouldWield)->beatitude < 0 && myStats->type != AUTOMATON )
+					if ( (*shouldWield) && (*shouldWield)->beatitude < 0 && !Overhaul::looting(myStats->type).replacesCursed )
 					{
 						if ( item && item->interactNPCUid == getUID() && forcePickupItem )
 						{
@@ -25006,7 +22964,7 @@ bool Entity::monsterAddNearbyItemToInventory(Stat* myStats, int rangeToFind, int
 						continue;
 					}
 
-					if ( myStats->type == AUTOMATON && list_Size(&myStats->inventory) < maxInventoryItems
+					if ( Overhaul::looting(myStats->type).hoards && list_Size(&myStats->inventory) < maxInventoryItems
 						&& !(item->interactNPCUid == getUID() && forcePickupItem) )
 					{
 						addItemToMonsterInventory(*shouldWield); // Automatons are hoarders, except if commanded.
@@ -25075,7 +23033,7 @@ bool Entity::monsterAddNearbyItemToInventory(Stat* myStats, int rangeToFind, int
 					Item* itemToDrop = static_cast<Item*>(replaceInventoryItem->element);
 					if ( itemToDrop )
 					{
-						if ( !(myStats->type == AUTOMATON && list_Size(&myStats->inventory) < maxInventoryItems) )
+						if ( !(Overhaul::looting(myStats->type).hoards && list_Size(&myStats->inventory) < maxInventoryItems) )
 						{
 							// Automatons are hoarders when swapping. Everything else will drop the weapon.
 							dropItemMonster(itemToDrop, this, myStats, itemToDrop->count);
@@ -25095,7 +23053,7 @@ bool Entity::monsterAddNearbyItemToInventory(Stat* myStats, int rangeToFind, int
 				else if ( list_Size(&myStats->inventory) < maxInventoryItems )
 				{
 					bool addItem = true;
-					if ( myStats->type == GYROBOT && list_Size(&myStats->inventory) >= 1 )
+					if ( Overhaul::looting(myStats->type).carriesOne && list_Size(&myStats->inventory) >= 1 )
 					{
 						node_t* inv = myStats->inventory.first;
 						Item* toStack = (Item*)inv->element;
@@ -25275,7 +23233,7 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 		return false;
 	}
 
-	if ( myStats->type == GYROBOT && item.interactNPCUid == getUID() )
+	if ( Overhaul::looting(myStats->type).takesOffered && item.interactNPCUid == getUID() )
 	{
 		return true;
 	}
@@ -25285,7 +23243,7 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 	}
 	if ( item.type == GEM_JEWEL )
 	{
-		if ( myStats->type == AUTOMATON )
+		if ( Overhaul::looting(myStats->type).wantsJewelsUnled )
 		{
 			if ( this->monsterAllyGetPlayerLeader() )
 			{
@@ -25298,85 +23256,63 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 		}
 	}
 
-	switch ( myStats->type )
+	// "looting" in the species record
+	if ( Overhaul::looting(myStats->type).recycles )
 	{
-		case GOBLIN:
-			if ( !goblinCanWieldItem(item) )
+		if ( !canWieldItem(item) )
+		{
+			if ( item.interactNPCUid == getUID() )
 			{
+				// item is being interacted with but we won't auto pick up on interact.
 				return false;
 			}
-			break;
-		case HUMAN:
-			if ( !humanCanWieldItem(item) )
-			{
-				return false;
-			}
-			break;
-		case GOATMAN:
-			if ( !goatmanCanWieldItem(item) )
-			{
-				return false;
-			}
-			break;
-		case AUTOMATON:
-			if ( !automatonCanWieldItem(item) )
-			{
-				if ( item.interactNPCUid == getUID() )
-				{
-					// item is being interacted with but we won't auto pick up on interact.
-					return false;
-				}
-				else
-				{
-					if ( item.type == ARTIFACT_ORB_BLUE
-						|| item.type == ARTIFACT_ORB_GREEN
-						|| item.type == ARTIFACT_ORB_RED
-						|| item.type == ARTIFACT_ORB_PURPLE
-						|| items[item.type].hasAttribute("UNBURNABLE")
-						|| items[item.type].hasAttribute("UNVOIDABLE") )
-					{
-						return false;
-					}
-					return true; //Can pick up all items automaton can't equip, because recycler.
-				}
-			}
-			break;
-		case GNOME:
-		case KOBOLD:
-		case INCUBUS:
-		case INSECTOID:
-		case SKELETON:
-		case VAMPIRE:
-			if ( !monsterAllyEquipmentInClass(item) )
-			{
-				return false;
-			}
-			break;
-		case SLIME:
-			if ( item.type == ARTIFACT_ORB_BLUE
-				|| item.type == ARTIFACT_ORB_GREEN
-				|| item.type == ARTIFACT_ORB_RED
-				|| item.type == ARTIFACT_ORB_PURPLE )
-			{
-				return false;
-			}
-			return true; // noms on all items.
-			break;
-		case SHOPKEEPER:
-			if ( myStats->MISC_FLAGS[STAT_FLAG_MYSTERIOUS_SHOPKEEP] > 0 )
+			else
 			{
 				if ( item.type == ARTIFACT_ORB_BLUE
 					|| item.type == ARTIFACT_ORB_GREEN
-					|| item.type == ARTIFACT_ORB_RED )
+					|| item.type == ARTIFACT_ORB_RED
+					|| item.type == ARTIFACT_ORB_PURPLE
+					|| items[item.type].hasAttribute("UNBURNABLE")
+					|| items[item.type].hasAttribute("UNVOIDABLE") )
 				{
-					return true;
+					return false;
 				}
+				return true; //Can pick up all items automaton can't equip, because recycler.
 			}
+		}
+	}
+	else if ( Overhaul::looting(myStats->type).devours )
+	{
+		if ( item.type == ARTIFACT_ORB_BLUE
+			|| item.type == ARTIFACT_ORB_GREEN
+			|| item.type == ARTIFACT_ORB_RED
+			|| item.type == ARTIFACT_ORB_PURPLE )
+		{
 			return false;
-			break;
-		default:
+		}
+		return true; // noms on all items.
+	}
+	else if ( myStats->type == SHOPKEEPER )
+	{
+		if ( myStats->MISC_FLAGS[STAT_FLAG_MYSTERIOUS_SHOPKEEP] > 0 )
+		{
+			if ( item.type == ARTIFACT_ORB_BLUE
+				|| item.type == ARTIFACT_ORB_GREEN
+				|| item.type == ARTIFACT_ORB_RED )
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+	else
+	{
+		// "wants_wielded_items" or "wants_class_items" in the species record
+		if ( !(Overhaul::wantsWieldedItems(myStats->type) && canWieldItem(item))
+			&& !(Overhaul::wantsClassItems(myStats->type) && monsterAllyEquipmentInClass(item)) )
+		{
 			return false;
-			break;
+		}
 	}
 
 	switch ( itemCategory(&item) )
@@ -25397,7 +23333,7 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 				if ( myStats->weapon && itemCategory(myStats->weapon) == WEAPON )
 				{
 					//Weapon ain't better than weapon already holding. Don't want it.
-					if ( myStats->type == AUTOMATON ) // Automatons are hoarders.
+					if ( Overhaul::looting(myStats->type).hoards ) // Automatons are hoarders.
 					{
 						return true;
 					}
@@ -25434,7 +23370,7 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 				return false; //Don't want your junk.
 			}
 		case ARMOR:
-			if ( myStats->type == AUTOMATON ) // Automatons are hoarders.
+			if ( Overhaul::looting(myStats->type).hoards ) // Automatons are hoarders.
 			{
 				shouldEquip = shouldMonsterEquipThisArmor(item);
 				return true;
@@ -25525,7 +23461,7 @@ Item** Entity::shouldMonsterEquipThisArmor(const Item& item) const
 				return nullptr; //Can't swap out armor piece if current one is cursed!
 			}
 
-			if ( myStats->type == GOBLIN && myStats->helmet && checkEquipType(myStats->helmet) == TYPE_HAT )
+			if ( Overhaul::looting(myStats->type).keepsHats && myStats->helmet && checkEquipType(myStats->helmet) == TYPE_HAT )
 			{
 				return nullptr; //Goblins love hats.
 			}
@@ -25988,7 +23924,8 @@ bool Entity::shouldRetreat(Stat& myStats)
 	{
 		return true;
 	}
-	if ( myStats.type == MINIMIMIC )
+	const Overhaul::Tactics& tactics = Overhaul::tactics(myStats.type);
+	if ( tactics.retreat == Overhaul::Tactics::AlwaysRetreat )
 	{
 		return true;
 	}
@@ -26000,43 +23937,14 @@ bool Entity::shouldRetreat(Stat& myStats)
 	{
 		return false;
 	}
-	if ( myStats.type == VAMPIRE )
+	if ( tactics.retreat == Overhaul::Tactics::NeverRetreat )
 	{
 		return false;
 	}
-	else if ( myStats.type == SHADOW )
+	else if ( !tactics.braveWhenLed.empty() && myStats.leader_uid != 0
+		&& myStats.getAttribute("gnome_type").find(tactics.braveWhenLed) != std::string::npos )
 	{
 		return false;
-	}
-	else if ( myStats.type == SHOPKEEPER )
-	{
-		return false;
-	}
-	else if ( myStats.type == MIMIC )
-	{
-		return false;
-	}
-	else if ( myStats.type == MYCONID )
-	{
-		return false;
-	}
-	else if ( myStats.type == MONSTER_ADORCISED_WEAPON 
-		|| myStats.type == REVENANT_SKULL 
-		|| myStats.type == FLAME_ELEMENTAL
-		|| myStats.type == EARTH_ELEMENTAL
-		|| myStats.type == MOTH_SMALL )
-	{
-		return false;
-	}
-	else if ( myStats.type == GNOME )
-	{
-		if ( myStats.getAttribute("gnome_type").find("_melee") != std::string::npos )
-		{
-			if ( myStats.leader_uid != 0 )
-			{
-				return false;
-			}
-		}
 	}
 	else if ( myStats.type == LICH_FIRE )
 	{
@@ -26053,7 +23961,7 @@ bool Entity::shouldRetreat(Stat& myStats)
 	{
 		return false;
 	}
-	else if ( myStats.type == SPIDER )
+	else if ( tactics.pressesWebbed )
 	{
 		if ( monsterTarget != 0 )
 		{
@@ -26070,10 +23978,6 @@ bool Entity::shouldRetreat(Stat& myStats)
 		}
 	}
 	if ( monsterAllySummonRank != 0 )
-	{
-		return false;
-	}
-	if ( myStats.type == LICH_ICE )
 	{
 		return false;
 	}
@@ -26148,19 +24052,17 @@ bool Entity::backupWithRangedWeapon(Stat& myStats, int dist, int hasrangedweapon
 	{
 		return false;
 	}
-	if ( myStats.type == INSECTOID && monsterSpecialState > 0 )
+	const Overhaul::Tactics& stand = Overhaul::tactics(myStats.type);
+	if ( stand.backAway == Overhaul::Tactics::NeverBacksAway
+		|| (stand.backAway == Overhaul::Tactics::StandsDuringSpecial && monsterSpecialState > 0) )
 	{
 		return false;
 	}
-	if ( myStats.type == SPIDER && monsterSpecialState > 0 )
+	if ( monsterIsImmobileTurret(this, &myStats) )
 	{
 		return false;
 	}
-	if ( monsterIsImmobileTurret(this, &myStats) || myStats.type == MONSTER_ADORCISED_WEAPON )
-	{
-		return false;
-	}
-	if ( myStats.type == VAMPIRE && (monsterSpecialState > 0 || (myStats.getAttribute("special_npc") == "bram kindly")) )
+	if ( myStats.type == VAMPIRE && myStats.getAttribute("special_npc") == "bram kindly" )
 	{
 		return false;
 	}
@@ -27851,6 +25753,22 @@ void Entity::setTorsoLimbOffset(Entity* torso)
 	}
 }
 
+// The hats a body record places, or null for armor helmets and everything else.
+static const char* hatKind(int sprite)
+{
+	auto any = [sprite](int item) { return sprite >= items[item].index && sprite < items[item].index + items[item].variations; };
+	if ( sprite == items[HAT_PHRYGIAN].index ) { return "phrygian"; }
+	if ( any(HAT_HOOD) || sprite == items[HAT_HOOD_RED].index || sprite == items[HAT_HOOD_SILVER].index
+		|| sprite == items[PUNISHER_HOOD].index || any(HAT_HOOD_APPRENTICE) || any(HAT_HOOD_ASSASSIN) || any(HAT_HOOD_WHISPERS) )
+	{
+		return "hood";
+	}
+	if ( sprite == items[HAT_WIZARD].index || sprite == items[HAT_JESTER].index ) { return "wizard"; }
+	if ( sprite == items[HAT_FEZ].index ) { return "fez"; }
+	if ( sprite == items[MASK_SHAMAN].index ) { return "shaman"; }
+	return nullptr;
+}
+
 /*-------------------------------------------------------------------------------
 
 setHelmetLimbOffset
@@ -27877,317 +25795,57 @@ void Entity::setHelmetLimbOffset(Entity* helm)
 		helm->roll = entry.rotation;
 		helm->pitch += entry.pitch;
 	}
-	else if ( helm->sprite == items[HAT_PHRYGIAN].index )
+	else if ( const char* const hat = hatKind(helm->sprite) )
 	{
-		switch ( monster )
+		// "headgear" in the species' body record
+		const int entry = strcmp(hat, "shaman") ? 9 : 10;
+		if ( const Overhaul::Headgear* const gear = Overhaul::Bodies::headgear(monster) )
 		{
-			case AUTOMATON:
-			case SKELETON:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 3.25;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case HUMAN:
-			case SHOPKEEPER:
-			case VAMPIRE:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 3.25;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case INSECTOID:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 3.05;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case GOBLIN:
-			case SHADOW:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 3.55;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				break;
-			case GOATMAN:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 3.55;
-				helm->focalz = limbs[monster][9][2] + 2.75;
-				break;
-			case INCUBUS:
-			case SUCCUBUS:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 3.2;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				break;
-			default:
-				break;
-		}
-		helm->roll = PI / 2;
-	}
-	else if ( (helm->sprite >= items[HAT_HOOD].index && helm->sprite < items[HAT_HOOD].index + items[HAT_HOOD].variations)
-		|| helm->sprite == items[HAT_HOOD_RED].index || helm->sprite == items[HAT_HOOD_SILVER].index
-		|| helm->sprite == items[PUNISHER_HOOD].index
-		|| (helm->sprite >= items[HAT_HOOD_APPRENTICE].index && helm->sprite < items[HAT_HOOD_APPRENTICE].index + items[HAT_HOOD_APPRENTICE].variations)
-		|| (helm->sprite >= items[HAT_HOOD_ASSASSIN].index && helm->sprite < items[HAT_HOOD_ASSASSIN].index + items[HAT_HOOD_ASSASSIN].variations)
-		|| (helm->sprite >= items[HAT_HOOD_WHISPERS].index && helm->sprite < items[HAT_HOOD_WHISPERS].index + items[HAT_HOOD_WHISPERS].variations) )
-	{
-		switch ( monster )
-		{
-			case AUTOMATON:
-			case SKELETON:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 2.5;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				if ( helm->sprite == (items[HAT_HOOD].index + 2)
-					|| helm->sprite == (items[HAT_HOOD_ASSASSIN].index) )
+			const auto offset = gear->offsets.find(hat);
+			if ( offset != gear->offsets.end() )
+			{
+				helm->focalx = limbs[monster][entry][0] + offset->second[0];
+				helm->focaly = limbs[monster][entry][1] + offset->second[1];
+				helm->focalz = limbs[monster][entry][2] + offset->second[2];
+				auto shift = [helm](const Overhaul::Headgear::Offsets& offsets, const char* name)
 				{
-					helm->focaly += 0.5; // black hood
-				}
-				else if ( helm->sprite == (items[HAT_HOOD].index + 3) 
-					|| helm->sprite == (items[HAT_HOOD_APPRENTICE].index) )
+					const auto found = offsets.find(name);
+					if ( found == offsets.end() ) { return; }
+					helm->focalx += found->second[0];
+					helm->focaly += found->second[1];
+					helm->focalz += found->second[2];
+				};
+				const bool alternate = std::find(gear->sprites.begin(), gear->sprites.end(), this->sprite) != gear->sprites.end();
+				if ( !strcmp(hat, "hood") )
 				{
-					helm->focaly -= 0.5; // purple hood
-				}
-				else if ( helm->sprite == items[PUNISHER_HOOD].index )
-				{
-					helm->focalx += 0.25;
-					helm->focaly += 0.5;
-				}
-				break;
-			case INCUBUS:
-			case SUCCUBUS:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 2.5;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				if ( helm->sprite == (items[HAT_HOOD].index + 3)
-					|| helm->sprite == (items[HAT_HOOD_APPRENTICE].index) )
-				{
-					helm->focaly -= 0.5; // purple hood
-				}
-				else if ( helm->sprite == items[PUNISHER_HOOD].index )
-				{
-					if ( monster == INCUBUS )
+					const char* tone = nullptr;
+					if ( helm->sprite == (items[HAT_HOOD].index + 2) || helm->sprite == (items[HAT_HOOD_ASSASSIN].index) )
 					{
-						helm->focalx += 0.25;
-						helm->focaly += 0.25;
+						tone = "hood_black";
+					}
+					else if ( helm->sprite == (items[HAT_HOOD].index + 3) || helm->sprite == (items[HAT_HOOD_APPRENTICE].index) )
+					{
+						tone = "hood_purple";
+					}
+					else if ( helm->sprite == items[PUNISHER_HOOD].index )
+					{
+						tone = "hood_punisher";
+					}
+					if ( tone )
+					{
+						shift(gear->offsets, tone);
+						if ( alternate ) { shift(gear->alternate, tone); }
 					}
 				}
-				break;
-			case VAMPIRE:
-			case SHOPKEEPER:
-			case HUMAN:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 2.5;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				if ( helm->sprite == items[PUNISHER_HOOD].index )
+				else if ( alternate )
 				{
-					helm->focaly += 0.25;
+					shift(gear->alternate, hat);
 				}
-				break;
-			case GOATMAN:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 2.75;
-				helm->focalz = limbs[monster][9][2] + 2.75;
-				if ( helm->sprite == (items[HAT_HOOD].index + 2)
-					|| helm->sprite == (items[HAT_HOOD_ASSASSIN].index) )
-				{
-					helm->focaly -= 0.25; // black hood
-				}
-				else if ( helm->sprite == (items[HAT_HOOD].index + 3)
-					|| helm->sprite == (items[HAT_HOOD_APPRENTICE].index) )
-				{
-					helm->focaly -= 0.5; // purple hood
-				}
-				break;
-			case INSECTOID:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 2.15;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				if ( helm->sprite == (items[HAT_HOOD].index + 2)
-					|| helm->sprite == (items[HAT_HOOD_ASSASSIN].index) )
-				{
-					helm->focaly += 0.25; // black hood
-				}
-				else if ( helm->sprite == (items[HAT_HOOD].index + 3)
-					|| helm->sprite == (items[HAT_HOOD_APPRENTICE].index) )
-				{
-					helm->focaly -= 0.5; // purple hood
-				}
-				else if ( helm->sprite == items[PUNISHER_HOOD].index )
-				{
-					helm->focalx += 0.5;
-					helm->focaly += 0.15;
-				}
-				break;
-			case GOBLIN:
-			case SHADOW:
-				helm->focalx = limbs[monster][9][0] - .5;
-				helm->focaly = limbs[monster][9][1] - 2.75;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				if ( monster == GOBLIN && (this->sprite == 752 || this->sprite == 1039) ) // special female offset.
-				{
-					if ( helm->sprite == (items[HAT_HOOD].index + 3)
-						|| helm->sprite == (items[HAT_HOOD_APPRENTICE].index) )
-					{
-						helm->focaly -= 0.5; // purple hood
-					}
-				}
-				if ( helm->sprite == items[PUNISHER_HOOD].index )
-				{
-					helm->focaly += 0.25;
-				}
-				break;
-			default:
-				break;
+			}
 		}
-		/*helm->focalx += limbs[HUMAN][12][0];
-		helm->focaly += limbs[HUMAN][12][1];
-		helm->focalz += limbs[HUMAN][12][2];*/
-		helm->roll = PI / 2;
-	}
-	else if ( helm->sprite == items[HAT_WIZARD].index 
-		|| helm->sprite == items[HAT_JESTER].index )
-	{
-		switch ( monster )
+		if ( entry == 9 ) // the mask is not turned on its side
 		{
-			case AUTOMATON:
-			case SKELETON:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.5;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case INCUBUS:
-			case SUCCUBUS:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.75;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				break;
-			case VAMPIRE:
-			case SHOPKEEPER:
-			case HUMAN:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.75;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case GOATMAN:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 5.1;
-				helm->focalz = limbs[monster][9][2] + 2.75;
-				break;
-			case INSECTOID:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.75;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case GOBLIN:
-			case SHADOW:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 5;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				break;
-			default:
-				break;
-		}
-		helm->roll = PI / 2;
-	}
-	else if ( helm->sprite == items[HAT_FEZ].index )
-	{
-		switch ( monster )
-		{
-			case AUTOMATON:
-			case SKELETON:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.f;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case INCUBUS:
-			case SUCCUBUS:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.0;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				break;
-			case VAMPIRE:
-			case SHOPKEEPER:
-			case HUMAN:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.35;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case GOATMAN:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.5;
-				helm->focalz = limbs[monster][9][2] + 2.75;
-				break;
-			case INSECTOID:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4;
-				helm->focalz = limbs[monster][9][2] + 2.25;
-				break;
-			case GOBLIN:
-			case SHADOW:
-				helm->focalx = limbs[monster][9][0];
-				helm->focaly = limbs[monster][9][1] - 4.5;
-				helm->focalz = limbs[monster][9][2] + 2.5;
-				if ( monster == GOBLIN && (this->sprite == 752 || this->sprite == 1039) ) // special female offset.
-				{
-					helm->focaly -= 0.25;
-				}
-				break;
-			default:
-				break;
-		}
-		helm->roll = PI / 2;
-	}
-	else if ( helm->sprite == items[MASK_SHAMAN].index )
-	{
-		switch ( monster )
-		{
-			case AUTOMATON:
-				helm->focalx = limbs[monster][10][0] + 1.f;
-				helm->focaly = limbs[monster][10][1] - 0.5;
-				helm->focalz = limbs[monster][10][2] - 1.5;
-				break;
-			case SKELETON:
-				helm->focalx = limbs[monster][10][0] + 0.5;
-				helm->focaly = limbs[monster][10][1] - 0.5;
-				helm->focalz = limbs[monster][10][2] - 1.7;
-				break;
-			case INCUBUS:
-				helm->focalx = limbs[monster][10][0] + 0.5;
-				helm->focaly = limbs[monster][10][1] - 0.25;
-				helm->focalz = limbs[monster][10][2] - 2;
-				break;
-			case SUCCUBUS:
-				helm->focalx = limbs[monster][10][0] + 0.5;
-				helm->focaly = limbs[monster][10][1] - 0;
-				helm->focalz = limbs[monster][10][2] - 2.25;
-				break;
-			case VAMPIRE:
-			case SHOPKEEPER:
-			case HUMAN:
-				helm->focalx = limbs[monster][10][0] + 0.75;
-				helm->focaly = limbs[monster][10][1] - 0;
-				helm->focalz = limbs[monster][10][2] - 2;
-				break;
-			case GOATMAN:
-				helm->focalx = limbs[monster][10][0] + 0.7;
-				helm->focaly = limbs[monster][10][1] + 0.25;
-				helm->focalz = limbs[monster][10][2] - 2.55;
-				break;
-			case INSECTOID:
-				helm->focalx = limbs[monster][10][0] + 1.03;
-				helm->focaly = limbs[monster][10][1] - 0.25;
-				helm->focalz = limbs[monster][10][2] - 1.5;
-				break;
-			case GOBLIN:
-				helm->focalx = limbs[monster][10][0] + 0.7;
-				helm->focaly = limbs[monster][10][1] + 0;
-				helm->focalz = limbs[monster][10][2] - 2.25;
-				//if ( monster == GOBLIN && (this->sprite == 752 || this->sprite == 1039) ) // special female offset.
-				//{
-				//	helm->focaly -= 0.25;
-				//}
-				break;
-			case SHADOW:
-			default:
-				break;
+			helm->roll = PI / 2;
 		}
 	}
 	else
@@ -28196,9 +25854,11 @@ void Entity::setHelmetLimbOffset(Entity* helm)
 		{
 			helm->focalz -= 0.25;
 		}
-		if ( monster == GOBLIN && (this->sprite == 752 || this->sprite == 1039) ) // special female offset.
+		const Overhaul::Headgear* const gear = Overhaul::Bodies::headgear(monster);
+		if ( gear && gear->alternate.count("helm")
+			&& std::find(gear->sprites.begin(), gear->sprites.end(), this->sprite) != gear->sprites.end() )
 		{
-			helm->focalz = limbs[monster][9][2] - 0.25; // all non-hat helms
+			helm->focalz = limbs[monster][9][2] + gear->alternate.at("helm")[2]; // all non-hat helms
 		}
 	}
 }
@@ -28658,930 +26318,8 @@ void Entity::setHumanoidLimbOffset(Entity* limb, Monster race, int limbType)
 	{
 		limb->scalez = 1.f; // reset this scale incase something modifies this.
 	}
-	switch ( race )
-	{
-		case GREMLIN:
-			if ( limbType == LIMB_HUMANOID_CLOAK )
-			{
-				limb->x -= cos(this->yaw) * 1.25;
-				limb->y -= sin(this->yaw) * 1.25;
-				limb->z += 0.75;
-				if ( limb->sprite == items[CLOAK_BACKPACK].index )
-				{
-					limb->z -= 0.75;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_TORSO )
-			{
-				limb->x -= .25 * cos(this->yaw);
-				limb->y -= .25 * sin(this->yaw);
-				limb->z += 1.25;
-				/*if ( limb->sprite == 1431 )
-				{
-					limb->focalx += 0.25;
-				}
-				else if ( limb->sprite == 296 )
-				{
-					limb->focalx += 0.5;
-				}*/
-
-				if ( limb->sprite == 1583 || limb->sprite == 1584 || limb->sprite == 2061 || limb->sprite == 2062 )
-				{
-					limb->focalz += 0.5; // default torsos
-				}
-				else
-				{
-					limb->focalz -= 0.0; // armor torsos
-					limb->focalx += 1.0;
-				}
-				if ( limb->sprite == items[MACHINIST_APRON].indexShort )
-				{
-					//limb->focalx -= 0.25;
-					limb->focalz += 0.25;
-				}
-
-				limb->scalex = limbs[GREMLIN][11][0];
-				limb->scaley = limbs[GREMLIN][11][1];
-				limb->scalez = limbs[GREMLIN][11][2];
-
-				this->setTorsoLimbOffset(limb);
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTLEG )
-			{
-				limb->x += 1.15 * cos(this->yaw + PI / 2);
-				limb->y += 1.15 * sin(this->yaw + PI / 2);
-				limb->z += 3.75;
-				if ( limb->sprite == 1469 || limb->sprite == 1470 ) // loafer
-				{
-					limb->focalx += 0.25;
-				}
-				if ( true /*|| !(limb->sprite >= 1579 && limb->sprite <= 1582)
-					&& !(limb->sprite >= 2057 && limb->sprite <= 2060)*/ ) // non-default boots
-				{
-					Entity* torso = nullptr;
-					if ( behavior == &actMonster )
-					{
-						if ( auto node = list_Node(&children, 2) )
-						{
-							torso = (Entity*)node->element;
-						}
-					}
-					else if ( behavior == &actPlayer )
-					{
-						if ( auto node = list_Node(&children, 1) )
-						{
-							torso = (Entity*)node->element;
-						}
-					}
-					if ( !torso || (torso // non-default torsos
-						&& !(torso->sprite == 1583
-							|| torso->sprite == 1584
-							|| torso->sprite == 2061
-							|| torso->sprite == 2062)) )
-					{
-						limb->z -= 0.2;
-					}
-				}
-				if ( this->z >= 3.9 && this->z <= 4.1 )
-				{
-					limb->yaw += PI / 8;
-					limb->pitch = -PI / 2;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTLEG )
-			{
-				limb->x -= 1.15 * cos(this->yaw + PI / 2);
-				limb->y -= 1.15 * sin(this->yaw + PI / 2);
-				limb->z += 3.75;
-				if ( limb->sprite == 1469 || limb->sprite == 1470 ) // loafer
-				{
-					limb->focalx += 0.25;
-				}
-				if ( true /*|| !(limb->sprite >= 1579 && limb->sprite <= 1582)
-					&& !(limb->sprite >= 2057 && limb->sprite <= 2060)*/ ) // non-default boots
-				{
-					Entity* torso = nullptr;
-					if ( behavior == &actMonster )
-					{
-						if ( auto node = list_Node(&children, 2) )
-						{
-							torso = (Entity*)node->element;
-						}
-					}
-					else if ( behavior == &actPlayer )
-					{
-						if ( auto node = list_Node(&children, 1) )
-						{
-							torso = (Entity*)node->element;
-						}
-					}
-					if ( !torso || (torso // non-default torsos
-						&& !(torso->sprite == 1583
-							|| torso->sprite == 1584
-							|| torso->sprite == 2061
-							|| torso->sprite == 2062)) )
-					{
-						limb->z -= 0.2;
-					}
-				}
-				if ( this->z >= 3.9 && this->z <= 4.1 )
-				{
-					limb->yaw -= PI / 8;
-					limb->pitch = -PI / 2;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTARM )
-			{
-				limb->x += 2.5 * cos(this->yaw + PI / 2) - .5 * cos(this->yaw);
-				limb->y += 2.5 * sin(this->yaw + PI / 2) - .5 * sin(this->yaw);
-				limb->z += .5;
-				if ( this->z >= 3.9 && this->z <= 4.1 )
-				{
-					limb->pitch = 0;
-				}
-
-				if ( limb->sprite != 1573
-					&& limb->sprite != 1577
-					&& limb->sprite != 2050 
-					&& limb->sprite != 2054 ) // non default arms
-				{
-					limb->x -= 0.25 * cos(this->yaw + PI / 2);
-					limb->y -= 0.25 * sin(this->yaw + PI / 2);
-				}
-				else
-				{
-					limb->focalx += 0.25;
-					limb->focalz -= 0.25;
-				}
-				/*if ( limb->sprite == 1434 )
-				{
-					limb->focalz -= 0.25;
-				}*/
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTARM )
-			{
-				limb->x -= 2.5 * cos(this->yaw + PI / 2) + .5 * cos(this->yaw);
-				limb->y -= 2.5 * sin(this->yaw + PI / 2) + .5 * sin(this->yaw);
-				limb->z += .5;
-				if ( this->z >= 3.9 && this->z <= 4.1 )
-				{
-					limb->pitch = 0;
-				}
-
-				if ( limb->sprite != 1571
-					&& limb->sprite != 1575
-					&& limb->sprite != 2049 
-					&& limb->sprite != 2053 ) // non default arms
-				{
-					limb->x += 0.25 * cos(this->yaw + PI / 2);
-					limb->y += 0.25 * sin(this->yaw + PI / 2);
-				}
-				else
-				{
-					limb->focalx += 0.25;
-					limb->focalz -= 0.25;
-				}
-				/*if ( limb->sprite == 1436 )
-				{
-					limb->focalz -= 0.25;
-				}*/
-			}
-			break;
-		case GNOME:
-			if ( limbType == LIMB_HUMANOID_CLOAK )
-			{
-				limb->x -= cos(this->yaw) * 1.5;
-				limb->y -= sin(this->yaw) * 1.5;
-				limb->z -= 0.5;
-				if ( limb->sprite == items[CLOAK_BACKPACK].index )
-				{
-					limb->z -= 0.75;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_TORSO )
-			{
-				limb->x -= .25 * cos(this->yaw);
-				limb->y -= .25 * sin(this->yaw);
-				limb->z += 1.25;
-				if ( limb->sprite == 1431 )
-				{
-					limb->focalx += 0.25;
-				}
-				else if ( limb->sprite == 296 )
-				{
-					limb->focalx += 0.5;
-				}
-
-				if ( limb->sprite != 1427 && limb->sprite != 1431 && limb->sprite != 296 && limb->sprite != 2215 && limb->sprite != 2216 )
-				{
-					limb->focalz -= 0.25;
-				}
-				if ( limb->sprite == 2216 )
-				{
-					limb->focalx += 0.25;
-				}
-				if (limb->sprite == items[MACHINIST_APRON].indexShort)
-				{
-					//limb->focalx -= 0.25;
-					limb->focalz += 0.5;
-				}
-
-				limb->scalex = limbs[GNOME][11][0];
-				limb->scaley = limbs[GNOME][11][1];
-				limb->scalez = limbs[GNOME][11][2];
-
-				this->setTorsoLimbOffset(limb);
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTLEG )
-			{
-				limb->x += 1.25 * cos(this->yaw + PI / 2);
-				limb->y += 1.25 * sin(this->yaw + PI / 2);
-				limb->z += 2.25;
-				if ( limb->sprite == 1469 || limb->sprite == 1470 )  // loafer
-				{
-					limb->focalx += 0.5;
-				}
-				if ( this->z >= 3.9 && this->z <= 4.1 )
-				{
-					limb->yaw += PI / 8;
-					limb->pitch = -PI / 2;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTLEG )
-			{
-				limb->x -= 1.25 * cos(this->yaw + PI / 2);
-				limb->y -= 1.25 * sin(this->yaw + PI / 2);
-				limb->z += 2.25;
-				if ( limb->sprite == 1469 || limb->sprite == 1470 )  // loafer
-				{
-					limb->focalx += 0.5;
-				}
-				if ( this->z >= 3.9 && this->z <= 4.1 )
-				{
-					limb->yaw -= PI / 8;
-					limb->pitch = -PI / 2;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTARM )
-			{
-				limb->x += 2.5 * cos(this->yaw + PI / 2) - .75 * cos(this->yaw);
-				limb->y += 2.5 * sin(this->yaw + PI / 2) - .75 * sin(this->yaw);
-				limb->z -= .25;
-				if ( this->z >= 3.9 && this->z <= 4.1 )
-				{
-					limb->pitch = 0;
-				}
-
-				if ( limb->sprite != 1434
-					&& limb->sprite != 299
-					&& limb->sprite != 2221 )
-				{
-					limb->x -= 0.25 * cos(this->yaw + PI / 2);
-					limb->y -= 0.25 * sin(this->yaw + PI / 2);
-				}
-				if ( limb->sprite == 1434 )
-				{
-					limb->focalz -= 0.25;
-				}
-				else if ( limb->sprite == 2221 )
-				{
-					limb->focalx += 0.25;
-					limb->focalz -= 0.25;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTARM )
-			{
-				limb->x -= 2.5 * cos(this->yaw + PI / 2) + .75 * cos(this->yaw);
-				limb->y -= 2.5 * sin(this->yaw + PI / 2) + .75 * sin(this->yaw);
-				limb->z -= .25;
-				if ( this->z >= 3.9 && this->z <= 4.1 )
-				{
-					limb->pitch = 0;
-				}
-
-				if ( limb->sprite != 1436
-					&& limb->sprite != 301
-					&& limb->sprite != 2222 )
-				{
-					limb->x += 0.25 * cos(this->yaw + PI / 2);
-					limb->y += 0.25 * sin(this->yaw + PI / 2);
-				}
-				if ( limb->sprite == 1436 )
-				{
-					limb->focalz -= 0.25;
-				}
-				else if ( limb->sprite == 2222 )
-				{
-					limb->focalx += 0.25;
-					limb->focalz -= 0.25;
-				}
-			}
-			break;
-		case CREATURE_IMP:
-			if ( limbType == LIMB_HUMANOID_TORSO )
-			{
-				limb->x -= 2 * cos(this->yaw);
-				limb->y -= 2 * sin(this->yaw);
-				limb->z += 2.75;
-				limb->focalz -= 0.25;
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTLEG )
-			{
-				limb->x += 1 * cos(this->yaw + PI / 2);
-				limb->y += 1 * sin(this->yaw + PI / 2);
-				limb->z += 6;
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTLEG )
-			{
-				limb->x -= 1 * cos(this->yaw + PI / 2);
-				limb->y -= 1 * sin(this->yaw + PI / 2);
-				limb->z += 6;
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTARM )
-			{
-				limb->x += 3 * cos(this->yaw + PI / 2) - 1 * cos(this->yaw);
-				limb->y += 3 * sin(this->yaw + PI / 2) - 1 * sin(this->yaw);
-				limb->z += 1;
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTARM )
-			{
-				limb->x -= 3 * cos(this->yaw + PI / 2) + 1 * cos(this->yaw);
-				limb->y -= 3 * sin(this->yaw + PI / 2) + 1 * sin(this->yaw);
-				limb->z += 1;
-			}
-			break;
-		case HUMAN:
-		case VAMPIRE:
-			if ( limbType == LIMB_HUMANOID_TORSO )
-			{
-				limb->x -= .25 * cos(this->yaw);
-				limb->y -= .25 * sin(this->yaw);
-				limb->z += 2.5;
-
-				this->setTorsoLimbOffset(limb);
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTLEG )
-			{
-				limb->x += 1 * cos(this->yaw + PI / 2) + .25 * cos(this->yaw);
-				limb->y += 1 * sin(this->yaw + PI / 2) + .25 * sin(this->yaw);
-				limb->z += 5;
-				if ( this->z >= 1.4 && this->z <= 1.6 )
-				{
-					limb->yaw += PI / 8;
-					limb->pitch = -PI / 2;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTLEG )
-			{
-				limb->x -= 1 * cos(this->yaw + PI / 2) - .25 * cos(this->yaw);
-				limb->y -= 1 * sin(this->yaw + PI / 2) - .25 * sin(this->yaw);
-				limb->z += 5;
-				if ( this->z >= 1.4 && this->z <= 1.6 )
-				{
-					limb->yaw -= PI / 8;
-					limb->pitch = -PI / 2;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTARM )
-			{
-				limb->x += 2.5 * cos(this->yaw + PI / 2) - .20 * cos(this->yaw);
-				limb->y += 2.5 * sin(this->yaw + PI / 2) - .20 * sin(this->yaw);
-				limb->z += 1.5;
-				if ( this->z >= 1.4 && this->z <= 1.6 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTARM )
-			{
-				limb->x -= 2.5 * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-				limb->y -= 2.5 * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-				limb->z += 1.5;
-				if ( this->z >= 1.4 && this->z <= 1.6 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			break;
-		case TROLL:
-			if ( limbType == LIMB_HUMANOID_TORSO )
-			{
-				limb->x -= .5 * cos(this->yaw);
-				limb->y -= .5 * sin(this->yaw);
-				limb->z += 2.25;
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTLEG )
-			{
-				limb->x += 2 * cos(this->yaw + PI / 2) - 0.75 * cos(this->yaw);
-				limb->y += 2 * sin(this->yaw + PI / 2) - 0.75 * sin(this->yaw);
-				limb->z += 5;
-				if ( this->z >= 1.4 && this->z <= 1.6 )
-				{
-					limb->yaw += PI / 8;
-					limb->pitch = -PI / 2;
-				}
-				else if ( limb->pitch <= -PI / 3 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTLEG )
-			{
-				limb->x -= 2 * cos(this->yaw + PI / 2) + 0.75 * cos(this->yaw);
-				limb->y -= 2 * sin(this->yaw + PI / 2) + 0.75 * sin(this->yaw);
-				limb->z += 5;
-				if ( this->z >= 1.4 && this->z <= 1.6 )
-				{
-					limb->yaw -= PI / 8;
-					limb->pitch = -PI / 2;
-				}
-				else if ( limb->pitch <= -PI / 3 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTARM )
-			{
-				limb->x += 3.5 * cos(this->yaw + PI / 2) - 1 * cos(this->yaw);
-				limb->y += 3.5 * sin(this->yaw + PI / 2) - 1 * sin(this->yaw);
-				limb->z += .1;
-				//limb->yaw += MONSTER_WEAPONYAW;
-				if ( this->z >= 1.4 && this->z <= 1.6 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTARM )
-			{
-				limb->x -= 3.5 * cos(this->yaw + PI / 2) + 1 * cos(this->yaw);
-				limb->y -= 3.5 * sin(this->yaw + PI / 2) + 1 * sin(this->yaw);
-				limb->z += .1;
-				if ( this->z >= 1.4 && this->z <= 1.6 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			break;
-		case SKELETON:
-		case AUTOMATON:
-			if ( limbType == LIMB_HUMANOID_TORSO )
-			{
-				limb->x -= .25 * cos(this->yaw);
-				limb->y -= .25 * sin(this->yaw);
-				limb->z += 2;
-				if ( limb->sprite == items[WIZARD_DOUBLET].index
-					|| limb->sprite == items[HEALER_DOUBLET].index
-					|| limb->sprite == items[TUNIC].index
-					|| limb->sprite == items[TUNIC].index + 1 )
-				{
-					limb->z += 0.15;
-					limb->scalez = 0.9;
-					limb->x += .1 * cos(this->yaw);
-					limb->y += .1 * sin(this->yaw);
-				}
-				else
-				{
-					limb->scalez = 1.f;
-				}
-				this->setTorsoLimbOffset(limb);
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTLEG )
-			{
-				limb->x += 1 * cos(this->yaw + PI / 2) + .25 * cos(this->yaw);
-				limb->y += 1 * sin(this->yaw + PI / 2) + .25 * sin(this->yaw);
-				limb->z += 4;
-				if ( this->z >= 1.9 && this->z <= 2.1 )
-				{
-					limb->yaw += PI / 8;
-					limb->pitch = -PI / 2;
-				}
-				else if ( limb->pitch <= -PI / 3 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTLEG )
-			{
-				limb->x -= 1 * cos(this->yaw + PI / 2) - .25 * cos(this->yaw);
-				limb->y -= 1 * sin(this->yaw + PI / 2) - .25 * sin(this->yaw);
-				limb->z += 4;
-				if ( this->z >= 1.9 && this->z <= 2.1 )
-				{
-					limb->yaw -= PI / 8;
-					limb->pitch = -PI / 2;
-				}
-				else if ( limb->pitch <= -PI / 3 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTARM )
-			{
-				if ( limb->sprite != 689 && limb->sprite != 691
-				    && limb->sprite != 1046 && limb->sprite != 1048
-					&& limb->sprite != 233 && limb->sprite != 234
-					&& limb->sprite != 745 && limb->sprite != 747
-					&& limb->sprite != 471 && limb->sprite != 472 )
-				{
-					// wearing gloves (not default arms), position tighter to body.
-					limb->x += 1.75 * cos(this->yaw + PI / 2) + (-.20) * cos(this->yaw);
-					limb->y += 1.75 * sin(this->yaw + PI / 2) + (-.20) * sin(this->yaw);
-				}
-				else
-				{
-					limb->x += 2.f * cos(this->yaw + PI / 2) - .20 * cos(this->yaw);
-					limb->y += 2.f * sin(this->yaw + PI / 2) - .20 * sin(this->yaw);
-				}
-				limb->z += .6;
-				if ( this->z >= 1.9 && this->z <= 2.1 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTARM )
-			{
-				if ( limb->sprite != 688 && limb->sprite != 690
-				    && limb->sprite != 1045 && limb->sprite != 1047
-					&& limb->sprite != 231 && limb->sprite != 232
-					&& limb->sprite != 744 && limb->sprite != 746
-					&& limb->sprite != 469 && limb->sprite != 470 )
-				{
-					// wearing gloves (not default arms), position tighter to body.
-					limb->x -= 1.75 * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-					limb->y -= 1.75 * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-				}
-				else
-				{
-					limb->x -= 2.f * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-					limb->y -= 2.f * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-				}
-				limb->z += .6;
-				if ( this->z >= 1.9 && this->z <= 2.1 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			break;
-		case GOBLIN:
-		case GOATMAN:
-		case INSECTOID:
-		case DRYAD:
-		case MYCONID:
-		case SALAMANDER:
-		{
-			real_t sleepHeight = 2.5;
-			if ( race == DRYAD )
-			{
-				sleepHeight = 3.0;
-				if ( sprite == 1514 || sprite == 1515 || sprite == 1992 || sprite == 1993 )
-				{
-					sleepHeight = 3.75;
-					if ( limbType == LIMB_HUMANOID_LEFTLEG || limbType == LIMB_HUMANOID_RIGHTLEG )
-					{
-						limb->z -= 1.5;
-						if ( !(limb->sprite == 1507 || limb->sprite == 1510
-							|| limb->sprite == 1517 || limb->sprite == 1518
-							|| limb->sprite == 1985 || limb->sprite == 1988
-							|| limb->sprite == 1995 || limb->sprite == 1996) )
-						{
-							// non-default boots
-							if ( limbType == LIMB_HUMANOID_LEFTLEG )
-							{
-								limb->focaly += 0.25;
-							}
-							if ( limbType == LIMB_HUMANOID_RIGHTLEG )
-							{
-								limb->focaly -= 0.25;
-								limb->focalx -= 0.4;
-							}
-							//limb->focalx += 0.3;
-						}
-					}
-					else if ( limbType == LIMB_HUMANOID_LEFTARM )
-					{
-						limb->focaly += 0.5; // short torso move arms to body
-					}
-					else if ( limbType == LIMB_HUMANOID_RIGHTARM )
-					{
-						limb->focaly -= 0.5; // short torso move arms to body
-					}
-					else if ( limbType == LIMB_HUMANOID_CLOAK )
-					{
-						limb->z += 0.5;
-						if ( limb->sprite == items[CLOAK_BACKPACK].index )
-						{
-							limb->z -= 0.75;
-						}
-					}
-				}
-				else
-				{
-					if ( limbType == LIMB_HUMANOID_TORSO )
-					{
-						limb->focalz += 0.25;
-					}
-				}
-			}
-			else if ( race == MYCONID )
-			{
-				sleepHeight = 3.0;
-				if ( sprite == 1520 || sprite == 1998 )
-				{
-					sleepHeight = 3.75;
-					if ( limbType == LIMB_HUMANOID_LEFTLEG || limbType == LIMB_HUMANOID_RIGHTLEG )
-					{
-						limb->z -= 1;
-						limb->focalz -= 0.5;
-
-						if ( !(limb->sprite == 1531 || limb->sprite == 1533
-							|| limb->sprite == 2009 || limb->sprite == 2011) )
-						{
-							limb->z += 0.25;
-							// non-default boots
-							if ( limbType == LIMB_HUMANOID_LEFTLEG )
-							{
-								limb->focaly += 0.25;
-							}
-							if ( limbType == LIMB_HUMANOID_RIGHTLEG )
-							{
-								limb->focaly -= 0.25;
-							}
-						}
-					}
-					else if ( limbType == LIMB_HUMANOID_LEFTARM )
-					{
-						limb->focaly += 0.5; // short torso move arms to body
-					}
-					else if ( limbType == LIMB_HUMANOID_RIGHTARM )
-					{
-						limb->focaly -= 0.5; // short torso move arms to body
-					}
-					else if ( limbType == LIMB_HUMANOID_CLOAK )
-					{
-						limb->z += 0.75;
-						if ( limb->sprite == items[CLOAK_BACKPACK].index )
-						{
-							limb->z -= 0.75;
-						}
-					}
-				}
-
-				if ( limbType == LIMB_HUMANOID_LEFTLEG || limbType == LIMB_HUMANOID_RIGHTLEG )
-				{
-					limb->x -= .5 * cos(this->yaw);
-					limb->y -= .5 * sin(this->yaw);
-				}
-			}
-			else if ( race == SALAMANDER )
-			{
-				if ( limbType == LIMB_HUMANOID_LEFTLEG || limbType == LIMB_HUMANOID_RIGHTLEG )
-				{
-					limb->z += 0.75;
-					if ( (limb->sprite >= 1554 && limb->sprite <= 1559)
-						|| (limb->sprite >= 2032 && limb->sprite <= 2037) )
-					{
-						// base feet, push backward
-						limb->focalx -= .5;
-					}
-				}
-				else if ( limbType == LIMB_HUMANOID_LEFTARM
-					|| limbType == LIMB_HUMANOID_RIGHTARM )
-				{
-					limb->z += .5;
-					limb->x += .25 * cos(this->yaw);
-					limb->y += .25 * sin(this->yaw);
-				}
-			}
-
-			if ( limbType == LIMB_HUMANOID_TORSO )
-			{
-				limb->x -= .25 * cos(this->yaw);
-				limb->y -= .25 * sin(this->yaw);
-				limb->z += 2;
-				if ( race == INSECTOID )
-				{
-					if ( limb->sprite != 727 && limb->sprite != 458
-						&& limb->sprite != 761
-						&& limb->sprite != 1060 )
-					{
-						// wearing armor, offset by 1.
-						limb->z -= 1;
-					}
-				}
-
-				if ( race == MYCONID )
-				{
-					limb->scalex = 1.01;
-					limb->scaley = 1.01;
-					limb->scalez = 1.01;
-
-					if ( sprite == 1520 || sprite == 1998 )
-					{
-						//if ( limb->sprite != 1535 )
-						//{
-						//	// wearing armor, offset
-						//}
-						//limb->z -= 0.5;
-					}
-				}
-				else if ( race == DRYAD )
-				{
-					limb->scalex = 1.01;
-					limb->scaley = 1.01;
-					limb->scalez = 1.01;
-
-					if ( sprite == 1514 || sprite == 1515 || sprite == 1992 || sprite == 1993 )
-					{
-						if ( limb->sprite != 1513 && limb->sprite != 1516
-							&& limb->sprite != 1991 && limb->sprite != 1994 )
-						{
-							// wearing armor, offset
-							//limb->z -= 0.5;
-						}
-					}
-					if ( limb->sprite == 1511 || limb->sprite == 1512 || limb->sprite == 1989 || limb->sprite == 1990 )
-					{
-						limb->focaly += 0.25; // center the torso
-					}
-					else if ( limb->sprite == 1513 || limb->sprite == 1516 || limb->sprite == 1991 || limb->sprite == 1994 )
-					{
-						limb->focalz -= 0.25;
-					}
-				}
-				else if ( race == SALAMANDER )
-				{
-					limb->scalex = 1.01;
-					limb->scaley = 1.01;
-					limb->scalez = 1.01;
-
-					if ( limb->sprite != 1560 && limb->sprite != 1561 && limb->sprite != 1562
-						&& limb->sprite != 2038 && limb->sprite != 2039 && limb->sprite != 2040 )
-					{
-						// wearing armor, offset
-						limb->focalx += 1.0;
-						limb->focalz += 0.75;
-					}
-				}
-
-				/*if ( limb->sprite == items[WIZARD_DOUBLET].index
-					|| limb->sprite == items[HEALER_DOUBLET].index
-					|| limb->sprite == items[TUNIC].index
-					|| limb->sprite == items[TUNIC].index + 1 )
-				{
-					limb->z += 0.25;
-				}*/
-				this->setTorsoLimbOffset(limb);
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTLEG )
-			{
-				limb->x += 1 * cos(this->yaw + PI / 2) + .25 * cos(this->yaw);
-				limb->y += 1 * sin(this->yaw + PI / 2) + .25 * sin(this->yaw);
-				limb->z += 4;
-				if ( this->z >= (sleepHeight - 0.1) && this->z <= (sleepHeight + 0.1) )
-				{
-					limb->yaw += PI / 8;
-					limb->pitch = -PI / 2;
-				}
-				else if ( limb->pitch <= -PI / 3 )
-				{
-					limb->pitch = 0;
-				}
-
-				if ( race == INSECTOID )
-				{
-					if ( limb->sprite == 456 || limb->sprite == 457
-						|| limb->sprite == 732 || limb->sprite == 733
-						|| limb->sprite == 766 || limb->sprite == 767
-						|| limb->sprite == 1058 || limb->sprite == 1059 )
-					{
-						// default legs offset rotation a bit
-						limb->focalx -= 0.6;
-					}
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTLEG )
-			{
-				limb->x -= 1 * cos(this->yaw + PI / 2) - .25 * cos(this->yaw);
-				limb->y -= 1 * sin(this->yaw + PI / 2) - .25 * sin(this->yaw);
-				limb->z += 4;
-				if ( this->z >= (sleepHeight - 0.1) && this->z <= (sleepHeight + 0.1) )
-				{
-					limb->yaw -= PI / 8;
-					limb->pitch = -PI / 2;
-				}
-				else if ( limb->pitch <= -PI / 3 )
-				{
-					limb->pitch = 0;
-				}
-
-				if ( race == INSECTOID )
-				{
-					if ( limb->sprite == 456 || limb->sprite == 457
-						|| limb->sprite == 732 || limb->sprite == 733
-						|| limb->sprite == 766 || limb->sprite == 767
-						|| limb->sprite == 1058 || limb->sprite == 1059 )
-					{
-						// default legs offset rotation a bit
-						limb->focalx -= 0.6;
-					}
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTARM )
-			{
-				limb->x += 2.5 * cos(this->yaw + PI / 2) - .20 * cos(this->yaw);
-				limb->y += 2.5 * sin(this->yaw + PI / 2) - .20 * sin(this->yaw);
-				limb->z += .5;
-
-				if ( this->z >= (sleepHeight - 0.1) && this->z <= (sleepHeight + 0.1) )
-				{
-					limb->pitch = 0;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTARM )
-			{
-				limb->x -= 2.5 * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-				limb->y -= 2.5 * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-				limb->z += .5;
-
-				if ( this->z >= (sleepHeight - 0.1) && this->z <= (sleepHeight + 0.1) )
-				{
-					limb->pitch = 0;
-				}
-			}
-		}
-			break;
-		case INCUBUS:
-		case SUCCUBUS:
-			if ( limbType == LIMB_HUMANOID_TORSO )
-			{
-				limb->x -= .5 * cos(this->yaw);
-				limb->y -= .5 * sin(this->yaw);
-				limb->z += 2.5;
-
-				if ( limb->sprite == items[WIZARD_DOUBLET].index
-					|| limb->sprite == items[HEALER_DOUBLET].index
-					|| limb->sprite == items[TUNIC].index
-					|| limb->sprite == items[TUNIC].index + 1 )
-				{
-					limb->z += 0.5;
-				}
-
-				this->setTorsoLimbOffset(limb);
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTLEG )
-			{
-				limb->x += 1 * cos(this->yaw + PI / 2) - .75 * cos(this->yaw);
-				limb->y += 1 * sin(this->yaw + PI / 2) - .75 * sin(this->yaw);
-				limb->z += 5;
-				if ( this->z >= 1.4 && this->z <= 1.6 )
-				{
-					limb->yaw += PI / 8;
-					limb->pitch = -PI / 2;
-				}
-				else if ( limb->pitch <= -PI / 3 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTLEG )
-			{
-				limb->x -= 1 * cos(this->yaw + PI / 2) + .75 * cos(this->yaw);
-				limb->y -= 1 * sin(this->yaw + PI / 2) + .75 * sin(this->yaw);
-				limb->z += 5;
-				if ( this->z >= 1.4 && this->z <= 1.6 )
-				{
-					limb->yaw -= PI / 8;
-					limb->pitch = -PI / 2;
-				}
-				else if ( limb->pitch <= -PI / 3 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_RIGHTARM )
-			{
-				limb->x += 2.5 * cos(this->yaw + PI / 2) - .20 * cos(this->yaw);
-				limb->y += 2.5 * sin(this->yaw + PI / 2) - .20 * sin(this->yaw);
-				limb->z += .5;
-				if ( this->z >= 1.4 && this->z <= 1.6 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			else if ( limbType == LIMB_HUMANOID_LEFTARM )
-			{
-				limb->x -= 2.5 * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-				limb->y -= 2.5 * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-				limb->z += .5;
-				if ( this->z >= 1.4 && this->z <= 1.6 )
-				{
-					limb->pitch = 0;
-				}
-			}
-			break;
-		default:
-			break;
-	}
+	// The attachment points are in definitions/bodies/.
+	Overhaul::Bodies::mount(*this, *limb, race, limbType);
 	if ( limbType == LIMB_HUMANOID_TORSO || limbType == LIMB_HUMANOID_RIGHTARM || limbType == LIMB_HUMANOID_LEFTARM )
 	{
 		auto find = EquipmentModelOffsets.miscItemsBaseOffsets.find(limb->sprite);
@@ -29622,670 +26360,167 @@ void Entity::handleHumanoidShieldLimb(Entity* shieldLimb, Entity* shieldArmLimb)
 	shieldLimb->scaley = 1.f;
 	shieldLimb->scalez = 1.f;
 
-	switch ( race )
+	// Numbers for each case are "held" in the species' body record.
+	auto held = [this, race](const char* name) -> const Overhaul::HeldAdjust*
 	{
-		case BUGBEAR:
-			shieldLimb->x -= limbs[race][19][0] * cos(this->yaw + PI / 2) + limbs[race][19][1] * cos(this->yaw);
-			shieldLimb->y -= limbs[race][19][0] * sin(this->yaw + PI / 2) + limbs[race][19][1] * sin(this->yaw);
-			shieldLimb->z += limbs[race][19][2];
-			shieldLimb->yaw = shieldArmLimb->yaw;
-			shieldLimb->roll = 0;
-			shieldLimb->pitch = shieldArmLimb->pitch;
-		break;
-		case CREATURE_IMP:
-			shieldLimb->focalx = limbs[race][8][0];
-			shieldLimb->focaly = limbs[race][8][1];
-			shieldLimb->focalz = limbs[race][8][2];
+		const Overhaul::HeldAdjust* const adjust = Overhaul::Bodies::held(race, name);
+		if ( !adjust || (!adjust->heads.empty()
+			&& std::find(adjust->heads.begin(), adjust->heads.end(), this->sprite) == adjust->heads.end()) )
+		{
+			return nullptr;
+		}
+		return adjust;
+	};
+	auto apply = [&held, shieldLimb](const char* name, real_t heading)
+	{
+		const Overhaul::HeldAdjust* const adjust = held(name);
+		if ( !adjust ) { return; }
+		shieldLimb->x += adjust->move[0] * cos(heading + PI / 2) + adjust->move[1] * cos(heading);
+		shieldLimb->y += adjust->move[0] * sin(heading + PI / 2) + adjust->move[1] * sin(heading);
+		shieldLimb->z += adjust->move[2];
+		shieldLimb->focalx += adjust->focal[0];
+		shieldLimb->focaly += adjust->focal[1];
+		shieldLimb->focalz += adjust->focal[2];
+		shieldLimb->yaw += adjust->turn;
+		shieldLimb->roll += adjust->roll;
+		shieldLimb->pitch += adjust->tilt;
+		if ( adjust->scale[0] ) { shieldLimb->scalex = adjust->scale[0]; }
+		if ( adjust->scale[1] ) { shieldLimb->scaley = adjust->scale[1]; }
+		if ( adjust->scale[2] ) { shieldLimb->scalez = adjust->scale[2]; }
+	};
 
-			shieldLimb->x -= 2.5 * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-			shieldLimb->y -= 2.5 * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-			shieldLimb->z += 2.5;
-			shieldLimb->yaw = shieldArmLimb->yaw;
-			shieldLimb->roll = 0;
-			shieldLimb->pitch = 0;
+	const int model = shieldLimb->sprite;
+	const bool torch = model == items[TOOL_TORCH].index;
+	const bool lantern = model == items[TOOL_LANTERN].index;
+	const bool light = torch || lantern || model == items[TOOL_CRYSTALSHARD].index;
+	const bool quiver = itemSpriteIsQuiverThirdPersonModel(model);
+	const bool spellbook = model >= items[SPELLBOOK_LIGHT].index
+		&& model < (items[SPELLBOOK_LIGHT].index + items[SPELLBOOK_LIGHT].variations);
+	const bool foci = itemSpriteIsFociThirdPersonModel(model);
+	const bool defending = this->fskill[8] > PI / 32; // MONSTER_SHIELDYAW and PLAYER_SHIELDYAW
 
-			if ( shieldLimb->sprite >= items[SPELLBOOK_LIGHT].index
-				&& shieldLimb->sprite < (items[SPELLBOOK_LIGHT].index + items[SPELLBOOK_LIGHT].variations) )
+	if ( const Overhaul::HeldAdjust* const base = held("base") )
+	{
+		if ( base->focalLimb >= 0 )
+		{
+			shieldLimb->focalx = limbs[race][base->focalLimb][0];
+			shieldLimb->focaly = limbs[race][base->focalLimb][1];
+			shieldLimb->focalz = limbs[race][base->focalLimb][2];
+		}
+		if ( base->moveLimb >= 0 )
+		{
+			const float* const offset = limbs[race][base->moveLimb];
+			shieldLimb->x -= offset[0] * cos(this->yaw + PI / 2) + offset[1] * cos(this->yaw);
+			shieldLimb->y -= offset[0] * sin(this->yaw + PI / 2) + offset[1] * sin(this->yaw);
+			shieldLimb->z += offset[2];
+		}
+		shieldLimb->yaw = shieldArmLimb->yaw;
+		shieldLimb->roll = 0;
+		shieldLimb->pitch = base->armPitch ? shieldArmLimb->pitch : 0;
+		apply("base", this->yaw);
+
+		if ( lantern ) { apply("lantern", this->yaw); } // before its flame is lit
+		auto lit = [&](const char* name)
+		{
+			const Overhaul::HeldAdjust* const flame = held(name);
+			if ( !flame || !(flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME)) ) { return; }
+			flameEntity->x += flame->move[1] * cos(shieldArmLimb->yaw + flame->turn);
+			flameEntity->y += flame->move[1] * sin(shieldArmLimb->yaw + flame->turn);
+			flameEntity->z += flame->move[2];
+		};
+		if ( flickerLights || ticks % TICKS_PER_SECOND == 1 )
+		{
+			if ( torch ) { lit("torch_flame"); }
+			else if ( lantern ) { lit("lantern_flame"); }
+		}
+
+		if ( !light ) { apply("shield_item", this->yaw); }
+		if ( quiver )
+		{
+			apply("quiver", this->yaw);
+			if ( behavior == &actMonster ) { apply("quiver_monster", this->yaw); }
+		}
+		if ( spellbook )
+		{
+			if ( held("spellbook") )
 			{
-				shieldLimb->pitch = shieldArmLimb->pitch - .35 + 3 * PI / 2;
-				shieldLimb->yaw += PI / 6;
-				shieldLimb->focalx -= 4;
-				shieldLimb->focalz += .5;
-				shieldLimb->x += 0.5 * cos(this->yaw + PI / 2) - 1 * cos(this->yaw);
-				shieldLimb->y += 0.5 * sin(this->yaw + PI / 2) - 1 * sin(this->yaw);
-				shieldLimb->z -= 0.5;
-				shieldLimb->scalex = 0.8;
-				shieldLimb->scaley = 0.8;
-				shieldLimb->scalez = 0.8;
+				shieldLimb->pitch = shieldArmLimb->pitch + 3 * PI / 2;
+				apply("spellbook", this->yaw);
+				apply("spellbook_head", this->yaw);
 			}
-			else if ( itemSpriteIsFociThirdPersonModel(shieldLimb->sprite) )
+		}
+		else
+		{
+			if ( foci && held("foci_hand") )
 			{
 				shieldLimb->pitch = shieldArmLimb->pitch;
-				shieldLimb->yaw += PI / 6;
-				shieldLimb->roll = PI / 2;
-				shieldLimb->focalx += 3.0;
-				shieldLimb->focaly += 5.5;
-				shieldLimb->focalz += -1.75;
-				if ( !(shieldLimb->sprite == items[TOOL_FOCI_FIRE].index
-					|| shieldLimb->sprite == items[TOOL_FOCI_SNOW].index
-					|| shieldLimb->sprite == items[TOOL_FOCI_NEEDLES].index
-					|| shieldLimb->sprite == items[TOOL_FOCI_ARCS].index
-					|| shieldLimb->sprite == items[TOOL_FOCI_SAND].index) )
+				apply("foci_hand", this->yaw);
+				if ( !(model == items[TOOL_FOCI_FIRE].index || model == items[TOOL_FOCI_SNOW].index
+					|| model == items[TOOL_FOCI_NEEDLES].index || model == items[TOOL_FOCI_ARCS].index
+					|| model == items[TOOL_FOCI_SAND].index) )
 				{
-					shieldLimb->focalz -= 1.0;
+					apply("foci_hand_other", this->yaw);
 				}
-				shieldLimb->z -= 2.0;
 			}
-			break;
-		case GNOME:
-		case GREMLIN:
-			shieldLimb->x -= 2.5 * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-			shieldLimb->y -= 2.5 * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-			shieldLimb->z += 1;
-			shieldLimb->yaw = shieldArmLimb->yaw;
-			shieldLimb->roll = 0;
-			shieldLimb->pitch = 0;
+			if ( !light && model != items[TOOL_TINKERING_KIT].index ) { apply("other", this->yaw); }
+		}
 
-			if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
+		if ( defending )
+		{
+			if ( !light )
 			{
-				shieldLimb->z += 2;
-			}
-			if ( flickerLights || ticks % TICKS_PER_SECOND == 1 )
-			{
-				if ( shieldLimb->sprite == items[TOOL_TORCH].index )
-				{
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 2 * sin(shieldArmLimb->yaw);
-						flameEntity->z -= 2;
-						if ( race == GREMLIN )
-						{
-							flameEntity->z += 1;
-						}
-					}
-				}
-				else if ( shieldLimb->sprite == items[TOOL_CRYSTALSHARD].index )
-				{
-					/*flameEntity = spawnFlame(shieldLimb, SPRITE_CRYSTALFLAME);
-					flameEntity->x += 2 * cos(shieldArmLimb->yaw);
-					flameEntity->y += 2 * sin(shieldArmLimb->yaw);
-					flameEntity->z -= 2;*/
-				}
-				else if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-				{
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 2 * sin(shieldArmLimb->yaw);
-						flameEntity->z += 1;
-						if ( race == GREMLIN )
-						{
-							flameEntity->z += 1;
-						}
-					}
-				}
-			}
-			if ( itemSpriteIsQuiverThirdPersonModel(shieldLimb->sprite) )
-			{
-				shieldLimb->focalz += 3;
-				shieldLimb->scalex = 1.05;
-				shieldLimb->x -= -0.25 * cos(this->yaw + PI / 2) + 1.25 * cos(this->yaw);
-				shieldLimb->y -= -0.25 * sin(this->yaw + PI / 2) + 1.25 * sin(this->yaw);
-				shieldLimb->z += -1.28;
-			}
-			else if ( shieldLimb->sprite >= items[SPELLBOOK_LIGHT].index
-				&& shieldLimb->sprite < (items[SPELLBOOK_LIGHT].index + items[SPELLBOOK_LIGHT].variations) )
-			{
-				shieldLimb->pitch = shieldArmLimb->pitch - .25 + 3 * PI / 2;
-				shieldLimb->yaw += PI / 6;
-				shieldLimb->focalx -= 4;
-				shieldLimb->focalz += .5;
-				if ( race == GREMLIN )
-				{
-					shieldLimb->focalz -= 2.25;
-				}
-				if ( race == GNOME )
-				{
-					shieldLimb->x += -0.75 * cos(this->yaw);
-					shieldLimb->y += -0.75 * sin(this->yaw);
-					shieldLimb->z += -0.5;
-				}
-				shieldLimb->x += 0.55 * cos(this->yaw + PI / 2) + 0.5 * cos(this->yaw);
-				shieldLimb->y += 0.55 * sin(this->yaw + PI / 2) + 0.5 * sin(this->yaw);
-				shieldLimb->z += 0;
-				shieldLimb->scalex = 0.8;
-				shieldLimb->scaley = 0.8;
-				shieldLimb->scalez = 0.8;
-			}
-			if ( this->fskill[8] > PI / 32 ) //MONSTER_SHIELDYAW and PLAYER_SHIELDYAW defending animation
-			{
-				if ( shieldLimb->sprite != items[TOOL_TORCH].index
-					&& shieldLimb->sprite != items[TOOL_LANTERN].index
-					&& shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index )
-				{
-					// shield, so rotate a little.
-					shieldLimb->roll += PI / 64;
-				}
-				else
-				{
-					shieldLimb->x += 0.25 * cos(this->yaw);
-					shieldLimb->y += 0.25 * sin(this->yaw);
-					shieldLimb->pitch += PI / 16;
-					if ( flameEntity )
-					{
-						flameEntity->x += 0.75 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 0.75 * sin(shieldArmLimb->yaw);
-					}
-				}
-			}
-			break;
-		case HUMAN:
-		case VAMPIRE:
-			shieldLimb->x -= 2.5 * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-			shieldLimb->y -= 2.5 * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-			shieldLimb->z += 2.5;
-			shieldLimb->yaw = shieldArmLimb->yaw;
-			shieldLimb->roll = 0;
-			shieldLimb->pitch = 0;
-
-			if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-			{
-			    shieldLimb->z += 2;
-			}
-	        if ( flickerLights || ticks % TICKS_PER_SECOND == 1 )
-	        {
-			    if ( shieldLimb->sprite == items[TOOL_TORCH].index )
-			    {
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 2 * sin(shieldArmLimb->yaw);
-						flameEntity->z -= 2;
-					}
-			    }
-			    else if ( shieldLimb->sprite == items[TOOL_CRYSTALSHARD].index )
-			    {
-				    /*flameEntity = spawnFlame(shieldLimb, SPRITE_CRYSTALFLAME);
-				    flameEntity->x += 2 * cos(shieldArmLimb->yaw);
-				    flameEntity->y += 2 * sin(shieldArmLimb->yaw);
-				    flameEntity->z -= 2;*/
-			    }
-			    else if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-			    {
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 2 * sin(shieldArmLimb->yaw);
-						flameEntity->z += 1;
-					}
-			    }
-			}
-			if ( itemSpriteIsQuiverThirdPersonModel(shieldLimb->sprite) )
-			{
-				shieldLimb->focalz += 3;
-				shieldLimb->scalex = 1.05;
-				shieldLimb->x -= -0.25 * cos(this->yaw + PI / 2) + 1.25 * cos(this->yaw);
-				shieldLimb->y -= -0.25 * sin(this->yaw + PI / 2) + 1.25 * sin(this->yaw);
-				shieldLimb->z += -1.28;
-			}
-			else if ( shieldLimb->sprite >= items[SPELLBOOK_LIGHT].index
-				&& shieldLimb->sprite < (items[SPELLBOOK_LIGHT].index + items[SPELLBOOK_LIGHT].variations) )
-			{
-				shieldLimb->pitch = shieldArmLimb->pitch - .25 + 3 * PI / 2;
-				shieldLimb->yaw += PI / 6;
-				shieldLimb->focalx -= 4;
-				shieldLimb->focalz += .5;
-				shieldLimb->x += 0.5 * cos(this->yaw + PI / 2) + .5 * cos(this->yaw);
-				shieldLimb->y += 0.5 * sin(this->yaw + PI / 2) + .5 * sin(this->yaw);
-				shieldLimb->z -= 1;
-				shieldLimb->scalex = 0.8;
-				shieldLimb->scaley = 0.8;
-				shieldLimb->scalez = 0.8;
-			}
-
-			if ( this->fskill[8] > PI / 32 ) //MONSTER_SHIELDYAW and PLAYER_SHIELDYAW defending animation
-			{
-				if ( shieldLimb->sprite != items[TOOL_TORCH].index 
-					&& shieldLimb->sprite != items[TOOL_LANTERN].index
-					&& shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index )
-				{
-					// shield, so rotate a little.
-					shieldLimb->roll += PI / 64;
-				}
-				else
-				{
-					shieldLimb->x += 0.25 * cos(this->yaw);
-					shieldLimb->y += 0.25 * sin(this->yaw);
-					shieldLimb->pitch += PI / 16;
-					if ( flameEntity )
-					{
-						flameEntity->x += 0.75 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 0.75 * sin(shieldArmLimb->yaw);
-					}
-				}
-			}
-			break;
-		case SKELETON:
-		case AUTOMATON:
-			shieldLimb->x -= 3.f * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-			shieldLimb->y -= 3.f * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-			shieldLimb->z += 2.5;
-			shieldLimb->yaw = shieldArmLimb->yaw;
-			shieldLimb->roll = 0;
-			shieldLimb->pitch = 0;
-
-			if ( shieldLimb->sprite != items[TOOL_TORCH].index && shieldLimb->sprite != items[TOOL_LANTERN].index && shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index )
-			{
-				shieldLimb->focalx = limbs[race][7][0] - 0.65;
-				shieldLimb->focaly = limbs[race][7][1];
-				shieldLimb->focalz = limbs[race][7][2];
-			}
-			if ( itemSpriteIsQuiverThirdPersonModel(shieldLimb->sprite) )
-			{
-				shieldLimb->focalz += 3;
-				shieldLimb->z += -1.78;
-				shieldLimb->scalex = 1.05;
-				if ( race == SKELETON )
-				{
-					shieldLimb->x -= -0.2 * cos(this->yaw + PI / 2) + 1.6 * cos(this->yaw);
-					shieldLimb->y -= -0.2 * sin(this->yaw + PI / 2) + 1.6 * sin(this->yaw);
-					if ( behavior == &actMonster )
-					{
-						// additional offsets for skellie monsters since the player offsets slightly different
-						shieldLimb->x += -0.25 * cos(this->yaw);
-						shieldLimb->y += -0.25 * sin(this->yaw);
-						shieldLimb->z += -0.25;
-					}
-				}
-				else if ( race == AUTOMATON )
-				{
-					shieldLimb->x -= 0.1 * cos(this->yaw + PI / 2) + 2.1 * cos(this->yaw);
-					shieldLimb->y -= 0.1 * sin(this->yaw + PI / 2) + 2.1 * sin(this->yaw);
-					shieldLimb->z += 0.1;
-					
-					// originally shieldLimb->x/y was -1.1 * cos or sin but it fell outside the player bounding box and was visible in hud
-					// so shieldLimb->x/y is -0.1 and -1 is added to focaly.
-					shieldLimb->focaly -= 1; 
-				}
-			}
-
-            if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-			{
-				shieldLimb->z += 2;
-			}
-	        if ( flickerLights || ticks % TICKS_PER_SECOND == 1 )
-	        {
-			    if ( shieldLimb->sprite == items[TOOL_TORCH].index )
-			    {
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2.5 * cos(shieldLimb->yaw + PI / 16);
-						flameEntity->y += 2.5 * sin(shieldLimb->yaw + PI / 16);
-						flameEntity->z -= 2;
-					}
-			    }
-			    else if ( shieldLimb->sprite == items[TOOL_CRYSTALSHARD].index )
-			    {
-				    /*flameEntity = spawnFlame(shieldLimb, SPRITE_CRYSTALFLAME);
-				    flameEntity->x += 2.5 * cos(shieldLimb->yaw + PI / 16);
-				    flameEntity->y += 2.5 * sin(shieldLimb->yaw + PI / 16);
-				    flameEntity->z -= 2;*/
-			    }
-			    else if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-			    {
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2.5 * cos(shieldLimb->yaw);
-						flameEntity->y += 2.5 * sin(shieldLimb->yaw);
-						flameEntity->z += 1;
-					}
-			    }
-			}
-			if ( shieldLimb->sprite >= items[SPELLBOOK_LIGHT].index
-				&& shieldLimb->sprite < (items[SPELLBOOK_LIGHT].index + items[SPELLBOOK_LIGHT].variations) )
-			{
-				shieldLimb->pitch = shieldArmLimb->pitch - .25 + 3 * PI / 2;
-				shieldLimb->yaw += PI / 16;
-				shieldLimb->focalx -= 4;
-				if ( race == SKELETON )
-				{
-					shieldLimb->focaly += .5;
-				}
-				else if ( race == AUTOMATON )
-				{
-					shieldLimb->focaly += .5;
-					shieldLimb->focalz -= .5;
-				}
-				shieldLimb->focalz += .5;
-				shieldLimb->x += 0.5 * cos(this->yaw + PI / 2) + .5 * cos(this->yaw);
-				shieldLimb->y += 0.5 * sin(this->yaw + PI / 2) + .5 * sin(this->yaw);
-				shieldLimb->z -= 1;
-				shieldLimb->scalex = 0.8;
-				shieldLimb->scaley = 0.8;
-				shieldLimb->scalez = 0.8;
+				apply("defend_shield", this->yaw); // a shield is rotated a little
 			}
 			else
 			{
-				// automaton arm clips through shield. extend shield out more.
-				if ( race == AUTOMATON )
+				apply("defend_light", this->yaw);
+				const Overhaul::HeldAdjust* const push = held("defend_flame");
+				if ( flameEntity && push )
 				{
-					if ( shieldLimb->sprite != items[TOOL_TINKERING_KIT].index
-						&& shieldLimb->sprite != items[TOOL_TORCH].index
-						&& shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index
-						&& shieldLimb->sprite != items[TOOL_LANTERN].index )
-					{
-						shieldLimb->focalx += 0.75;
-						shieldLimb->focaly += 1.25;
-					}
+					flameEntity->x += push->move[1] * cos(shieldArmLimb->yaw);
+					flameEntity->y += push->move[1] * sin(shieldArmLimb->yaw);
 				}
 			}
-
-			if ( this->fskill[8] > PI / 32 ) //MONSTER_SHIELDYAW and PLAYER_SHIELDYAW defending animation
+		}
+		else if ( !shieldLimb->flags[INVISIBLE] && !quiver )
+		{
+			if ( const Overhaul::HeldAdjust* const arm = held("lower_arm") )
 			{
-				if ( shieldLimb->sprite != items[TOOL_TORCH].index
-					&& shieldLimb->sprite != items[TOOL_LANTERN].index
-					&& shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index )
-				{
-					// shield, so rotate a little.
-					shieldLimb->roll += PI / 64;
-				}
-				else
-				{
-					shieldLimb->x += 0.25 * cos(this->yaw);
-					shieldLimb->y += 0.25 * sin(this->yaw);
-					shieldLimb->pitch += PI / 16;
-					if ( flameEntity )
-					{
-						flameEntity->x += 0.75 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 0.75 * sin(shieldArmLimb->yaw);
-					}
-				}
+				shieldArmLimb->yaw += arm->turn;
 			}
-			else
-			{
-				if ( !shieldLimb->flags[INVISIBLE] )
-				{
-					if ( !itemSpriteIsQuiverThirdPersonModel(shieldLimb->sprite) )
-					{
-						shieldArmLimb->yaw -= PI / 8;
-					}
-				}
-			}
-			break;
-		case GOBLIN:
-		case GOATMAN:
-		case INSECTOID:
-		case INCUBUS:
-		case SUCCUBUS:
-		case DRYAD:
-		case MYCONID:
-		case SALAMANDER:
-			shieldLimb->x -= 2.5 * cos(this->yaw + PI / 2) + .20 * cos(this->yaw);
-			shieldLimb->y -= 2.5 * sin(this->yaw + PI / 2) + .20 * sin(this->yaw);
-			shieldLimb->z += 2.5;
-			shieldLimb->yaw = shieldArmLimb->yaw;
-			shieldLimb->roll = 0;
-			shieldLimb->pitch = 0;
-
-			/*if ( shieldLimb->sprite != items[TOOL_TORCH].index && shieldLimb->sprite != items[TOOL_LANTERN].index && shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index )
-			{
-				shieldLimb->focalx = limbs[race][7][0];
-				shieldLimb->focaly = limbs[race][7][1];
-				shieldLimb->focalz = limbs[race][7][2];
-			}
-			else
-			{
-				shieldLimb->focalx = limbs[race][7][0] - 0.5;
-				shieldLimb->focaly = limbs[race][7][1] - 1;
-				shieldLimb->focalz = limbs[race][7][2];
-			}*/
-
-            if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-			{
-			    shieldLimb->z += 2;
-			}
-	        if ( flickerLights || ticks % TICKS_PER_SECOND == 1 )
-	        {
-		        if ( shieldLimb->sprite == items[TOOL_TORCH].index )
-			    {
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2 * cos(shieldLimb->yaw);
-						flameEntity->y += 2 * sin(shieldLimb->yaw);
-						flameEntity->z -= 2;
-					}
-			    }
-			    else if ( shieldLimb->sprite == items[TOOL_CRYSTALSHARD].index )
-			    {
-				    /*flameEntity = spawnFlame(shieldLimb, SPRITE_CRYSTALFLAME);
-				    flameEntity->x += 2 * cos(shieldLimb->yaw);
-				    flameEntity->y += 2 * sin(shieldLimb->yaw);
-				    flameEntity->z -= 2;*/
-			    }
-			    else if ( shieldLimb->sprite == items[TOOL_LANTERN].index )
-			    {
-					if ( flameEntity = spawnFlame(shieldLimb, SPRITE_FLAME) )
-					{
-						flameEntity->x += 2 * cos(shieldLimb->yaw);
-						flameEntity->y += 2 * sin(shieldLimb->yaw);
-						flameEntity->z += 1;
-					}
-			    }
-			}
-			if ( shieldLimb->sprite >= items[SPELLBOOK_LIGHT].index
-				&& shieldLimb->sprite < (items[SPELLBOOK_LIGHT].index + items[SPELLBOOK_LIGHT].variations) )
-			{
-				shieldLimb->pitch = shieldArmLimb->pitch - .25 + 3 * PI / 2;
-				shieldLimb->yaw += PI / 6;
-				shieldLimb->focalx -= 4;
-				shieldLimb->focalz += .5;
-				if ( race == INCUBUS || race == SUCCUBUS )
-				{
-					shieldLimb->focalz -= 1.5;
-				}
-				else if ( race == DRYAD )
-				{
-					if ( sprite == 1514 || sprite == 1515 || sprite == 1992 || sprite == 1993 )
-					{
-						shieldLimb->focaly += 0.1;
-					}
-					shieldLimb->z -= 1.0;
-				}
-				else if ( race == MYCONID )
-				{
-					if ( sprite == 1520 || sprite == 1998 )
-					{
-						shieldLimb->focaly += 0.1;
-					}
-					shieldLimb->z -= 1.0;
-				}
-				else if ( race == SALAMANDER )
-				{
-					shieldLimb->focalx -= 1.0;
-					shieldLimb->focalz -= 1.0;
-					shieldLimb->z -= 1.0;
-				}
-				shieldLimb->x += 0.5 * cos(this->yaw + PI / 2) + .5 * cos(this->yaw);
-				shieldLimb->y += 0.5 * sin(this->yaw + PI / 2) + .5 * sin(this->yaw);
-				shieldLimb->z -= 0.5;
-				shieldLimb->scalex = 0.8;
-				shieldLimb->scaley = 0.8;
-				shieldLimb->scalez = 0.8;
-			}
-			else if ( itemSpriteIsQuiverThirdPersonModel(shieldLimb->sprite) )
-			{
-				shieldLimb->scalex = 1.05;
-				//shieldLimb->scalez = 1.05;
-				shieldLimb->focalz += 3;
-				if ( race == INCUBUS || race == SUCCUBUS )
-				{
-					if ( race == SUCCUBUS )
-					{
-						shieldLimb->x -= 0.05 * cos(this->yaw + PI / 2) + (1.75) * cos(this->yaw);
-						shieldLimb->y -= 0.05 * sin(this->yaw + PI / 2) + (1.75) * sin(this->yaw);
-					}
-					else
-					{
-						shieldLimb->x -= 0.05 * cos(this->yaw + PI / 2) + (1.5) * cos(this->yaw);
-						shieldLimb->y -= 0.05 * sin(this->yaw + PI / 2) + (1.5) * sin(this->yaw);
-					}
-					shieldLimb->z += -2.28;
-				}
-				else
-				{
-					if ( race == GOATMAN )
-					{
-						shieldLimb->x -= -0.25 * cos(this->yaw + PI / 2) + 1.5 * cos(this->yaw);
-						shieldLimb->y -= -0.25 * sin(this->yaw + PI / 2) + 1.5 * sin(this->yaw);
-					}
-					else if ( race == GOBLIN )
-					{
-						shieldLimb->x -= -0.25 * cos(this->yaw + PI / 2) + 1.25 * cos(this->yaw);
-						shieldLimb->y -= -0.25 * sin(this->yaw + PI / 2) + 1.25 * sin(this->yaw);
-					}
-					else
-					{
-						shieldLimb->x -= -0.25 * cos(this->yaw + PI / 2) + 1.0 * cos(this->yaw);
-						shieldLimb->y -= -0.25 * sin(this->yaw + PI / 2) + 1.0 * sin(this->yaw);
-					}
-					shieldLimb->z += -1.78;
-				}
-			}
-
-			if ( this->fskill[8] > PI / 32 ) //MONSTER_SHIELDYAW and PLAYER_SHIELDYAW defending animation
-			{
-				if ( shieldLimb->sprite != items[TOOL_TORCH].index
-					&& shieldLimb->sprite != items[TOOL_LANTERN].index
-					&& shieldLimb->sprite != items[TOOL_CRYSTALSHARD].index )
-				{
-					// shield, so rotate a little.
-					shieldLimb->roll += PI / 64;
-				}
-				else
-				{
-					shieldLimb->x += 0.25 * cos(this->yaw);
-					shieldLimb->y += 0.25 * sin(this->yaw);
-					shieldLimb->pitch += PI / 16;
-					if ( flameEntity )
-					{
-						flameEntity->x += 0.75 * cos(shieldArmLimb->yaw);
-						flameEntity->y += 0.75 * sin(shieldArmLimb->yaw);
-					}
-				}
-			}
-			break;
-		default:
-			break;
+		}
 	}
 
-	if ( !itemSpriteIsFociThirdPersonModel(shieldLimb->sprite) )
+	if ( !foci )
 	{
 		shieldLimbFociAnimRotate = 0.0;
 		shieldLimbFociRotateSpin = 0.0;
 	}
 
-	if ( shieldLimb->sprite >= items[TOOL_DUCK].index && shieldLimb->sprite < items[TOOL_DUCK].index + MAXPLAYERS )
+	if ( model >= items[TOOL_DUCK].index && model < items[TOOL_DUCK].index + MAXPLAYERS )
 	{
-		shieldLimb->focalz -= 1.0;
-		shieldLimb->focalx += 0.25;
-		if ( this->fskill[8] > PI / 32 )
-		{
-
-		}
-		else
-		{
-			shieldLimb->yaw += PI / 12;
-		}
+		apply("duck", this->yaw);
+		if ( !defending ) { apply("duck_ready", this->yaw); }
 	}
-	else if ( shieldLimb->sprite == items[TOOL_FRYING_PAN].index )
+	else if ( model == items[TOOL_FRYING_PAN].index )
 	{
-		if ( this->fskill[8] > PI / 32 )
-		{
-			shieldLimb->yaw += -0.7;
-			shieldLimb->roll += 0.5;
-			shieldLimb->pitch += 0.25;
-			shieldLimb->focalz += -3;
-			shieldLimb->focalx += -0.5;
-			shieldLimb->focaly += 1.25;
-			if ( race == GREMLIN )
-			{
-				shieldLimb->x += 0.25 * cos(this->yaw);
-				shieldLimb->y += 0.25 * sin(this->yaw);
-			}
-		}
-		else
-		{
-			shieldLimb->yaw += -1.1;
-			shieldLimb->roll += 0.5;
-			shieldLimb->pitch += 0.0;
-			shieldLimb->focalx += -1.75;
-			shieldLimb->focaly += 1.75;
-			shieldLimb->focalz += -2.25;
-		}
-
-		if ( race == AUTOMATON )
-		{
-			shieldLimb->x += 0.6 * cos(this->yaw + PI / 2) + -0.5 * cos(this->yaw);
-			shieldLimb->y += 0.6 * sin(this->yaw + PI / 2) + -0.5 * sin(this->yaw);
-			shieldLimb->z += -1.75;
-		}
-		else if ( race == SKELETON )
-		{
-			shieldLimb->x += 0.75 * cos(this->yaw + PI / 2) + -0.5 * cos(this->yaw);
-			shieldLimb->y += 0.75 * sin(this->yaw + PI / 2) + -0.5 * sin(this->yaw);
-			shieldLimb->z += -0.5;
-		}
-		else if ( race == GREMLIN )
-		{
-			shieldLimb->focaly += 0.75;
-		}
+		apply(defending ? "pan_defend" : "pan", this->yaw);
 	}
-	else if ( shieldLimb->sprite == items[SILVER_SHIELD].index )
+	else if ( model == items[SILVER_SHIELD].index )
 	{
-		shieldLimb->focalx += 0.5;
+		apply("silver_shield", this->yaw);
 	}
-	else if ( shieldLimb->sprite == items[INSTRUMENT_DRUM].index
-		|| shieldLimb->sprite == items[INSTRUMENT_FLUTE].index
-		|| shieldLimb->sprite == items[INSTRUMENT_LUTE].index
-		|| shieldLimb->sprite == items[INSTRUMENT_LYRE].index
-		|| shieldLimb->sprite == items[INSTRUMENT_HORN].index )
+	else if ( model == items[INSTRUMENT_DRUM].index
+		|| model == items[INSTRUMENT_FLUTE].index
+		|| model == items[INSTRUMENT_LUTE].index
+		|| model == items[INSTRUMENT_LYRE].index
+		|| model == items[INSTRUMENT_HORN].index )
 	{
-		shieldLimb->focaly += 1.0;
-		if ( shieldLimb->sprite == items[INSTRUMENT_HORN].index )
-		{
-			shieldLimb->focalx += 1.25;
-		}
-		else if ( shieldLimb->sprite == items[INSTRUMENT_DRUM].index )
-		{
-			shieldLimb->focalx += 0.75;
-		}
+		apply(model == items[INSTRUMENT_HORN].index ? "horn" : model == items[INSTRUMENT_DRUM].index ? "drum" : "instrument", this->yaw);
 	}
-	else if ( itemSpriteIsFociThirdPersonModel(shieldLimb->sprite) )
+	else if ( foci )
 	{
-		shieldLimb->focaly += 1;
-		if ( race == AUTOMATON )
-		{
-			shieldLimb->focaly -= 0.75;
-			shieldLimb->focalz -= 0.5;
-		}
-		else if ( race == SALAMANDER )
-		{
-			shieldLimb->focaly += 0.75;
-			shieldLimb->focalz -= 0.5;
-		}
-		else if ( race == DRYAD )
-		{
-			shieldLimb->focalz -= 0.5;
-		}
-		else if ( race == MYCONID )
-		{
-			shieldLimb->focaly += 0.5;
-		}
-		else if ( race == GREMLIN )
-		{
-			shieldLimb->focaly += 0.5;
-		}
+		apply("foci", this->yaw);
 		if ( this->fskill[8] > PI / 32 ) //MONSTER_SHIELDYAW and PLAYER_SHIELDYAW defending animation
 		{
 			int particleRate = 20;
@@ -30299,11 +26534,7 @@ void Entity::handleHumanoidShieldLimb(Entity* shieldLimb, Entity* shieldArmLimb)
 			shieldLimbFociRotateSpin += 0.15 + 0.25 * (1.0 - shieldLimbFociAnimRotate);
 			real_t animRatio = 1.0;
 
-			if ( race == CREATURE_IMP )
-			{
-				shieldLimb->focaly -= 5;
-				shieldLimb->focalz += 4;
-			}
+			apply("foci_cast", this->yaw);
 
 			real_t xDist = shieldLimb->focalx * animRatio;
 			real_t yDist = shieldLimb->focaly * animRatio;
@@ -30329,9 +26560,9 @@ void Entity::handleHumanoidShieldLimb(Entity* shieldLimb, Entity* shieldArmLimb)
 				//entity->x = shieldLimb->x;
 				//entity->y = shieldLimb->y;
 				entity->z = shieldLimb->z - 1;
-				if ( race == CREATURE_IMP )
+				if ( const Overhaul::HeldAdjust* const spark = held("foci_spark") )
 				{
-					entity->z += 3.0;
+					entity->z += spark->move[2];
 				}
 				entity->scalex = 0.25f; //MAKE 'EM SMALL PLEASE!
 				entity->scaley = 0.25f;
@@ -30357,43 +26588,14 @@ void Entity::handleHumanoidShieldLimb(Entity* shieldLimb, Entity* shieldArmLimb)
 			shieldLimbFociRotateSpin = 0.0;
 		}
 	}
-	else if ( shieldLimb->sprite == items[TOOL_TINKERING_KIT].index )
+	else if ( model == items[TOOL_TINKERING_KIT].index )
 	{
-		//shieldLimb->pitch = 0;
-		shieldLimb->yaw += PI / 6;
-		shieldLimb->focalx -= .5;
-		shieldLimb->focaly += .25;
-		shieldLimb->focalz += 2.25;
-		if ( race == INCUBUS || race == SUCCUBUS )
-		{
-			shieldLimb->focalx -= .5;
-			shieldLimb->focaly -= 0.7;
-		}
-		else if ( race == GOATMAN || race == GOBLIN || race == INSECTOID )
-		{
-			shieldLimb->focalz -= 0.5;
-		}
-		else if ( race == AUTOMATON || race == SKELETON )
-		{
-			shieldLimb->focalz -= 1;
-			if ( race == SKELETON )
-			{
-				shieldLimb->focalx -= 0.5;
-			}
-			if ( this->fskill[8] > PI / 32 ) //MONSTER_SHIELDYAW and PLAYER_SHIELDYAW defending animation
-			{
-				shieldLimb->focalx += 2;
-			}
-			else
-			{
-				shieldLimb->focalx += 1;
-				shieldLimb->focaly -= 0.8;
-			}
-		}
+		apply("tinkering_kit", this->yaw);
+		apply(defending ? "tinkering_kit_defend" : "tinkering_kit_ready", this->yaw);
 	}
-	else if ( itemSpriteIsQuiverThirdPersonModel(shieldLimb->sprite) )
+	else if ( quiver )
 	{
-		shieldLimb->yaw += PI / 6;
+		apply("quiver_worn", this->yaw);
 	}
 
 	if ( flameEntity && player >= 0 )
@@ -30416,24 +26618,12 @@ bool Entity::isSmiteWeakMonster()
 	Stat* myStats = getStats();
 	if ( myStats )
 	{
+		if ( Overhaul::smiteWeak(*myStats) )
+		{
+			return true;
+		}
 		switch ( myStats->type )
 		{
-			case SKELETON:
-			case CREATURE_IMP:
-			case GHOUL:
-			case DEMON:
-			case SUCCUBUS:
-			case INCUBUS:
-			case VAMPIRE:
-			case LICH:
-			case LICH_ICE:
-			case LICH_FIRE:
-			case DEVIL:
-			case SHADOW:
-			case REVENANT_SKULL:
-			case MONSTER_ADORCISED_WEAPON:
-				return true;
-				break;
 			case MIMIC:
 			case MINIMIMIC:
 				if ( myStats->getEffectActive(EFF_MIMIC_VOID) )
@@ -30453,14 +26643,8 @@ bool Entity::isBossMonster()
 	Stat* myStats = getStats();
 	if ( myStats )
 	{
-		if ( myStats->type == MINOTAUR
-			|| myStats->type == SHOPKEEPER
+		if ( Overhaul::isBoss(*myStats)
 			|| monsterCanTradeWith(-1)
-			|| myStats->type == SHADOW
-			|| myStats->type == LICH
-			|| myStats->type == LICH_FIRE
-			|| myStats->type == LICH_ICE
-			|| myStats->type == DEVIL
 			|| (myStats->type == VAMPIRE && (myStats->getAttribute("special_npc") == "bram kindly"))
 			|| (myStats->type == INCUBUS && (myStats->getAttribute("special_npc") == "johann"))
 			|| (myStats->type == COCKATRICE && !strncmp(map.name, "Cockatrice Lair", 15))
@@ -31105,7 +27289,7 @@ real_t Entity::getDamageTableEquipmentMod(Stat& myStats, Item& item, real_t base
 
 real_t Entity::getDamageTableMultiplier(Entity* my, Stat& myStats, DamageTableType damageType, int* magicResistance, int* outNumSources)
 {
-	real_t damageMultiplier = damagetables[myStats.type][damageType];
+	real_t damageMultiplier = Overhaul::damageTaken(myStats, damageType);
 	if ( myStats.getEffectActive(EFF_SHADOW_TAGGED) )
 	{
 		if ( myStats.type == LICH || myStats.type == LICH_FIRE || myStats.type == LICH_ICE

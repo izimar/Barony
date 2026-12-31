@@ -36,5 +36,31 @@
   "slot_inv_1": 1,
   "slot_inv_1_chance": 80,
   "slot_inv_2": 1,
-  "slot_inv_2_chance": 20
+  "slot_inv_2_chance": 20,
+  "sight": 192,
+  "blood": "red",
+  "damage_taken": {"sword": 0.9, "mace": 1.2, "axe": 1.2, "polearm": 0.9, "ranged": 1.1, "magic": 0.2, "unarmed": 0.8},
+  "sounds": {"spot": 302, "spot_count": 2, "idle": 295, "idle_count": 2},
+  "enemies": ["human", "slime", "spider", "ghoul", "skeleton", "scorpion", "imp", "gnome", "demon", "succubus", "minotaur", "scarab", "goatman", "sentrybot", "spellbot", "gyrobot", "dummybot", "revenant_skull"],
+  "allies": ["rat", "goblin", "troll", "devil", "kobold", "crystalgolem"],
+  "death": {"gibs": [{"count": 6, "model": 427, "poof": true}, {"count": 6}], "blood": true, "sound": [298, 4, 128]},
+  "names": {"obituary": 2150, "name": 2000, "plural": 2050, "injury": 2100},
+  "models": [421],
+  "sleep": {"one_in": 8, "turns": 1800, "extra": 1800},
+  "charm_difficulty": 2,
+  "wants_class_items": true,
+  "attack_poses": [
+    {"weapon": "magicstaff", "pose": "melee1"},
+    {"weapon": "spellbook", "pose": "magic1"},
+    {"weapon": "crossbow", "pose": "ranged1"},
+    {"weapon": "thrown", "pose": "melee1"},
+    {"weapon": "ranged", "pose": "ranged2"},
+    {"weapon": "flail", "pose": ["flail", "melee1", "melee1", "melee1", "melee1"]},
+    {"weapon": "axe_mace_whip", "pose": ["melee1", "melee2"]},
+    {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
+    {"weapon": "bare", "pose": "melee1"}
+  ],
+  "follower": {"tier": 2, "takes_food": true, "uses_world": true, "takes_items": true},
+  "traits": ["hunting_prey", "small_target"],
+  "ally_gear": {"hats": false, "helms": false, "hoods": true}
 }

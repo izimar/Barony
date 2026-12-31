@@ -63,7 +63,7 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
                 continue
             }
             # Settings, classes and items have fixed fields, so they take no sample data.
-            if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|loot|species|spells)(/|$)') { continue }
+            if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|animations|bodies|loot|species|spells)(/|$)') { continue }
             $ext = 'json'
             $record = [ordered]@{id=$id;version=1}
             $text = switch ($tree) {
@@ -161,11 +161,69 @@ try {
         @('potion_booze','potion_bozo','invalid inventory'), @('"hp":90','"hp":"90"','invalid stats'),
         @('enemies/1.vox','enemies/9.vox','missing or invalid model'), @('"radius":5','"radius":50','invalid radius'),
         @('"percent":10','"percent":101','invalid spawn'), @('"radius":5','"size":5','invalid size'),
-        @('"radius":5','"parts":{}','invalid parts'))) {
+        @('"radius":5','"parts":{}','invalid parts'),
+        @('"radius":5','"remove":["tail"]','invalid remove'), @('"radius":5','"attach":[{"to":"torso"}]','invalid attach'),
+        @('"radius":5','"attach":[{"to":"torso","model":"game/models/enemies/0.vox","spin":1}]','invalid attach'))) {
         Set-Content "$enemies/test_brute.json" $enemy.Replace($bad[0],$bad[1]) -Encoding ascii
         Assert-Probe $root 1 $bad[2]
     }
+    $dressed = $enemy.Replace('"radius":5','"remove":["left_arm",9],"attach":[{"to":"body","model":"game/models/enemies/0.vox"},{"to":"torso","model":"game/models/enemies/1.vox","offset":[0,0,-3],"scale":[1,1,1.5]}]')
+    Set-Content "$enemies/test_brute.json" $dressed -Encoding ascii
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    # A variant's own immunities, damage, sight and sounds in place of its species'.
+    $voices = "$root/game/sound/enemies"
+    New-Item -ItemType Directory -Path $voices -Force | Out-Null
+    Set-Content "$voices/a.wav" 'RIFFsynthetic' -Encoding ascii -NoNewline
+    Set-Content "$voices/b.ogg" 'OggSsynthetic' -Encoding ascii -NoNewline
+    $tough = $enemy.Replace('"str":8','"str":8,"skill_sword":60').Replace('"radius":5','"immune":["poisoned","bleeding"],"smite_weak":true,"boss":false,"damage_taken":{"sword":0.5,"magic":2},"sight":320,"spell_immune":["polymorph"],"charm_difficulty":3,"xp":{"kill":40,"no_follower_xp":true},"loot":[{"items":["gem_ruby","potion_booze"],"percent":12.5}],"sounds":{"spot":["game/sound/enemies/a.wav","game/sound/enemies/b.ogg"],"idle":"game/sound/enemies/b.ogg","death":["game/sound/enemies/a.wav"],"63":"game/sound/enemies/a.wav"}')
+    Set-Content "$enemies/test_brute.json" $tough -Encoding ascii
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    foreach ($bad in @(@('"poisoned"','"poisonned"','invalid immune'), @('"sword":0.5','"sword":-1','invalid damage_taken'),
+        @('"sight":320','"sight":99999','invalid sight'), @('"polymorph"','"polly"','invalid spell_immune'),
+        @('"kill":40','"kills":40','invalid xp'), @('"skill_sword":60','"skill_swords":60','invalid stats'),
+        @('"smite_weak":true','"smite_weak":1','invalid smite_weak'), @('"63":','"sixty":','invalid sounds'),
+        @('"gem_ruby"','"gem_rubby"','invalid loot'), @('"percent":12.5','"percent":101','invalid loot'),
+        @('"idle":"game/sound/enemies/b.ogg"','"idle":[]','invalid sounds'),
+        @('enemies/b.ogg"]','enemies/c.ogg"]','missing or invalid sound'))) {
+        Set-Content "$enemies/test_brute.json" $tough.Replace($bad[0],$bad[1]) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Set-Content "$voices/b.ogg" 'not a sound' -Encoding ascii
+    Set-Content "$enemies/test_brute.json" $tough -Encoding ascii
+    Assert-Probe $root 1 'missing or invalid sound'
+    Remove-Item $voices -Recurse -Force
     Remove-Item "$enemies/test_brute.json","$art/0.vox","$art/1.vox"
+    # Poses, walking and part fitting, on an enemy and as replacements for the stock ones.
+    $animDir = "$root/definitions/animations"
+    [void][IO.Directory]::CreateDirectory($animDir)
+    Copy-Item "$PSScriptRoot/../definitions/animations/humanoid.json" $animDir
+    $fitted = '{"version":1,"id":"test_fitted","base":"goblin","walk":{"speed":1.5,"swing":0.5},"adjust":{"183":{"offset":[0,0,-1],"scale":[1,1,1.25]}},"poses":{"melee1":{"phases":[{"moves":[{"channel":"pitch","rate":0.2,"to":0.5}],"then":"finish"}]}}}'
+    $speciesEnemies = "$root/definitions/enemies"
+    [void][IO.Directory]::CreateDirectory($speciesEnemies)
+    Set-Content "$speciesEnemies/test_fitted.json" $fitted -Encoding ascii
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    foreach ($bad in @(@('"speed":1.5','"speed":99','invalid walk'), @('"183"','"tail"','invalid adjust'),
+        @('[1,1,1.25]','[1,1]','invalid adjust'), @('"melee1"','"melee9"','invalid pose melee9'),
+        @('"channel":"pitch"','"channel":"tilt"','invalid pose melee1'), @('"then":"finish"','"then":"explode"','invalid pose melee1'))) {
+        Set-Content "$speciesEnemies/test_fitted.json" $fitted.Replace($bad[0],$bad[1]) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Remove-Item "$speciesEnemies/test_fitted.json","$animDir/humanoid.json"
+    # Replacements for where a species' limbs attach.
+    $bodyDir = "$root/definitions/bodies"
+    [void][IO.Directory]::CreateDirectory($bodyDir)
+    Copy-Item "$PSScriptRoot/../definitions/bodies/goblin.json","$PSScriptRoot/../definitions/bodies/dryad.json" $bodyDir
+    Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
+    $goblin = Get-Content "$bodyDir/goblin.json" -Raw
+    foreach ($bad in @(@('"right_leg"','"tail"','invalid mount tail'), @('"fit_torso": true','"fit_torso": 1','invalid mount torso'),
+        @('"move": [','"shove": [','invalid mount'), @('"body_z"','"body_q"','invalid mount'),
+        @('"pivot": 1','"pivot": 99','invalid limbs'), @('"model": 183','"mesh": 183','invalid limbs'),
+        @('"walk"','"stroll"','motion needs walk'), @('"speed"','"pace"','invalid motion walk'), @('"bend"','"band"','invalid motion part right_arm'),
+        @('"monocle": [','"monocle": [1, ','invalid motion monocle'))) {
+        Set-Content "$bodyDir/goblin.json" $goblin.Replace($bad[0],$bad[1]) -Encoding ascii
+        Assert-Probe $root 1 $bad[2]
+    }
+    Remove-Item "$bodyDir/goblin.json","$bodyDir/dryad.json"
     # A replacement for a stock species' numbers.
     $speciesDir = "$root/definitions/species"
     [void][IO.Directory]::CreateDirectory($speciesDir)

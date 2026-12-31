@@ -1,5 +1,8 @@
 #pragma once
 
+#include <initializer_list>
+#include <utility>
+
 struct list_t;
 class BaronyRNG;
 
@@ -41,9 +44,20 @@ void spellCast(Entity& caster, const char* spell);
 // so the stock special must not run. slam is set if a script chose the golem's ground slam.
 // skip is set if an action gave up this attack.
 bool monsterAttack(Entity& monster, Stat& stat, double distance, bool& slam, bool& skip);
+// A monster's (or a shape-shifted player's) blow landed or grazed. What the handlers did.
+struct Strike
+{
+	bool poisoned = false;  // poison was applied
+	bool inflicted = false; // some effect was set outright
+};
+Strike monsterStrike(Entity& attacker, Stat& stat, Entity& victim, bool graze, bool charged);
 // The host's monster is choosing a weapon. True if a script action has its hands, so the
 // stock choice must not run.
-bool monsterThink(Entity& monster, Stat& stat, double distance);
+bool monsterThink(Entity& monster, Stat& stat, Entity* target, double distance);
+
+// Fires monster_spawn: the gear and drops rolled after a monster's numbers are set.
+void monsterSpawn(Entity& monster, Stat& stat, int defaultItems,
+	std::initializer_list<std::pair<const char*, int>> traits = {});
 // Ends every monster action, putting held items back. Before saving or leaving a floor.
 void cancelActions();
 // The one place attacks take health from their target: runs before_damage for a player

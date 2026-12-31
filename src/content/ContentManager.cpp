@@ -803,9 +803,114 @@ bool enemyModel(Package& result, const rapidjson::Value& value, int& index, std:
 	return true;
 }
 
+// Adds a sound file of the package, checking it, and returns its index.
+bool enemySound(Package& result, const rapidjson::Value& value, int& index, std::string& error)
+{
+	if ( !value.IsString() ) { error = "sound files must be text"; return false; }
+	const std::string file = value.GetString();
+	const bool ogg = file.size() > 4 && file.compare(file.size() - 4, 4, ".ogg") == 0;
+	const bool wav = file.size() > 4 && file.compare(file.size() - 4, 4, ".wav") == 0;
+	std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> stream(
+		(ogg || wav) && result.files.count(file) && file.compare(0, 11, "game/sound/") == 0
+			? PHYSFS_openRead(("content/" + file).c_str()) : nullptr, PHYSFS_close);
+	char magic[4] = {};
+	if ( !stream || PHYSFS_fileLength(stream.get()) > 4 * 1024 * 1024
+		|| PHYSFS_readBytes(stream.get(), magic, 4) != 4 || std::memcmp(magic, ogg ? "OggS" : "RIFF", 4) )
+	{
+		error = "missing or invalid sound " + file + " (game/sound/*.ogg or .wav, at most 4 MB)";
+		return false;
+	}
+	if ( result.enemySounds.size() >= 4096 ) { error = "too many variant sounds"; return false; }
+	index = static_cast<int>(result.enemySounds.size());
+	result.enemySounds.push_back(file); // a list's files stay consecutive, so repeats are kept
+	return true;
+}
+
+// "spot", "idle" and "death" take a file or a list to pick from; a stock sound number takes one file.
+bool readEnemySounds(const rapidjson::Value& value, Package& result, EnemyDefinition& enemy, std::string& error)
+{
+	if ( !value.IsObject() ) { return false; }
+	for ( const auto& member : value.GetObject() )
+	{
+		const std::string key = member.name.GetString();
+		int* const first = key == "spot" ? &enemy.spotSound : key == "idle" ? &enemy.idleSound
+			: key == "death" ? &enemy.deathSound : nullptr;
+		if ( first )
+		{
+			int& count = key == "spot" ? enemy.spotSounds : key == "idle" ? enemy.idleSounds : enemy.deathSounds;
+			const bool list = member.value.IsArray();
+			if ( list && (member.value.Empty() || member.value.Size() > 16) ) { return false; }
+			count = list ? static_cast<int>(member.value.Size()) : 1;
+			for ( int i = 0; i < count; ++i )
+			{
+				int index = 0;
+				if ( !enemySound(result, list ? member.value[i] : member.value, index, error) ) { return false; }
+				if ( !i ) { *first = index; }
+			}
+			continue;
+		}
+		const int number = std::atoi(key.c_str());
+		int index = 0;
+		if ( number < 0 || number >= enemySoundBase || std::to_string(number) != key ) { return false; }
+		if ( !enemySound(result, member.value, index, error) ) { return false; }
+		enemy.replacedSounds[number] = index;
+	}
+	return true;
+}
+
+// The place of a name in one of the species records' lists, or -1.
+template<size_t N> int listedName(const char* const (&names)[N], const rapidjson::Value& value)
+{
+	for ( size_t i = 0; value.IsString() && i < N; ++i )
+	{
+		if ( !std::strcmp(names[i], value.GetString()) ) { return static_cast<int>(i); }
+	}
+	return -1;
+}
+
 bool knownItemName(const std::string& item)
 {
 	return !itemCheck || itemCheck(item) || (addedItems && addedItems->count("equipment/" + item));
+}
+
+bool triple(const rapidjson::Value& value, float low, float high, float (&out)[3])
+{
+	if ( !value.IsArray() || value.Size() != 3 ) { return false; }
+	for ( int i = 0; i < 3; ++i )
+	{
+		if ( !value[i].IsNumber() || value[i].GetFloat() < low || value[i].GetFloat() > high ) { return false; }
+		out[i] = value[i].GetFloat();
+	}
+	return true;
+}
+
+bool readAdjust(const rapidjson::Value& value, ModelAdjust& adjust)
+{
+	if ( !value.IsObject() ) { return false; }
+	for ( auto member = value.MemberBegin(); member != value.MemberEnd(); ++member )
+	{
+		const std::string key = member->name.GetString();
+		if ( key == "offset" && triple(member->value, -32.f, 32.f, adjust.offset) ) {}
+		else if ( key == "scale" && triple(member->value, 0.1f, 8.f, adjust.scale) ) {}
+		else { return false; }
+	}
+	return true;
+}
+
+// A limb by its number in the species' list, a humanoid limb's name, or "body".
+bool readLimbName(const rapidjson::Value& value, int& limb)
+{
+	static const char* const names[] = { "torso", "right_leg", "left_leg", "right_arm", "left_arm", "weapon",
+		"shield", "cloak", "helmet", "mask" };
+	if ( value.IsInt() ) { limb = value.GetInt(); return limb >= 0 && limb < 64; }
+	if ( !value.IsString() ) { return false; }
+	const std::string name = value.GetString();
+	if ( name == "body" ) { limb = -1; return true; }
+	for ( int i = 0; i < static_cast<int>(sizeof(names) / sizeof(names[0])); ++i )
+	{
+		if ( name == names[i] ) { limb = i; return true; }
+	}
+	return false;
 }
 
 bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& enemy, std::string& error)
@@ -849,7 +954,11 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 			{
 				for ( const auto& stat : value.GetObject() )
 				{
-					if ( statNames.count(stat.name.GetString()) && wholeNumber(stat.value, -100, 9999) )
+					const std::string name = stat.name.GetString();
+					const bool skill = name.compare(0, 6, "skill_") == 0 && std::any_of(std::begin(speciesSkillNames),
+						std::end(speciesSkillNames), [&name](const char* known) { return name.substr(6) == known; });
+					if ( (statNames.count(name) && wholeNumber(stat.value, -100, 9999))
+						|| (skill && wholeNumber(stat.value, 0, 100)) )
 					{
 						enemy.stats[stat.name.GetString()] = stat.value.GetInt();
 					}
@@ -909,6 +1018,159 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 				enemy.parts.push_back(index);
 			}
 		}
+		else if ( key == "adjust" )
+		{
+			ok = value.IsObject();
+			for ( auto part = ok ? value.MemberBegin() : value.MemberEnd(); ok && part != value.MemberEnd(); ++part )
+			{
+				const std::string name = part->name.GetString();
+				const int number = std::atoi(name.c_str());
+				ok = ((number > 0 && std::to_string(number) == name)
+					|| std::find(std::begin(enemyPartNames), std::end(enemyPartNames), name) != std::end(enemyPartNames))
+					&& readAdjust(part->value, enemy.adjust[name]);
+			}
+		}
+		else if ( key == "walk" )
+		{
+			ok = value.IsObject();
+			for ( auto step = ok ? value.MemberBegin() : value.MemberEnd(); ok && step != value.MemberEnd(); ++step )
+			{
+				const std::string name = step->name.GetString();
+				ok = (name == "speed" || name == "swing") && step->value.IsNumber()
+					&& step->value.GetDouble() >= 0.1 && step->value.GetDouble() <= 4.0;
+				if ( ok ) { (name == "speed" ? enemy.walkSpeed : enemy.walkSwing) = step->value.GetDouble(); }
+			}
+		}
+		else if ( key == "remove" )
+		{
+			ok = value.IsArray() && value.Size() <= 64;
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i )
+			{
+				int limb = 0;
+				ok = readLimbName(value[i], limb);
+				if ( ok ) { enemy.removed.insert(limb); }
+			}
+		}
+		else if ( key == "attach" )
+		{
+			ok = value.IsArray() && value.Size() <= 16;
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i )
+			{
+				const auto& entry = value[i];
+				ok = entry.IsObject() && entry.HasMember("to") && entry.HasMember("model");
+				if ( !ok ) { break; }
+				EnemyAttachment attachment;
+				rapidjson::Document fit;
+				fit.SetObject();
+				for ( const auto& member : entry.GetObject() )
+				{
+					const std::string name = member.name.GetString();
+					if ( name == "to" ) { ok = ok && readLimbName(member.value, attachment.limb); }
+					else if ( name == "offset" || name == "scale" )
+					{
+						fit.AddMember(rapidjson::Value(name.c_str(), fit.GetAllocator()),
+							rapidjson::Value(member.value, fit.GetAllocator()), fit.GetAllocator());
+					}
+					else if ( name != "model" ) { ok = false; }
+				}
+				if ( ok && fit.MemberCount() ) { ok = readAdjust(fit, attachment.fit); }
+				if ( !ok ) { break; }
+				if ( !enemyModel(result, entry["model"], attachment.model, error) ) { return false; }
+				enemy.attachments.push_back(attachment);
+			}
+		}
+		else if ( key == "mounts" )
+		{
+			if ( !readMounts(value, enemy.mounts, error) ) { return false; }
+			ok = true;
+		}
+		else if ( key == "poses" )
+		{
+			if ( !readPoses(value, enemy.poses, error) ) { return false; }
+			ok = true;
+		}
+		else if ( key == "smite_weak" || key == "boss" )
+		{
+			ok = value.IsBool();
+			if ( ok ) { (key == "boss" ? enemy.boss : enemy.smiteWeak) = value.GetBool(); }
+		}
+		else if ( key == "sight" ) { ok = wholeNumber(value, 0, 4096); if ( ok ) { enemy.sight = value.GetInt(); } }
+		else if ( key == "charm_difficulty" )
+		{
+			ok = wholeNumber(value, 0, 666);
+			if ( ok ) { enemy.charmDifficulty = value.GetInt(); }
+		}
+		else if ( key == "immune" || key == "spell_immune" )
+		{
+			const bool spells = key == "spell_immune";
+			ok = value.IsArray() && value.Size() <= 256;
+			(spells ? enemy.ownSpellImmunities : enemy.ownImmunities) = true;
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i )
+			{
+				const int number = spells ? listedName(speciesSpellNames, value[i]) : listedName(speciesEffectNames, value[i]);
+				ok = number >= 0;
+				if ( !ok ) { break; }
+				if ( spells ) { enemy.spellImmune |= 1u << number; }
+				else { enemy.immune.insert(number); }
+			}
+		}
+		else if ( key == "damage_taken" )
+		{
+			ok = value.IsObject();
+			for ( auto taken = ok ? value.MemberBegin() : value.MemberEnd(); ok && taken != value.MemberEnd(); ++taken )
+			{
+				const int type = listedName(speciesDamageNames, taken->name);
+				ok = type >= 0 && taken->value.IsNumber() && taken->value.GetDouble() >= 0.0
+					&& taken->value.GetDouble() <= 10.0;
+				if ( ok ) { enemy.damageTaken[type] = taken->value.GetDouble(); }
+			}
+		}
+		else if ( key == "xp" )
+		{
+			ok = value.IsObject();
+			for ( auto rule = ok ? value.MemberBegin() : value.MemberEnd(); ok && rule != value.MemberEnd(); ++rule )
+			{
+				const std::string name = rule->name.GetString();
+				const bool number = name == "kill" || name == "extra";
+				ok = number ? wholeNumber(rule->value, 0, 100000)
+					: (name == "no_kill_xp" || name == "no_follower_xp" || name == "no_victor_xp") && rule->value.IsBool();
+				if ( ok ) { enemy.xp[name] = number ? rule->value.GetInt() : rule->value.GetBool(); }
+			}
+		}
+		else if ( key == "loot" )
+		{
+			ok = value.IsArray() && value.Size() <= 16;
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i )
+			{
+				const auto& entry = value[i];
+				ok = entry.IsObject() && entry.HasMember("items") && entry["items"].IsArray()
+					&& !entry["items"].Empty() && entry["items"].Size() <= 32
+					&& entry.MemberCount() == (entry.HasMember("percent") ? 2u : 1u);
+				if ( !ok ) { break; }
+				EnemyDrop drop;
+				for ( const auto& item : entry["items"].GetArray() )
+				{
+					ok = ok && item.IsString() && knownItemName(item.GetString());
+					if ( ok ) { drop.items.push_back(item.GetString()); }
+				}
+				if ( entry.HasMember("percent") )
+				{
+					const double permille = entry["percent"].IsNumber() ? entry["percent"].GetDouble() * 10 : -1;
+					ok = ok && permille >= 0 && permille <= 1000 && permille == static_cast<int>(permille);
+					if ( ok ) { drop.permille = static_cast<int>(permille); }
+				}
+				enemy.loot.push_back(std::move(drop));
+			}
+		}
+		else if ( key == "sounds" )
+		{
+			if ( !readEnemySounds(value, result, enemy, error) )
+			{
+				if ( error.empty() ) { error = "invalid sounds"; }
+				return false;
+			}
+			ok = true;
+		}
 		else { ok = false; }
 		if ( !ok ) { error = "invalid " + key; return false; }
 	}
@@ -925,6 +1187,102 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 bool speciesStat(const std::string& name)
 {
 	return std::find(std::begin(speciesStatNames), std::end(speciesStatNames), name) != std::end(speciesStatNames);
+}
+
+// Spotting and idle sound numbers, with optional named variants of them.
+bool validSounds(const rapidjson::Value& value, bool variants)
+{
+	if ( !value.IsObject() ) { return false; }
+	for ( auto member = value.MemberBegin(); member != value.MemberEnd(); ++member )
+	{
+		const std::string key = member->name.GetString();
+		const bool ok = key == "spot" || key == "idle" ? wholeNumber(member->value, -1, 100000)
+			: key == "spot_count" || key == "idle_count" ? wholeNumber(member->value, 1, 100)
+			: variants && validSounds(member->value, false);
+		if ( !ok ) { return false; }
+	}
+	return true;
+}
+
+// A list of gib groups: "count" or "models" (one model number or "self" each).
+bool validGibs(const rapidjson::Value& groups)
+{
+	if ( !groups.IsArray() || groups.Size() > 16 ) { return false; }
+	const auto model = [](const rapidjson::Value& value)
+	{
+		return wholeNumber(value, 0, 100000) || (value.IsString() && std::string(value.GetString()) == "self")
+			|| (value.IsObject() && value.MemberCount() == 1 && value.HasMember("offset") && wholeNumber(value["offset"], 0, 1000));
+	};
+	for ( const auto& group : groups.GetArray() )
+	{
+		if ( !group.IsObject() || group.HasMember("count") == group.HasMember("models") ) { return false; }
+		for ( auto member = group.MemberBegin(); member != group.MemberEnd(); ++member )
+		{
+			const std::string key = member->name.GetString();
+			const rapidjson::Value& value = member->value;
+			bool ok = key == "count" ? wholeNumber(value, 1, 40) : key == "model" ? model(value)
+				: key == "poof" || key == "level_pitch" ? value.IsBool()
+				: key == "models" && value.IsArray() && value.Size() >= 1 && value.Size() <= 40;
+			if ( ok && key == "models" )
+			{
+				for ( const auto& each : value.GetArray() ) { ok = ok && model(each); }
+			}
+			if ( !ok ) { return false; }
+		}
+	}
+	return true;
+}
+
+bool validDeath(const rapidjson::Value& death)
+{
+	if ( !death.IsObject() || !death.HasMember("gibs") ) { return false; }
+	for ( auto member = death.MemberBegin(); member != death.MemberEnd(); ++member )
+	{
+		const std::string key = member->name.GetString();
+		const rapidjson::Value& value = member->value;
+		bool ok = false;
+		if ( key == "gibs" ) { ok = validGibs(value); }
+		else if ( key == "variants" || key == "blood_by_skin" )
+		{
+			ok = value.IsObject();
+			for ( auto entry = ok ? value.MemberBegin() : value.MemberEnd(); ok && entry != value.MemberEnd(); ++entry )
+			{
+				ok = key == "variants" ? validGibs(entry->value) : wholeNumber(entry->value, 0, 100000);
+			}
+		}
+		else if ( key == "blood" ) { ok = value.IsBool() || wholeNumber(value, 0, 100000); }
+		else if ( key == "leaf_pile" ) { ok = value.IsBool(); }
+		else if ( key == "sound_everyone" ) { ok = wholeNumber(value, 0, 100000); }
+		else if ( key == "smoke" ) { ok = value.IsNumber() && value.GetDouble() > 0.0 && value.GetDouble() <= 8.0; }
+		else if ( key == "splinters" )
+		{
+			ok = value.IsObject() && value.MemberCount() == 2 && value.HasMember("count") && value.HasMember("model")
+				&& wholeNumber(value["count"], 1, 40) && wholeNumber(value["model"], 0, 100000);
+		}
+		else if ( key == "sound" || key == "also_sound" || key == "arachnophobia_sound" )
+		{
+			ok = value.IsArray() && value.Size() == 3 && wholeNumber(value[0], 0, 100000) && wholeNumber(value[1], 1, 100)
+				&& wholeNumber(value[2], 0, 255);
+		}
+		if ( !ok ) { return false; }
+	}
+	return true;
+}
+
+// "name", "plural" and "injury", each a language line or the text itself.
+bool validNames(const rapidjson::Value& names, bool top)
+{
+	if ( !names.IsObject() ) { return false; }
+	for ( auto member = names.MemberBegin(); member != names.MemberEnd(); ++member )
+	{
+		const std::string key = member->name.GetString();
+		const rapidjson::Value& value = member->value;
+		const bool ok = key == "name" || key == "plural" || key == "injury" || key == "obituary"
+			? wholeNumber(value, 0, 100000) || (value.IsString() && value.GetStringLength() > 0 && value.GetStringLength() < 64)
+			: key == "arachnophobia" && top && validNames(value, false);
+		if ( !ok ) { return false; }
+	}
+	return true;
 }
 
 bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& error)
@@ -952,6 +1310,310 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		}
 		else if ( inRoll ) {} // a roll only changes numbers
 		else if ( key == "version" || key == "id" || key == "sprites" ) { ok = true; }
+		else if ( key == "sounds" ) { ok = validSounds(value, true); }
+		else if ( key == "death" ) { ok = validDeath(value); }
+		else if ( key == "names" ) { ok = validNames(value, true); }
+		else if ( key == "wields_any_class" || key == "wants_class_items" || key == "wants_wielded_items" ) { ok = value.IsBool(); }
+		else if ( key == "wields" || key == "wears_no" )
+		{
+			ok = value.IsArray() && value.Size() <= 64 && std::all_of(value.Begin(), value.End(),
+				[](const rapidjson::Value& name) { return name.IsString() && name.GetStringLength() < 64; });
+		}
+		else if ( key == "never_hostile" || key == "hostile_to_players" ) { ok = value.IsBool(); }
+		else if ( key == "calmed_by_masks" )
+		{
+			ok = value.IsArray() && value.Size() <= 16 && std::all_of(value.Begin(), value.End(),
+				[](const rapidjson::Value& mask) { return mask.IsString() && mask.GetStringLength() < 64; });
+		}
+		else if ( key == "player_race" )
+		{
+			ok = value.IsObject();
+			for ( auto entry = ok ? value.MemberBegin() : value.MemberEnd(); ok && entry != value.MemberEnd(); ++entry )
+			{
+				const std::string part = entry->name.GetString();
+				if ( part == "humans_hostile" ) { ok = entry->value.IsBool(); continue; }
+				ok = (part == "spares" || part == "attacks" || part == "friends" || part == "not_friends"
+					|| part == "friends_if_allied")
+					&& entry->value.IsArray() && std::all_of(entry->value.Begin(), entry->value.End(), [](const rapidjson::Value& other)
+					{
+						return other.IsString() && speciesNames.count(other.GetString());
+					});
+			}
+		}
+		else if ( key == "charm_difficulty" ) { ok = wholeNumber(value, 0, 666); }
+		else if ( key == "polymorph_into" || key == "equips_items" ) { ok = value.IsBool(); }
+		else if ( key == "spell_immune" )
+		{
+			ok = value.IsArray() && std::all_of(value.Begin(), value.End(), [](const rapidjson::Value& name)
+			{
+				return name.IsString() && std::any_of(std::begin(speciesSpellNames), std::end(speciesSpellNames),
+					[&name](const char* known) { return !strcmp(known, name.GetString()); });
+			});
+		}
+		else if ( key == "inventory_drop_one_in" ) { ok = wholeNumber(value, 0, 1000); }
+		else if ( key == "attack_poses" ) { ok = Attacks::parse(value, nullptr); }
+		else if ( key == "tactics" )
+		{
+			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)
+			{
+				const std::string name = member.name.GetString();
+				const rapidjson::Value& entry = member.value;
+				const std::string text = entry.IsString() ? entry.GetString() : "";
+				if ( name == "hunts_players" ) { return text == "always" || text == "between_specials"; }
+				if ( name == "retreat" ) { return text == "always" || text == "never"; }
+				if ( name == "backs_away" ) { return text == "never" || text == "not_during_special"; }
+				if ( name == "presses_webbed" || name == "circles"
+					|| name == "smashes"
+					|| name == "spares_obstacles"
+					|| name == "ignores_furniture"
+					|| name == "quiet"
+					|| name == "flies_after_leader"
+					|| name == "follows_closely" ) { return entry.IsBool(); }
+				if ( name == "brave_when_led" ) { return !text.empty() && text.size() < 64; }
+				if ( name == "chase_distance" ) { return wholeNumber(entry, 1, 4096); }
+				return (name == "any_range_stances" || name == "no_melee_stances") && entry.IsArray() && entry.Size() <= 16
+					&& std::all_of(entry.Begin(), entry.End(), [](const rapidjson::Value& stance)
+					{
+						return stance.IsString() && stance.GetStringLength() < 32;
+					});
+			});
+		}
+		else if ( key == "senses" )
+		{
+			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)
+			{
+				const std::string name = member.name.GetString();
+				const rapidjson::Value& entry = member.value;
+				if ( name == "looks" )
+				{
+					return entry.IsString() && (!strcmp(entry.GetString(), "never") || !strcmp(entry.GetString(), "when_led"));
+				}
+				if ( name == "light_bonus" ) { return wholeNumber(entry, -1000, 1000); }
+				if ( name == "wander_radius" ) { return wholeNumber(entry, 1, 128); }
+				return (name == "sees_in_dark" || name == "wide_view" || name == "bodies_block_sight"
+					|| name == "conspicuous" || name == "quarter_turns" || name == "short_rests") && entry.IsBool();
+			});
+		}
+		else if ( key == "looting" )
+		{
+			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)
+			{
+				const std::string name = member.name.GetString();
+				return member.value.IsBool() && (name == "recycles" || name == "devours" || name == "hoards" || name == "replaces_cursed" || name == "wants_jewels_unled" || name == "takes_offered" || name == "carries_one" || name == "keeps_hats");
+			});
+		}
+		else if ( key == "follower" )
+		{
+			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)
+			{
+				const std::string name = member.name.GetString();
+				if ( name == "tier" ) { return wholeNumber(member.value, 0, 3); }
+				if ( name == "not_by" || name == "leads" )
+				{
+					return member.value.IsArray() && member.value.Size() <= 64
+						&& std::all_of(member.value.Begin(), member.value.End(), [](const rapidjson::Value& species)
+						{
+							return species.IsString() && species.GetStringLength() < 64;
+						});
+				}
+				return (name == "takes_food" || name == "uses_world" || name == "takes_items" || name == "joins_legends"
+					|| name == "joins_friends" || name == "charmed_by_rose" || name == "uncounted" || name == "leads_any_friend")
+					&& member.value.IsBool();
+			});
+		}
+		else if ( key == "windup_dex" )
+		{
+			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)
+			{
+				const std::string name = member.name.GetString();
+				return (name == "melee1" || name == "melee2" || name == "melee3") && wholeNumber(member.value, -100, 100);
+			});
+		}
+		else if ( key == "shooting" )
+		{
+			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)
+			{
+				const std::string name = member.name.GetString();
+				if ( name == "distance" )
+				{
+					return wholeNumber(member.value, 1, 4096)
+						|| (member.value.IsString() && !strcmp(member.value.GetString(), "sight"));
+				}
+				return name == "variants" && member.value.IsObject() && std::all_of(member.value.MemberBegin(),
+					member.value.MemberEnd(), [](const auto& variant)
+				{
+					const rapidjson::Value& range = variant.value;
+					return range.IsObject() && range.HasMember("distance") && wholeNumber(range["distance"], 1, 4096)
+						&& (!range.HasMember("strafing_distance") || wholeNumber(range["strafing_distance"], 1, 4096));
+				});
+			});
+		}
+		else if ( key == "weapon_switching" )
+		{
+			ok = value.IsObject() && std::all_of(value.MemberBegin(), value.MemberEnd(), [](const auto& member)
+			{
+				const std::string name = member.name.GetString();
+				return name == "ranged" || name == "keeps_spellbook" ? member.value.IsBool()
+					: (name == "stows" || name == "unless_named") && member.value.IsString()
+						&& member.value.GetStringLength() < 64;
+			});
+		}
+		else if ( key == "water_walking" || key == "lava_walking" )
+		{
+			ok = value.IsBool() || (value.IsArray() && value.Size() <= 32 && std::all_of(value.Begin(), value.End(),
+				[](const rapidjson::Value& skin) { return skin.IsString() && skin.GetStringLength() < 64; }));
+		}
+		else if ( key == "female_model" ) { ok = wholeNumber(value, 1, 100000); }
+		else if ( key == "player_head" )
+		{
+			auto model = [](const rapidjson::Value& number) { return wholeNumber(number, 1, 100000); };
+			auto models = [&model](const rapidjson::Value& list)
+			{
+				return model(list) || (list.IsArray() && !list.Empty() && list.Size() <= 64 && std::all_of(list.Begin(), list.End(), model));
+			};
+			ok = value.IsObject() && value.HasMember("male");
+			for ( auto entry = value.IsObject() ? value.MemberBegin() : rapidjson::Value::ConstMemberIterator(); ok && entry != value.MemberEnd(); ++entry )
+			{
+				const std::string name = entry->name.GetString();
+				const rapidjson::Value& field = entry->value;
+				if ( name == "male" || name == "female" || name == "also" ) { ok = models(field); }
+				else if ( name == "filtered" ) { ok = model(field); }
+				else if ( name == "frames" )
+				{
+					ok = field.IsArray() && field.Size() <= 16 && std::all_of(field.Begin(), field.End(), [&model](const rapidjson::Value& frame)
+					{
+						return frame.IsObject() && frame.MemberCount() == 2 && frame.HasMember("below") && wholeNumber(frame["below"], 1, 100000)
+							&& frame.HasMember("model") && model(frame["model"]);
+					});
+				}
+				else if ( name == "while" )
+				{
+					ok = field.IsArray() && field.Size() <= 16 && std::all_of(field.Begin(), field.End(), [&model](const rapidjson::Value& state)
+					{
+						return state.IsObject() && state.MemberCount() == 3u + state.HasMember("female")
+							&& state.HasMember("effect") && state["effect"].IsString()
+							&& std::any_of(std::begin(speciesEffectNames), std::end(speciesEffectNames),
+								[&state](const char* known) { return std::string(known) == state["effect"].GetString(); })
+							&& state.HasMember("strength") && state["strength"].IsArray() && state["strength"].Size() <= 32
+							&& std::all_of(state["strength"].Begin(), state["strength"].End(),
+								[](const rapidjson::Value& strength) { return wholeNumber(strength, 1, 255); })
+							&& state.HasMember("male") && model(state["male"]) && (!state.HasMember("female") || model(state["female"]));
+					});
+				}
+				else { ok = false; }
+			}
+		}
+		else if ( key == "smite_weak" || key == "boss" ) { ok = value.IsBool(); }
+		else if ( key == "walks_through" || key == "walks_through_unallied" )
+		{
+			ok = value.IsArray() && value.Size() <= 64 && std::all_of(value.Begin(), value.End(),
+				[](const rapidjson::Value& name) { return name.IsString(); });
+		}
+		else if ( key == "ally_gear" )
+		{
+			ok = value.IsObject();
+			for ( auto it = ok ? value.MemberBegin() : decltype(value.MemberBegin())(); ok && it != value.MemberEnd(); ++it )
+			{
+				const std::string name = it->name.GetString();
+				if ( name == "ranged_drinks" )
+				{
+					ok = it->value.IsArray() && it->value.Size() <= 64 && std::all_of(it->value.Begin(), it->value.End(),
+						[](const rapidjson::Value& item) { return item.IsString(); });
+				}
+				else
+				{
+					ok = (name == "hats" || name == "helms" || name == "gloves" || name == "breastplates" || name == "hoods"
+						|| name == "ranged_throws") && it->value.IsBool();
+				}
+			}
+		}
+		else if ( key == "traits" )
+		{
+			ok = value.IsArray() && value.Size() <= 16 && std::all_of(value.Begin(), value.End(), [](const rapidjson::Value& name)
+			{
+				return name.IsString() && std::any_of(std::begin(speciesTraitNames), std::end(speciesTraitNames),
+					[&name](const char* known) { return std::string(known) == name.GetString(); });
+			});
+		}
+		else if ( key == "collision" )
+		{
+			ok = value.IsArray() && value.Size() <= 16 && std::all_of(value.Begin(), value.End(), [](const rapidjson::Value& name)
+			{
+				return name.IsString() && std::any_of(std::begin(speciesCollisionNames), std::end(speciesCollisionNames),
+					[&name](const char* known) { return std::string(known) == name.GetString(); });
+			});
+		}
+		else if ( key == "immune" )
+		{
+			ok = value.IsArray() && value.Size() <= 256;
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i )
+			{
+				ok = value[i].IsString() && std::any_of(std::begin(speciesEffectNames), std::end(speciesEffectNames),
+					[&](const char* name) { return std::string(name) == value[i].GetString(); });
+			}
+		}
+		else if ( key == "ranks" )
+		{
+			ok = value.IsArray() && value.Size() == 4;
+			for ( rapidjson::SizeType rank = 0; ok && rank < value.Size(); ++rank )
+			{
+				ok = value[rank].IsObject();
+				for ( auto stat = ok ? value[rank].MemberBegin() : value[rank].MemberEnd(); ok && stat != value[rank].MemberEnd(); ++stat )
+				{
+					const std::string name = stat->name.GetString();
+					ok = (name == "level" || name == "hp" || name == "con" || name == "per") && wholeNumber(stat->value, 0, 100000);
+				}
+			}
+		}
+		else if ( key == "xp" )
+		{
+			ok = value.IsObject();
+			for ( auto rule = ok ? value.MemberBegin() : value.MemberEnd(); ok && rule != value.MemberEnd(); ++rule )
+			{
+				const std::string name = rule->name.GetString();
+				ok = name == "kill" || name == "extra" ? wholeNumber(rule->value, 0, 100000)
+					: (name == "no_kill_xp" || name == "no_follower_xp" || name == "no_victor_xp") && rule->value.IsBool();
+			}
+		}
+		else if ( key == "sleep" )
+		{
+			ok = value.IsObject() && value.MemberCount() == 3 && value.HasMember("one_in") && value.HasMember("turns")
+				&& value.HasMember("extra") && wholeNumber(value["one_in"], 0, 100000) && wholeNumber(value["turns"], 0, 100000)
+				&& wholeNumber(value["extra"], 1, 100000);
+		}
+		else if ( key == "models" )
+		{
+			ok = value.IsArray() && value.Size() <= 256;
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i ) { ok = wholeNumber(value[i], 1, 100000); }
+		}
+		else if ( key == "enemies" || key == "allies" )
+		{
+			ok = value.IsArray();
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i )
+			{
+				ok = value[i].IsString() && (speciesNames.count(value[i].GetString())
+					|| std::string(value[i].GetString()) == "crab");
+			}
+		}
+		else if ( key == "sight" ) { ok = wholeNumber(value, 0, 4096); }
+		else if ( key == "blood" )
+		{
+			ok = value.IsString() && std::find(std::begin(speciesBloodNames), std::end(speciesBloodNames),
+				std::string(value.GetString())) != std::end(speciesBloodNames);
+		}
+		else if ( key == "damage_taken" )
+		{
+			ok = value.IsObject();
+			if ( ok )
+			{
+				for ( auto taken = value.MemberBegin(); taken != value.MemberEnd(); ++taken )
+				{
+					ok = ok && taken->value.IsNumber() && taken->value.GetDouble() >= 0.0 && taken->value.GetDouble() <= 10.0
+						&& std::find(std::begin(speciesDamageNames), std::end(speciesDamageNames),
+							std::string(taken->name.GetString())) != std::end(speciesDamageNames);
+				}
+			}
+		}
 		else if ( key == "sex" )
 		{
 			ok = value.IsString() && (std::string(value.GetString()) == "male"
@@ -991,8 +1653,54 @@ bool loadSpecies(const Package& result, std::string& error)
 		if ( entry.first.compare(0, 8, "species/") ) { continue; }
 		rapidjson::Document doc;
 		doc.Parse(entry.second.c_str());
-		if ( !speciesNames.count(entry.first.substr(8)) ) { error = entry.first + " needs a stock species name"; return false; }
+		const std::string species = entry.first.substr(8);
+		if ( !speciesNames.count(species) && species != "crab" ) { error = entry.first + " needs a stock species name"; return false; }
 		if ( !validSpecies(doc, false, error) ) { error = entry.first + " " + error; return false; }
+	}
+	return true;
+}
+
+// Replacements for the stock attack poses.
+bool loadAnimations(Package& result, std::string& error)
+{
+	for ( const auto& entry : result.definitions )
+	{
+		if ( entry.first.compare(0, 11, "animations/") ) { continue; }
+		rapidjson::Document doc;
+		doc.Parse(entry.second.c_str());
+		if ( entry.first != "animations/humanoid" ) { error = entry.first + ": the only animation set is humanoid"; return false; }
+		if ( doc.MemberCount() != 3 || !doc.HasMember("poses") ) { error = entry.first + " needs poses"; return false; }
+		if ( !readPoses(doc["poses"], result.poses, error) ) { error = entry.first + " " + error; return false; }
+	}
+	return true;
+}
+
+// Replacements for the stock limb attachments.
+bool loadBodies(Package& result, std::string& error)
+{
+	for ( const auto& entry : result.definitions )
+	{
+		if ( entry.first.compare(0, 7, "bodies/") ) { continue; }
+		const std::string species = entry.first.substr(7);
+		rapidjson::Document doc;
+		doc.Parse(entry.second.c_str());
+		// crab is the spider's body under the arachnophobia filter.
+		if ( !speciesNames.count(species) && species != "crab" ) { error = entry.first + " needs a stock species name"; return false; }
+		const unsigned parts = doc.HasMember("mounts") + doc.HasMember("limbs") + doc.HasMember("motion") + doc.HasMember("rig")
+			+ doc.HasMember("headgear") + doc.HasMember("held")
+			+ doc.HasMember("models");
+		if ( !parts || doc.MemberCount() != 2 + parts ) { error = entry.first + " needs mounts, limbs, motion, rig, headgear, held or models"; return false; }
+		if ( (doc.HasMember("mounts") && !readMounts(doc["mounts"], result.mounts[species], error))
+			|| (doc.HasMember("limbs") && !readLimbs(doc["limbs"], result.limbs[species], error))
+			|| (doc.HasMember("motion") && !readMotion(doc["motion"], result.motions[species], error))
+			|| (doc.HasMember("rig") && !readRig(doc["rig"], result.rigs[species], error))
+			|| (doc.HasMember("headgear") && !readHeadgear(doc["headgear"], result.headgear[species], error))
+			|| (doc.HasMember("held") && !readHeld(doc["held"], result.held[species], error))
+			|| (doc.HasMember("models") && !readModels(doc["models"], result.models[species], error)) )
+		{
+			error = entry.first + " " + error;
+			return false;
+		}
 	}
 	return true;
 }
@@ -1034,7 +1742,8 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 	bool ok = true;
 	if ( category == "classes" || category == "equipment" || category == "sets" || category == "loot"
 		|| category == "spells" || category == "enemies"
-		|| category == "species" )
+		|| category == "species" || category == "animations"
+		|| category == "bodies" )
 	{
 		// read once every file is known
 	}
@@ -1206,7 +1915,9 @@ bool readPackage(Package& result, std::string& error)
 	rapidjson::Document lock;
 	if ( !readLock(result, lock, error) || !loadSpells(result, lock, error) || !loadItems(result, lock, error)
 		|| !loadClasses(result, lock, error) ) { return false; }
-	if ( !loadEnemies(result, error) || !loadSpecies(result, error) ) { return false; }
+	if ( !loadEnemies(result, error) || !loadSpecies(result, error)
+		|| !loadAnimations(result, error)
+		|| !loadBodies(result, error) ) { return false; }
 	const std::string scenery = "game/models/scenery/";
 	int count = 0;
 	for ( auto file = result.files.lower_bound(scenery); file != result.files.end()

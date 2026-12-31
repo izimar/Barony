@@ -41,6 +41,7 @@
 #include "../ui/Slider.hpp"
 #include "../collision.hpp"
 #include "../classdescriptions.hpp"
+#include "../content/Species.hpp"
 
 Uint32 svFlags = 30;
 Uint32 settings_svFlags = svFlags;
@@ -4402,59 +4403,7 @@ bool FollowerRadialMenu::allowedInteractEntity(Entity& selectedEntity, bool upda
 
 int FollowerRadialMenu::optionDisabledForCreature(int playerSkillLVL, int monsterType, int option, Entity* follower)
 {
-	int creatureTier = 0;
-
-	switch ( monsterType )
-	{
-		case HUMAN:
-		case RAT:
-		case SLIME:
-		case SPIDER:
-		case SKELETON:
-		case SCORPION:
-		case GYROBOT:
-		case SENTRYBOT:
-		case SPELLBOT:
-		case REVENANT_SKULL:
-		case MINIMIMIC:
-		case MONSTER_ADORCISED_WEAPON:
-		case FLAME_ELEMENTAL:
-		case EARTH_ELEMENTAL:
-		case MOTH_SMALL:
-			creatureTier = 0;
-			break;
-		case GOBLIN:
-		case TROLL:
-		case GHOUL:
-		case GNOME:
-		case SCARAB:
-		case AUTOMATON:
-		case SUCCUBUS:
-			creatureTier = 1;
-			break;
-		case CREATURE_IMP:
-		case DEMON:
-		case KOBOLD:
-		case INCUBUS:
-		case INSECTOID:
-		case GOATMAN:
-		case BUGBEAR:
-		case DRYAD:
-		case MYCONID:
-		case SALAMANDER:
-		case GREMLIN:
-		case MIMIC:
-			creatureTier = 2;
-			break;
-		case CRYSTALGOLEM:
-		case VAMPIRE:
-		case COCKATRICE:
-		case SHADOW:
-			creatureTier = 3;
-			break;
-		default:
-			break;
-	}
+	const int creatureTier = Overhaul::follower(monsterType).tier;
 
 	Stat* followerStats = nullptr;
 	if ( follower )
@@ -4850,85 +4799,18 @@ bool FollowerRadialMenu::allowedItemPickupToggle(int monsterType)
 
 bool FollowerRadialMenu::allowedInteractFood(int monsterType)
 {
-	switch ( monsterType )
-	{
-		case HUMAN:
-		case GOBLIN:
-		case GNOME:
-		case KOBOLD:
-		case GOATMAN:
-		case SLIME:
-		case INSECTOID:
-		case SPIDER:
-		case SCORPION:
-		case RAT:
-		case TROLL:
-		case COCKATRICE:
-		case SCARAB:
-			return true;
-			break;
-		default:
-			break;
-	}
-	return false;
+	return Overhaul::follower(monsterType).takesFood;
 }
 
 bool FollowerRadialMenu::allowedInteractWorld(int monsterType)
 {
-	switch ( monsterType )
-	{
-		case HUMAN:
-		case GOBLIN:
-		case AUTOMATON:
-		case GNOME:
-		case KOBOLD:
-		case GOATMAN:
-		case SKELETON:
-		case GYROBOT:
-			return true;
-			break;
-		default:
-			break;
-	}
-	return false;
+	return Overhaul::follower(monsterType).usesWorld;
 }
 
 bool FollowerRadialMenu::allowedInteractItems(int monsterType)
 {
-	switch ( monsterType )
-	{
-		case HUMAN:
-		case GOBLIN:
-		case AUTOMATON:
-		case GNOME:
-		case KOBOLD:
-		case GOATMAN:
-		case INCUBUS:
-		case INSECTOID:
-		case SKELETON:
-		case VAMPIRE:
-		case SLIME:
-		case GYROBOT:
-			if ( followerToCommand && followerToCommand->monsterAllySummonRank != 0 )
-			{
-				return false;
-			}
-			/*if ( followerToCommand )
-			{
-				if ( Stat* followerStats = followerToCommand->getStats() )
-				{
-					if ( followerStats->getEffectActive(EFF_COMMAND) >= 1 && followerStats->getEffectActive(EFF_COMMAND) < MAXPLAYERS + 1 )
-					{
-						return false;
-					}
-				}
-			}*/
-			return true;
-			break;
-		default:
-			break;
-	}
-	return false;
+	// a summoned follower is not told to pick things up
+	return Overhaul::follower(monsterType).takesItems && !(followerToCommand && followerToCommand->monsterAllySummonRank != 0);
 }
 
 bool FollowerRadialMenu::attackCommandOnly(int monsterType)

@@ -11,5 +11,25 @@
   "chr": 0,
   "exp": 0,
   "lvl": 1,
-  "tinkering_status": "decrepit"
+  "tinkering_status": "decrepit",
+  "sight": 256,
+  "blood": "none",
+  "damage_taken": {"sword": 1, "mace": 1, "axe": 1, "polearm": 1, "ranged": 0.5, "magic": 0.5, "unarmed": 1},
+  "sounds": {"spot": -1, "spot_count": 1, "idle": -1, "idle_count": 1},
+  "allies": ["human", "automaton", "sentrybot", "spellbot", "gyrobot", "dummybot"],
+  "names": {"obituary": 2164, "name": 2014, "plural": 2064, "injury": 2114},
+  "models": [886],
+  "ranks": [
+    {"level": 1, "hp": 10},
+    {"level": 5, "hp": 35},
+    {"level": 10, "hp": 60},
+    {"level": 15, "hp": 85}
+  ],
+  "spell_immune": ["polymorph"],
+  "polymorph_into": false,
+  "never_hostile": true,
+  "tactics": {"spares_obstacles": true, "flies_after_leader": true},
+  "looting": {"takes_offered": true, "carries_one": true},
+  "follower": {"uses_world": true, "takes_items": true, "joins_legends": true, "joins_friends": true, "uncounted": true},
+  "collision": ["through_colliders"]
 }

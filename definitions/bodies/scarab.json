@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "id": "scarab",
+  "limbs": [
+    {"model": 483, "size": [5, 11], "tint": true, "pivot": 1, "pivot_add": [0, 2, 0], "heads": [{"head": [1078], "model": 1077}]},
+    {"model": 484, "size": [5, 11], "tint": true, "pivot": 2, "pivot_add": [0, -2, 0], "heads": [{"head": [1078], "model": 1076}]}
+  ],
+  "rig": {
+    "hidden": 2,
+    "no_clock": true,
+    "sync_limbs": true,
+    "parts": [
+      {
+        "name": "right_wing",
+        "steps": [
+          {"move": [-1.1, 0, -3.4]},
+          {
+            "if": {"attack": "melee1"},
+            "then": [
+              {
+                "if": {"attack_time": {"is": 0}},
+                "then": [{"set": {"pitch": 0, "roll": 0, "phase": 0}}],
+                "else": [
+                  {
+                    "if": {"phase": 0},
+                    "then": [
+                      {
+                        "if": {"attack_time": {"max": 5}},
+                        "then": [{"set": {"pitch_radians": 1, "roll_radians": -1}}],
+                        "else": [{"set": {"phase": 1}}]
+                      }
+                    ],
+                    "else": [
+                      {
+                        "if": {"phase": 1},
+                        "then": [
+                          {"add": {"pitch_radians": -0.1}},
+                          {"if": {"not": {"roll": {"min_radians": 0}}}, "then": [{"add": {"roll_radians": 0.1}}]},
+                          {
+                            "if": {"all": [{"pitch": {"max": 0}}, {"roll": {"min_radians": 0}}]},
+                            "then": [{"set": {"phase": 0, "pitch": 0, "roll": 0, "attack": 0}}]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "else": [
+              {
+                "if": {"state": 1},
+                "then": [
+                  {"if": {"pitch": {"below_radians": 0.5}}, "then": [{"add": {"pitch_radians": 0.1}}], "else": [{"set": {"pitch_radians": 0.5}}]},
+                  {
+                    "if": {"not": {"roll": {"max_radians": -0.2}}},
+                    "then": [{"add": {"roll_radians": -0.1}}],
+                    "else": [{"set": {"roll_radians": -0.2}}]
+                  }
+                ],
+                "else": [
+                  {
+                    "if": {"state": 0},
+                    "then": [
+                      {"if": {"pitch": {"above": 0}}, "then": [{"add": {"pitch_radians": -0.1}}], "else": [{"set": {"pitch": 0}}]},
+                      {"if": {"not": {"roll": {"min_radians": 0}}}, "then": [{"add": {"roll_radians": 0.1}}], "else": [{"set": {"roll": 0}}]}
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "left_wing",
+        "steps": [
+          {"move": [-1.1, 0, -3.4]},
+          {
+            "if": {"attack": "melee1"},
+            "then": [
+              {
+                "if": {"attack_time": {"is": 0}},
+                "then": [{"set": {"pitch": 0, "roll": 0, "phase": 0}}],
+                "else": [
+                  {
+                    "if": {"phase": 0},
+                    "then": [{"if": {"attack_time": {"max": 5}}, "then": [{"set": {"pitch_radians": 1, "roll_radians": 1}}], "else": [{"set": {"phase": 1}}]}],
+                    "else": [
+                      {
+                        "if": {"phase": 1},
+                        "then": [
+                          {"add": {"pitch_radians": -0.1}},
+                          {"if": {"not": {"roll": {"max_radians": 0}}}, "then": [{"add": {"roll_radians": -0.1}}]},
+                          {
+                            "if": {"all": [{"pitch": {"max": 0}}, {"roll": {"max_radians": 0}}]},
+                            "then": [{"set": {"phase": 0, "pitch": 0, "roll": 0, "attack": 0}}]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "else": [
+              {
+                "if": {"state": 1},
+                "then": [
+                  {"if": {"pitch": {"below_radians": 0.5}}, "then": [{"add": {"pitch_radians": 0.1}}], "else": [{"set": {"pitch_radians": 0.5}}]},
+                  {"if": {"not": {"roll": {"min_radians": 0.2}}}, "then": [{"add": {"roll_radians": 0.1}}], "else": [{"set": {"roll_radians": 0.2}}]}
+                ],
+                "else": [
+                  {
+                    "if": {"state": 0},
+                    "then": [
+                      {"if": {"pitch": {"above": 0}}, "then": [{"add": {"pitch_radians": -0.1}}], "else": [{"set": {"pitch": 0}}]},
+                      {"if": {"not": {"roll": {"max_radians": 0}}}, "then": [{"add": {"roll_radians": -0.1}}], "else": [{"set": {"roll": 0}}]}
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "models": {
+    "body": 429,
+    "body_step": 430,
+    "flying": 1075,
+    "xyggi": 1078,
+    "xyggi_step": 1079
+  }
+}
