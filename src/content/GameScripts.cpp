@@ -509,6 +509,7 @@ public:
 		if ( spellbook ) { node = itemNodeInInventory(found.stats, -1, SPELLBOOK); }
 		else if ( !std::strcmp(category, "thrown") ) { node = itemNodeInInventory(found.stats, -1, THROWN); }
 		else if ( !std::strcmp(category, "potion") ) { node = itemNodeInInventory(found.stats, -1, POTION); }
+		else if ( !std::strcmp(category, "random_thrown") ) { node = itemNodeInInventory(found.stats, -1, THROWN, true); }
 		else if ( !std::strcmp(category, "random_potion") ) { node = itemNodeInInventory(found.stats, -1, POTION, true); }
 		else if ( !std::strcmp(category, "booze") ) { node = itemNodeInInventory(found.stats, POTION_BOOZE, any); }
 		else if ( !std::strcmp(category, "healing_potion") )
@@ -540,7 +541,8 @@ public:
 		// insectoid's acid spray and its throws.
 		const int state = !*name ? 0 : !std::strcmp(name, "both_arms") ? VAMPIRE_CAST_DRAIN
 			: !std::strcmp(name, "acid") ? INSECTOID_ACID : !std::strcmp(name, "double_throw") ? INSECTOID_DOUBLETHROW_FIRST
-			: !std::strcmp(name, "single_throw") ? INSECTOID_DOUBLETHROW_SECOND : -1;
+			: !std::strcmp(name, "single_throw") ? INSECTOID_DOUBLETHROW_SECOND
+			: !std::strcmp(name, "special_throw") ? MONSTER_M_SPECIAL_THROW : -1; // gremlins' too
 		if ( state < 0 ) { return false; }
 		const Unit found = monster(id);
 		const auto stance = stances.find(id);
@@ -585,7 +587,9 @@ public:
 		}
 		const int state = !std::strcmp(name, "slime_spray") ? SLIME_CAST : !std::strcmp(name, "moth_flight") ? MOTH_CAST
 			: !std::strcmp(name, "far_cast") ? MONSTER_D_SPECIAL_CAST1 : !std::strcmp(name, "push") ? MONSTER_D_SPECIAL_CAST2
-			: !std::strcmp(name, "near_cast") ? MONSTER_D_SPECIAL_CAST3 : !std::strcmp(name, "defensive_stance") ? BUGBEAR_DEFENSE : 0;
+			: !std::strcmp(name, "near_cast") ? MONSTER_D_SPECIAL_CAST3 : !std::strcmp(name, "defensive_stance") ? BUGBEAR_DEFENSE
+			: !std::strcmp(name, "spores_near") ? MONSTER_M_SPECIAL_CAST1 : !std::strcmp(name, "spores_far") ? MONSTER_M_SPECIAL_CAST3
+			: !std::strcmp(name, "frenzy") ? MONSTER_G_SPECIAL_CAST1 : 0;
 		if ( state && found.entity )
 		{
 			found.entity->monsterSpecialState = state;

@@ -11216,11 +11216,7 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					break;
 				case MYCONID:
 					// special handled in monsterMChooseWeapon()
-					if ( monsterSpecialState == MONSTER_M_SPECIAL_THROW )
-					{
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MONSTER_M_THROW;
-					}
-					else if ( (monsterSpecialState >= MONSTER_M_SPECIAL_CAST1
+					if ( (monsterSpecialState >= MONSTER_M_SPECIAL_CAST1
 						&& monsterSpecialState <= MONSTER_M_SPECIAL_CAST3) )
 					{
 						if ( monsterSpecialState == MONSTER_M_SPECIAL_CAST1 )
@@ -11235,11 +11231,7 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					break;
 				case GREMLIN:
 					// special handled in monsterGChooseWeapon()
-					if ( monsterSpecialState == MONSTER_G_SPECIAL_THROW )
-					{
-						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MONSTER_G_THROW;
-					}
-					else if ( monsterSpecialState == MONSTER_G_SPECIAL_CAST1 )
+					if ( monsterSpecialState == MONSTER_G_SPECIAL_CAST1 )
 					{
 						monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_MONSTER_G_CAST;
 					}
@@ -11423,7 +11415,7 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 						shouldAttack = false;
 						deinitSuccess = true;
 					}
-					else if ( monsterSpecialState == MONSTER_M_SPECIAL_THROW || forceDeinit )
+					else if ( forceDeinit )
 					{
 						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
 						if ( node != nullptr )
@@ -11447,7 +11439,7 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 						shouldAttack = false;
 						deinitSuccess = true;
 					}
-					else if ( monsterSpecialState == MONSTER_G_SPECIAL_THROW || forceDeinit )
+					else if ( forceDeinit )
 					{
 						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
 						if ( node != nullptr )

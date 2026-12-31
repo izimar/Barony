@@ -914,7 +914,8 @@ int actHold(lua_State* L)
 	uint32_t unit = 0;
 	Action& action = checkAct(L, state, unit);
 	const char* category = luaL_checkstring(L, 2); // a category, or an item's name
-	if ( action.holding ) { return luaL_error(L, "already holding an item"); }
+	// A second choice replaces the first, which goes back where it came from.
+	if ( action.holding ) { state.world->release(unit); action.holding = false; }
 	action.holding = lua_toboolean(L, 3) ? state.world->holdStack(unit, category) : state.world->hold(unit, category);
 	lua_pushboolean(L, action.holding);
 	return 1;
