@@ -914,7 +914,7 @@ int actHold(lua_State* L)
 	Action& action = checkAct(L, state, unit);
 	const char* category = luaL_checkstring(L, 2); // a category, or an item's name
 	if ( action.holding ) { return luaL_error(L, "already holding an item"); }
-	action.holding = state.world->hold(unit, category);
+	action.holding = lua_toboolean(L, 3) ? state.world->holdStack(unit, category) : state.world->hold(unit, category);
 	lua_pushboolean(L, action.holding);
 	return 1;
 }
@@ -940,6 +940,24 @@ int actPose(lua_State* L)
 	const char* const name = luaL_checkstring(L, 2);
 	if ( !state.world->pose(unit, name) ) { return luaL_error(L, "unknown pose %s", name); }
 	action.posed = true;
+	return 0;
+}
+int actPosed(lua_State* L)
+{
+	State& state = self(L);
+	uint32_t unit = 0;
+	const Action& action = checkAct(L, state, unit);
+	lua_pushboolean(L, action.posed && state.world->posed(unit));
+	return 1;
+}
+// unit:teleport_near(target)
+int teleportNear(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const uint32_t target = checkUnit(L, state, 2, unused);
+	state.world->teleportNear(id, target);
 	return 0;
 }
 int actAttackNow(lua_State* L)
@@ -1018,6 +1036,8 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "ac") ) { lua_pushinteger(L, state.world->ac(id)); }
 	else if ( !std::strcmp(key, "monster") ) { lua_pushstring(L, unit.monster); }
 	else if ( !std::strcmp(key, "creature") ) { lua_pushstring(L, unit.creature); }
+	else if ( !std::strcmp(key, "name") ) { lua_pushstring(L, unit.name); }
+	else if ( !std::strcmp(key, "teleport_near") ) { pushFunction(L, state, teleportNear); }
 	else if ( !std::strcmp(key, "cooldown") ) { lua_pushinteger(L, state.world->cooldown(id)); }
 	else if ( !std::strcmp(key, "set_cooldown") ) { pushFunction(L, state, setCooldown); }
 	else if ( !std::strcmp(key, "act") ) { pushFunction(L, state, act); }
@@ -1137,7 +1157,7 @@ int setup(lua_State* L)
 	luaL_newmetatable(L, actType);
 	lua_createtable(L, 0, 4);
 	const luaL_Reg actions[] = { { "hold", actHold }, { "wait", actWait }, { "wait_for_attack", actWaitForAttack },
-		{ "skip_attack", actSkipAttack }, { "pose", actPose }, { "attack_now", actAttackNow } };
+		{ "skip_attack", actSkipAttack }, { "pose", actPose }, { "attack_now", actAttackNow }, { "posed", actPosed } };
 	for ( const auto& method : actions )
 	{
 		pushFunction(L, state, method.func);

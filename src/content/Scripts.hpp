@@ -18,6 +18,7 @@ struct UnitState
 	double x = 0, y = 0;      // in tiles
 	const char* monster = ""; // species name, static storage; empty for players
 	const char* creature = ""; // what body it has, players included
+	const char* name = "";     // a monster's own name, often empty
 };
 
 // An item a script asks for by internal name.
@@ -69,10 +70,13 @@ public:
 	// Monster actions. canAct is false once a monster is gone or in no state to carry one on.
 	virtual bool canAct(uint32_t id) = 0;
 	virtual bool hold(uint32_t id, const char* category) = 0; // false if it has none
+	virtual bool holdStack(uint32_t id, const char* category) { return hold(id, category); } // the whole pile
 	virtual void release(uint32_t id) = 0; // puts back what hold() replaced
 	// A monster's stance while it acts, "" to end it; false if it has no such stance.
 	virtual bool pose(uint32_t, const char*) { return true; }
 	virtual void attackNow(uint32_t) {} // its next attack is due at once
+	virtual bool posed(uint32_t) { return true; } // still in the stance pose() put it in
+	virtual void teleportNear(uint32_t, uint32_t) {} // the monster blinks to a few tiles from the other
 	virtual int cooldown(uint32_t id) = 0; // ticks left before the next special
 	virtual void setCooldown(uint32_t id, int ticks) = 0;
 	virtual int enemiesWithin(uint32_t id, double tiles) = 0; // around a monster

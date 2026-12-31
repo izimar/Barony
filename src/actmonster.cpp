@@ -11338,29 +11338,10 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					// throwing weapon special handled in insectoidChooseWeapon()
 					break;
 				case INCUBUS:
-					if ( monsterSpecialState == INCUBUS_CONFUSION )
+					if ( monsterSpecialState == INCUBUS_TELEPORT )
 					{
-						// throwing weapon special handled in incubusChooseWeapon()
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INCUBUS_CONFUSION;
-						break;
-					}
-					else if ( monsterSpecialState == INCUBUS_STEAL )
-					{
-						// special handled in incubusChooseWeapon()
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INCUBUS_STEAL;
-						break;
-					}
-					else if ( monsterSpecialState == INCUBUS_TELEPORT )
-					{
-						// special handled in incubusChooseWeapon()
+						// lua/builtin/incubus.lua asked for the teleport
 						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INCUBUS_TELEPORT_TARGET;
-						break;
-					}
-					else if ( monsterSpecialState == INCUBUS_CHARM )
-					{
-						// special handled in incubusChooseWeapon()
-						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INCUBUS_CHARM;
-						break;
 					}
 					break;
 				case SHADOW:
@@ -11511,62 +11492,7 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					deinitSuccess = true;
 					break;
 				case INCUBUS:
-					if ( monsterSpecialState == INCUBUS_CONFUSION )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, POTION);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					else if ( monsterSpecialState == INCUBUS_STEAL )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
-					else if ( monsterSpecialState == INCUBUS_TELEPORT_STEAL )
-					{
-						// this flag will be cleared in incubusChooseWeapon
-					}
-					else if ( monsterSpecialState == INCUBUS_TELEPORT )
-					{
-						// this flag will be cleared in incubusChooseWeapon
-					}
-					else if ( monsterSpecialState == INCUBUS_CHARM || forceDeinit )
-					{
-						node = itemNodeInInventory(myStats, -1, WEAPON); // find weapon to re-equip
-						if ( node != nullptr )
-						{
-							swapMonsterWeaponWithInventoryItem(this, myStats, node, false, true);
-						}
-						else
-						{
-							monsterUnequipSlotFromCategory(myStats, &myStats->weapon, SPELLBOOK);
-						}
-						shouldAttack = false;
-						monsterSpecialState = 0;
-						serverUpdateEntitySkill(this, 33); // for clients to keep track of animation
-						deinitSuccess = true;
-					}
+					// The two teleport states are cleared in incubusChooseWeapon.
 					break;
 				case SHADOW:
 					if ( monsterSpecialState == SHADOW_SPELLCAST || forceDeinit ) //TODO: This code is destroying spells?

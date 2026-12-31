@@ -312,6 +312,7 @@ public:
 		out.classId = found.player >= 0 ? className(found.player) : "";
 		out.monster = found.player < 0 ? monstertypename[found.stats->type] : "";
 		out.creature = monstertypename[found.stats->type];
+		out.name = found.stats->name;
 		out.x = found.entity ? found.entity->x / 16.0 : 0.0;
 		out.y = found.entity ? found.entity->y / 16.0 : 0.0;
 		return true;
@@ -485,7 +486,10 @@ public:
 		return true;
 	}
 
-	bool hold(uint32_t id, const char* category) override
+	bool hold(uint32_t id, const char* category) override { return take(id, category, false); }
+	bool holdStack(uint32_t id, const char* category) override { return take(id, category, true); }
+
+	bool take(uint32_t id, const char* category, bool stack)
 	{
 		const Unit found = monster(id);
 		if ( !found.stats ) { return false; }
@@ -494,6 +498,8 @@ public:
 		node_t* node = nullptr;
 		if ( spellbook ) { node = itemNodeInInventory(found.stats, -1, SPELLBOOK); }
 		else if ( !std::strcmp(category, "thrown") ) { node = itemNodeInInventory(found.stats, -1, THROWN); }
+		else if ( !std::strcmp(category, "potion") ) { node = itemNodeInInventory(found.stats, -1, POTION); }
+		else if ( !std::strcmp(category, "random_potion") ) { node = itemNodeInInventory(found.stats, -1, POTION, true); }
 		else if ( !std::strcmp(category, "booze") ) { node = itemNodeInInventory(found.stats, POTION_BOOZE, any); }
 		else if ( !std::strcmp(category, "healing_potion") )
 		{
@@ -508,7 +514,7 @@ public:
 		}
 		// A cursed weapon stays in hand, except that casters always reach their spellbook.
 		const bool book = node && itemCategory(static_cast<Item*>(node->element)) == SPELLBOOK;
-		return node && swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, false, book);
+		return node && swapMonsterWeaponWithInventoryItem(found.entity, found.stats, node, stack, book);
 	}
 
 	bool pose(uint32_t id, const char* name) override
@@ -517,12 +523,29 @@ public:
 		const int state = !*name ? 0 : !std::strcmp(name, "both_arms") ? VAMPIRE_CAST_DRAIN : -1;
 		if ( state < 0 ) { return false; }
 		const Unit found = monster(id);
-		if ( found.entity )
+		// ending a stance leaves alone whatever has since replaced it
+		if ( found.entity && (state || found.entity->monsterSpecialState == VAMPIRE_CAST_DRAIN) )
 		{
 			found.entity->monsterSpecialState = state;
 			serverUpdateEntitySkill(found.entity, 33);
 		}
 		return true;
+	}
+
+	bool posed(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		return found.entity && found.entity->monsterSpecialState == VAMPIRE_CAST_DRAIN;
+	}
+
+	void teleportNear(uint32_t id, uint32_t target) override
+	{
+		const Unit found = monster(id);
+		const Unit other = find(target);
+		if ( !found.entity || !other.entity ) { return; }
+		// Until its cooldown starts, the incubus is marked as on its way.
+		if ( found.stats->type == INCUBUS ) { found.entity->monsterSpecialState = INCUBUS_TELEPORT; }
+		found.entity->incubusTeleportToTarget(other.entity);
 	}
 
 	void attackNow(uint32_t id) override
@@ -875,12 +898,12 @@ bool monsterThink(Entity& monster, Stat& stat, Entity* target, double distance)
 	if ( !ready() ) { return false; }
 	const uint32_t id = monster.getUID();
 	if ( session.acting(id) ) { return true; }
-	// Five times a second, between attacks, as stock specials were rolled.
-	if ( ::ticks % 10 || monster.monsterAttack || stat.getEffectActive(EFF_FEAR) ) { return false; }
+	// Five times a second, between attacks and other specials, as stock specials were rolled.
+	if ( ::ticks % 10 || monster.monsterAttack || monster.monsterSpecialState || stat.getEffectActive(EFF_FEAR) ) { return false; }
 	Scripting::Event event = monsterEvent("monster_think", monster, stat, distance);
 	if ( target && target->getStats() ) { event.target = unitId(*target); }
 	session.fire(event);
-	return session.acting(id);
+	return session.acting(id) || monster.monsterSpecialState; // a teleport counts too
 }
 
 void cancelActions() { session.cancelActions(); }
