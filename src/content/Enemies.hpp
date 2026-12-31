@@ -29,6 +29,8 @@ void received(uint32_t uid, int number); // a client was told
 const EnemyDefinition* of(uint32_t uid);
 // The variant a monster's stats belong to, else null. Host only: clients have no monster stats.
 const EnemyDefinition* of(const Stat& stat);
+// Adds a dying variant's "loot" to what it carries.
+void dropLoot(const EnemyDefinition& enemy, Stat& stat);
 // The sound a monster plays in place of a stock one; the same number when it has none.
 int sound(uint32_t uid, int stock);
 }

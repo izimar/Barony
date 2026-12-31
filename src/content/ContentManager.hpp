@@ -137,6 +137,13 @@ struct EnemyAttachment
 	ModelAdjust fit; // from the limb's pivot
 };
 
+// One of the items, at this chance in thousandths, when a variant dies.
+struct EnemyDrop
+{
+	std::vector<std::string> items; // stock or added item names
+	int permille = 1000;
+};
+
 struct EnemyDefinition
 {
 	std::string id;
@@ -148,6 +155,7 @@ struct EnemyDefinition
 	std::map<std::string, int> stats;
 	std::map<std::string, std::string> equipment; // slot to item
 	std::vector<std::string> inventory;
+	std::vector<EnemyDrop> loot;
 	int radius = 0;                  // minimum collision half-width, 0 for the base's
 	std::map<int, int> models;       // stock model number to index in Package::enemyModels
 	std::vector<int> parts;          // by enemyPartNames, indices into enemyModels; empty if unused

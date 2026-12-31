@@ -1132,6 +1132,31 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 				if ( ok ) { enemy.xp[name] = number ? rule->value.GetInt() : rule->value.GetBool(); }
 			}
 		}
+		else if ( key == "loot" )
+		{
+			ok = value.IsArray() && value.Size() <= 16;
+			for ( rapidjson::SizeType i = 0; ok && i < value.Size(); ++i )
+			{
+				const auto& entry = value[i];
+				ok = entry.IsObject() && entry.HasMember("items") && entry["items"].IsArray()
+					&& !entry["items"].Empty() && entry["items"].Size() <= 32
+					&& entry.MemberCount() == (entry.HasMember("percent") ? 2u : 1u);
+				if ( !ok ) { break; }
+				EnemyDrop drop;
+				for ( const auto& item : entry["items"].GetArray() )
+				{
+					ok = ok && item.IsString() && knownItemName(item.GetString());
+					if ( ok ) { drop.items.push_back(item.GetString()); }
+				}
+				if ( entry.HasMember("percent") )
+				{
+					const double permille = entry["percent"].IsNumber() ? entry["percent"].GetDouble() * 10 : -1;
+					ok = ok && permille >= 0 && permille <= 1000 && permille == static_cast<int>(permille);
+					if ( ok ) { drop.permille = static_cast<int>(permille); }
+				}
+				enemy.loot.push_back(std::move(drop));
+			}
+		}
 		else if ( key == "sounds" )
 		{
 			if ( !readEnemySounds(value, result, enemy, error) )

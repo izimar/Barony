@@ -246,6 +246,15 @@ const EnemyDefinition* of(const Stat& stat)
 		? nullptr : &package().enemies[number];
 }
 
+void dropLoot(const EnemyDefinition& enemy, Stat& stat)
+{
+	for ( const auto& drop : enemy.loot )
+	{
+		if ( static_cast<int>(local_rng.rand() % 1000) >= drop.permille ) { continue; }
+		makeItem(drop.items[local_rng.rand() % drop.items.size()], &stat.inventory);
+	}
+}
+
 int sound(uint32_t uid, int stock)
 {
 	if ( package().enemies.empty() ) { return stock; }

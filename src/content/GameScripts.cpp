@@ -882,6 +882,7 @@ void monsterLoot(Entity& monster, Stat& stat)
 	}
 	const std::string special = stat.getAttribute("special_npc");
 	const EnemyDefinition* const variant = Enemies::of(stat);
+	if ( variant ) { Enemies::dropLoot(*variant, stat); }
 	for ( const auto& table : package().loot )
 	{
 		const bool boss = table.bosses.count(monstertypename[stat.type]) || table.bosses.count(special)

@@ -145,13 +145,14 @@ try {
     New-Item -ItemType Directory -Path $voices -Force | Out-Null
     Set-Content "$voices/a.wav" 'RIFFsynthetic' -Encoding ascii -NoNewline
     Set-Content "$voices/b.ogg" 'OggSsynthetic' -Encoding ascii -NoNewline
-    $tough = $enemy.Replace('"str":8','"str":8,"skill_sword":60').Replace('"radius":5','"immune":["poisoned","bleeding"],"smite_weak":true,"boss":false,"damage_taken":{"sword":0.5,"magic":2},"sight":320,"spell_immune":["polymorph"],"charm_difficulty":3,"xp":{"kill":40,"no_follower_xp":true},"sounds":{"spot":["game/sound/enemies/a.wav","game/sound/enemies/b.ogg"],"idle":"game/sound/enemies/b.ogg","death":["game/sound/enemies/a.wav"],"63":"game/sound/enemies/a.wav"}')
+    $tough = $enemy.Replace('"str":8','"str":8,"skill_sword":60').Replace('"radius":5','"immune":["poisoned","bleeding"],"smite_weak":true,"boss":false,"damage_taken":{"sword":0.5,"magic":2},"sight":320,"spell_immune":["polymorph"],"charm_difficulty":3,"xp":{"kill":40,"no_follower_xp":true},"loot":[{"items":["gem_ruby","potion_booze"],"percent":12.5}],"sounds":{"spot":["game/sound/enemies/a.wav","game/sound/enemies/b.ogg"],"idle":"game/sound/enemies/b.ogg","death":["game/sound/enemies/a.wav"],"63":"game/sound/enemies/a.wav"}')
     Set-Content "$enemies/test_brute.json" $tough -Encoding ascii
     Assert-Probe $root 0 '^51 34 iron_spear 16 8$'
     foreach ($bad in @(@('"poisoned"','"poisonned"','invalid immune'), @('"sword":0.5','"sword":-1','invalid damage_taken'),
         @('"sight":320','"sight":99999','invalid sight'), @('"polymorph"','"polly"','invalid spell_immune'),
         @('"kill":40','"kills":40','invalid xp'), @('"skill_sword":60','"skill_swords":60','invalid stats'),
         @('"smite_weak":true','"smite_weak":1','invalid smite_weak'), @('"63":','"sixty":','invalid sounds'),
+        @('"gem_ruby"','"gem_rubby"','invalid loot'), @('"percent":12.5','"percent":101','invalid loot'),
         @('"idle":"game/sound/enemies/b.ogg"','"idle":[]','invalid sounds'),
         @('enemies/b.ogg"]','enemies/c.ogg"]','missing or invalid sound'))) {
         Set-Content "$enemies/test_brute.json" $tough.Replace($bad[0],$bad[1]) -Encoding ascii
