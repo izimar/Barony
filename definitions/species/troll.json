@@ -37,5 +37,6 @@
   "attack_poses": [
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "follower": {"tier": 1, "takes_food": true, "leads": ["troll"]}
+  "follower": {"tier": 1, "takes_food": true, "leads": ["troll"]},
+  "player_head": {"male": 817}
 }

@@ -16,6 +16,7 @@
 #include <bitset>
 #include <rapidjson/document.h>
 #include <algorithm>
+#include <set>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -155,6 +156,45 @@ std::bitset<numEffectNames> immunities[NUMMONSTERS];
 bool weakToSmite[NUMMONSTERS], bosses[NUMMONSTERS];
 
 int femaleModels[NUMMONSTERS];
+PlayerHead playerHeads[NUMMONSTERS];
+std::set<int> playerHeadSprites;
+
+void applyPlayerHead(int type, const rapidjson::Value& record)
+{
+	if ( !record.HasMember("player_head") ) { return; }
+	const rapidjson::Value& head = record["player_head"];
+	PlayerHead& out = playerHeads[type];
+	out = PlayerHead();
+	auto numbers = [](const rapidjson::Value& value, std::vector<int>& list)
+	{
+		if ( value.IsInt() ) { list.push_back(value.GetInt()); return; }
+		for ( const auto& number : value.GetArray() ) { list.push_back(number.GetInt()); }
+	};
+	numbers(head["male"], out.male);
+	numbers(head.HasMember("female") ? head["female"] : head["male"], out.female);
+	if ( head.HasMember("filtered") ) { out.filtered = head["filtered"].GetInt(); }
+	if ( head.HasMember("also") ) { numbers(head["also"], out.also); }
+	if ( head.HasMember("frames") )
+	{
+		for ( const auto& frame : head["frames"].GetArray() ) { out.frames.push_back({ frame["below"].GetInt(), frame["model"].GetInt() }); }
+	}
+	if ( head.HasMember("while") )
+	{
+		for ( const auto& entry : head["while"].GetArray() )
+		{
+			PlayerHead::While state;
+			state.effect = indexOf(speciesEffectNames, entry["effect"].GetString());
+			numbers(entry["strength"], state.strengths);
+			state.male = entry["male"].GetInt();
+			state.female = entry.HasMember("female") ? entry["female"].GetInt() : state.male;
+			out.during.push_back(state);
+		}
+	}
+	for ( const std::vector<int>* list : { &out.male, &out.female, &out.also } ) { playerHeadSprites.insert(list->begin(), list->end()); }
+	if ( out.filtered ) { playerHeadSprites.insert(out.filtered); }
+	for ( const auto& frame : out.frames ) { playerHeadSprites.insert(frame.model); }
+	for ( const auto& state : out.during ) { playerHeadSprites.insert(state.male); playerHeadSprites.insert(state.female); }
+}
 
 struct Walking
 {
@@ -436,6 +476,7 @@ void applyTables(int type, const rapidjson::Value& record)
 		}
 	}
 	if ( record.HasMember("female_model") ) { femaleModels[type] = record["female_model"].GetInt(); }
+	applyPlayerHead(type, record);
 	if ( record.HasMember("immune") )
 	{
 		immunities[type].reset();
@@ -598,6 +639,8 @@ void loadSpeciesTables()
 	std::fill(std::begin(attackRules), std::end(attackRules), std::vector<Attacks::Rule>()); // (attackRules)
 	std::fill(std::begin(allegiances), std::end(allegiances), Allegiance());
 	std::fill(std::begin(femaleModels), std::end(femaleModels), 0);
+	std::fill(std::begin(playerHeads), std::end(playerHeads), PlayerHead()); // (movement)
+	playerHeadSprites.clear(); // (movement)
 	for ( auto& immunity : immunities ) { immunity.reset(); }
 	std::fill(std::begin(weakToSmite), std::end(weakToSmite), false);
 	std::fill(std::begin(bosses), std::end(bosses), false);
@@ -797,6 +840,8 @@ int editorMonster(int sprite)
 }
 
 int femaleModel(int type) { return type >= 0 && type < NUMMONSTERS ? femaleModels[type] : 0; }
+const PlayerHead& playerHead(int type) { return playerHeads[type >= 0 && type < NUMMONSTERS ? type : 0]; }
+bool playerHeadModel(int sprite) { return playerHeadSprites.count(sprite) != 0; }
 
 #ifndef EDITOR
 namespace

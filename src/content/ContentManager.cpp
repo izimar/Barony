@@ -1308,6 +1308,45 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 				[](const rapidjson::Value& skin) { return skin.IsString() && skin.GetStringLength() < 64; }));
 		}
 		else if ( key == "female_model" ) { ok = wholeNumber(value, 1, 100000); }
+		else if ( key == "player_head" )
+		{
+			auto model = [](const rapidjson::Value& number) { return wholeNumber(number, 1, 100000); };
+			auto models = [&model](const rapidjson::Value& list)
+			{
+				return model(list) || (list.IsArray() && !list.Empty() && list.Size() <= 64 && std::all_of(list.Begin(), list.End(), model));
+			};
+			ok = value.IsObject() && value.HasMember("male");
+			for ( auto entry = value.IsObject() ? value.MemberBegin() : rapidjson::Value::ConstMemberIterator(); ok && entry != value.MemberEnd(); ++entry )
+			{
+				const std::string name = entry->name.GetString();
+				const rapidjson::Value& field = entry->value;
+				if ( name == "male" || name == "female" || name == "also" ) { ok = models(field); }
+				else if ( name == "filtered" ) { ok = model(field); }
+				else if ( name == "frames" )
+				{
+					ok = field.IsArray() && field.Size() <= 16 && std::all_of(field.Begin(), field.End(), [&model](const rapidjson::Value& frame)
+					{
+						return frame.IsObject() && frame.MemberCount() == 2 && frame.HasMember("below") && wholeNumber(frame["below"], 1, 100000)
+							&& frame.HasMember("model") && model(frame["model"]);
+					});
+				}
+				else if ( name == "while" )
+				{
+					ok = field.IsArray() && field.Size() <= 16 && std::all_of(field.Begin(), field.End(), [&model](const rapidjson::Value& state)
+					{
+						return state.IsObject() && state.MemberCount() == 3u + state.HasMember("female")
+							&& state.HasMember("effect") && state["effect"].IsString()
+							&& std::any_of(std::begin(speciesEffectNames), std::end(speciesEffectNames),
+								[&state](const char* known) { return std::string(known) == state["effect"].GetString(); })
+							&& state.HasMember("strength") && state["strength"].IsArray() && state["strength"].Size() <= 32
+							&& std::all_of(state["strength"].Begin(), state["strength"].End(),
+								[](const rapidjson::Value& strength) { return wholeNumber(strength, 1, 255); })
+							&& state.HasMember("male") && model(state["male"]) && (!state.HasMember("female") || model(state["female"]));
+					});
+				}
+				else { ok = false; }
+			}
+		}
 		else if ( key == "smite_weak" || key == "boss" ) { ok = value.IsBool(); }
 		else if ( key == "immune" )
 		{

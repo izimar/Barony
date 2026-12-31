@@ -49,5 +49,6 @@
     {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "follower": {"uses_world": true, "takes_items": true, "leads": ["ghoul"]}
+  "follower": {"uses_world": true, "takes_items": true, "leads": ["ghoul"]},
+  "player_head": {"male": 686, "female": 1049}
 }

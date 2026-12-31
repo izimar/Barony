@@ -63,5 +63,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "tactics": {"any_range_stances": ["frenzy"]},
-  "follower": {"tier": 2, "leads": ["gremlin"]}
+  "follower": {"tier": 2, "leads": ["gremlin"]},
+  "player_head": {"male": 2047, "female": 2048}
 }

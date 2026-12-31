@@ -461,26 +461,7 @@ void initHuman(Entity* my, Stat* myStats)
 	}
 
 	// set head model
-	if ( myStats->stat_appearance < 5 )
-	{
-		my->sprite = 113 + 12 * myStats->sex + myStats->stat_appearance;
-	}
-	else if ( myStats->stat_appearance == 5 )
-	{
-		my->sprite = 332 + myStats->sex;
-	}
-	else if ( myStats->stat_appearance >= 6 && myStats->stat_appearance < 12 )
-	{
-		my->sprite = 341 + myStats->sex * 13 + myStats->stat_appearance - 6;
-	}
-	else if ( myStats->stat_appearance >= 12 )
-	{
-		my->sprite = 367 + myStats->sex * 13 + myStats->stat_appearance - 12;
-	}
-	else
-	{
-		my->sprite = 113; // default
-	}
+	my->sprite = playerHeadSprite(HUMAN, myStats->sex, myStats->stat_appearance);
 }
 
 void actHumanLimb(Entity* my)

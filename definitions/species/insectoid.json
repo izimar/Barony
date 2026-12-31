@@ -69,5 +69,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "tactics": {"backs_away": "not_during_special"},
-  "follower": {"tier": 2, "takes_food": true, "takes_items": true, "joins_legends": true, "leads": ["insectoid", "scarab", "scorpion"]}
+  "follower": {"tier": 2, "takes_food": true, "takes_items": true, "joins_legends": true, "leads": ["insectoid", "scarab", "scorpion"]},
+  "player_head": {"male": 726, "female": 760}
 }

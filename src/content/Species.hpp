@@ -99,6 +99,19 @@ int editorMonster(int sprite);
 
 // The head model of a female, from the record's "female_model"; 0 if it has none.
 int femaleModel(int type);
+// The head a player of this race wears: "player_head" in the species record.
+struct PlayerHead
+{
+	std::vector<int> male, female; // by appearance; a number past the end takes the first
+	int filtered = 0;              // under the arachnophobia filter
+	struct Frame { int below = 0, model = 0; };
+	std::vector<Frame> frames;     // while the attack frame is not zero
+	struct While { int effect = 0; std::vector<int> strengths; int male = 0, female = 0; };
+	std::vector<While> during;     // while an effect has one of these strengths
+	std::vector<int> also;         // further models that count as a player's head
+};
+const PlayerHead& playerHead(int type);
+bool playerHeadModel(int sprite);
 
 // The record's "water_walking" and "lava_walking": true, or the skins of the head models that do.
 bool walksOnWater(int type, int sprite);

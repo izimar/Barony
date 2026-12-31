@@ -39,5 +39,6 @@
     {"weapon": "spellbook", "pose": "melee1"},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "follower": {"tier": 2, "leads": ["imp"]}
+  "follower": {"tier": 2, "leads": ["imp"]},
+  "player_head": {"male": 827}
 }

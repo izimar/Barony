@@ -56,5 +56,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "looting": {"keeps_hats": true},
-  "follower": {"tier": 1, "takes_food": true, "uses_world": true, "takes_items": true, "joins_legends": true, "leads": ["goblin"]}
+  "follower": {"tier": 1, "takes_food": true, "uses_world": true, "takes_items": true, "joins_legends": true, "leads": ["goblin"]},
+  "player_head": {"male": 694, "female": 752}
 }

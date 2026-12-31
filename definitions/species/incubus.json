@@ -68,5 +68,6 @@
     {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "follower": {"tier": 2, "takes_items": true, "charmed_by_rose": true, "leads": ["incubus", "succubus"]}
+  "follower": {"tier": 2, "takes_items": true, "charmed_by_rose": true, "leads": ["incubus", "succubus"]},
+  "player_head": {"male": 702}
 }
