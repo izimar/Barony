@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Bodies.hpp"
 #include "content/Species.hpp"
 #include "content/GameScripts.hpp"
 #include "main.hpp"
@@ -118,6 +119,16 @@ void initRat(Entity* my, Stat* myStats)
 	}
 }
 
+static bool isAlgernon(int sprite)
+{
+	for ( const char* name : { "algernon", "algernon_step", "algernon_bite_1", "algernon_bite_2",
+		"algernon_bite_3", "algernon_bite_4", "algernon_bite_5" } )
+	{
+		if ( sprite == Overhaul::Bodies::model(RAT, name, 0) ) { return true; }
+	}
+	return false;
+}
+
 void ratAnimate(Entity* my, double dist)
 {
     if (my->ticks == my->getUID() % TICKS_PER_SECOND) {
@@ -132,17 +143,17 @@ void ratAnimate(Entity* my, double dist)
 	    if (my->ticks % 10 == 0)
 	    {
 	        // normal rat walk cycle
-		    if ( my->sprite == 131 ) {
-			    my->sprite = 265;
-		    } else if (my->sprite == 265) {
-			    my->sprite = 131;
+		    if ( my->sprite == Overhaul::Bodies::model(RAT, "walk", 0) ) {
+			    my->sprite = Overhaul::Bodies::model(RAT, "walk_step", 0);
+		    } else if (my->sprite == Overhaul::Bodies::model(RAT, "walk_step", 0)) {
+			    my->sprite = Overhaul::Bodies::model(RAT, "walk", 0);
 		    }
 
 		    // algernon walk cycle
-		    if ( my->sprite == 1068 ) {
-			    my->sprite = 1069;
-		    } else if (my->sprite == 1069) {
-			    my->sprite = 1068;
+		    if ( my->sprite == Overhaul::Bodies::model(RAT, "algernon", 0) ) {
+			    my->sprite = Overhaul::Bodies::model(RAT, "algernon_step", 0);
+		    } else if (my->sprite == Overhaul::Bodies::model(RAT, "algernon_step", 0)) {
+			    my->sprite = Overhaul::Bodies::model(RAT, "algernon", 0);
 		    }
 	    }
 	}
@@ -150,36 +161,36 @@ void ratAnimate(Entity* my, double dist)
     // attack cycle
 	if (MONSTER_ATTACK) {
 	    const int frame = TICKS_PER_SECOND / 10;
-	    const bool algernon = my->sprite >= 1068;
+	    const bool algernon = isAlgernon(my->sprite);
 	    if (MONSTER_ATTACKTIME == frame * 0) { // frame 1
-	        my->sprite = algernon ? 1070 : 1063;
+	        my->sprite = algernon ? Overhaul::Bodies::model(RAT, "algernon_bite_1", 0) : Overhaul::Bodies::model(RAT, "bite_1", 0);
             my->z = 4.5;
 	    }
 	    if (MONSTER_ATTACKTIME == frame * 1) { // frame 2
-	        my->sprite = algernon ? 1071 : 1064;
+	        my->sprite = algernon ? Overhaul::Bodies::model(RAT, "algernon_bite_2", 0) : Overhaul::Bodies::model(RAT, "bite_2", 0);
             my->z = 3.5;
 	    }
 	    if (MONSTER_ATTACKTIME == frame * 2) { // frame 3
-	        my->sprite = algernon ? 1072 : 1065;
+	        my->sprite = algernon ? Overhaul::Bodies::model(RAT, "algernon_bite_3", 0) : Overhaul::Bodies::model(RAT, "bite_3", 0);
             my->z = 2.5;
 	    }
 	    if (MONSTER_ATTACKTIME == frame * 4) { // frame 4
-	        my->sprite = algernon ? 1073 : 1066;
+	        my->sprite = algernon ? Overhaul::Bodies::model(RAT, "algernon_bite_4", 0) : Overhaul::Bodies::model(RAT, "bite_4", 0);
             my->z = 2;
 	        const Sint32 temp = MONSTER_ATTACKTIME;
 	        my->attack(1, 0, nullptr); // munch
 	        MONSTER_ATTACKTIME = temp;
 	    }
 	    if (MONSTER_ATTACKTIME == frame * 6) { // frame 5
-	        my->sprite = algernon ? 1074 : 1067;
+	        my->sprite = algernon ? Overhaul::Bodies::model(RAT, "algernon_bite_5", 0) : Overhaul::Bodies::model(RAT, "bite_5", 0);
             my->z = 3;
 	    }
 	    if (MONSTER_ATTACKTIME == frame * 7) { // end
 	        if (algernon) {
-	            my->sprite = 1068;
+	            my->sprite = Overhaul::Bodies::model(RAT, "algernon", 0);
 	            my->z = 5.5;
 	        } else {
-	            my->sprite = 131;
+	            my->sprite = Overhaul::Bodies::model(RAT, "walk", 0);
 	            my->z = 6;
 	        }
 	        MONSTER_ATTACK = 0;

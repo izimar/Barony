@@ -125,5 +125,12 @@
         ]
       }
     ]
+  },
+  "models": {
+    "body": 429,
+    "body_step": 430,
+    "flying": 1075,
+    "xyggi": 1078,
+    "xyggi_step": 1079
   }
 }

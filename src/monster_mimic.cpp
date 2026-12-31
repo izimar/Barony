@@ -235,16 +235,16 @@ void mimicAnimate(Entity* my, Stat* myStats, double dist)
 		{
 			if ( myStats && myStats->getEffectActive(EFF_MIMIC_VOID) )
 			{
-				my->sprite = 1792;
+				my->sprite = Overhaul::Bodies::model(MIMIC, "void", 0);
 			}
 			else
 			{
-				if ( my->sprite == 1792 )
+				if ( my->sprite == Overhaul::Bodies::model(MIMIC, "void", 0) )
 				{
 					createParticleErupt(my, 625);
 					serverSpawnMiscParticles(my, PARTICLE_EFFECT_ERUPT, 625);
 				}
-				my->sprite = 1247;
+				my->sprite = Overhaul::Bodies::model(MIMIC, "body", 0);
 			}
 		}
 	}

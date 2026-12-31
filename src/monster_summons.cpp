@@ -274,7 +274,7 @@ void revenantSkullDie(Entity* my)
 				entity->skill[5] = 1; // poof
 				break;
 			default:
-				entity->sprite = 2354;
+				entity->sprite = Overhaul::Bodies::model(EARTH_ELEMENTAL, "poof_rock", 0);
 				break;
 			}
 			entity->x = gibx;
@@ -1433,12 +1433,12 @@ void initEarthElemental(Entity* my, Stat* myStats)
 
 	my->z = 0;
 
-	int sprite = 1871; // default sprite, summon anim
+	int sprite = Overhaul::Bodies::model(EARTH_ELEMENTAL, "summoning", 0); // default sprite, summon anim
 	if ( multiplayer != CLIENT )
 	{
 		if ( MONSTER_INIT )
 		{
-			sprite = 1876; // no summon anim
+			sprite = Overhaul::Bodies::model(EARTH_ELEMENTAL, "body", 0); // no summon anim
 		}
 	}
 	my->initMonster(sprite);
@@ -1616,7 +1616,7 @@ void earthElementalAnimate(Entity* my, Stat* myStats, double dist)
 		{
 			body = entity;
 
-			if ( my->sprite == 1876 )
+			if ( my->sprite == Overhaul::Bodies::model(EARTH_ELEMENTAL, "body", 0) )
 			{
 				// skip spawn anim
 				EARTH_SPAWN_ANIM = 0.0;

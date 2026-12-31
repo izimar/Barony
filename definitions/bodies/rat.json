@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "rat",
+  "models": {
+    "walk": 131,
+    "walk_step": 265,
+    "bite_1": 1063,
+    "bite_2": 1064,
+    "bite_3": 1065,
+    "bite_4": 1066,
+    "bite_5": 1067,
+    "algernon": 1068,
+    "algernon_step": 1069,
+    "algernon_bite_1": 1070,
+    "algernon_bite_2": 1071,
+    "algernon_bite_3": 1072,
+    "algernon_bite_4": 1073,
+    "algernon_bite_5": 1074
+  }
+}

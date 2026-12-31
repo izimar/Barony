@@ -156,7 +156,7 @@ void initScarab(Entity* my, Stat* myStats)
 void scarabAnimate(Entity* my, Stat* myStats, double dist)
 {
 	// The wings are in definitions/bodies/scarab.json. A xyggi's sprites are its own.
-	const bool xyggi = (my->sprite == 1078 || my->sprite == 1079);
+	const bool xyggi = (my->sprite == Overhaul::Bodies::model(SCARAB, "xyggi", 0) || my->sprite == Overhaul::Bodies::model(SCARAB, "xyggi_step", 0));
 	Overhaul::Rigs::run(my, myStats, dist, SCARAB);
 	if ( multiplayer != CLIENT )
 	{
@@ -170,7 +170,8 @@ void scarabAnimate(Entity* my, Stat* myStats, double dist)
 	{
 	    if ( (ticks % 10 == 0 && dist > 0.1) )
 	    {
-		    my->sprite = my->sprite == 1078 ? 1079 : 1078;
+		    my->sprite = my->sprite == Overhaul::Bodies::model(SCARAB, "xyggi", 0)
+			    ? Overhaul::Bodies::model(SCARAB, "xyggi_step", 0) : Overhaul::Bodies::model(SCARAB, "xyggi", 0);
 		}
 	} else {
         if (MONSTER_ATTACK)
@@ -186,7 +187,7 @@ void scarabAnimate(Entity* my, Stat* myStats, double dist)
 	                my->attack(1, 0, nullptr); // munch
 	            }
 	        }
-	        my->sprite = 1075;
+	        my->sprite = Overhaul::Bodies::model(SCARAB, "flying", 0);
 		    my->focalz = -1;
 	    }
 	    else
@@ -195,16 +196,17 @@ void scarabAnimate(Entity* my, Stat* myStats, double dist)
                 scarabFly -= PI / TICKS_PER_SECOND;
                 if (scarabFly <= 0.0) {
                     scarabFly = 0.0;
-	                my->sprite = 429;
+	                my->sprite = Overhaul::Bodies::model(SCARAB, "body", 0);
 	                my->focalz = limbs[SCARAB][0][2];
 	                MONSTER_ATTACK = 0;
 	                MONSTER_ATTACKTIME = 0;
                 }
             }
-            if (my->sprite == 429 || my->sprite == 430) {
+            if (my->sprite == Overhaul::Bodies::model(SCARAB, "body", 0) || my->sprite == Overhaul::Bodies::model(SCARAB, "body_step", 0)) {
                 if (ticks % 10 == 0 && dist > 0.1)
                 {
-	                my->sprite = my->sprite == 429 ? 430 : 429;
+	                my->sprite = my->sprite == Overhaul::Bodies::model(SCARAB, "body", 0)
+	                    ? Overhaul::Bodies::model(SCARAB, "body_step", 0) : Overhaul::Bodies::model(SCARAB, "body", 0);
 	            }
 	        }
 	    }

@@ -9,5 +9,10 @@
     {"model": 1874, "face_body": true, "z": 6.0, "tint": "if_species_tints", "pivot": 9, "size": 2},
     {"model": 1874, "face_body": true, "z": 6.0, "tint": "if_species_tints", "pivot": 9, "size": 2},
     {"model": 1874, "face_body": true, "z": 6.0, "tint": "if_species_tints", "pivot": 9, "size": 2}
-  ]
+  ],
+  "models": {
+    "poof_rock": 2354,
+    "summoning": 1871,
+    "body": 1876
+  }
 }
