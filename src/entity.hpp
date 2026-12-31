@@ -1173,12 +1173,6 @@ public:
 			case SHADOW:
 				shadowChooseWeapon(target, dist);
 				break;
-			case SLIME:
-				slimeChooseWeapon(target, dist);
-				break;
-			case MOTH_SMALL:
-				mothChooseWeapon(target, dist);
-				break;
 			case BUGBEAR:
 				bugbearChooseWeapon(target, dist);
 				break;
@@ -1213,8 +1207,6 @@ public:
 	void incubusChooseWeapon(const Entity* target, double dist);
 	void vampireChooseWeapon(const Entity* target, double dist);
 	void shadowChooseWeapon(const Entity* target, double dist);
-	void slimeChooseWeapon(const Entity* target, double dist);
-	void mothChooseWeapon(const Entity* target, double dist);
 	void bugbearChooseWeapon(const Entity* target, double dist);
 	void monsterDChooseWeapon(const Entity* target, double dist);
 	void monsterMChooseWeapon(const Entity* target, double dist);

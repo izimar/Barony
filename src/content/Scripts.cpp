@@ -52,6 +52,7 @@ const EventType eventTypes[] = {
 	{ "spell_hit", { "class", "spell" } },
 	{ "monster_attack", { "monster", "variant" } },
 	{ "monster_think", { "monster", "variant" } },
+	{ "monster_recover", { "monster", "variant" } },
 	{ "monster_spawn", { "monster", "variant" } },
 };
 
@@ -1272,7 +1273,8 @@ int dispatch(lua_State* L)
 	setText(L, "spell", call.event.spell);
 	setText(L, "set", call.event.set);
 	setText(L, "type", call.event.type);
-	if ( call.event.name == "monster_attack" || call.event.name == "monster_think" )
+	if ( call.event.name == "monster_attack" || call.event.name == "monster_think"
+		|| call.event.name == "monster_recover" )
 	{
 		lua_pushboolean(L, call.event.spellbook);
 		lua_setfield(L, -2, "spellbook");

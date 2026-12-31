@@ -561,10 +561,16 @@ public:
 
 	bool perform(uint32_t id, const char* name) override
 	{
-		if ( std::strcmp(name, "magic_windup3") ) { return false; }
 		const Unit found = monster(id);
-		if ( found.entity ) { found.entity->attack(MONSTER_POSE_MAGIC_WINDUP3, 0, nullptr); }
-		return true;
+		// An attack begun as a pose, or as a state the engine's attack code carries out.
+		if ( !std::strcmp(name, "magic_windup3") )
+		{
+			if ( found.entity ) { found.entity->attack(MONSTER_POSE_MAGIC_WINDUP3, 0, nullptr); }
+			return true;
+		}
+		const int state = !std::strcmp(name, "slime_spray") ? SLIME_CAST : !std::strcmp(name, "moth_flight") ? MOTH_CAST : 0;
+		if ( state && found.entity ) { found.entity->monsterSpecialState = state; }
+		return state != 0;
 	}
 
 	void teleportNear(uint32_t id, uint32_t target) override
@@ -927,12 +933,16 @@ bool monsterThink(Entity& monster, Stat& stat, Entity* target, double distance)
 	if ( !ready() ) { return false; }
 	const uint32_t id = monster.getUID();
 	if ( session.acting(id) ) { return true; }
-	// Five times a second, between attacks and other specials, as stock specials were rolled.
-	if ( ::ticks % 10 || monster.monsterAttack || monster.monsterSpecialState || stat.getEffectActive(EFF_FEAR) ) { return false; }
-	Scripting::Event event = monsterEvent("monster_think", monster, stat, distance);
+	// Five times a second, between attacks and other specials, as stock specials were rolled. The
+	// end of a plain swing (pose 1) has an event of its own, for specials that may start there.
+	const bool recovering = monster.monsterAttack == 1 && monster.monsterAttackTime >= 25;
+	if ( ::ticks % 10 || (monster.monsterAttack && !recovering) || monster.monsterSpecialState
+		|| stat.getEffectActive(EFF_FEAR) ) { return false; }
+	Scripting::Event event = monsterEvent(recovering ? "monster_recover" : "monster_think", monster, stat, distance);
 	if ( target && target->getStats() ) { event.target = unitId(*target); }
 	session.fire(event);
-	return session.acting(id) || monster.monsterSpecialState || monster.monsterAttack; // or a teleport or attack
+	// An action, teleport or attack stands in for the engine's choice of weapon.
+	return session.acting(id) || monster.monsterSpecialState || (!recovering && monster.monsterAttack);
 }
 
 void cancelActions() { session.cancelActions(); }
