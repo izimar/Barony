@@ -1,5 +1,37 @@
 # Engine integration changelog
 
+## 0.10.0 · Unreleased
+
+- Floor kits can keep chosen furnishings from being scattered on their floor with `leave_out`. See [floor kits](FLOOR_KITS.md).
+- Floor kit pieces can have a `view`: closed sides that look out, such as through a hole in the wall. Such a piece is only used where nothing lies behind them.
+- Pair schema 17 with engine API 15. Lobby protocol 17. Kits without the new settings make the same floors as before, except for the bats below.
+- Dark floors of a floor kit with a black backdrop get their bats, as floors without a backdrop do.
+
+## 0.9.0 · Unreleased
+
+- Floor kits can draw the secret exit, shop and treasure room as pieces of their own with `guests`, and such a floor may have both a secret exit and a treasure room.
+- Added `mix`, `links`, `sides_per_path`, `outer_ends`, piece `weight` and the `fill` role to floor kits, for larger floors with varied buildings and walkways between neighbors. See [floor kits](FLOOR_KITS.md).
+- Floor kit traps no longer hang on tile 246, which only looks open, or on walls with a blank marker.
+- Pair schema 15 with engine API 13. Lobby protocol 15 keeps builds that generate different floors apart. Kits without the new settings make the same floors as before.
+
+## 0.8.2 · Unreleased
+
+- Floor kit traps are only placed where all their plates work, not where the lane runs into a piece with traps switched off or, for boulders, a pit. Another wall is tried instead. Floors without either are unchanged. Lobby protocol 14 keeps builds that place traps differently apart.
+
+## 0.8.1 · Unreleased
+
+- Fixed floor kits: props no longer stand in passages one tile wide, treasure keys go into the chest they belong to, chests and other props are placed again on floors whose walls have no-dig markers, and a trap over a pit no longer gets the wrong scenery.
+- Kit pieces keep the stats of hand-placed monsters, their own trap, monster and loot flags, and the tiles their scripts name.
+- Packages with wrongly sized kit maps or an impossible layout are refused at startup. Schema and engine API are unchanged. Lobby protocol 13 keeps builds that generate different floors apart.
+
+## 0.8.0 · Unreleased
+
+- Added `monster_spawn_percent` to `dungeons/floor_rules`, which raises the number of randomly placed monsters without displacing loot.
+- Added [floor kits](FLOOR_KITS.md), which assemble a floor from separate piece maps at run time and attach native shops, secret exits and treasure rooms. Pair schema 14 with engine API 12.
+- Added `rare_sides` to floor kits, which swaps a side piece for a rarer one on a share of floors, such as a room behind a wall to dig out.
+- Added `lit_roles` and `chances` to floor kits, which choose the pieces that always hold a light and how often an object in a piece appears.
+- Kept kit chests, props and breakables clear of scenery walls with `wall_gap`, turned kit chests toward the room and closed hairline cracks in scenery models.
+
 ## 0.7.0 · Unreleased
 
 - Added the content registry, starting with classes: definitions alone add a class, numbered by `ids.lock.json`. The compiled Captain and Cook entries and their fallback loadouts are removed. Pair schema 8 with engine API 6 and lobby protocol 6.

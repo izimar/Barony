@@ -7,6 +7,241 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <random>
+#include <set>
+
+// Plans many floors and walks each one. Returns an empty string when the planner keeps its promises.
+std::string checkFloorKits()
+{
+	namespace kits = Overhaul::FloorKit;
+	const std::string text = R"({"columns":4,"rows":4,"cell":9,"route_min":8,"route_max":11,"bends":4,"dark_stretch":3,"wall_gap":4,
+		"sides":["dig","king","dig","dig"],"min_sides":3,"rare_sides":[{"role":"cache","instead_of":"dig","percent":25}],"lit_roles":["start","exit","king"],"chances":[{"role":"cache","sprite":21,"percent":40}],"leave_out":[59,60],"pieces":[{"id":"a","role":"path","open":"ew","lit":true},
+		{"id":"b","role":"path","open":"es"},{"id":"c","role":"path","open":"ewn"},{"id":"d","role":"start","open":"e"},
+		{"id":"e","role":"exit","open":"e"},{"id":"f","role":"dig","open":"e"},{"id":"g","role":"king","open":"e"},
+		{"id":"h","role":"door","open":"e"},{"id":"i","role":"cache","open":"e"}],"traps":{"width":3,"reach":5,"plate_model":30001,"plate_height":-1,"boulder":{"model":30000,
+		"out":15.5,"height":10,"first_plate":1,"last_plate":3}}})";
+	const auto parse = [](const std::string& json, kits::Kit& kit)
+	{
+		rapidjson::Document doc;
+		std::string error;
+		if ( doc.Parse(json.c_str()).HasParseError() ) { return std::string("bad test JSON"); }
+		kits::read(doc, kit, error);
+		return error;
+	};
+	kits::Kit kit;
+	std::string error = parse(text, kit);
+	if ( !error.empty() || kit.chances.size() != 1 || kit.leaveOut != std::vector<int>({ 59, 60 }) || kit.chances[0].percent != 40 || kit.wallGap != 4 || kit.traps.boulder.lastPlate != 3 || kit.traps.arrow.model ) { return "read: " + error; }
+	// Each edit must be refused, naming the property at fault.
+	const char* const edits[][3] = { { "\"cell\":9", "\"cell\":8", "cell" }, { "\"rows\":4", "\"rows\":4,\"extra\":1", "unexpected" },
+		{ "\"id\":\"f\",\"role\":\"dig\"", "\"id\":\"f\",\"role\":\"hole\"", "no dig" }, { "\"open\":\"ewn\"", "\"open\":\"ew\"", "path shapes" }, { "\"id\":\"b\"", "\"id\":\"a\"", "twice" }, { "\"percent\":25", "\"percent\":0", "percent" }, { "\"instead_of\":\"dig\"", "\"instead_of\":\"dug\"", "instead_of" },
+		{ "\"role\":\"king\"", "\"role\":\"queen\"", "lit_roles" }, { "\"lit_roles\":[\"start\"", "\"lit_roles\":[\"path\"", "lit_roles" },
+		{ "\"percent\":40", "\"percent\":100", "percent" }, { "[59,60]", "[59,59]", "twice" }, { "[59,60]", "[8]", "leave_out" }, { "\"chances\":[{\"role\":\"cache\"", "\"chances\":[{\"role\":\"cash\"", "no piece" },
+		 { "\"open\":\"es\"", "\"open\":\"ee\"", "once" },
+		{ "30001", "1", "plate_model" }, { "\"wall_gap\":4", "\"wall_gap\":8", "wall_gap" }, { "\"route_max\":11", "\"route_max\":17", "fit the grid" }, { "\"last_plate\":3", "\"last_plate\":6", "last_plate" } };
+	for ( const auto& edit : edits )
+	{
+		std::string changed = text;
+		changed.replace(changed.find(edit[0]), std::string(edit[0]).size(), edit[1]);
+		kits::Kit broken;
+		error = parse(changed, broken);
+		if ( error.find(edit[2]) == std::string::npos ) { return std::string("expected ") + edit[2] + ", got " + error; }
+	}
+	// Four side pieces cannot fit beside a route that fills the grid.
+	std::string crowded = text;
+	for ( const auto& edit : { std::make_pair("\"route_min\":8", "\"route_min\":14"), std::make_pair("\"route_max\":11", "\"route_max\":16") } )
+	{
+		crowded.replace(crowded.find(edit.first), std::string(edit.first).size(), edit.second);
+	}
+	kits::Kit full;
+	if ( parse(crowded, full).find("no possible layout") == std::string::npos ) { return "accepted a kit without a layout"; }
+	// Props may stand in the corner of a room but not in a passage one tile wide, its bend or a dead end.
+	const std::vector<std::string> plan{ "#########", "#...#...#", "#...#.#.#", "#.....#.#", "#########" };
+	const auto open = [&](int x, int y) { return plan[y][x] == '.'; };
+	std::string corners;
+	for ( int y = 1; y < 4; ++y ) { for ( int x = 1; x < 8; ++x ) { if ( open(x, y) && kits::isCorner(open, x, y) ) { corners += std::to_string(x) + std::to_string(y) + ' '; } } }
+	if ( corners != "11 31 13 " ) { return "corners: " + corners; }
+	for ( int doors = 0; doors <= 3; ++doors )
+	{
+		std::set<std::string> shapes;
+		int rare = 0;
+		for ( unsigned seed = 0; seed < 2000; ++seed )
+		{
+			std::string shape, again;
+			for ( std::string* key : { &shape, &again } ) // the same seed must give the same floor
+			{
+				std::mt19937 rng(seed);
+				kits::Plan plan;
+				if ( !kits::plan(kit, { doors, {} }, [&](int count) { return static_cast<int>(rng() % count); }, plan) ) { return "no plan"; }
+				int caches = 0;
+				int starts = 0, exits = 0, rims = 0, used = 0, reached = 0, first = -1;
+				for ( int n = 0; n < 16; ++n )
+				{
+					const auto& cell = plan.cells[n];
+					*key += std::to_string(cell.piece) + std::to_string(cell.turn) + (cell.light ? "l" : ".");
+					if ( cell.role.empty() ) { if ( cell.mask ) { return "openings in an empty cell"; } continue; }
+					++used;
+					if ( cell.role == "start" ) { ++starts; first = n; }
+					if ( cell.role == "exit" ) { ++exits; }
+					if ( cell.role == "cache" ) { ++caches; }
+					if ( cell.role != "path" && cell.light != (cell.role == "start" || cell.role == "exit" || cell.role == "king") ) { return "light in the wrong piece"; }
+					if ( kit.pieces[cell.piece].role != cell.role || kits::turned(kit.pieces[cell.piece].open, cell.turn) != cell.mask ) { return "wrong piece"; }
+					if ( cell.role == "door" )
+					{
+						++rims;
+						if ( cell.out < 0 || plan.inside(n % 4 + kits::dx[cell.out], n / 4 + kits::dy[cell.out]) || cell.mask >> cell.out & 1 ) { return "door not on the rim"; }
+					}
+					for ( int d = 0; d < 4; ++d )
+					{
+						const int x = n % 4 + kits::dx[d], y = n / 4 + kits::dy[d];
+						const bool other = plan.inside(x, y) && plan.at(x, y).mask >> (d + 2) % 4 & 1;
+						if ( (cell.mask >> d & 1) != other ) { return "openings do not meet"; }
+					}
+				}
+				std::vector<int> queue{ first };
+				std::set<int> seen{ first };
+				for ( ; reached < static_cast<int>(queue.size()); ++reached )
+				{
+					for ( int d = 0; d < 4; ++d )
+					{
+						const int to = queue[reached] + kits::dx[d] + 4 * kits::dy[d];
+						if ( plan.cells[queue[reached]].mask >> d & 1 && seen.insert(to).second ) { queue.push_back(to); }
+					}
+				}
+				if ( starts != 1 || exits != 1 || rims != doors || reached != used ) { return "unreachable or missing cells"; }
+				if ( caches > 1 ) { return "a rare side used twice"; }
+				rare += caches;
+			}
+			if ( shape != again ) { return "seed gave two floors"; }
+			shapes.insert(shape);
+		}
+		// Counted twice for each seed. Doors take space from the sides, so only a floor without them is exact.
+		if ( doors == 0 && (rare < 900 || rare > 1100) ) { return "rare side on " + std::to_string(rare / 2) + " of 2000 floors"; }
+		std::cout << "floor kit, " << doors << " doors: " << shapes.size() << " different floors from 2000 seeds\n";
+	}
+	return "";
+}
+
+// The same for a kit that draws native rooms itself, mixes its side pieces and joins neighbors.
+std::string checkMixedKits()
+{
+	namespace kits = Overhaul::FloorKit;
+	const std::string text = R"({"columns":6,"rows":6,"cell":9,"route_min":14,"route_max":20,"bends":6,"outer_ends":true,"sides_per_path":2,
+		"guests":[{"kind":"secret","role":"shaft","rim":true},{"kind":"treasure","role":"vault"}],
+		"mix":{"least":6,"most":9,"roles":[{"role":"house","weight":3,"most":5},{"role":"tower","most":4}]},
+		"links":{"roles":["house","vault"],"first_row":6,"last_row":7,"shortest":75,"open":{"model":30000,"height":-7,"out":72},"closed":{"model":30001,"height":20,"out":54}},
+		"pieces":[{"id":"a","role":"path","open":"ew","weight":3},{"id":"b","role":"path","open":"es"},{"id":"c","role":"path","open":"ewn"},
+		{"id":"d","role":"path","open":"eswn"},{"id":"e","role":"path","open":"ew"},{"id":"f","role":"start","open":"e"},{"id":"g","role":"exit","open":"e"},
+		{"id":"h","role":"shaft","open":"e"},{"id":"i","role":"vault","open":"e"},{"id":"j","role":"house","open":"e"},{"id":"k","role":"tower","open":"e"},
+		{"id":"l","role":"fill"},{"id":"m","role":"path","open":"es","view":"n"}]})";
+	const auto parse = [](const std::string& json, kits::Kit& kit)
+	{
+		rapidjson::Document doc;
+		std::string error;
+		if ( doc.Parse(json.c_str()).HasParseError() ) { return std::string("bad test JSON"); }
+		kits::read(doc, kit, error);
+		return error;
+	};
+	kits::Kit kit;
+	std::string error = parse(text, kit);
+	if ( !error.empty() || !kit.guest("secret") || !kit.guest("secret")->rim || kit.guest("shop") || kit.mix.roles.size() != 2 || kit.links.closed.model != 30001 || kit.pieces[0].weight != 3 ) { return "read mixed: " + error; }
+	const char* const edits[][3] = { { "\"kind\":\"treasure\"", "\"kind\":\"cellar\"", "kind must be" }, { "\"kind\":\"treasure\"", "\"kind\":\"secret\"", "used once" },
+		{ "\"role\":\"vault\"}]", "\"role\":\"house\"}]", "roles of their own" }, { "\"most\":4", "\"most\":2", "allow fewer" }, { "\"role\":\"tower\",\"most\"", "\"role\":\"house\",\"most\"", "used twice" },
+		{ "\"roles\":[\"house\",\"vault\"]", "\"roles\":[\"hut\"]", "no hut" }, { "\"last_row\":7", "\"last_row\":8", "last_row" }, { "\"model\":30001", "\"model\":5", "model" },
+		{ "\"open\":\"eswn\"", "\"open\":\"esn\"", "ewsn" }, { "\"role\":\"fill\"", "\"role\":\"fill\",\"open\":\"e\"", "cannot open" }, { "\"weight\":3},{\"id\":\"b\"", "\"weight\":0},{\"id\":\"b\"", "weight" },
+		{ "\"view\":\"n\"", "\"view\":\"s\"", "view must" }, { "\"open\":\"es\"}", "\"open\":\"es\",\"view\":\"w\"}", "path shapes" } };
+	for ( const auto& edit : edits )
+	{
+		std::string changed = text;
+		const size_t at = changed.find(edit[0]);
+		if ( at == std::string::npos ) { return std::string("nothing to edit: ") + edit[0]; }
+		changed.replace(at, std::string(edit[0]).size(), edit[1]);
+		kits::Kit broken;
+		error = parse(changed, broken);
+		if ( error.find(edit[2]) == std::string::npos ) { return std::string("expected ") + edit[2] + ", got " + error; }
+	}
+	const auto length = [](const kits::Plan& plan, int first, bool links)
+	{
+		std::vector<int> steps(plan.cells.size(), 0), queue{ first };
+		steps[first] = 1;
+		int reached = 0, exit = 0;
+		for ( ; reached < static_cast<int>(queue.size()); ++reached )
+		{
+			const int here = queue[reached];
+			if ( plan.cells[here].role == "exit" ) { exit = steps[here]; }
+			for ( int d = 0; d < 4; ++d )
+			{
+				const int to = here + kits::dx[d] + plan.columns * kits::dy[d];
+				if ( (plan.cells[here].mask | (links ? plan.cells[here].links : 0)) >> d & 1 && !steps[to] ) { steps[to] = steps[here] + 1; queue.push_back(to); }
+			}
+		}
+		return std::make_pair(exit, reached);
+	};
+	const std::vector<std::vector<std::string>> wanted{ {}, { "secret" }, { "secret", "treasure" } };
+	std::set<std::string> shapes, mixes;
+	int joined = 0, views = 0, common = 0, rare = 0;
+	for ( unsigned seed = 0; seed < 1500; ++seed )
+	{
+		const auto& guests = wanted[seed % wanted.size()];
+		std::string shape, again;
+		for ( std::string* key : { &shape, &again } )
+		{
+			std::mt19937 rng(seed);
+			kits::Plan plan;
+			if ( !kits::plan(kit, { 0, guests }, [&](int count) { return static_cast<int>(rng() % count); }, plan) ) { return "no mixed plan"; }
+			int first = -1, used = 0, houses = 0, towers = 0;
+			std::vector<std::string> found;
+			for ( int n = 0; n < 36; ++n )
+			{
+				const auto& cell = plan.cells[n];
+				*key += std::to_string(cell.piece) + std::to_string(cell.turn) + std::to_string(cell.links) + '.';
+				if ( cell.role.empty() ) { return "an unused place was not filled"; }
+				if ( cell.role == "fill" ) { if ( cell.mask || cell.links ) { return "filler with openings"; } continue; }
+				++used;
+				int front = 0;
+				while ( !(cell.mask >> front & 1) ) { ++front; }
+				const bool outside = !plan.inside(n % 6 - kits::dx[front], n / 6 - kits::dy[front]);
+				if ( (cell.role == "start" || cell.role == "exit" || cell.role == "shaft") && !outside ) { return cell.role + " does not back onto the edge"; }
+				if ( cell.role == "start" ) { first = n; }
+				houses += cell.role == "house";
+				towers += cell.role == "tower";
+				if ( !cell.guest.empty() ) { found.push_back(cell.guest); }
+				const auto* guest = cell.guest.empty() ? nullptr : kit.guest(cell.guest);
+				if ( guest ? guest->role != cell.role : cell.role == "shaft" || cell.role == "vault" ) { return "guest in the wrong piece"; }
+				for ( int d = 0; d < 4; ++d )
+				{
+					if ( !(kits::turned(kit.pieces[cell.piece].view, cell.turn) >> d & 1) ) { continue; }
+					const int x = n % 6 + kits::dx[d], y = n / 6 + kits::dy[d];
+					if ( plan.inside(x, y) && plan.at(x, y).role != "fill" ) { return "a view onto another piece"; }
+					++views;
+				}
+				if ( cell.role == "path" && kit.pieces[cell.piece].open == 5 ) { ++(cell.piece == 0 ? common : rare); }
+				for ( int d = 0; d < 4; ++d )
+				{
+					if ( !(cell.links >> d & 1) ) { continue; }
+					const int x = n % 6 + kits::dx[d], y = n / 6 + kits::dy[d];
+					if ( !plan.inside(x, y) || !(plan.at(x, y).links >> (d + 2) % 4 & 1) || plan.at(x, y).mask != cell.mask || (cell.mask >> d & 1) || (cell.mask >> (d + 2) % 4 & 1)
+						|| (cell.role != "house" && cell.role != "vault") ) { return "walkway between the wrong pieces"; }
+					++joined;
+				}
+			}
+			std::sort(found.begin(), found.end());
+			if ( found != guests ) { return "guests missing or not asked for"; }
+			if ( houses + towers < 6 || houses + towers > 9 || houses > 5 || towers > 4 ) { return "mix outside its limits"; }
+			mixes.insert(std::to_string(houses) + std::to_string(towers));
+			const auto plain = length(plan, first, false), linked = length(plan, first, true);
+			if ( plain.second != used || !plain.first ) { return "unreachable cells in a mixed plan"; }
+			if ( linked.first * 100 < plain.first * 75 ) { return "walkways shorten the route too much"; }
+		}
+		if ( shape != again ) { return "seed gave two mixed floors"; }
+		shapes.insert(shape);
+	}
+	if ( !views ) { return "no piece with a view was used"; }
+	if ( !joined || mixes.size() < 6 ) { return "no variety in mixed floors"; }
+	if ( common < rare * 2.7 || common > rare * 3.3 ) { return "weight 3 gave " + std::to_string(common) + " to " + std::to_string(rare); }
+	std::cout << "floor kit, mixed: " << shapes.size() << " different floors from 1500 seeds, " << mixes.size() << " mixes\n";
+	return "";
+}
+
 #include "ItemNames.inc" // generated from the engine's item table
 
 static bool knownItem(const std::string& name)
@@ -145,6 +380,13 @@ int main(int argc, char** argv)
 	packet[protocolOffset]++;
 	if ( matches(packet, joinSize, "v5.0.2", digest) ) { return 7; }
 	if ( (argc != 2 && argc != 3 && argc != 4 && argc != 5 && argc != 8 && argc != 7) || !PHYSFS_init(argv[0]) ) { return 2; }
+	if ( argc == 3 && std::string(argv[2]) == "--floor-kits" )
+	{
+		std::string problem = checkFloorKits();
+		if ( problem.empty() ) { problem = checkMixedKits(); }
+		std::cout << (problem.empty() ? "floor kits ok" : problem) << "\n";
+		return problem.empty() ? 0 : 11;
+	}
 	std::string error;
 	const std::string root(argv[1]);
 	const bool mounted = Overhaul::mount(root, error, knownItem);
@@ -169,6 +411,10 @@ int main(int argc, char** argv)
 			}
 			std::cout << file << '\n';
 		}
+	}
+	else if ( argc == 3 && std::string(argv[2]) == "--floor-rules" )
+	{
+		std::cout << pkg.monsterSpawnPercent << '\n';
 	}
 	else if ( argc == 3 && std::string(argv[2]) == "--classes" )
 	{

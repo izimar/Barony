@@ -285,7 +285,7 @@ function Assert-RuleContent([string]$Key, [string]$Path, [string]$Id, [string[]]
     if ($Key -ceq 'items/potion_duplication') {
         $required = @('version','id','potency_percent','potency_percent_per_skill'); $optional = @()
     } elseif ($Key -ceq 'dungeons/floor_rules') {
-        $required = @('version','id','no_minotaur_floors','baron_ends_classic_run'); $optional = @()
+        $required = @('version','id','no_minotaur_floors','baron_ends_classic_run'); $optional = @('monster_spawn_percent')
     } elseif ($Key -ceq 'progression/tinkering') {
         $required = @('version','id','learn_rate_percent','novice_chance_percent'); $optional = @()
     } else {
@@ -305,6 +305,7 @@ function Assert-RuleContent([string]$Key, [string]$Path, [string]$Id, [string[]]
             throw "$Path needs a list of floors and a true or false baron_ends_classic_run"
         }
         foreach ($floor in $floors) { Assert-Whole $floor 0 100 "$Path floor" }
+        if ($record.PSObject.Properties['monster_spawn_percent']) { Assert-Whole $record.monster_spawn_percent 100 200 "$Path monster_spawn_percent" }
     } elseif ($Key -ceq 'progression/tinkering') {
         Assert-Whole $record.learn_rate_percent 100 1000 "$Path learn_rate_percent"
         Assert-Whole $record.novice_chance_percent 0 100 "$Path novice_chance_percent"
@@ -425,8 +426,8 @@ $manifest = Read-ContentObject "$root/content.json" @('id','version','base_game'
 if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or
     $manifest.base_game -isnot [string] -or $manifest.base_game -cne '5.0.2' -or
     $manifest.version -isnot [string] -or $manifest.version -cnotmatch '^\d+\.\d+\.\d+(-poc\.\d+)?$' -or
-    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 13 -or
-    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 11 -or
+    ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 17 -or
+    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 15 -or
     $manifest.enabled -isnot [bool]) { throw 'Incompatible game content manifest.' }
 $payload = Join-Path $root 'game/data/gameplaymodifiers.json'
 if ($files -cnotcontains 'game/data/gameplaymodifiers.json') { throw 'Missing gameplaymodifiers.json' }
@@ -570,7 +571,8 @@ $usedData = @([regex]::Matches($lua, 'content\.get\s*\(?\s*["'']([^"'']+)["'']')
     $reference = $_.Groups[1].Value
     if ($definitions.Keys -ccontains $reference) { $definitions[$reference] } else { $reference }
 })
-$unbound = @($definitions.Keys | Where-Object { $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(animations|bodies|classes|enemies|equipment|sets|loot|species|spells)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
+$kits = @($definitions.Keys | Where-Object { $_ -cmatch '^dungeons/' -and (Get-Content (Join-Path $root $definitions[$_]) -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties['kit'] })
+$unbound = @($definitions.Keys | Where-Object { $_ -cnotin $kits -and $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(animations|bodies|classes|enemies|equipment|sets|loot|species|spells)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
 $unbound += @($patches | Where-Object { $_ -cnotin $usedData })
 if ($unbound.Count) { Write-Warning "Registered data with no gameplay consumer: $($unbound -join ', ')" }
 if (($config.version -isnot [int] -and $config.version -isnot [long]) -or $config.version -ne 1) {
