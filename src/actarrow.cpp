@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
@@ -737,31 +738,18 @@ void actArrow(Entity* my)
 					}
 					else if ( my->arrowQuiverType == QUIVER_HUNTING )
 					{
-						switch ( hitstats->type )
+						if ( Overhaul::hasTrait(hitstats->type, Overhaul::Trait::HuntingPrey) )
 						{
-							case RAT:
-							case SPIDER:
-							case SCORPION:
-							case SCARAB:
-							case SLIME:
-							case CREATURE_IMP:
-							case DEMON:
-							case MINOTAUR:
-							case KOBOLD:
-							case COCKATRICE:
-							case TROLL:
-							case BUGBEAR:
-								// more damage to these creatures
-								huntingDamage = true;
-								for ( int gibs = 0; gibs < 10; ++gibs )
-								{
-									Entity* gib = spawnGib(hit.entity);
-									serverSpawnGibForClient(gib);
-								}
-								break;
-							default:
-								huntingDamage = false;
-								break;
+							huntingDamage = true;
+							for ( int gibs = 0; gibs < 10; ++gibs )
+							{
+								Entity* gib = spawnGib(hit.entity);
+								serverSpawnGibForClient(gib);
+							}
+						}
+						else
+						{
+							huntingDamage = false;
 						}
 					}
 
@@ -800,9 +788,7 @@ void actArrow(Entity* my)
 						Stat* parentStats = parent->getStats();
 						if ( parentStats->helmet && parentStats->helmet->type == HAT_HOOD_WHISPERS 
 							&& !monsterIsImmobileTurret(hit.entity, hitstats) && !hitstats->getEffectActive(EFF_STASIS) 
-							&& !(hitstats->type == MIMIC
-								|| hitstats->type == MINIMIMIC 
-								|| hitstats->type == MONSTER_ADORCISED_WEAPON) )
+							&& !(Overhaul::hasTrait(hitstats->type, Overhaul::Trait::NoFlanking)) )
 						{
 							real_t hitAngle = hit.entity->yawDifferenceFromEntity(my);
 							if ( (hitAngle >= 0 && hitAngle <= 2 * PI / 3) ) // 120 degree arc
@@ -891,20 +877,13 @@ void actArrow(Entity* my)
 						{
 							if ( my->z >= 5.5 )
 							{
-								switch ( hitstats->type )
+								if ( Overhaul::hasTrait(hitstats->type, Overhaul::Trait::SmallTarget) )
 								{
-									case RAT:
-									case SPIDER:
-									case SCORPION:
-									case SCARAB:
-									case GNOME:
-									case KOBOLD:
-										// small creatures, no penalty for low shot.
-										hitWeaklyOnTarget = false;
-										break;
-									default:
-										hitWeaklyOnTarget = true;
-										break;
+									hitWeaklyOnTarget = false;
+								}
+								else
+								{
+									hitWeaklyOnTarget = true;
 								}
 							}
 						}
@@ -1260,7 +1239,7 @@ void actArrow(Entity* my)
 					{
 						bool alertTarget = hit.entity->monsterAlertBeforeHit(parent);
 
-						if ( alertTarget && hit.entity->monsterState != MONSTER_STATE_ATTACK && (hitstats->type < LICH || hitstats->type >= SHOPKEEPER) )
+						if ( alertTarget && hit.entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(hitstats->type, Overhaul::Trait::IgnoresHitAlerts) )
 						{
 							hit.entity->monsterAcquireAttackTarget(*parent, MONSTER_STATE_PATH, true);
 						}

@@ -37,5 +37,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "senses": {"sees_in_dark": true, "bodies_block_sight": true},
-  "tactics": {"smashes": true, "quiet": true, "hunts_players": "always", "ignores_furniture": true}
+  "tactics": {"smashes": true, "quiet": true, "hunts_players": "always", "ignores_furniture": true},
+  "traits": ["ignores_hit_alerts", "hunting_prey"]
 }

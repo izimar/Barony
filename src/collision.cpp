@@ -1584,7 +1584,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 											bool alertTarget = hit.entity->monsterAlertBeforeHit(my);
 
 											// alert the monster!
-											if ( hit.entity->monsterState != MONSTER_STATE_ATTACK && (yourStats->type < LICH || yourStats->type >= SHOPKEEPER) )
+											if ( hit.entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(yourStats->type, Overhaul::Trait::IgnoresHitAlerts) )
 											{
 												if ( alertTarget )
 												{
@@ -1653,7 +1653,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 											bool alertTarget = my->monsterAlertBeforeHit(hit.entity);
 
 											// alert the monster!
-											if ( my->monsterState != MONSTER_STATE_ATTACK && (myStats->type < LICH || myStats->type >= SHOPKEEPER) )
+											if ( my->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(myStats->type, Overhaul::Trait::IgnoresHitAlerts) )
 											{
 												if ( alertTarget )
 												{

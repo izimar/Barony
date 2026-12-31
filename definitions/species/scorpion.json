@@ -27,5 +27,6 @@
   "names": {"obituary": 1519, "name": 100, "plural": 121, "injury": 142},
   "models": [196, 266, 1080, 1081, 1082],
   "equips_items": false,
-  "follower": {"takes_food": true}
+  "follower": {"takes_food": true},
+  "traits": ["hunting_prey", "small_target"]
 }

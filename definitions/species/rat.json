@@ -34,5 +34,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "follower": {"takes_food": true, "leads": ["rat"]},
-  "player_head": {"male": 814, "frames": [{"below": 5, "model": 1043}, {"below": 9, "model": 1044}]}
+  "player_head": {"male": 814, "frames": [{"below": 5, "model": 1043}, {"below": 9, "model": 1044}]},
+  "traits": ["hunting_prey", "small_target"]
 }

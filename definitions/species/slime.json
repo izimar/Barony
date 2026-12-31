@@ -33,5 +33,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "looting": {"devours": true},
-  "follower": {"takes_food": true, "takes_items": true}
+  "follower": {"takes_food": true, "takes_items": true},
+  "traits": ["hunting_prey"]
 }

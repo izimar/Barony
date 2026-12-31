@@ -125,6 +125,12 @@ constexpr const char* speciesCollisionNames[] = { "over_pits", "through_creature
 	"over_furniture", "missiles_pass", "no_ground", "sight_passes", "through_everyone" };
 bool collides(int type, Collides what);
 
+// The record's "traits" names, in the order of speciesTraitNames: how the species is treated
+// by what hits it.
+enum class Trait { IgnoresHitAlerts, HuntingPrey, SmallTarget, NoFlanking };
+constexpr const char* speciesTraitNames[] = { "ignores_hit_alerts", "hunting_prey", "small_target", "no_flanking" };
+bool hasTrait(int type, Trait trait);
+
 // The record's "walks_through": species whose creatures a player of this one walks through.
 // Those in "walks_through_unallied" only when the two species are not allies.
 bool walksThrough(int type, int other, bool allied);

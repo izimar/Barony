@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "main.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -1834,7 +1835,7 @@ void actGreasePuddleSpawner(Entity* my)
 											bool alertTarget = entity->monsterAlertBeforeHit(parent);
 
 											// alert the monster!
-											if ( entity->monsterState != MONSTER_STATE_ATTACK && (stats->type < LICH || stats->type >= SHOPKEEPER) )
+											if ( entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(stats->type, Overhaul::Trait::IgnoresHitAlerts) )
 											{
 												if ( alertTarget )
 												{

@@ -36,5 +36,6 @@
     {"weapon": "bare", "sprites": [1078, 1079], "pose": "swing_vertical"},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "follower": {"tier": 1, "takes_food": true}
+  "follower": {"tier": 1, "takes_food": true},
+  "traits": ["hunting_prey", "small_target"]
 }

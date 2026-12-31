@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Species.hpp"
 #include "content/GameScripts.hpp"
 #include "main.hpp"
 #include "game.hpp"
@@ -2115,7 +2116,7 @@ void actThrown(Entity* my)
 						}
 					}
 
-					if ( alertTarget && hit.entity->monsterState != MONSTER_STATE_ATTACK && (hitstats->type < LICH || hitstats->type >= SHOPKEEPER) )
+					if ( alertTarget && hit.entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(hitstats->type, Overhaul::Trait::IgnoresHitAlerts) )
 					{
 						if ( polymorphedTarget && hitstats->leader_uid == parent->getUID() )
 						{

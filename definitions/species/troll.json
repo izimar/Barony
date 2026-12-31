@@ -38,5 +38,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "follower": {"tier": 1, "takes_food": true, "leads": ["troll"]},
-  "player_head": {"male": 817}
+  "player_head": {"male": 817},
+  "traits": ["hunting_prey"]
 }

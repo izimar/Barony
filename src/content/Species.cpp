@@ -156,6 +156,7 @@ std::bitset<numEffectNames> immunities[NUMMONSTERS];
 bool weakToSmite[NUMMONSTERS], bosses[NUMMONSTERS];
 unsigned collisions[NUMMONSTERS]; // a bit for each of speciesCollisionNames
 std::vector<std::string> passable[2][NUMMONSTERS]; // walks_through, walks_through_unallied
+unsigned traits[NUMMONSTERS]; // a bit for each of speciesTraitNames
 
 int femaleModels[NUMMONSTERS];
 PlayerHead playerHeads[NUMMONSTERS];
@@ -497,6 +498,15 @@ void applyTables(int type, const rapidjson::Value& record)
 		passable[unallied][type].clear();
 		for ( const auto& name : record[key].GetArray() ) { passable[unallied][type].push_back(name.GetString()); }
 	}
+	if ( record.HasMember("traits") )
+	{
+		traits[type] = 0;
+		for ( const auto& name : record["traits"].GetArray() )
+		{
+			const int trait = indexOf(speciesTraitNames, name.GetString());
+			if ( trait >= 0 ) { traits[type] |= 1u << trait; }
+		}
+	}
 	if ( record.HasMember("collision") )
 	{
 		collisions[type] = 0;
@@ -663,6 +673,7 @@ void loadSpeciesTables()
 	std::fill(std::begin(weakToSmite), std::end(weakToSmite), false);
 	std::fill(std::begin(bosses), std::end(bosses), false);
 	std::fill(std::begin(collisions), std::end(collisions), 0u);
+	std::fill(std::begin(traits), std::end(traits), 0u);
 	for ( auto& lists : passable ) { for ( auto& list : lists ) { list.clear(); } }
 	std::fill(&ranks[0][0], &ranks[0][0] + NUMMONSTERS * 4, RankStats());
 	std::fill(std::begin(experience), std::end(experience), XpRules());
@@ -890,6 +901,10 @@ bool walksThrough(int type, int other, bool allied)
 		}
 	}
 	return false;
+}
+bool hasTrait(int type, Trait trait)
+{
+	return type >= 0 && type < NUMMONSTERS && (traits[type] & (1u << static_cast<int>(trait)));
 }
 bool walksOnWater(int type, int sprite) { return type >= 0 && type < NUMMONSTERS && walks(walking[0][type], type, sprite); }
 bool walksOnLava(int type, int sprite) { return type >= 0 && type < NUMMONSTERS && walks(walking[1][type], type, sprite); }

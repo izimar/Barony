@@ -36,5 +36,6 @@
     {"weapon": "spellbook", "pose": "melee1"},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "follower": {"tier": 2}
+  "follower": {"tier": 2},
+  "traits": ["hunting_prey"]
 }

@@ -35,5 +35,6 @@
   "tactics": {"presses_webbed": true, "backs_away": "not_during_special"},
   "senses": {"wide_view": true, "looks": "when_led"},
   "follower": {"takes_food": true, "leads": ["spider", "scarab", "scorpion"]},
-  "player_head": {"male": 823, "filtered": 1001}
+  "player_head": {"male": 823, "filtered": 1001},
+  "traits": ["hunting_prey", "small_target"]
 }

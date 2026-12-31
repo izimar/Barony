@@ -38,5 +38,6 @@
   "windup_dex": {"melee1": 3},
   "tactics": {"retreat": "never"},
   "senses": {"quarter_turns": true, "short_rests": true, "wander_radius": 5},
-  "follower": {"tier": 2}
+  "follower": {"tier": 2},
+  "traits": ["no_flanking"]
 }

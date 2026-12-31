@@ -65,5 +65,6 @@
   "follower": {"tier": 1, "takes_food": true, "uses_world": true, "takes_items": true},
   "player_head": {"male": 2213, "female": 2214},
   "walks_through": ["troll"],
-  "walks_through_unallied": ["human"]
+  "walks_through_unallied": ["human"],
+  "traits": ["small_target"]
 }

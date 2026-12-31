@@ -1353,6 +1353,14 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 			ok = value.IsArray() && value.Size() <= 64 && std::all_of(value.Begin(), value.End(),
 				[](const rapidjson::Value& name) { return name.IsString(); });
 		}
+		else if ( key == "traits" )
+		{
+			ok = value.IsArray() && value.Size() <= 16 && std::all_of(value.Begin(), value.End(), [](const rapidjson::Value& name)
+			{
+				return name.IsString() && std::any_of(std::begin(speciesTraitNames), std::end(speciesTraitNames),
+					[&name](const char* known) { return std::string(known) == name.GetString(); });
+			});
+		}
 		else if ( key == "collision" )
 		{
 			ok = value.IsArray() && value.Size() <= 16 && std::all_of(value.Begin(), value.End(), [](const rapidjson::Value& name)

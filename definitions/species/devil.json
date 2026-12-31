@@ -35,5 +35,6 @@
   "spell_immune": ["steal_weapon", "polymorph", "demon_illusion", "disarm"],
   "polymorph_into": false,
   "senses": {"sees_in_dark": true, "bodies_block_sight": true},
-  "collision": ["no_ground"]
+  "collision": ["no_ground"],
+  "traits": ["ignores_hit_alerts"]
 }

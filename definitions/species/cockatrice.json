@@ -51,5 +51,6 @@
     {"weapon": "bare", "cooldown": 100, "pose": "melee3"},
     {"weapon": "bare", "pose": ["melee1", "melee2"]}
   ],
-  "follower": {"tier": 3, "takes_food": true}
+  "follower": {"tier": 3, "takes_food": true},
+  "traits": ["hunting_prey"]
 }

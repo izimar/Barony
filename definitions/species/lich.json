@@ -34,5 +34,6 @@
   "spell_immune": ["steal_weapon", "polymorph", "disarm", "demon_taunt"],
   "polymorph_into": false,
   "senses": {"sees_in_dark": true, "bodies_block_sight": true},
-  "tactics": {"hunts_players": "between_specials"}
+  "tactics": {"hunts_players": "between_specials"},
+  "traits": ["ignores_hit_alerts"]
 }

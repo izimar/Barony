@@ -48,5 +48,6 @@
     {"weapon": "bare", "pose": "melee1"}
   ],
   "tactics": {"chase_distance": 20, "circles": true, "no_melee_stances": ["defensive_stance"]},
-  "follower": {"tier": 2}
+  "follower": {"tier": 2},
+  "traits": ["hunting_prey"]
 }

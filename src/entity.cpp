@@ -11773,7 +11773,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 					bool alertTarget = hit.entity->monsterAlertBeforeHit(this);
 
 					// alert the monster!
-					if ( hit.entity->monsterState != MONSTER_STATE_ATTACK && (hitstats->type < LICH || hitstats->type >= SHOPKEEPER) )
+					if ( hit.entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(hitstats->type, Overhaul::Trait::IgnoresHitAlerts) )
 					{
 						if ( alertTarget )
 						{
@@ -12820,7 +12820,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 					bool backstab = false;
 					bool flanking = false;
 					if ( player >= 0 && !monsterIsImmobileTurret(hit.entity, hitstats) && !hitstats->getEffectActive(EFF_STASIS)
-						&& !(hitstats->type == MIMIC || hitstats->type == MINIMIMIC || hitstats->type == MONSTER_ADORCISED_WEAPON) )
+						&& !(Overhaul::hasTrait(hitstats->type, Overhaul::Trait::NoFlanking)) )
 					{
 						real_t hitAngle = hit.entity->yawDifferenceFromEntity(this);
 						if ( (hitAngle >= 0 && hitAngle <= 2 * PI / 3) ) // 120 degree arc
@@ -14949,7 +14949,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 								bool alertTarget = hit.entity->monsterAlertBeforeHit(this);
 
 								// alert the monster!
-								if ( hit.entity->monsterState != MONSTER_STATE_ATTACK && (hitstats->type < LICH || hitstats->type >= SHOPKEEPER) )
+								if ( hit.entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(hitstats->type, Overhaul::Trait::IgnoresHitAlerts) )
 								{
 									if ( alertTarget )
 									{
@@ -22411,7 +22411,7 @@ void Entity::monsterAcquireAttackTarget(const Entity& target, Sint32 state, bool
 	{
 		if ( myStats->type != LICH_FIRE 
 			&& myStats->type != LICH_ICE
-			&& (myStats->type < LICH || myStats->type > DEVIL)
+			&& !Overhaul::hasTrait(myStats->type, Overhaul::Trait::IgnoresHitAlerts)
 			)
 		{
 			// check to see if holding ranged weapon, set hittime to be ready to attack.
