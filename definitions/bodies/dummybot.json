@@ -8,5 +8,12 @@
     {"model": 892, "size": 2, "face_body": true, "pivot": 4},
     {"model": 893, "size": 2, "scale": [1.01, 1.01, 1.01], "pitch": 3.141592653589793, "face_body": true, "pivot": 5},
     {"model": 895, "size": 1, "face_body": true, "values": {"0": 1}, "pivot": 11}
-  ]
+  ],
+  "models": {
+    "gib_1": 889,
+    "gib_2": 890,
+    "gib_3": 891,
+    "gib_4": 892,
+    "gib_5": 893
+  }
 }

@@ -6,5 +6,16 @@
     {"model": 652, "tint": true, "pivot": 2},
     {"model": 651, "face_body": true, "tint": true, "pivot": 3},
     {"model": -1, "tint": true, "pivot": 4, "pitch": 0.25}
-  ]
+  ],
+  "models": {
+    "gib_1": 230,
+    "gib_2": 231,
+    "gib_3": 233,
+    "gib_4": 235,
+    "gib_5": 236,
+    "gib_6": 650,
+    "gib_7": 651,
+    "gib_8": 652,
+    "gib_9": 653
+  }
 }

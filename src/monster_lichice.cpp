@@ -121,31 +121,31 @@ void lichIceDie(Entity* my)
 			switch ( c )
 			{
 				case 0:
-					entity->sprite = 230;
+					entity->sprite = Overhaul::Bodies::model(LICH_ICE, "gib_1", 0);
 					break;
 				case 1:
-					entity->sprite = 231;
+					entity->sprite = Overhaul::Bodies::model(LICH_ICE, "gib_2", 0);
 					break;
 				case 2:
-					entity->sprite = 233;
+					entity->sprite = Overhaul::Bodies::model(LICH_ICE, "gib_3", 0);
 					break;
 				case 3:
-					entity->sprite = 235;
+					entity->sprite = Overhaul::Bodies::model(LICH_ICE, "gib_4", 0);
 					break;
 				case 4:
-					entity->sprite = 236;
+					entity->sprite = Overhaul::Bodies::model(LICH_ICE, "gib_5", 0);
 					break;
 				case 5:
-					entity->sprite = 650;
+					entity->sprite = Overhaul::Bodies::model(LICH_ICE, "gib_6", 0);
 					break;
 				case 6:
-					entity->sprite = 651;
+					entity->sprite = Overhaul::Bodies::model(LICH_ICE, "gib_7", 0);
 					break;
 				case 7:
-					entity->sprite = 652;
+					entity->sprite = Overhaul::Bodies::model(LICH_ICE, "gib_8", 0);
 					break;
 				case 8:
-					entity->sprite = 653;
+					entity->sprite = Overhaul::Bodies::model(LICH_ICE, "gib_9", 0);
 					break;
 				default:
 					break;

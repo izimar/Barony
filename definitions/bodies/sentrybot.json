@@ -10,5 +10,10 @@
     {"model": 875, "scale": [0.99, 0.99, 0.99], "face_body": true, "pivot": 4},
     {"model": 876, "hidden_with_body": true, "face_body": true, "pivot": 5},
     {"model": 167, "scale": [0.99, 0.99, 0.99], "hidden": true, "face_body": true, "pivot": 6}
-  ]
+  ],
+  "models": {
+    "gib_1": 873,
+    "gib_2": 874,
+    "gib_3": 875
+  }
 }

@@ -121,31 +121,31 @@ void lichFireDie(Entity* my)
 			switch ( c )
 			{
 				case 0:
-					entity->sprite = 230;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_1", 0);
 					break;
 				case 1:
-					entity->sprite = 231;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_2", 0);
 					break;
 				case 2:
-					entity->sprite = 233;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_3", 0);
 					break;
 				case 3:
-					entity->sprite = 235;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_4", 0);
 					break;
 				case 4:
-					entity->sprite = 236;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_5", 0);
 					break;
 				case 5:
-					entity->sprite = 646;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_6", 0);
 					break;
 				case 6:
-					entity->sprite = 647;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_7", 0);
 					break;
 				case 7:
-					entity->sprite = 648;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_8", 0);
 					break;
 				case 8:
-					entity->sprite = 649;
+					entity->sprite = Overhaul::Bodies::model(LICH_FIRE, "gib_9", 0);
 					break;
 				default:
 					break;

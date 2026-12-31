@@ -221,22 +221,22 @@ void sentryBotDie(Entity* my)
 				switch ( c )
 				{
 					case 0:
-						entity->sprite = 873;
+						entity->sprite = Overhaul::Bodies::model(SENTRYBOT, "gib_1", 0);
 						break;
 					case 1:
-						entity->sprite = 874;
+						entity->sprite = Overhaul::Bodies::model(SENTRYBOT, "gib_2", 0);
 						break;
 					case 2:
-						entity->sprite = 874;
+						entity->sprite = Overhaul::Bodies::model(SENTRYBOT, "gib_2", 0);
 						break;
 					case 3:
-						entity->sprite = 874;
+						entity->sprite = Overhaul::Bodies::model(SENTRYBOT, "gib_2", 0);
 						break;
 					case 4:
-						entity->sprite = 874;
+						entity->sprite = Overhaul::Bodies::model(SENTRYBOT, "gib_2", 0);
 						break;
 					case 5:
-						entity->sprite = 875;
+						entity->sprite = Overhaul::Bodies::model(SENTRYBOT, "gib_3", 0);
 						break;
 					default:
 						break;
@@ -1332,16 +1332,16 @@ void gyroBotDie(Entity* my)
 				switch ( c )
 				{
 					case 0:
-						entity->sprite = 886;
+						entity->sprite = Overhaul::Bodies::model(GYROBOT, "gib_1", 0);
 						break;
 					case 1:
-						entity->sprite = 887;
+						entity->sprite = Overhaul::Bodies::model(GYROBOT, "gib_2", 0);
 						break;
 					case 2:
-						entity->sprite = 888;
+						entity->sprite = Overhaul::Bodies::model(GYROBOT, "gib_3", 0);
 						break;
 					case 3:
-						entity->sprite = 874;
+						entity->sprite = Overhaul::Bodies::model(GYROBOT, "gib_4", 0);
 						break;
 					default:
 						break;
@@ -1478,19 +1478,19 @@ void dummyBotDie(Entity* my)
 				switch ( c )
 				{
 					case 0:
-						entity->sprite = 889;
+						entity->sprite = Overhaul::Bodies::model(DUMMYBOT, "gib_1", 0);
 						break;
 					case 1:
-						entity->sprite = 890;
+						entity->sprite = Overhaul::Bodies::model(DUMMYBOT, "gib_2", 0);
 						break;
 					case 2:
-						entity->sprite = 891;
+						entity->sprite = Overhaul::Bodies::model(DUMMYBOT, "gib_3", 0);
 						break;
 					case 3:
-						entity->sprite = 892;
+						entity->sprite = Overhaul::Bodies::model(DUMMYBOT, "gib_4", 0);
 						break;
 					case 4:
-						entity->sprite = 893;
+						entity->sprite = Overhaul::Bodies::model(DUMMYBOT, "gib_5", 0);
 						break;
 					default:
 						break;

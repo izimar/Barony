@@ -483,6 +483,12 @@ bool duckAreaQuck(Entity* my)
 	return anyTarget;
 }
 
+// The duck's limb models are "models" in definitions/bodies/duck_small.json, by its kind.
+static int duckModel(const char* part, int kind)
+{
+	return Overhaul::Bodies::model(DUCK_SMALL, (std::string(part) + "_" + std::to_string(kind)).c_str(), 0);
+}
+
 void duckAnimate(Entity* my, Stat* myStats, double dist)
 {
 	node_t* node;
@@ -1334,11 +1340,11 @@ void duckAnimate(Entity* my, Stat* myStats, double dist)
 		{
 			if ( appearance == 3 )
 			{
-				entity->sprite = 2308;
+				entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "body_3", 0);
 			}
 			else
 			{
-				entity->sprite = 2226 + appearance * 6;
+				entity->sprite = duckModel("body", appearance);
 			}
 
 			if ( head )
@@ -1438,11 +1444,11 @@ void duckAnimate(Entity* my, Stat* myStats, double dist)
 		case DUCK_HEAD:
 			if ( appearance == 3 )
 			{
-				entity->sprite = 2307;
+				entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "head_3", 0);
 			}
 			else
 			{
-				entity->sprite = 2225 + appearance * 6;
+				entity->sprite = duckModel("head", appearance);
 			}
 
 			entity->x += limbs[DUCK_SMALL][7][0] * cos(entity->yaw);
@@ -1515,11 +1521,11 @@ void duckAnimate(Entity* my, Stat* myStats, double dist)
 		case DUCK_LEFTWING:
 			if ( appearance == 3 )
 			{
-				entity->sprite = 2309;
+				entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "left_wing_3", 0);
 			}
 			else
 			{
-				entity->sprite = 2227 + appearance * 6;
+				entity->sprite = duckModel("left_wing", appearance);
 			}
 
 			entity->x += limbs[DUCK_SMALL][8][0] * cos(entity->yaw) + limbs[DUCK_SMALL][8][1] * cos(entity->yaw + PI / 2);
@@ -1609,11 +1615,11 @@ void duckAnimate(Entity* my, Stat* myStats, double dist)
 		case DUCK_RIGHTWING:
 			if ( appearance == 3 )
 			{
-				entity->sprite = 2310;
+				entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "right_wing_3", 0);
 			}
 			else
 			{
-				entity->sprite = 2228 + appearance * 6;
+				entity->sprite = duckModel("right_wing", appearance);
 			}
 			/*if ( body )
 			{
@@ -1672,49 +1678,49 @@ void duckAnimate(Entity* my, Stat* myStats, double dist)
 					entity->z += 0.25;
 				}
 
-				entity->sprite = 2229;
+				entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "left_foot_0", 0);
 				if ( my->sprite == 2225 || my->sprite == 2226 )
 				{
 					if ( webFoot )
 					{
-						entity->sprite = 2243;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "swimming_foot_0", 0);
 					}
 					else
 					{
-						entity->sprite = 2229;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "left_foot_0", 0);
 					}
 				}
 				else if ( my->sprite == 2231 || my->sprite == 2232 )
 				{
 					if ( webFoot )
 					{
-						entity->sprite = 2244;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "swimming_foot_1", 0);
 					}
 					else
 					{
-						entity->sprite = 2235;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "left_foot_1", 0);
 					}
 				}
 				else if ( my->sprite == 2237 || my->sprite == 2238 )
 				{
 					if ( webFoot )
 					{
-						entity->sprite = 2245;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "swimming_foot_2", 0);
 					}
 					else
 					{
-						entity->sprite = 2241;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "left_foot_2", 0);
 					}
 				}
 				else if ( my->sprite == 2307 || my->sprite == 2308 )
 				{
 					if ( webFoot )
 					{
-						entity->sprite = 2313;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "swimming_foot_3", 0);
 					}
 					else
 					{
-						entity->sprite = 2311;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "left_foot_3", 0);
 					}
 				}
 				if ( body && head )
@@ -1773,49 +1779,49 @@ void duckAnimate(Entity* my, Stat* myStats, double dist)
 					entity->z += 0.25;
 				}
 
-				entity->sprite = 2230;
+				entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "right_foot_0", 0);
 				if ( my->sprite == 2225 || my->sprite == 2226 )
 				{
 					if ( webFoot )
 					{
-						entity->sprite = 2243;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "swimming_foot_0", 0);
 					}
 					else
 					{
-						entity->sprite = 2230;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "right_foot_0", 0);
 					}
 				}
 				else if ( my->sprite == 2231 || my->sprite == 2232 )
 				{
 					if ( webFoot )
 					{
-						entity->sprite = 2244;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "swimming_foot_1", 0);
 					}
 					else
 					{
-						entity->sprite = 2236;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "right_foot_1", 0);
 					}
 				}
 				else if ( my->sprite == 2237 || my->sprite == 2238 )
 				{
 					if ( webFoot )
 					{
-						entity->sprite = 2245;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "swimming_foot_2", 0);
 					}
 					else
 					{
-						entity->sprite = 2242;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "right_foot_2", 0);
 					}
 				}
 				else if ( my->sprite == 2307 || my->sprite == 2308 )
 				{
 					if ( webFoot )
 					{
-						entity->sprite = 2313;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "swimming_foot_3", 0);
 					}
 					else
 					{
-						entity->sprite = 2312;
+						entity->sprite = Overhaul::Bodies::model(DUCK_SMALL, "right_foot_3", 0);
 					}
 				}
 				if ( body && head )

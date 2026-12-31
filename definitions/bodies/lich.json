@@ -38,5 +38,16 @@
         "steps": [{"move": [0, 0, -4.25]}, {"watch_player": {"ease": 8, "range": 0.5}, "else": [{"face_body": true}]}]
       }
     ]
+  },
+  "models": {
+    "gib_1": 230,
+    "gib_2": 231,
+    "gib_3": 233,
+    "gib_4": 235,
+    "gib_5": 236,
+    "gib_6": 274,
+    "gib_7": 275,
+    "gib_8": 276,
+    "gib_9": 277
   }
 }
