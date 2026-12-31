@@ -27,11 +27,26 @@ int ownModel(const LimbModel& model, const Entity& body, const Stat* stats)
 		if ( group >= model.appearance.size() ) { group = 0; }
 		return stats->sex == MALE ? model.appearance[group].first : model.appearance[group].second;
 	}
+	if ( !model.byTrait.empty() && stats )
+	{
+		const std::string value = stats->getAttribute(model.trait);
+		for ( const auto& trait : model.byTrait )
+		{
+			if ( value.find(trait.first) != std::string::npos ) { return trait.second; }
+		}
+	}
 	for ( const auto& head : model.byHead )
 	{
 		if ( head.first == body.sprite ) { return head.second; }
 	}
 	return model.number;
+}
+
+// A torso showing something other than the body's own.
+bool armored(const MotionPart& part, int sprite)
+{
+	return sprite != part.model.number && std::none_of(part.model.byHead.begin(), part.model.byHead.end(),
+		[sprite](const std::pair<int, int>& head) { return head.second == sprite; });
 }
 
 bool has(const LimbModel& model) { return model.number || !model.appearance.empty(); }
@@ -185,7 +200,17 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 	int bodypart;
 	bool wearingring = false;
 
-	if ( motion->bodyPivot ) { pivot(my, species, 0); }
+	if ( motion->bodyPivot )
+	{
+		pivot(my, species, 0, motion->bodyPivotAdd);
+		for ( const auto& head : motion->bodyPivotByHead )
+		{
+			if ( head.first != my->sprite ) { continue; }
+			my->focalx += head.second[0];
+			my->focaly += head.second[1];
+			my->focalz += head.second[2];
+		}
+	}
 
 	// set invisibility //TODO: isInvisible()?
 	if ( multiplayer != CLIENT )
@@ -236,6 +261,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 
 	Entity* shieldarm = nullptr;
 	Entity* helmet = nullptr;
+	Entity* torso = nullptr;
 
 	//Move bodyparts
 	for ( bodypart = 0, node = my->children.first; node != nullptr; node = node->next, bodypart++ )
@@ -249,6 +275,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 		entity->x = my->x;
 		entity->y = my->y;
 		entity->z = my->z;
+		if ( bodypart <= LIMB_HUMANOID_CLOAK ) { entity->z += motion->limbZ; }
 		// don't let the creature's yaw move the casting arm
 		if ( !(my->monsterAttack == MONSTER_POSE_MAGIC_WINDUP1 && bodypart == LIMB_HUMANOID_RIGHTARM) )
 		{
@@ -294,6 +321,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 			case LIMB_HUMANOID_TORSO:
 			{
 				const MotionPart& part = motion->torso;
+				torso = entity;
 				if ( motion->resetsTorso )
 				{
 					entity->scalex = 1.0;
@@ -324,11 +352,10 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				if ( part.armoredWidth > 0.0 )
 				{
 					// A client only has the model to go by.
-					const bool armored = multiplayer != CLIENT
+					const bool wide = multiplayer != CLIENT
 						? myStats->breastplate != nullptr && itemModel(myStats->breastplate, motion->shortItems, my)
-						: entity->sprite != part.model.number && std::none_of(part.model.byHead.begin(), part.model.byHead.end(),
-							[&](const std::pair<int, int>& head) { return head.second == entity->sprite; });
-					if ( armored )
+						: armored(part, entity->sprite);
+					if ( wide )
 					{
 						entity->scalex = part.armoredWidth;
 						entity->scaley = part.armoredWidth;
@@ -457,6 +484,11 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				}
 				entity->x -= cos(my->yaw) * motion->cloakBack;
 				entity->y -= sin(my->yaw) * motion->cloakBack;
+				if ( motion->armoredBack != 0.0 && torso && armored(motion->torso, torso->sprite) )
+				{
+					entity->x -= cos(my->yaw) * motion->armoredBack;
+					entity->y -= sin(my->yaw) * motion->armoredBack;
+				}
 				entity->yaw += PI / 2;
 				Bodies::mount(*my, *entity, species, LIMB_HUMANOID_CLOAK);
 				break;

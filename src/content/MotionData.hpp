@@ -1,5 +1,6 @@
 #pragma once
 #include <rapidjson/document.h>
+#include <array>
 #include <string>
 #include <utility>
 #include <vector>
@@ -14,6 +15,9 @@ struct LimbModel
 	int number = 0;                              // 0 for none
 	std::vector<std::pair<int, int>> byHead;     // head model to limb model
 	std::vector<std::pair<int, int>> appearance; // male and female, one pair per group of six
+	// Models for a creature whose attribute holds some text. Only the host knows attributes.
+	std::string trait;
+	std::vector<std::pair<std::string, int>> byTrait;
 };
 
 // When an arm with nothing in its hand hangs straight.
@@ -60,6 +64,10 @@ struct Motion
 	double cloakBack = 1.0;    // how far behind the body the cloak hangs
 	int cloakPivot = -1;       // index into the species' limbs.txt offsets, -1 to leave it
 	bool bodyPivot = false;    // set the body's own pivot every tick
+	double bodyPivotAdd[3] = { 0.0, 0.0, 0.0 };
+	std::vector<std::pair<int, std::array<double, 3>>> bodyPivotByHead; // further changes for head models
+	double limbZ = 0.0;        // the humanoid limbs, down to the cloak, sit this much lower
+	double armoredBack = 0.0;  // further back still, for a cloak over an armored torso
 	bool legPivots = false;    // and the legs'
 	bool shortItems = false;   // the breastplate uses its model for short creatures
 	bool glassesFit = true;    // glasses and monocles have their own place

@@ -1,4 +1,5 @@
 #include "MotionData.hpp"
+#include <algorithm>
 #include <cmath>
 
 namespace Overhaul
@@ -52,18 +53,41 @@ bool readModel(const rapidjson::Value& value, LimbModel& model)
 		}
 		return true;
 	}
-	if ( value.MemberCount() != 2 || !value.HasMember("default") || !value.HasMember("by_head")
-		|| !modelNumber(value["default"], model.number) || !value["by_head"].IsObject() )
+	const bool heads = value.HasMember("by_head"), traits = value.HasMember("by_trait");
+	if ( !(heads || traits) || value.MemberCount() != 1u + heads + traits || !value.HasMember("default")
+		|| !modelNumber(value["default"], model.number) )
 	{
 		return false;
 	}
-	for ( const auto& entry : value["by_head"].GetObject() )
+	if ( heads )
 	{
-		std::pair<int, int> pair;
-		try { pair.first = std::stoi(entry.name.GetString()); }
-		catch ( ... ) { return false; }
-		if ( pair.first <= 0 || !modelNumber(entry.value, pair.second) ) { return false; }
-		model.byHead.push_back(pair);
+		if ( !value["by_head"].IsObject() ) { return false; }
+		for ( const auto& entry : value["by_head"].GetObject() )
+		{
+			std::pair<int, int> pair;
+			try { pair.first = std::stoi(entry.name.GetString()); }
+			catch ( ... ) { return false; }
+			if ( pair.first <= 0 || !modelNumber(entry.value, pair.second) ) { return false; }
+			model.byHead.push_back(pair);
+		}
+	}
+	if ( traits )
+	{
+		// {"attribute": name, "<text it holds>": model, ...}
+		const rapidjson::Value& list = value["by_trait"];
+		if ( !list.IsObject() || !list.HasMember("attribute") || !list["attribute"].IsString() || list.MemberCount() > 9 )
+		{
+			return false;
+		}
+		model.trait = list["attribute"].GetString();
+		for ( const auto& entry : list.GetObject() )
+		{
+			if ( std::string(entry.name.GetString()) == "attribute" ) { continue; }
+			std::pair<std::string, int> pair(entry.name.GetString(), 0);
+			if ( pair.first.empty() || !modelNumber(entry.value, pair.second) ) { return false; }
+			model.byTrait.push_back(pair);
+		}
+		return !model.trait.empty() && !model.byTrait.empty();
 	}
 	return true;
 }
@@ -191,7 +215,11 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 				{
 					motion.cloakPivot = entry.value.GetInt();
 				}
-				else if ( !(name == "back" && number(entry.value, 16, motion.cloakBack)) ) { return false; }
+				else if ( !((name == "back" && number(entry.value, 16, motion.cloakBack))
+					|| (name == "armored_back" && number(entry.value, 16, motion.armoredBack))) )
+				{
+					return false;
+				}
 			}
 		}
 		else if ( key == "helmet_scale" )
@@ -199,6 +227,35 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 			if ( !number(field, 8, motion.helmetScale) || motion.helmetScale <= 0.0 ) { return false; }
 		}
 		else if ( key == "body_pivot" && field.IsBool() ) { motion.bodyPivot = field.GetBool(); }
+		else if ( key == "body_pivot" && field.IsObject() )
+		{
+			// {"add": [x, y, z], "by_head": {"<head>": [x, y, z]}}
+			motion.bodyPivot = true;
+			for ( const auto& entry : field.GetObject() )
+			{
+				const std::string name = entry.name.GetString();
+				if ( name == "add" )
+				{
+					if ( !numbers(entry.value, 16, motion.bodyPivotAdd, 3) ) { return false; }
+					continue;
+				}
+				if ( name != "by_head" || !entry.value.IsObject() ) { return false; }
+				for ( const auto& head : entry.value.GetObject() )
+				{
+					std::pair<int, std::array<double, 3>> pair{};
+					double add[3] = { 0.0, 0.0, 0.0 };
+					try { pair.first = std::stoi(head.name.GetString()); }
+					catch ( ... ) { return false; }
+					if ( pair.first <= 0 || !numbers(head.value, 16, add, 3) ) { return false; }
+					std::copy(add, add + 3, pair.second.begin());
+					motion.bodyPivotByHead.push_back(pair);
+				}
+			}
+		}
+		else if ( key == "limb_z" )
+		{
+			if ( !number(field, 16, motion.limbZ) ) { return false; }
+		}
 		else if ( key == "leg_pivots" && field.IsBool() ) { motion.legPivots = field.GetBool(); }
 		else if ( key == "short_items" && field.IsBool() ) { motion.shortItems = field.GetBool(); }
 		else if ( key == "glasses_fit" && field.IsBool() ) { motion.glassesFit = field.GetBool(); }
