@@ -33,5 +33,5 @@
     {"weapon": "bare", "cooldown": 250, "pose": "moth_magic"},
     {"weapon": "bare", "pose": "moth_melee"}
   ],
-  "tactics": {"retreat": "never", "any_range_stances": ["moth_flight"]}
+  "tactics": {"retreat": "never", "any_range_stances": ["moth_flight"], "ignores_furniture": true, "follows_closely": true}
 }

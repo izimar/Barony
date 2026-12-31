@@ -293,7 +293,15 @@ void applyTactics(int type, const rapidjson::Value& record)
 		: text("backs_away") == "not_during_special" ? Tactics::StandsDuringSpecial : Tactics::BacksAway;
 	found.pressesWebbed = value.HasMember("presses_webbed") && value["presses_webbed"].GetBool();
 	found.circles = value.HasMember("circles") && value["circles"].GetBool();
+	found.smashes = value.HasMember("smashes") && value["smashes"].GetBool();
+	found.sparesObstacles = value.HasMember("spares_obstacles") && value["spares_obstacles"].GetBool();
+	found.ignoresFurniture = value.HasMember("ignores_furniture") && value["ignores_furniture"].GetBool();
+	found.quiet = value.HasMember("quiet") && value["quiet"].GetBool();
+	found.fliesAfterLeader = value.HasMember("flies_after_leader") && value["flies_after_leader"].GetBool();
+	found.followsClosely = value.HasMember("follows_closely") && value["follows_closely"].GetBool();
 	found.braveWhenLed = text("brave_when_led");
+	found.huntsPlayers = text("hunts_players") == "always" ? Tactics::AlwaysHunts
+		: text("hunts_players") == "between_specials" ? Tactics::HuntsBetweenSpecials : Tactics::DoesNotHunt;
 	if ( value.HasMember("chase_distance") ) { found.chaseDistance = value["chase_distance"].GetInt(); }
 	list("any_range_stances", found.anyRangeStances);
 	list("no_melee_stances", found.noMeleeStances);

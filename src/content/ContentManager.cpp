@@ -1203,9 +1203,16 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 				const std::string name = member.name.GetString();
 				const rapidjson::Value& entry = member.value;
 				const std::string text = entry.IsString() ? entry.GetString() : "";
+				if ( name == "hunts_players" ) { return text == "always" || text == "between_specials"; }
 				if ( name == "retreat" ) { return text == "always" || text == "never"; }
 				if ( name == "backs_away" ) { return text == "never" || text == "not_during_special"; }
-				if ( name == "presses_webbed" || name == "circles" ) { return entry.IsBool(); }
+				if ( name == "presses_webbed" || name == "circles"
+					|| name == "smashes"
+					|| name == "spares_obstacles"
+					|| name == "ignores_furniture"
+					|| name == "quiet"
+					|| name == "flies_after_leader"
+					|| name == "follows_closely" ) { return entry.IsBool(); }
 				if ( name == "brave_when_led" ) { return !text.empty() && text.size() < 64; }
 				if ( name == "chase_distance" ) { return wholeNumber(entry, 1, 4096); }
 				return (name == "any_range_stances" || name == "no_melee_stances") && entry.IsArray() && entry.Size() <= 16

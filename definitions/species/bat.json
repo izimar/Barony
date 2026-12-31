@@ -32,5 +32,6 @@
   "attack_poses": [
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "senses": {"short_rests": true, "wander_radius": 7}
+  "senses": {"short_rests": true, "wander_radius": 7},
+  "tactics": {"spares_obstacles": true, "ignores_furniture": true}
 }

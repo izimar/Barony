@@ -30,6 +30,7 @@
 #include "ui/MainMenu.hpp"
 #include "interface/consolecommand.hpp"
 #include "ui/GameUI.hpp"
+#include "content/Species.hpp"
 
 /*-------------------------------------------------------------------------------
 
@@ -1192,7 +1193,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 			}
 			if ( ((entity->isDamageableCollider() && (entity->colliderHasCollision & EditorEntityData_t::COLLIDER_COLLISION_FLAG_MINO))
 				|| entity->behavior == &::actDaedalusShrine)
-				&& my->behavior == &actMonster && type == MINOTAUR )
+				&& my->behavior == &actMonster && Overhaul::tactics(type).smashes )
 			{
 				continue;
 			}
@@ -1926,14 +1927,7 @@ Entity* findEntityInLine( Entity* my, real_t x1, real_t y1, real_t angle, int en
 
 	//std::chrono::high_resolution_clock::time_point t1 = std::chrono::high_resolution_clock::now();
 	bool ignoreFurniture = my && my->behavior == &actMonster && myStats
-		&& (myStats->type == SHOPKEEPER
-			|| myStats->type == MINOTAUR
-			|| myStats->type == BAT_SMALL
-			|| myStats->type == REVENANT_SKULL
-			|| myStats->type == MONSTER_ADORCISED_WEAPON
-			|| myStats->type == MOTH_SMALL
-			|| myStats->type == FLAME_ELEMENTAL
-			);
+		&& Overhaul::tactics(myStats->type).ignoresFurniture;
 
 	for ( std::vector<list_t*>::iterator it = entLists.begin(); it != entLists.end(); ++it )
 	{
@@ -2015,7 +2009,7 @@ Entity* findEntityInLine( Entity* my, real_t x1, real_t y1, real_t angle, int en
 			if ( ignoreFurniture && 
 				(entity->behavior == &actFurniture 
 				|| entity->isDamageableCollider()
-				|| (entity->behavior == &::actDaedalusShrine && myStats->type == MINOTAUR)) )
+				|| (entity->behavior == &::actDaedalusShrine && Overhaul::tactics(myStats->type).smashes)) )
 			{
 				continue; // see through furniture cause we'll bust it down
 			}
@@ -2759,7 +2753,7 @@ int checkObstacle(long x, long y, Entity* my, Entity* target, bool useTileEntity
 						{
 							continue;
 						}
-						if ( isMonster && my->getMonsterTypeFromSprite() == MINOTAUR 
+						if ( isMonster && Overhaul::tactics(my->getMonsterTypeFromSprite()).smashes 
 							&& ((entity->isDamageableCollider()
 									&& (entity->colliderHasCollision & EditorEntityData_t::COLLIDER_COLLISION_FLAG_MINO))
 								|| entity->behavior == &::actDaedalusShrine

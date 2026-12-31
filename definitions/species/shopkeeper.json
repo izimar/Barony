@@ -51,6 +51,6 @@
     {"weapon": "melee", "pose": ["melee1", "melee2", "melee3"]},
     {"weapon": "bare", "pose": "melee1"}
   ],
-  "tactics": {"retreat": "never"},
+  "tactics": {"retreat": "never", "ignores_furniture": true},
   "senses": {"sees_in_dark": true, "bodies_block_sight": true}
 }

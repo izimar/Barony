@@ -36,6 +36,6 @@
   "charm_difficulty": 666,
   "spell_immune": ["steal_weapon", "polymorph", "disarm", "demon_taunt"],
   "polymorph_into": false,
-  "tactics": {"retreat": "never"},
+  "tactics": {"retreat": "never", "hunts_players": "between_specials"},
   "senses": {"sees_in_dark": true, "bodies_block_sight": true}
 }

@@ -171,6 +171,14 @@ struct Tactics
 	std::string braveWhenLed;      // gnome_type ending that does not flee while it has a leader
 	int chaseDistance = 16;        // how near it walks up to fight hand to hand
 	bool circles = false;          // moves around its target while it has a strafe direction
+	bool smashes = false;          // breaks through doors, furniture, boulders and the like
+	bool sparesObstacles = false;  // does not attack breakable scenery in its way
+	bool ignoresFurniture = false; // sees past furniture and breakable scenery
+	bool quiet = false;            // no spotting or idle calls
+	enum Hunt { DoesNotHunt, AlwaysHunts, HuntsBetweenSpecials };
+	Hunt huntsPlayers = DoesNotHunt; // tracks players down wherever they are
+	bool fliesAfterLeader = false; // follows its leader in a straight line
+	bool followsClosely = false;   // and at half the usual distance
 	std::vector<std::string> anyRangeStances; // special attacks begun from any distance
 	std::vector<std::string> noMeleeStances;  // stances it does not swing from
 };

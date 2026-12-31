@@ -20,6 +20,7 @@
 #include "net.hpp"
 #include "magic/magic.hpp"
 #include "mod_tools.hpp"
+#include "content/Species.hpp"
 
 int* pathMapFlying = NULL;
 int* pathMapGrounded = NULL;
@@ -670,7 +671,7 @@ list_t* generatePath(int x1, int y1, int x2, int y2, Entity* my, Entity* target,
 		{
 			continue;
 		}
-		if (stats && stats->type == MINOTAUR 
+		if (stats && Overhaul::tactics(stats->type).smashes 
 			&& (entity->behavior == &actBoulder 
 				|| entity->behavior == &::actDaedalusShrine
 				|| entity->behavior == &actIronDoor

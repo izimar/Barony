@@ -27,5 +27,5 @@
   "lava_walking": true,
   "charm_difficulty": 666,
   "polymorph_into": false,
-  "tactics": {"chase_distance": 32}
+  "tactics": {"chase_distance": 32, "flies_after_leader": true, "follows_closely": true}
 }

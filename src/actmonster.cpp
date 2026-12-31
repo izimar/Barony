@@ -2686,7 +2686,7 @@ void actMonster(Entity* my)
 	// levitation
 	bool levitating = isLevitating(myStats);
 
-	if ( myStats->type == MINOTAUR )
+	if ( Overhaul::tactics(myStats->type).huntsPlayers == Overhaul::Tactics::AlwaysHunts )
 	{
 		int c;
 		for ( c = 0; c < MAXPLAYERS; c++ )
@@ -5190,7 +5190,7 @@ void actMonster(Entity* my)
 
 									if ( MONSTER_SOUND == nullptr )
 									{
-										if ( myStats->type != MINOTAUR )
+										if ( !Overhaul::tactics(myStats->type).quiet )
 										{
 											if ( myStats->type == SENTRYBOT || myStats->type == SPELLBOT )
 											{
@@ -5265,10 +5265,7 @@ void actMonster(Entity* my)
 			// minotaurs and liches chase players relentlessly.
 			if (myReflex)
 			{
-				if (myStats->type == MINOTAUR 
-					|| myStats->type == LICH 
-					|| myStats->type == LICH_FIRE 
-					|| myStats->type == LICH_ICE 
+				if ( Overhaul::tactics(myStats->type).huntsPlayers
 					|| (myStats->type == CREATURE_IMP && strstr(map.name, "Boss") && !my->monsterAllyGetPlayerLeader())
 					|| (myStats->type == AUTOMATON && strstr(myStats->name, "corrupted automaton"))
 					|| (myStats->type == SHADOW && !strncmp(map.name, "Hell Boss", 9) && uidToEntity(my->parent) && uidToEntity(my->parent)->getRace() == DEVIL) )
@@ -5360,10 +5357,10 @@ void actMonster(Entity* my)
 					real_t followy = leader->y;
 
 					int followDist = WAIT_FOLLOWDIST;
-					if ( myStats->type == GYROBOT || myStats->type == DUCK_SMALL
+					if ( Overhaul::tactics(myStats->type).fliesAfterLeader
 						|| (myStats->type == MOTH_SMALL && myStats->getAttribute("fire_sprite") != "") )
 					{
-						if ( myStats->type == MOTH_SMALL || myStats->type == DUCK_SMALL )
+						if ( Overhaul::tactics(myStats->type).followsClosely )
 						{
 							followDist /= 2;
 						}
@@ -5431,7 +5428,7 @@ void actMonster(Entity* my)
 						{
 							my->monsterReleaseAttackTarget();
 							std::pair<int, int> followPos;
-							if ( myStats->type == GYROBOT || myStats->type == DUCK_SMALL
+							if ( Overhaul::tactics(myStats->type).fliesAfterLeader
 								|| (myStats->type == MOTH_SMALL && myStats->getAttribute("fire_sprite") != "") )
 							{
 								if ( my->monsterSetPathToLocation(static_cast<int>(followx) / 16, static_cast<int>(followy) / 16, 0,
@@ -5460,7 +5457,7 @@ void actMonster(Entity* my)
 							return;
 						}
 					}
-					else if ( !(myStats->type == GYROBOT || myStats->type == DUCK_SMALL
+					else if ( !(Overhaul::tactics(myStats->type).fliesAfterLeader
 						|| (myStats->type == MOTH_SMALL && myStats->getAttribute("fire_sprite") != "")) )
 					{
 						tangent = atan2( leader->y - my->y, leader->x - my->x );
@@ -5589,7 +5586,7 @@ void actMonster(Entity* my)
 				{
 					if ( !MONSTER_SOUND )
 					{
-						if ( myStats->type != MINOTAUR )
+						if ( !Overhaul::tactics(myStats->type).quiet )
 						{
 							if ( (local_rng.rand() % 3 == 0 && !my->monsterAllyGetPlayerLeader()) || (my->monsterAllyGetPlayerLeader() && local_rng.rand() % 8 == 0) || myStats->type == DUMMYBOT )
 							{
@@ -6177,7 +6174,7 @@ timeToGoAgain:
 										}
 										else if ( hit.entity->behavior == &actIronDoor )
 										{
-											if ( myStats->type == MINOTAUR )
+											if ( Overhaul::tactics(myStats->type).smashes )
 											{
 												hit.entity->doorHealth = 0;    // minotaurs smash doors instantly
 												my->monsterAttack = my->getAttackPose(); // random attack motion
@@ -6226,7 +6223,7 @@ timeToGoAgain:
 													hit.entity->doorHealth -= static_cast<int>(std::max((myStats->STR - 20), 0) / 3); // decrease door health
 													hit.entity->doorHealth = std::max(hit.entity->doorHealth, 0);
 												}
-												if ( myStats->type == MINOTAUR )
+												if ( Overhaul::tactics(myStats->type).smashes )
 												{
 													hit.entity->doorHealth = 0;    // minotaurs smash doors instantly
 												}
@@ -6248,17 +6245,17 @@ timeToGoAgain:
 											}
 										}
 									}
-									else if ( hit.entity->behavior == &actFurniture && myStats->type == MINOTAUR )
+									else if ( hit.entity->behavior == &actFurniture && Overhaul::tactics(myStats->type).smashes )
 									{
 										hit.entity->furnitureHealth = 0;
 										playSoundEntity(hit.entity, 28, 64);
 									}
-									else if ( hit.entity->behavior == &actChest && myStats->type == MINOTAUR )
+									else if ( hit.entity->behavior == &actChest && Overhaul::tactics(myStats->type).smashes )
 									{
 										hit.entity->skill[3] = 0; // chestHealth
 										playSoundEntity(hit.entity, 28, 64);
 									}
-									else if ( hit.entity->isDamageableCollider() && myStats->type == MINOTAUR )
+									else if ( hit.entity->isDamageableCollider() && Overhaul::tactics(myStats->type).smashes )
 									{
 										hit.entity->colliderCurrentHP = 0;
 										hit.entity->colliderKillerUid = 0;
@@ -6282,7 +6279,7 @@ timeToGoAgain:
 											playSoundEntity(hit.entity, 28, 64);
 										}
 									}
-									else if ( hit.entity->isDamageableCollider() && myStats->type != GYROBOT && myStats->type != BAT_SMALL )
+									else if ( hit.entity->isDamageableCollider() && !Overhaul::tactics(myStats->type).sparesObstacles )
 									{
 										// break it down!
 										my->monsterHitTime++;
@@ -6308,7 +6305,7 @@ timeToGoAgain:
 											playSoundEntity(hit.entity, sound, 64);
 										}
 									}
-									else if ( (hit.entity->behavior == &actBoulder || hit.entity->behavior == &::actDaedalusShrine) && !hit.entity->flags[PASSABLE] && myStats->type == MINOTAUR )
+									else if ( (hit.entity->behavior == &actBoulder || hit.entity->behavior == &::actDaedalusShrine) && !hit.entity->flags[PASSABLE] && Overhaul::tactics(myStats->type).smashes )
 									{
 										// asplode the rock
 										magicDig(nullptr, nullptr, 0, 1);
@@ -7045,7 +7042,7 @@ timeToGoAgain:
 
 												if ( MONSTER_SOUND == NULL )
 												{
-													if ( myStats->type != MINOTAUR )
+													if ( !Overhaul::tactics(myStats->type).quiet )
 													{
 														if ( myStats->type != LICH || local_rng.rand() % 3 == 0 )
 														{
@@ -7095,9 +7092,8 @@ timeToGoAgain:
 			}
 
 			// minotaurs and liches chase players relentlessly.
-			if ( myStats->type == MINOTAUR 
-				|| (myStats->type == LICH && my->monsterSpecialTimer <= 0)
-				|| ((myStats->type == LICH_FIRE || myStats->type == LICH_ICE) && my->monsterSpecialTimer <= 0 )
+			if ( Overhaul::tactics(myStats->type).huntsPlayers == Overhaul::Tactics::AlwaysHunts
+				|| (Overhaul::tactics(myStats->type).huntsPlayers == Overhaul::Tactics::HuntsBetweenSpecials && my->monsterSpecialTimer <= 0)
 				|| (myStats->type == CREATURE_IMP && strstr(map.name, "Boss") && !my->monsterAllyGetPlayerLeader())
 				|| (myStats->type == AUTOMATON && strstr(myStats->name, "corrupted automaton")) )
 			{
@@ -7216,10 +7212,10 @@ timeToGoAgain:
 					int followDist = HUNT_FOLLOWDIST;
 					real_t followx = leader->x;
 					real_t followy = leader->y;
-					if ( myStats->type == GYROBOT || myStats->type == DUCK_SMALL
+					if ( Overhaul::tactics(myStats->type).fliesAfterLeader
 						|| (myStats->type == MOTH_SMALL && myStats->getAttribute("fire_sprite") != "") )
 					{
-						if ( myStats->type == MOTH_SMALL || myStats->type == DUCK_SMALL )
+						if ( Overhaul::tactics(myStats->type).followsClosely )
 						{
 							followDist /= 2;
 						}
@@ -7283,7 +7279,7 @@ timeToGoAgain:
 
 						if ( doFollow )
 						{
-							if ( myStats->type == GYROBOT || myStats->type == DUCK_SMALL
+							if ( Overhaul::tactics(myStats->type).fliesAfterLeader
 								|| (myStats->type == MOTH_SMALL && myStats->getAttribute("fire_sprite") != "") )
 							{
 								my->monsterSetPathToLocation(static_cast<int>(followx) / 16, static_cast<int>(followy) / 16, 0,
@@ -7306,7 +7302,7 @@ timeToGoAgain:
 							return;
 						}
 					}
-					else if ( !(myStats->type == GYROBOT || myStats->type == DUCK_SMALL
+					else if ( !(Overhaul::tactics(myStats->type).fliesAfterLeader
 						|| (myStats->type == MOTH_SMALL && myStats->getAttribute("fire_sprite") != "")) )
 					{
 						bool doFollow = true;
@@ -7376,7 +7372,7 @@ timeToGoAgain:
 							{
 								if ( !MONSTER_SOUND )
 								{
-									if ( myStats->type != MINOTAUR )
+									if ( !Overhaul::tactics(myStats->type).quiet )
 									{
 										if ( !my->monsterAllyGetPlayerLeader() || (my->monsterAllyGetPlayerLeader() && local_rng.rand() % 3 == 0) )
 										{
@@ -7452,7 +7448,7 @@ timeToGoAgain:
 									}
 									else if ( hit.entity->behavior == &actIronDoor )
 									{
-										if ( myStats->type == MINOTAUR )
+										if ( Overhaul::tactics(myStats->type).smashes )
 										{
 											hit.entity->doorHealth = 0;    // minotaurs smash doors instantly
 											my->monsterAttack = my->getAttackPose(); // random attack motion
@@ -7499,7 +7495,7 @@ timeToGoAgain:
 												hit.entity->doorHealth -= static_cast<int>(std::max((myStats->STR - 20), 0) / 3); // decrease door health
 												hit.entity->doorHealth = std::max(hit.entity->doorHealth, 0);
 											}
-											if ( myStats->type == MINOTAUR )
+											if ( Overhaul::tactics(myStats->type).smashes )
 											{
 												hit.entity->doorHealth = 0;    // minotaurs smash doors instantly
 											}
@@ -7537,14 +7533,14 @@ timeToGoAgain:
 											hit.entity->furnitureHealth -= static_cast<int>(std::max((myStats->STR - 20), 0) / 3); // decrease door health
 											hit.entity->furnitureHealth = std::max(hit.entity->furnitureHealth, 0);
 										}
-										if ( myStats->type == MINOTAUR )
+										if ( Overhaul::tactics(myStats->type).smashes )
 										{
 											hit.entity->furnitureHealth = 0;    // minotaurs smash furniture instantly
 										}
 										playSoundEntity(hit.entity, 28, 64);
 									}
 								}
-								else if ( hit.entity->isDamageableCollider() && myStats->type != GYROBOT && myStats->type != BAT_SMALL )
+								else if ( hit.entity->isDamageableCollider() && !Overhaul::tactics(myStats->type).sparesObstacles )
 								{
 									// break it down!
 									my->monsterHitTime++;
@@ -7570,7 +7566,7 @@ timeToGoAgain:
 										playSoundEntity(hit.entity, sound, 64);
 									}
 								}
-								else if ( hit.entity->behavior == &actChest && myStats->type == MINOTAUR )
+								else if ( hit.entity->behavior == &actChest && Overhaul::tactics(myStats->type).smashes )
 								{
 									hit.entity->skill[3] = 0; // chestHealth
 								}
@@ -7609,12 +7605,12 @@ timeToGoAgain:
 										my->monsterMoveBackwardsAndPath(true);
 									}
 								}
-								else if ( hit.entity->isDamageableCollider() && myStats->type == MINOTAUR )
+								else if ( hit.entity->isDamageableCollider() && Overhaul::tactics(myStats->type).smashes )
 								{
 									hit.entity->colliderCurrentHP = 0;
 									hit.entity->colliderKillerUid = 0;
 								}
-								else if ( (hit.entity->behavior == &actBoulder || hit.entity->behavior == &::actDaedalusShrine) && !hit.entity->flags[PASSABLE] && myStats->type == MINOTAUR )
+								else if ( (hit.entity->behavior == &actBoulder || hit.entity->behavior == &::actDaedalusShrine) && !hit.entity->flags[PASSABLE] && Overhaul::tactics(myStats->type).smashes )
 								{
 									// asplode the rock
 									magicDig(nullptr, nullptr, 0, 1);
