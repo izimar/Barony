@@ -45,6 +45,8 @@ struct MotionPart
 	Relax relax = Relax::WAITING;
 	double bend[3] = { 0.0, 0.0, 0.0 };    // added to the pivot while bent
 	double relaxed[3] = { 0.0, 0.0, 0.0 }; // and while straight
+	bool hasRelaxedBare = false;           // a bare arm, showing one of clientDefaults, rests elsewhere
+	double relaxedBare[3] = { 0.0, 0.0, 0.0 };
 	bool hasRoll = false, rollOnlyIdle = false;
 	double roll = 0.0; // radians, while straight
 };
@@ -62,6 +64,7 @@ struct Motion
 	bool resetsTorso = true;   // set the torso's size and pivot every tick
 	bool shieldRaise = true;   // turn the shield arm out while defending
 	bool cloakSway = true;     // the cloak's swing carries from tick to tick
+	bool cloakMounted = true;  // and takes the body's cloak mount
 	double cloakBack = 1.0;    // how far behind the body the cloak hangs
 	int cloakPivot = -1;       // index into the species' limbs.txt offsets, -1 to leave it
 	bool bodyPivot = false;    // set the body's own pivot every tick
@@ -74,7 +77,10 @@ struct Motion
 	bool shortItems = false;   // the breastplate uses its model for short creatures
 	bool glassesFit = true;    // glasses and monocles have their own place
 	bool shamanFit = true;     // and the shaman mask is placed like a hat
+	bool quiverByHead = false; // the head model picks the quiver's model
 	std::vector<std::pair<int, double>> sleepZByHead; // other asleep heights by head model
+	std::vector<std::pair<int, double>> standZByHead; // and standing
+	std::vector<int> shortItemHeads; // these heads wear the short creature's breastplate model
 	double helmetScale = 0.0;  // 0 to leave the helmet the size its placement gives it
 	double monocle[2] = { 0.0, 0.0 }; // forward and down, added to the glasses' place
 	double maskSide = -2.0, glassesSide = -2.25; // how far the pivot moves for masks and glasses

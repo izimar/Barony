@@ -67,5 +67,23 @@
     "weapon_compound": {"move": [-0.1, 0.5, -1], "focal": [0, 0, 1.25]},
     "weapon_default": {"focal": [0.5, -0.05, -0.5], "move_limb": 17},
     "weapon_head": {"move": [-0.5, 0, 0], "heads": [1514, 1515, 1992, 1993]}
+  },
+  "motion": {
+    "walk": {"speed": 0.13, "footstep": 0.4},
+    "stance": {"asleep_z": 3, "asleep_z_by_head": {"1514": 3.75, "1515": 3.75}, "asleep_pitch": 0.25, "z": 0, "z_by_head": {"1514": 2.5, "1515": 2.5}},
+    "short_items_heads": [1514, 1515],
+    "quiver_by_head": true,
+    "body_pivot": true,
+    "leg_pivots": true,
+    "glasses_fit": false,
+    "shaman_fit": false,
+    "cloak": {"pivot": 8, "mounted": false},
+    "parts": {
+      "torso": {"model": {"default": 1512, "by_head": {"1514": 1513, "1515": 1516, "1485": 1511}}, "wears": true},
+      "right_leg": {"model": {"default": 1509, "by_head": {"1514": 1510, "1515": 1518, "1485": 1508}}, "wears": true},
+      "left_leg": {"model": {"default": 1506, "by_head": {"1514": 1507, "1515": 1517, "1485": 1505}}, "wears": true},
+      "right_arm": {"model": {"default": 1493, "by_head": {"1485": 1491, "1514": 1491}}, "bent": {"default": 1494, "by_head": {"1485": 1492, "1514": 1492}}, "wears": true, "client_defaults": [1491, 1493], "bend": [0.75, 0, -0.75], "relaxed": [0, -0.25, 0], "relaxed_bare": [0, 0, 0]},
+      "left_arm": {"model": {"default": 1489, "by_head": {"1485": 1487, "1514": 1487}}, "bent": {"default": 1490, "by_head": {"1485": 1488, "1514": 1488}}, "wears": true, "client_defaults": [1487, 1489], "bend": [0.75, 0, -0.75], "relaxed": [0, 0.25, 0], "relaxed_bare": [0, 0, 0]}
+    }
   }
 }

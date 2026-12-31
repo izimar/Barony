@@ -51,6 +51,12 @@ bool armored(const MotionPart& part, int sprite)
 
 bool has(const LimbModel& model) { return model.number || !model.appearance.empty(); }
 
+bool shortItems(const Motion& motion, const Entity& my)
+{
+	return motion.shortItems
+		|| std::find(motion.shortItemHeads.begin(), motion.shortItemHeads.end(), my.sprite) != motion.shortItemHeads.end();
+}
+
 bool isDefault(const MotionPart& part, int sprite)
 {
 	return std::find(part.clientDefaults.begin(), part.clientDefaults.end(), sprite) != part.clientDefaults.end();
@@ -160,7 +166,8 @@ void arm(Entity* my, Stat* stats, Entity* limb, int species, const MotionPart& p
 	else if ( part.relax == Relax::NO_ATTACK ) { straight = straight && my->monsterAttack == 0; }
 	if ( right && my->monsterArmbended ) { straight = true; }
 
-	pivot(limb, species, right ? 4 : 5, straight ? part.relaxed : part.bend);
+	pivot(limb, species, right ? 4 : 5, !straight ? part.bend
+		: part.hasRelaxedBare && isDefault(part, limb->sprite) ? part.relaxedBare : part.relaxed);
 	if ( straight )
 	{
 		if ( !part.wears && has(part.model) ) { limb->sprite = ownModel(part.model, *my, stats); }
@@ -252,6 +259,10 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 			else
 			{
 				my->z = motion->standZ;
+				for ( const auto& head : motion->standZByHead )
+				{
+					if ( head.first == my->sprite ) { my->z = head.second; }
+				}
 				if ( motion->level == Motion::LEVEL_ALWAYS || (motion->level == Motion::LEVEL_IDLE && my->monsterAttack == 0) )
 				{
 					my->pitch = 0;
@@ -354,13 +365,13 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				{
 					if ( multiplayer != CLIENT )
 					{
-						if ( !part.wears || myStats->breastplate == nullptr || !itemModel(myStats->breastplate, motion->shortItems, my) )
+						if ( !part.wears || myStats->breastplate == nullptr || !itemModel(myStats->breastplate, shortItems(*motion, *my), my) )
 						{
 							entity->sprite = ownModel(part.model, *my, myStats);
 						}
 						else
 						{
-							entity->sprite = itemModel(myStats->breastplate, motion->shortItems, my);
+							entity->sprite = itemModel(myStats->breastplate, shortItems(*motion, *my), my);
 						}
 						sync(my, entity, bodypart, false);
 					}
@@ -370,7 +381,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				{
 					// A client only has the model to go by.
 					const bool wide = multiplayer != CLIENT
-						? myStats->breastplate != nullptr && itemModel(myStats->breastplate, motion->shortItems, my)
+						? myStats->breastplate != nullptr && itemModel(myStats->breastplate, shortItems(*motion, *my), my)
 						: armored(part, entity->sprite);
 					if ( wide )
 					{
@@ -381,7 +392,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				if ( part.armoredDepth > 0.0 )
 				{
 					const bool wide = multiplayer != CLIENT
-						? myStats->breastplate != nullptr && itemModel(myStats->breastplate, motion->shortItems, my)
+						? myStats->breastplate != nullptr && itemModel(myStats->breastplate, shortItems(*motion, *my), my)
 						: armored(part, entity->sprite);
 					if ( wide ) { entity->scaley = part.armoredDepth; }
 				}
@@ -471,7 +482,8 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 						entity->sprite = itemModel(myStats->shield);
 						if ( itemTypeIsQuiver(myStats->shield->type) )
 						{
-							entity->handleQuiverThirdPersonModel(*myStats);
+							if ( motion->quiverByHead ) { entity->handleQuiverThirdPersonModel(*myStats, my->sprite); }
+							else { entity->handleQuiverThirdPersonModel(*myStats); }
 						}
 					}
 					if ( myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
@@ -514,7 +526,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 					entity->y -= sin(my->yaw) * motion->armoredBack;
 				}
 				entity->yaw += PI / 2;
-				Bodies::mount(*my, *entity, species, LIMB_HUMANOID_CLOAK);
+				if ( motion->cloakMounted ) { Bodies::mount(*my, *entity, species, LIMB_HUMANOID_CLOAK); }
 				break;
 			case LIMB_HUMANOID_HELMET:
 				helmet = entity;

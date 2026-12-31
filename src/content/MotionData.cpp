@@ -124,6 +124,7 @@ bool readPart(const rapidjson::Value& value, MotionPart& part, bool arm)
 		}
 		else if ( arm && key == "bend" ) { ok = numbers(field, 16, part.bend, 3); }
 		else if ( arm && key == "relaxed" ) { ok = numbers(field, 16, part.relaxed, 3); }
+		else if ( arm && key == "relaxed_bare" ) { ok = part.hasRelaxedBare = numbers(field, 16, part.relaxedBare, 3); }
 		else if ( arm && key == "relaxed_roll" && number(field, 2, part.roll) )
 		{
 			ok = part.hasRoll = true;
@@ -183,7 +184,7 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 				const rapidjson::Value& setting = entry.value;
 				bool ok = false;
 				if ( name == "asleep_z" ) { ok = number(setting, 16, motion.sleepZ); }
-				else if ( name == "asleep_z_by_head" && setting.IsObject() )
+				else if ( (name == "asleep_z_by_head" || name == "z_by_head") && setting.IsObject() )
 				{
 					ok = true;
 					for ( const auto& head : setting.GetObject() )
@@ -192,7 +193,7 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 						try { pair.first = std::stoi(head.name.GetString()); }
 						catch ( ... ) { return false; }
 						ok = ok && pair.first > 0 && number(head.value, 16, pair.second);
-						motion.sleepZByHead.push_back(pair);
+						(name == "z_by_head" ? motion.standZByHead : motion.sleepZByHead).push_back(pair);
 					}
 				}
 				else if ( name == "asleep_pitch" && number(setting, 2, motion.sleepPitch) )
@@ -224,6 +225,7 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 			{
 				const std::string name = entry.name.GetString();
 				if ( name == "sway" && entry.value.IsBool() ) { motion.cloakSway = entry.value.GetBool(); }
+				else if ( name == "mounted" && entry.value.IsBool() ) { motion.cloakMounted = entry.value.GetBool(); }
 				else if ( name == "pivot" && entry.value.IsInt() && entry.value.GetInt() >= 0 && entry.value.GetInt() < 20 )
 				{
 					motion.cloakPivot = entry.value.GetInt();
@@ -265,6 +267,7 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 				}
 			}
 		}
+		else if ( key == "quiver_by_head" && field.IsBool() ) { motion.quiverByHead = field.GetBool(); }
 		else if ( key == "shaman_fit" && field.IsBool() ) { motion.shamanFit = field.GetBool(); }
 		else if ( key == "steady_special" && field.IsBool() ) { motion.steadySpecial = field.GetBool(); }
 		else if ( key == "limb_z" )
@@ -272,6 +275,14 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 			if ( !number(field, 16, motion.limbZ) ) { return false; }
 		}
 		else if ( key == "leg_pivots" && field.IsBool() ) { motion.legPivots = field.GetBool(); }
+		else if ( key == "short_items_heads" && field.IsArray() )
+		{
+			for ( const auto& head : field.GetArray() )
+			{
+				if ( !head.IsInt() || head.GetInt() <= 0 ) { return false; }
+				motion.shortItemHeads.push_back(head.GetInt());
+			}
+		}
 		else if ( key == "short_items" && field.IsBool() ) { motion.shortItems = field.GetBool(); }
 		else if ( key == "glasses_fit" && field.IsBool() ) { motion.glassesFit = field.GetBool(); }
 		else if ( key == "monocle" )
