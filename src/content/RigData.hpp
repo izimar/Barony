@@ -9,11 +9,11 @@
 // read it.
 namespace Overhaul
 {
-enum class RigChannel { PITCH, ROLL, YAW, X, Z, PHASE, STAGE, OVERSHOOT, WEAPON_YAW, ARMBENT, ATTACK, BODY_OVERSHOOT, Z_AT_MOST, FOCAL_X, FOCAL_Y, FOCAL_Z, ATTACK_TIME, TILT };
+enum class RigChannel { PITCH, ROLL, YAW, X, Z, PHASE, STAGE, OVERSHOOT, WEAPON_YAW, ARMBENT, ATTACK, BODY_OVERSHOOT, Z_AT_MOST, FOCAL_X, FOCAL_Y, FOCAL_Z, ATTACK_TIME, TILT, MODEL };
 
 struct RigCondition
 {
-	enum Kind { ALL, ANY, NOT, HOST, ASLEEP, ATTACK, ATTACK_TIME, WINDUP, BODY_Z, PITCH, DIST, PHASE, STAGE, OVERSHOOTING, BODY_OVERSHOOT, LIFTED, ATTACK_FROM, AGE, ON_TICK, HAS_SPRITE, ROLL, STATE, WEAPON_YAW, ARMBENT, ARACHNOPHOBIA };
+	enum Kind { ALL, ANY, NOT, HOST, ASLEEP, ATTACK, ATTACK_TIME, WINDUP, BODY_Z, PITCH, DIST, PHASE, STAGE, OVERSHOOTING, BODY_OVERSHOOT, LIFTED, ATTACK_FROM, AGE, ON_TICK, HAS_SPRITE, ROLL, STATE, WEAPON_YAW, ARMBENT, ARACHNOPHOBIA, AGE_EVERY, DIST_FROM };
 	Kind kind = ALL;
 	std::vector<RigCondition> of; // ALL, ANY, NOT
 	std::vector<int> values;      // ATTACK: poses as positions in rigPoseNames, -1 for any attack, 0 for none
@@ -62,7 +62,7 @@ struct RigStep
 {
 	enum Kind { IF, SET, ADD, MOVE, MOVE_BY_PIVOT, PIVOT, TWIST, SHARE_YAW, SWING, ANIMATE, FOLLOW, MATCH,
 		ATTACK, BODY_FRAMES, FACE_BODY, APPROACH, WATCH_PLAYER, DO, COPY_PITCH, LIFT_Z, SETTLE_HOVER, STUN, WEAPON_TURN, CYCLE, FLAP, SOUND, PARTICLES, PARALYZE, UNPARALYZE, TICK,
-		BOB, ADD_BOB, ATTACH, TILT_BY_LIFT, PITCH_BODY, ROLL_WITH_BODY };
+		BOB, ADD_BOB, ATTACH, TILT_BY_LIFT, PITCH_BODY, ROLL_WITH_BODY, KEEP_Z };
 	Kind kind = IF;
 	RigCondition condition;
 	std::vector<RigStep> then, otherwise; // ANIMATE: then runs once it arrives
@@ -71,6 +71,7 @@ struct RigStep
 	double value[3] = { 0.0, 0.0, 0.0 };  // MOVE, FOLLOW (pitch and roll factors), TWIST, BOB (rate, top), TILT_BY_LIFT
 	int number = 0, extra = 0;            // PIVOT, ATTACK, SOUND (0 is the spotting sound), PARALYZE, STUN
 	RigSwing swing;
+	bool keepsClock = false;   // ATTACK: the attack clock is as it was afterwards
 	bool fromBody = false;     // APPROACH: the target is relative to the body's facing
 	bool everywhere = false;   // SOUND: heard wherever the listener is
 	RigAnimate animate;
@@ -86,7 +87,8 @@ struct Rig
 	int hidden = 0;            // how many limbs vanish with an invisible body
 	bool clockRuns = false;    // the attack clock runs during every attack
 	struct Part { std::string name; std::vector<RigStep> steps; bool keepsYaw = false; };
-	std::vector<Part> parts;   // in the order the limbs were created
+	std::vector<Part> parts;   // in the order the limbs were created; none for a body of one model,
+	                           // whose "body" steps are then all there is
 	std::vector<RigStep> body; // run before the first limb
 	bool syncLimbs = false;    // the server resends each limb's model and visibility now and then
 	bool noClock = false;      // the attack clock is only moved by steps

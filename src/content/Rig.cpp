@@ -58,6 +58,8 @@ struct Tick
 				for ( const auto& other : condition.of ) { if ( holds(other, limb) ) { return true; } }
 				return false;
 			case RigCondition::NOT: return !holds(condition.of[0], limb);
+			case RigCondition::AGE_EVERY: return body.ticks % static_cast<Uint32>(condition.low) == 0;
+			case RigCondition::DIST_FROM: return dist >= condition.low;
 			case RigCondition::ARACHNOPHOBIA: return arachnophobia_filter;
 			case RigCondition::HOST: return multiplayer != CLIENT;
 			case RigCondition::ASLEEP: return stats && stats->getEffectActive(EFF_ASLEEP);
@@ -120,6 +122,7 @@ struct Tick
 			case RigChannel::FOCAL_Z: real(limb.focalz); break;
 			case RigChannel::ATTACK_TIME: whole(body.monsterAttackTime); break;
 			case RigChannel::TILT: real(limb.fskill[0]); break;
+			case RigChannel::MODEL: whole(limb.sprite); break;
 		}
 	}
 
@@ -266,7 +269,12 @@ struct Tick
 					}
 					break;
 				case RigStep::ATTACK:
-					if ( multiplayer != CLIENT ) { body.attack(poseNumber(step.number), step.extra, nullptr); }
+					if ( multiplayer != CLIENT )
+					{
+						const int clock = body.monsterAttackTime;
+						body.attack(poseNumber(step.number), step.extra, nullptr);
+						if ( step.keepsClock ) { body.monsterAttackTime = clock; }
+					}
 					break;
 				case RigStep::WEAPON_TURN: limb.yaw += v[0] * body.monsterWeaponYaw; break;
 				case RigStep::COPY_PITCH:
@@ -347,6 +355,7 @@ struct Tick
 				case RigStep::TILT_BY_LIFT:
 					if ( const Entity* other = at(step.limbs[0]) ) { limb.pitch += v[0] * (other->z - body.z); }
 					break;
+				case RigStep::KEEP_Z: limb.new_z = limb.z; break; // where the body is drawn from
 				case RigStep::PITCH_BODY: body.pitch = limb.fskill[0]; break;
 				case RigStep::ROLL_WITH_BODY: limb.roll = body.roll; break;
 			}
@@ -397,6 +406,12 @@ void run(Entity* my, Stat* stats, double dist, int species)
 {
 	const Rig* const rig = Bodies::rig(species);
 	if ( !rig ) { return; }
+
+	if ( rig->parts.empty() )
+	{
+		Tick{ *my, stats, *rig, dist, species, {} }.apply(*my, rig->body);
+		return;
+	}
 
 	if ( multiplayer != CLIENT )
 	{

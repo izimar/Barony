@@ -48,7 +48,7 @@ struct Reader
 			{ "weapon_yaw", RigChannel::WEAPON_YAW }, { "armbent", RigChannel::ARMBENT },
 			{ "attack", RigChannel::ATTACK }, { "body_overshoot", RigChannel::BODY_OVERSHOOT }, { "z_at_most", RigChannel::Z_AT_MOST }, { "focal_x", RigChannel::FOCAL_X },
 			{ "focal_y", RigChannel::FOCAL_Y }, { "focal_z", RigChannel::FOCAL_Z },
-			{ "attack_time", RigChannel::ATTACK_TIME }, { "tilt", RigChannel::TILT } };
+			{ "attack_time", RigChannel::ATTACK_TIME }, { "tilt", RigChannel::TILT }, { "sprite", RigChannel::MODEL } };
 		for ( const auto& entry : names )
 		{
 			if ( name == entry.first ) { out = entry.second; return true; }
@@ -165,6 +165,8 @@ struct Reader
 		}
 		else if ( key == "state" ) { int n = 0; out.kind = RigCondition::STATE; ok = integer(field, 0, 1000, n); out.low = n; }
 		else if ( key == "every" ) { int n = 0; out.kind = RigCondition::ON_TICK; ok = integer(field, 1, 1000, n); out.low = n; }
+		else if ( key == "age_every" ) { int n = 0; out.kind = RigCondition::AGE_EVERY; ok = integer(field, 1, 1000, n); out.low = n; }
+		else if ( key == "dist_from" ) { out.kind = RigCondition::DIST_FROM; ok = number(field, 100, out.low); }
 		else if ( key == "sprite" ) { int n = 0; out.kind = RigCondition::HAS_SPRITE; ok = integer(field, 1, 1000000, n); out.low = n; }
 		else if ( key == "weapon_yaw_above" ) { out.kind = RigCondition::WEAPON_YAW; ok = number(field, 16, out.low); out.low *= pi; }
 		else if ( key == "armbent" && field.IsTrue() ) { out.kind = RigCondition::ARMBENT; ok = true; }
@@ -326,6 +328,7 @@ struct Reader
 			{
 				step.kind = RigStep::ATTACK;
 				step.number = pose(field["pose"]);
+				step.keepsClock = field.HasMember("keeps_clock") && field["keeps_clock"].IsTrue();
 				ok = step.number > 0 && (!field.HasMember("charge") || integer(field["charge"], 0, 1000, step.extra));
 			}
 			else if ( key == "sound" && field.IsObject() && field.HasMember("id") && field.HasMember("volume")
@@ -409,6 +412,7 @@ struct Reader
 				step.value[0] *= pi;
 				step.limbs.push_back(index);
 			}
+			else if ( key == "keep_z" && field.IsBool() ) { step.kind = RigStep::KEEP_Z; ok = true; }
 			else if ( key == "pitch_body" && field.IsBool() ) { step.kind = RigStep::PITCH_BODY; ok = true; }
 			else if ( key == "roll_with_body" && field.IsBool() ) { step.kind = RigStep::ROLL_WITH_BODY; ok = true; }
 			if ( entry.HasMember("then") && (key == "if" || key == "animate" || key == "approach") )
@@ -433,7 +437,7 @@ bool readRig(const rapidjson::Value& value, Rig& rig, std::string& error)
 	rig = Rig();
 	Reader reader{ rig, error };
 	if ( !value.IsObject() || !value.HasMember("parts") || !value["parts"].IsArray()
-		|| value["parts"].Empty() || value["parts"].Size() > 32 )
+		|| (value["parts"].Empty() && !value.HasMember("body")) || value["parts"].Size() > 32 )
 	{
 		return reader.fail("parts");
 	}

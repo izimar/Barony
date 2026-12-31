@@ -1,20 +1,159 @@
 {
   "version": 1,
   "id": "rat",
-  "models": {
-    "walk": 131,
-    "walk_step": 265,
-    "bite_1": 1063,
-    "bite_2": 1064,
-    "bite_3": 1065,
-    "bite_4": 1066,
-    "bite_5": 1067,
-    "algernon": 1068,
-    "algernon_step": 1069,
-    "algernon_bite_1": 1070,
-    "algernon_bite_2": 1071,
-    "algernon_bite_3": 1072,
-    "algernon_bite_4": 1073,
-    "algernon_bite_5": 1074
+  "rig": {
+    "parts": [],
+    "body": [
+      {
+        "if": {"all": [{"dist_from": 0.1}, {"attack": "none"}, {"age_every": 10}]},
+        "then": [
+          {
+            "if": {"sprite": 131},
+            "then": [{"set": {"sprite": 265}}],
+            "else": [{"if": {"sprite": 265}, "then": [{"set": {"sprite": 131}}]}]
+          },
+          {
+            "if": {"sprite": 1068},
+            "then": [{"set": {"sprite": 1069}}],
+            "else": [{"if": {"sprite": 1069}, "then": [{"set": {"sprite": 1068}}]}]
+          }
+        ]
+      },
+      {
+        "if": {"not": {"attack": "none"}},
+        "then": [
+          {
+            "if": {"attack_time": {"is": 0}},
+            "then": [
+              {
+                "if": {
+                  "any": [
+                    {"sprite": 1068},
+                    {"sprite": 1069},
+                    {"sprite": 1070},
+                    {"sprite": 1071},
+                    {"sprite": 1072},
+                    {"sprite": 1073},
+                    {"sprite": 1074}
+                  ]
+                },
+                "then": [{"set": {"sprite": 1070}}],
+                "else": [{"set": {"sprite": 1063}}]
+              },
+              {"set": {"z": 4.5}}
+            ]
+          },
+          {
+            "if": {"attack_time": {"is": 5}},
+            "then": [
+              {
+                "if": {
+                  "any": [
+                    {"sprite": 1068},
+                    {"sprite": 1069},
+                    {"sprite": 1070},
+                    {"sprite": 1071},
+                    {"sprite": 1072},
+                    {"sprite": 1073},
+                    {"sprite": 1074}
+                  ]
+                },
+                "then": [{"set": {"sprite": 1071}}],
+                "else": [{"set": {"sprite": 1064}}]
+              },
+              {"set": {"z": 3.5}}
+            ]
+          },
+          {
+            "if": {"attack_time": {"is": 10}},
+            "then": [
+              {
+                "if": {
+                  "any": [
+                    {"sprite": 1068},
+                    {"sprite": 1069},
+                    {"sprite": 1070},
+                    {"sprite": 1071},
+                    {"sprite": 1072},
+                    {"sprite": 1073},
+                    {"sprite": 1074}
+                  ]
+                },
+                "then": [{"set": {"sprite": 1072}}],
+                "else": [{"set": {"sprite": 1065}}]
+              },
+              {"set": {"z": 2.5}}
+            ]
+          },
+          {
+            "if": {"attack_time": {"is": 20}},
+            "then": [
+              {
+                "if": {
+                  "any": [
+                    {"sprite": 1068},
+                    {"sprite": 1069},
+                    {"sprite": 1070},
+                    {"sprite": 1071},
+                    {"sprite": 1072},
+                    {"sprite": 1073},
+                    {"sprite": 1074}
+                  ]
+                },
+                "then": [{"set": {"sprite": 1073}}],
+                "else": [{"set": {"sprite": 1066}}]
+              },
+              {"set": {"z": 2}},
+              {"attack": {"pose": "melee1", "keeps_clock": true}}
+            ]
+          },
+          {
+            "if": {"attack_time": {"is": 30}},
+            "then": [
+              {
+                "if": {
+                  "any": [
+                    {"sprite": 1068},
+                    {"sprite": 1069},
+                    {"sprite": 1070},
+                    {"sprite": 1071},
+                    {"sprite": 1072},
+                    {"sprite": 1073},
+                    {"sprite": 1074}
+                  ]
+                },
+                "then": [{"set": {"sprite": 1074}}],
+                "else": [{"set": {"sprite": 1067}}]
+              },
+              {"set": {"z": 3}}
+            ]
+          },
+          {
+            "if": {"attack_time": {"is": 35}},
+            "then": [
+              {
+                "if": {
+                  "any": [
+                    {"sprite": 1068},
+                    {"sprite": 1069},
+                    {"sprite": 1070},
+                    {"sprite": 1071},
+                    {"sprite": 1072},
+                    {"sprite": 1073},
+                    {"sprite": 1074}
+                  ]
+                },
+                "then": [{"set": {"sprite": 1068, "z": 5.5}}],
+                "else": [{"set": {"sprite": 131, "z": 6}}]
+              },
+              {"set": {"attack": 0, "attack_time": 0}}
+            ],
+            "else": [{"tick": true}]
+          }
+        ]
+      },
+      {"keep_z": true},
+      {"lift_z": true}
+    ]
   }
 }
