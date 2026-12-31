@@ -9598,24 +9598,12 @@ bool Entity::isWaterWalking() const
 			{
 				return true;
 			}
-			if ( stats->type == SLIME )
-			{
-				if ( stats->getAttribute("slime_type") == "terrain_spawn_override" )
-				{
-					return true;
-				}
-				auto& color = MonsterData_t::getKeyFromSprite(sprite, SLIME);
-				if ( color == "slime blue"
-					|| color == "slime tar" )
-				{
-					return true;
-				}
-			}
-			else if ( stats->type == EARTH_ELEMENTAL )
+			if ( stats->type == SLIME && stats->getAttribute("slime_type") == "terrain_spawn_override" )
 			{
 				return true;
 			}
-			else if ( stats->type == DUCK_SMALL )
+			// "water_walking" in the species record
+			if ( Overhaul::walksOnWater(stats->type, sprite) )
 			{
 				return true;
 			}
@@ -9633,23 +9621,12 @@ bool Entity::isLavaWalking() const
 			{
 				return true;
 			}
-			if ( stats->type == SLIME )
-			{
-				if ( stats->getAttribute("slime_type") == "terrain_spawn_override" )
-				{
-					return true;
-				}
-				auto& color = MonsterData_t::getKeyFromSprite(sprite, SLIME);
-				if ( color == "slime red" )
-				{
-					return true;
-				}
-			}
-			else if ( stats->type == EARTH_ELEMENTAL )
+			if ( stats->type == SLIME && stats->getAttribute("slime_type") == "terrain_spawn_override" )
 			{
 				return true;
 			}
-			else if ( stats->type == DUCK_SMALL )
+			// "lava_walking" in the species record
+			if ( Overhaul::walksOnLava(stats->type, sprite) )
 			{
 				return true;
 			}

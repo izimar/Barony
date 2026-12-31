@@ -1157,6 +1157,11 @@ bool validSpecies(const rapidjson::Value& record, bool inRoll, std::string& erro
 		else if ( key == "sounds" ) { ok = validSounds(value, true); }
 		else if ( key == "death" ) { ok = validDeath(value); }
 		else if ( key == "names" ) { ok = validNames(value, true); }
+		else if ( key == "water_walking" || key == "lava_walking" )
+		{
+			ok = value.IsBool() || (value.IsArray() && value.Size() <= 32 && std::all_of(value.Begin(), value.End(),
+				[](const rapidjson::Value& skin) { return skin.IsString() && skin.GetStringLength() < 64; }));
+		}
 		else if ( key == "female_model" ) { ok = wholeNumber(value, 1, 100000); }
 		else if ( key == "smite_weak" || key == "boss" ) { ok = value.IsBool(); }
 		else if ( key == "immune" )

@@ -26,5 +26,7 @@
   "allies": ["earth_elemental"],
   "names": {"obituary": 6737, "name": 6584, "plural": 6593, "injury": 6602},
   "models": [1871, 1876],
-  "immune": ["curse_flesh"]
+  "immune": ["curse_flesh"],
+  "water_walking": true,
+  "lava_walking": true
 }

@@ -20,6 +20,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 char gibtype[NUMMONSTERS];
 std::vector<Sint32> monsterSprites[NUMMONSTERS];
@@ -155,8 +156,28 @@ bool weakToSmite[NUMMONSTERS], bosses[NUMMONSTERS];
 
 int femaleModels[NUMMONSTERS];
 
+struct Walking
+{
+	bool always = false;
+	std::vector<std::string> skins;
+};
+Walking walking[2][NUMMONSTERS]; // water, lava
+
 void applyTables(int type, const rapidjson::Value& record)
 {
+	for ( int ground = 0; ground < 2; ++ground )
+	{
+		const char* const key = ground ? "lava_walking" : "water_walking";
+		if ( !record.HasMember(key) ) { continue; }
+		const rapidjson::Value& value = record[key];
+		Walking& walks = walking[ground][type];
+		walks = Walking();
+		walks.always = value.IsBool() && value.GetBool();
+		if ( value.IsArray() )
+		{
+			for ( const auto& skin : value.GetArray() ) { walks.skins.push_back(skin.GetString()); }
+		}
+	}
 	if ( record.HasMember("female_model") ) { femaleModels[type] = record["female_model"].GetInt(); }
 	if ( record.HasMember("immune") )
 	{
@@ -306,6 +327,7 @@ void loadSpeciesTables()
 	gibtype[NOTHING] = 0; // not a creature, so it has no record
 	for ( auto& models : monsterSprites ) { models.clear(); }
 	std::fill(std::begin(sleeps), std::end(sleeps), Sleep());
+	std::fill(&walking[0][0], &walking[0][0] + 2 * NUMMONSTERS, Walking());
 	std::fill(std::begin(femaleModels), std::end(femaleModels), 0);
 	for ( auto& immunity : immunities ) { immunity.reset(); }
 	std::fill(std::begin(weakToSmite), std::end(weakToSmite), false);
@@ -391,6 +413,20 @@ int editorMonster(int sprite)
 int femaleModel(int type) { return type >= 0 && type < NUMMONSTERS ? femaleModels[type] : 0; }
 
 #ifndef EDITOR
+namespace
+{
+bool walks(const Walking& walk, int type, int sprite)
+{
+	if ( walk.always ) { return true; }
+	if ( walk.skins.empty() ) { return false; }
+	const std::string& skin = MonsterData_t::getKeyFromSprite(sprite, type);
+	return std::find(walk.skins.begin(), walk.skins.end(), skin) != walk.skins.end();
+}
+}
+
+bool walksOnWater(int type, int sprite) { return type >= 0 && type < NUMMONSTERS && walks(walking[0][type], type, sprite); }
+bool walksOnLava(int type, int sprite) { return type >= 0 && type < NUMMONSTERS && walks(walking[1][type], type, sprite); }
+
 void die(Entity& my, int type)
 {
 	const std::string id = monstertypename[type];

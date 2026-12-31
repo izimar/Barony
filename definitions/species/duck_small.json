@@ -22,5 +22,7 @@
   "sounds": {"spot": -1, "spot_count": 1, "idle": 789, "idle_count": 5},
   "names": {"name": 6585, "plural": 6594, "injury": 6603},
   "models": [2225, 2226, 2231, 2232, 2237, 2238, 2307, 2308],
-  "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true}
+  "xp": {"no_kill_xp": true, "no_follower_xp": true, "no_victor_xp": true},
+  "water_walking": true,
+  "lava_walking": true
 }

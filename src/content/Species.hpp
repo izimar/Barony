@@ -95,6 +95,10 @@ int editorMonster(int sprite);
 // The head model of a female, from the record's "female_model"; 0 if it has none.
 int femaleModel(int type);
 
+// The record's "water_walking" and "lava_walking": true, or the skins of the head models that do.
+bool walksOnWater(int type, int sprite);
+bool walksOnLava(int type, int sprite);
+
 // Gibs, blood and sound from the record's "death", then removes the monster.
 void die(Entity& monster, int type);
 }
