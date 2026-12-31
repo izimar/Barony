@@ -243,6 +243,10 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 			if ( myStats->getEffectActive(EFF_ASLEEP) )
 			{
 				my->z = motion->sleepZ;
+				for ( const auto& head : motion->sleepZByHead )
+				{
+					if ( head.first == my->sprite ) { my->z = head.second; }
+				}
 				if ( motion->tiltsAsleep ) { my->pitch = motion->sleepPitch; }
 			}
 			else
@@ -577,7 +581,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 						entity->focalz += motion->monocle[1];
 					}
 				}
-				else if ( entity->sprite == items[MASK_SHAMAN].index )
+				else if ( motion->shamanFit && entity->sprite == items[MASK_SHAMAN].index )
 				{
 					entity->roll = 0;
 					my->setHelmetLimbOffset(entity);

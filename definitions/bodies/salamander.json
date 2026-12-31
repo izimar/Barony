@@ -63,5 +63,21 @@
     "weapon_longbow": {"move": [-0.1, 0.5, -1], "focal": [0, 0, 1.25]},
     "weapon_compound": {"move": [-0.1, 0.5, -1], "focal": [0, 0, 1.25]},
     "weapon_default": {"focal": [0.5, -0.05, -0.5], "move_limb": 17}
+  },
+  "motion": {
+    "walk": {"speed": 0.13, "footstep": 0.4},
+    "stance": {"asleep_z": 3, "asleep_pitch": 0.25, "z": -1.25},
+    "body_pivot": true,
+    "leg_pivots": true,
+    "glasses_fit": false,
+    "shaman_fit": false,
+    "cloak": {"pivot": 8},
+    "parts": {
+      "torso": {"model": {"default": 1562, "by_head": {"1536": 1560, "1537": 1560, "1538": 1561, "1539": 1561}}, "wears": true},
+      "right_leg": {"model": {"default": 1559, "by_head": {"1536": 1555, "1537": 1555, "1538": 1557, "1539": 1557}}, "wears": true},
+      "left_leg": {"model": {"default": 1558, "by_head": {"1536": 1554, "1537": 1554, "1538": 1556, "1539": 1556}}, "wears": true},
+      "right_arm": {"model": {"default": 1552, "by_head": {"1536": 1544, "1537": 1544, "1538": 1548, "1539": 1548}}, "bent": {"default": 1553, "by_head": {"1536": 1545, "1537": 1545, "1538": 1549, "1539": 1549}}, "wears": true, "client_defaults": [1544, 1548, 1552], "bend": [0.75, 0.25, -0.75]},
+      "left_arm": {"model": {"default": 1550, "by_head": {"1536": 1542, "1537": 1542, "1538": 1546, "1539": 1546}}, "bent": {"default": 1551, "by_head": {"1536": 1543, "1537": 1543, "1538": 1547, "1539": 1547}}, "wears": true, "client_defaults": [1542, 1546, 1550], "bend": [0.75, -0.25, -0.75]}
+    }
   }
 }

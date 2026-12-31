@@ -183,6 +183,18 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 				const rapidjson::Value& setting = entry.value;
 				bool ok = false;
 				if ( name == "asleep_z" ) { ok = number(setting, 16, motion.sleepZ); }
+				else if ( name == "asleep_z_by_head" && setting.IsObject() )
+				{
+					ok = true;
+					for ( const auto& head : setting.GetObject() )
+					{
+						std::pair<int, double> pair;
+						try { pair.first = std::stoi(head.name.GetString()); }
+						catch ( ... ) { return false; }
+						ok = ok && pair.first > 0 && number(head.value, 16, pair.second);
+						motion.sleepZByHead.push_back(pair);
+					}
+				}
 				else if ( name == "asleep_pitch" && number(setting, 2, motion.sleepPitch) )
 				{
 					ok = motion.tiltsAsleep = true;
@@ -253,6 +265,7 @@ bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& erro
 				}
 			}
 		}
+		else if ( key == "shaman_fit" && field.IsBool() ) { motion.shamanFit = field.GetBool(); }
 		else if ( key == "steady_special" && field.IsBool() ) { motion.steadySpecial = field.GetBool(); }
 		else if ( key == "limb_z" )
 		{

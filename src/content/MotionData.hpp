@@ -73,6 +73,8 @@ struct Motion
 	bool steadySpecial = false; // the body's turning leaves the casting arm during a special windup too
 	bool shortItems = false;   // the breastplate uses its model for short creatures
 	bool glassesFit = true;    // glasses and monocles have their own place
+	bool shamanFit = true;     // and the shaman mask is placed like a hat
+	std::vector<std::pair<int, double>> sleepZByHead; // other asleep heights by head model
 	double helmetScale = 0.0;  // 0 to leave the helmet the size its placement gives it
 	double monocle[2] = { 0.0, 0.0 }; // forward and down, added to the glasses' place
 	double maskSide = -2.0, glassesSide = -2.25; // how far the pivot moves for masks and glasses
