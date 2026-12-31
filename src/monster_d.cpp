@@ -392,7 +392,7 @@ void dryadGrowths(Entity& body, Entity& limb, int bodypart, double dist)
 		entity->pitch = my->pitch;
 		if ( multiplayer != CLIENT )
 		{
-			entity->sprite = (my->sprite == 1485 || my->sprite == 1514) ? 1501 : 1502;
+			entity->sprite = Overhaul::Bodies::model(DRYAD, "head_left", my->sprite);
 			if ( myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
 			{
 				entity->flags[INVISIBLE] = true;
@@ -501,7 +501,7 @@ void dryadGrowths(Entity& body, Entity& limb, int bodypart, double dist)
 		entity->pitch = my->pitch;
 		if ( multiplayer != CLIENT )
 		{
-			entity->sprite = (my->sprite == 1485 || my->sprite == 1514) ? 1503 : 1504;
+			entity->sprite = Overhaul::Bodies::model(DRYAD, "head_right", my->sprite);
 			if ( myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
 			{
 				entity->flags[INVISIBLE] = true;
@@ -576,28 +576,7 @@ void dryadGrowths(Entity& body, Entity& limb, int bodypart, double dist)
 		entity->z -= 0.05 * sin(additionalLimb->fskill[0]);
 		if ( multiplayer != CLIENT )
 		{
-			int stage = 0;
-			/*if ( keystatus[SDLK_g] )
-			{
-				keystatus[SDLK_g] = 0;
-				stage += 1;
-				if ( stage > 2 )
-				{
-					stage = 0;
-				}
-			}*/
-			if ( stage == 0 )
-			{
-				entity->sprite = (my->sprite == 1485 || my->sprite == 1514) ? 1495 : 1496;
-			}
-			else if ( stage == 1 )
-			{
-				entity->sprite = (my->sprite == 1485 || my->sprite == 1514) ? 1497 : 1498;
-			}
-			else if ( stage == 2 )
-			{
-				entity->sprite = (my->sprite == 1485 || my->sprite == 1514) ? 1499 : 1500;
-			}
+			entity->sprite = Overhaul::Bodies::model(DRYAD, "cap", my->sprite);
 			if ( myStats->getEffectActive(EFF_INVISIBLE) || wearingring
 				|| (helmet && helmet->sprite > 0 && !helmet->flags[INVISIBLE])) //TODO: isInvisible()?
 			{

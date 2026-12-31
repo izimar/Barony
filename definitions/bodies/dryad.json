@@ -85,5 +85,10 @@
       "right_arm": {"model": {"default": 1493, "by_head": {"1485": 1491, "1514": 1491}}, "bent": {"default": 1494, "by_head": {"1485": 1492, "1514": 1492}}, "wears": true, "client_defaults": [1491, 1493], "bend": [0.75, 0, -0.75], "relaxed": [0, -0.25, 0], "relaxed_bare": [0, 0, 0]},
       "left_arm": {"model": {"default": 1489, "by_head": {"1485": 1487, "1514": 1487}}, "bent": {"default": 1490, "by_head": {"1485": 1488, "1514": 1488}}, "wears": true, "client_defaults": [1487, 1489], "bend": [0.75, 0, -0.75], "relaxed": [0, 0.25, 0], "relaxed_bare": [0, 0, 0]}
     }
+  },
+  "models": {
+    "head_left": {"default": 1502, "by_head": {"1485": 1501, "1514": 1501}},
+    "head_right": {"default": 1504, "by_head": {"1485": 1503, "1514": 1503}},
+    "cap": {"default": 1496, "by_head": {"1485": 1495, "1514": 1495}}
   }
 }

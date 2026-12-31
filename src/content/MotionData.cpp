@@ -147,6 +147,20 @@ bool readPart(const rapidjson::Value& value, MotionPart& part, bool arm)
 }
 }
 
+bool readModels(const rapidjson::Value& value, Models& models, std::string& error)
+{
+	error = "models must map names to model numbers";
+	if ( !value.IsObject() || value.ObjectEmpty() || value.MemberCount() > 64 ) { return false; }
+	for ( const auto& entry : value.GetObject() )
+	{
+		LimbModel model;
+		if ( !readModel(entry.value, model) || !model.appearance.empty() || !model.byTrait.empty() ) { return false; }
+		models[entry.name.GetString()] = std::move(model);
+	}
+	error.clear();
+	return true;
+}
+
 bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& error)
 {
 	error = "motion must be an object";

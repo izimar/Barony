@@ -85,5 +85,12 @@
       "right_arm": {"model": 1523, "bent": 1524, "wears": true, "client_defaults": [1523], "bend": [0.75, 0.25, -0.75], "relaxed_bare": [0, 0.25, 0]},
       "left_arm": {"model": 1521, "bent": 1522, "wears": true, "client_defaults": [1521], "bend": [0.75, -0.25, -0.75], "relaxed_bare": [0, -0.25, 0]}
     }
+  },
+  "models": {
+    "head_left": 1528,
+    "head_right": 1529,
+    "cap": 1525,
+    "cap_duster": 1526,
+    "cap_discanter": 1527
   }
 }

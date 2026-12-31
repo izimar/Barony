@@ -24,6 +24,8 @@ const Rig* rig(int species);
 const Headgear* headgear(int species);
 // How the species holds things, or null if nothing says for this case.
 const HeldAdjust* held(int species, const char* name);
+// The body record's "models" entry of this name for this head model, 0 without one.
+int model(int species, const char* name, int head);
 // body is the creature or player, species its race, part a LIMB_HUMANOID_ number.
 void mount(Entity& body, Entity& limb, int species, int part);
 }

@@ -194,6 +194,7 @@ struct Package
 	std::map<std::string, Rig> rigs;
 	std::map<std::string, Headgear> headgear;
 	std::map<std::string, Held> held;
+	std::map<std::string, Models> models;
 	std::vector<LootTable> loot;
 	std::vector<SpellDefinition> spells;
 	// Floor rules, from dungeons/floor_rules: main dungeon floors where no minotaur hunts, and

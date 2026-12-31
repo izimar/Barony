@@ -1,6 +1,7 @@
 #pragma once
 #include <rapidjson/document.h>
 #include <array>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -90,4 +91,7 @@ struct Motion
 };
 
 bool readMotion(const rapidjson::Value& value, Motion& motion, std::string& error);
+// A body record's "models": models its creature's own code asks for by name.
+using Models = std::map<std::string, LimbModel>;
+bool readModels(const rapidjson::Value& value, Models& models, std::string& error);
 }

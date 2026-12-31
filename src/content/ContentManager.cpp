@@ -1492,14 +1492,16 @@ bool loadBodies(Package& result, std::string& error)
 		// crab is the spider's body under the arachnophobia filter.
 		if ( !speciesNames.count(species) && species != "crab" ) { error = entry.first + " needs a stock species name"; return false; }
 		const unsigned parts = doc.HasMember("mounts") + doc.HasMember("limbs") + doc.HasMember("motion") + doc.HasMember("rig")
-			+ doc.HasMember("headgear") + doc.HasMember("held");
-		if ( !parts || doc.MemberCount() != 2 + parts ) { error = entry.first + " needs mounts, limbs, motion, rig, headgear or held"; return false; }
+			+ doc.HasMember("headgear") + doc.HasMember("held")
+			+ doc.HasMember("models");
+		if ( !parts || doc.MemberCount() != 2 + parts ) { error = entry.first + " needs mounts, limbs, motion, rig, headgear, held or models"; return false; }
 		if ( (doc.HasMember("mounts") && !readMounts(doc["mounts"], result.mounts[species], error))
 			|| (doc.HasMember("limbs") && !readLimbs(doc["limbs"], result.limbs[species], error))
 			|| (doc.HasMember("motion") && !readMotion(doc["motion"], result.motions[species], error))
 			|| (doc.HasMember("rig") && !readRig(doc["rig"], result.rigs[species], error))
 			|| (doc.HasMember("headgear") && !readHeadgear(doc["headgear"], result.headgear[species], error))
-			|| (doc.HasMember("held") && !readHeld(doc["held"], result.held[species], error)) )
+			|| (doc.HasMember("held") && !readHeld(doc["held"], result.held[species], error))
+			|| (doc.HasMember("models") && !readModels(doc["models"], result.models[species], error)) )
 		{
 			error = entry.first + " " + error;
 			return false;

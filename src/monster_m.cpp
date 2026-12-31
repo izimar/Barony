@@ -401,7 +401,7 @@ void myconidGrowths(Entity& body, Entity& limb, int bodypart, double dist)
 		entity->pitch = my->pitch;
 		if ( multiplayer != CLIENT )
 		{
-			entity->sprite = 1528;
+			entity->sprite = Overhaul::Bodies::model(MYCONID, "head_left", my->sprite);
 			if ( myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
 			{
 				entity->flags[INVISIBLE] = true;
@@ -508,7 +508,7 @@ void myconidGrowths(Entity& body, Entity& limb, int bodypart, double dist)
 		entity->pitch = my->pitch;
 		if ( multiplayer != CLIENT )
 		{
-			entity->sprite = 1529;
+			entity->sprite = Overhaul::Bodies::model(MYCONID, "head_right", my->sprite);
 			if ( myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
 			{
 				entity->flags[INVISIBLE] = true;
@@ -573,7 +573,7 @@ void myconidGrowths(Entity& body, Entity& limb, int bodypart, double dist)
 		{
 			entity->fskill[0] += 0.05;
 		}*/
-		if ( entity->sprite == 1526 )
+		if ( entity->sprite == Overhaul::Bodies::model(MYCONID, "cap_duster", my->sprite) )
 		{
 			entity->focalz -= .25;
 		}
@@ -639,30 +639,30 @@ void myconidGrowths(Entity& body, Entity& limb, int bodypart, double dist)
 						stage = 0;
 					}
 				}
-				entity->sprite = 1525;
+				entity->sprite = Overhaul::Bodies::model(MYCONID, "cap", my->sprite);
 				if ( stage == 0 )
 				{
-					entity->sprite = 1525;
+					entity->sprite = Overhaul::Bodies::model(MYCONID, "cap", my->sprite);
 				}
 				else if ( stage == 1 )
 				{
-					entity->sprite = 1526;
+					entity->sprite = Overhaul::Bodies::model(MYCONID, "cap_duster", my->sprite);
 				}
 				else if ( stage == 2 )
 				{
-					entity->sprite = 1527;
+					entity->sprite = Overhaul::Bodies::model(MYCONID, "cap_discanter", my->sprite);
 				}
 			}
 			else
 			{
-				entity->sprite = 1525;
+				entity->sprite = Overhaul::Bodies::model(MYCONID, "cap", my->sprite);
 				if ( myStats->getAttribute("monster_m_type") == "duster" )
 				{
-					entity->sprite = 1526;
+					entity->sprite = Overhaul::Bodies::model(MYCONID, "cap_duster", my->sprite);
 				}
 				else if ( myStats->getAttribute("monster_m_type") == "discanter" )
 				{
-					entity->sprite = 1527;
+					entity->sprite = Overhaul::Bodies::model(MYCONID, "cap_discanter", my->sprite);
 				}
 			}
 

@@ -553,7 +553,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->focalx = limbs[BUGBEAR][4][0];
 						entity->focaly = limbs[BUGBEAR][4][1];
 						entity->focalz = limbs[BUGBEAR][4][2];
-						entity->sprite = 1415;
+						entity->sprite = Overhaul::Bodies::model(BUGBEAR, "right_arm_straight", my->sprite);
 
 						entity->x += limbs[BUGBEAR][16][0] * cos(my->yaw + PI / 2) + limbs[BUGBEAR][16][1] * cos(my->yaw);
 						entity->y += limbs[BUGBEAR][16][0] * sin(my->yaw + PI / 2) + limbs[BUGBEAR][16][1] * sin(my->yaw);
@@ -572,7 +572,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->focalx = limbs[BUGBEAR][15][0];
 						entity->focaly = limbs[BUGBEAR][15][1];
 						entity->focalz = limbs[BUGBEAR][15][2];
-						entity->sprite = 1417;
+						entity->sprite = Overhaul::Bodies::model(BUGBEAR, "right_arm", my->sprite);
 
 						entity->x += limbs[BUGBEAR][12][0] * cos(my->yaw + PI / 2) + limbs[BUGBEAR][12][1] * cos(my->yaw);
 						entity->y += limbs[BUGBEAR][12][0] * sin(my->yaw + PI / 2) + limbs[BUGBEAR][12][1] * sin(my->yaw);
@@ -604,7 +604,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->focalx = limbs[BUGBEAR][4][0];
 						entity->focaly = limbs[BUGBEAR][4][1];
 						entity->focalz = limbs[BUGBEAR][4][2];
-						entity->sprite = 1414;
+						entity->sprite = Overhaul::Bodies::model(BUGBEAR, "left_arm_straight", my->sprite);
 
 						entity->x += -limbs[BUGBEAR][16][0] * cos(my->yaw + PI / 2) + limbs[BUGBEAR][16][1] * cos(my->yaw);
 						entity->y += -limbs[BUGBEAR][16][0] * sin(my->yaw + PI / 2) + limbs[BUGBEAR][16][1] * sin(my->yaw);
@@ -616,7 +616,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->focalx = limbs[BUGBEAR][5][0];
 						entity->focaly = limbs[BUGBEAR][5][1];
 						entity->focalz = limbs[BUGBEAR][5][2];
-						entity->sprite = 1416;
+						entity->sprite = Overhaul::Bodies::model(BUGBEAR, "left_arm", my->sprite);
 						entity->x += limbs[BUGBEAR][8][0] * cos(my->yaw + PI / 2) + limbs[BUGBEAR][8][1] * cos(my->yaw);
 						entity->y += limbs[BUGBEAR][8][0] * sin(my->yaw + PI / 2) + limbs[BUGBEAR][8][1] * sin(my->yaw);
 						entity->z += limbs[BUGBEAR][8][2];
@@ -677,7 +677,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						if ( keystatus[SDLK_KP_8] )
 						{
 							keystatus[SDLK_KP_8] = 0;
-							entity->sprite = 1422;
+							entity->sprite = Overhaul::Bodies::model(BUGBEAR, "steel_sword", my->sprite);
 							if ( !myStats->weapon )
 							{
 								myStats->weapon = newItem(STEEL_SWORD, EXCELLENT, 0, 1, 0, false, nullptr);
@@ -690,7 +690,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						if ( keystatus[SDLK_KP_9] )
 						{
 							keystatus[SDLK_KP_9] = 0;
-							entity->sprite = 1424;
+							entity->sprite = Overhaul::Bodies::model(BUGBEAR, "steel_axe", my->sprite);
 							if ( !myStats->weapon )
 							{
 								myStats->weapon = newItem(STEEL_AXE, EXCELLENT, 0, 1, 0, false, nullptr);
@@ -724,11 +724,11 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->flags[INVISIBLE] = false;
 						if ( myStats->weapon->type == STEEL_AXE )
 						{
-							entity->sprite = 1424;
+							entity->sprite = Overhaul::Bodies::model(BUGBEAR, "steel_axe", my->sprite);
 						}
 						else if ( myStats->weapon->type == STEEL_SWORD )
 						{
-							entity->sprite = 1422;
+							entity->sprite = Overhaul::Bodies::model(BUGBEAR, "steel_sword", my->sprite);
 						}
 						else if ( myStats->weapon->type == HEAVY_CROSSBOW )
 						{
@@ -800,7 +800,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->focalx += 4.0;
 						entity->focalz += 2;
 					}
-					else if ( entity->sprite == 1424 )
+					else if ( entity->sprite == Overhaul::Bodies::model(BUGBEAR, "steel_axe", my->sprite) )
 					{
 						entity->focalz += 1;
 					}
@@ -822,7 +822,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 				//	if ( keystatus[SDLK_KP_3] )
 				//	{
 				//		keystatus[SDLK_KP_3] = 0;
-				//		entity->sprite = 1420;
+				//		entity->sprite = Overhaul::Bodies::model(BUGBEAR, "steel_shield", my->sprite);
 				//		if ( !myStats->shield )
 				//		{
 				//			myStats->shield = newItem(STEEL_SHIELD, EXCELLENT, 0, 1, 0, false, nullptr);
@@ -850,7 +850,7 @@ void bugbearMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						entity->flags[INVISIBLE] = false;
 						if ( myStats->shield->type == STEEL_SHIELD )
 						{
-							entity->sprite = 1420;
+							entity->sprite = Overhaul::Bodies::model(BUGBEAR, "steel_shield", my->sprite);
 						}
 						else
 						{

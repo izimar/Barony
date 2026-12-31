@@ -14,5 +14,14 @@
     "base": {"move_limb": 19, "arm_pitch": true},
     "weapon_chop_limb": {"move_limb": 18},
     "weapon_bent_follow": {}
+  },
+  "models": {
+    "right_arm_straight": 1415,
+    "right_arm": 1417,
+    "left_arm_straight": 1414,
+    "left_arm": 1416,
+    "steel_sword": 1422,
+    "steel_axe": 1424,
+    "steel_shield": 1420
   }
 }

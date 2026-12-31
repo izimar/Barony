@@ -597,30 +597,7 @@ void salamanderTail(Entity& body, Entity& limb, int bodypart, double dist)
 	entity->pitch = my->pitch + 0.15;
 	if ( multiplayer != CLIENT )
 	{
-		entity->sprite = 1563;
-		switch ( my->sprite )
-		{
-		case 1536:
-			entity->sprite = 1563;
-			break;
-		case 1537:
-			entity->sprite = 1564;
-			break;
-		case 1538:
-			entity->sprite = 1565;
-			break;
-		case 1539:
-			entity->sprite = 1566;
-			break;
-		case 1540:
-			entity->sprite = 1567;
-			break;
-		case 1541:
-			entity->sprite = 1568;
-			break;
-		default:
-			break;
-		}
+		entity->sprite = Overhaul::Bodies::model(SALAMANDER, "tail", my->sprite);
 		if ( myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
 		{
 			entity->flags[INVISIBLE] = true;
@@ -664,9 +641,8 @@ void salamanderTail(Entity& body, Entity& limb, int bodypart, double dist)
 		}
 	}
 
-	if ( entity->sprite == 1564
-		|| entity->sprite == 1566
-		|| entity->sprite == 1568 )
+	const auto tail = [](int head) { return Overhaul::Bodies::model(SALAMANDER, "tail", head); };
+	if ( entity->sprite == tail(1537) || entity->sprite == tail(1539) || entity->sprite == tail(1541) )
 	{
 		entity->focalx += 0.5;
 		entity->focalz -= 0.25;
