@@ -23,7 +23,7 @@ int poseNumber(int name)
 	// In the order of rigPoseNames.
 	static const int numbers[] = { 0, MONSTER_POSE_MELEE_WINDUP1, 1, MONSTER_POSE_MELEE_WINDUP2, 2,
 		MONSTER_POSE_MELEE_WINDUP3, 3, MONSTER_POSE_GOLEM_SMASH, MONSTER_POSE_MAGIC_WINDUP2,
-		MONSTER_POSE_COCKATRICE_DOUBLEATTACK, 4, 5, 6 };
+		MONSTER_POSE_COCKATRICE_DOUBLEATTACK, 4, 5, 6, MONSTER_POSE_MAGIC_WINDUP1 };
 	static_assert(sizeof(numbers) / sizeof(numbers[0]) == sizeof(rigPoseNames) / sizeof(rigPoseNames[0]),
 		"one number per pose name");
 	return numbers[name];
@@ -58,6 +58,7 @@ struct Tick
 				for ( const auto& other : condition.of ) { if ( holds(other, limb) ) { return true; } }
 				return false;
 			case RigCondition::NOT: return !holds(condition.of[0], limb);
+			case RigCondition::ARACHNOPHOBIA: return arachnophobia_filter;
 			case RigCondition::HOST: return multiplayer != CLIENT;
 			case RigCondition::ASLEEP: return stats && stats->getEffectActive(EFF_ASLEEP);
 			case RigCondition::ATTACK:
@@ -118,6 +119,7 @@ struct Tick
 			case RigChannel::FOCAL_Y: real(limb.focaly); break;
 			case RigChannel::FOCAL_Z: real(limb.focalz); break;
 			case RigChannel::ATTACK_TIME: whole(body.monsterAttackTime); break;
+			case RigChannel::TILT: real(limb.fskill[0]); break;
 		}
 	}
 
@@ -205,7 +207,8 @@ struct Tick
 	{
 		const RigValue& target = step.values[0];
 		double& angle = target.channel == RigChannel::PITCH ? limb.pitch : target.channel == RigChannel::ROLL ? limb.roll
-			: target.channel == RigChannel::YAW ? limb.yaw : body.monsterWeaponYaw;
+			: target.channel == RigChannel::YAW ? limb.yaw : target.channel == RigChannel::TILT ? limb.fskill[0]
+			: body.monsterWeaponYaw;
 		const double to = step.fromBody ? body.yaw + target.value : target.value;
 		angle = step.value[0] > 0 ? std::min<double>(angle + step.value[0], to) : std::max<double>(angle + step.value[0], to);
 		return angle == to;
@@ -322,6 +325,30 @@ struct Tick
 					}
 					break;
 				case RigStep::TICK: ++body.monsterAttackTime; break;
+				case RigStep::BOB: // rises to the top and falls back; skill[4] is which way
+					limb.fskill[2] += limb.skill[4] ? -v[0] : v[0];
+					if ( limb.skill[4] ? limb.fskill[2] <= 0 : limb.fskill[2] >= v[1] )
+					{
+						limb.fskill[2] = limb.skill[4] ? 0 : v[1];
+						limb.skill[4] = !limb.skill[4];
+					}
+					break;
+				case RigStep::ADD_BOB: limb.z += limb.fskill[2]; break;
+				case RigStep::ATTACH:
+					if ( const Entity* other = at(step.limbs[0]) )
+					{
+						limb.x = other->x;
+						limb.y = other->y;
+						limb.z = other->z;
+						limb.yaw = other->yaw;
+						limb.pitch = other->pitch;
+					}
+					break;
+				case RigStep::TILT_BY_LIFT:
+					if ( const Entity* other = at(step.limbs[0]) ) { limb.pitch += v[0] * (other->z - body.z); }
+					break;
+				case RigStep::PITCH_BODY: body.pitch = limb.fskill[0]; break;
+				case RigStep::ROLL_WITH_BODY: limb.roll = body.roll; break;
 			}
 		}
 	}

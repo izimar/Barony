@@ -48,7 +48,7 @@ struct Reader
 			{ "weapon_yaw", RigChannel::WEAPON_YAW }, { "armbent", RigChannel::ARMBENT },
 			{ "attack", RigChannel::ATTACK }, { "body_overshoot", RigChannel::BODY_OVERSHOOT }, { "z_at_most", RigChannel::Z_AT_MOST }, { "focal_x", RigChannel::FOCAL_X },
 			{ "focal_y", RigChannel::FOCAL_Y }, { "focal_z", RigChannel::FOCAL_Z },
-			{ "attack_time", RigChannel::ATTACK_TIME } };
+			{ "attack_time", RigChannel::ATTACK_TIME }, { "tilt", RigChannel::TILT } };
 		for ( const auto& entry : names )
 		{
 			if ( name == entry.first ) { out = entry.second; return true; }
@@ -59,7 +59,7 @@ struct Reader
 	static bool isAngle(RigChannel channel)
 	{
 		return channel == RigChannel::PITCH || channel == RigChannel::ROLL || channel == RigChannel::YAW
-			|| channel == RigChannel::WEAPON_YAW;
+			|| channel == RigChannel::WEAPON_YAW || channel == RigChannel::TILT;
 	}
 
 	static int pose(const rapidjson::Value& value)
@@ -118,6 +118,11 @@ struct Reader
 				if ( !condition(entry, out.of.back(), depth + 1) ) { return false; }
 			}
 			return true;
+		}
+		if ( key == "arachnophobia" )
+		{
+			out.kind = RigCondition::ARACHNOPHOBIA;
+			return (field.IsBool() && field.GetBool()) || fail(key);
 		}
 		if ( key == "lifted" )
 		{
@@ -381,6 +386,31 @@ struct Reader
 			else if ( key == "paralyze" ) { step.kind = RigStep::PARALYZE; ok = integer(field, 1, 1000, step.number); }
 			else if ( key == "unparalyze" && field.IsBool() ) { step.kind = RigStep::UNPARALYZE; ok = true; }
 			else if ( key == "tick" && field.IsBool() ) { step.kind = RigStep::TICK; ok = true; }
+			else if ( key == "bob" && field.IsObject() && field.MemberCount() == 2 && field.HasMember("by") && field.HasMember("to") )
+			{
+				step.kind = RigStep::BOB;
+				ok = number(field["by"], 10, step.value[0]) && step.value[0] > 0
+					&& number(field["to"], 100, step.value[1]) && step.value[1] > 0;
+			}
+			else if ( key == "add_bob" && field.IsBool() ) { step.kind = RigStep::ADD_BOB; ok = true; }
+			else if ( key == "attach" )
+			{
+				step.kind = RigStep::ATTACH;
+				int index = 0;
+				ok = limb(field, index);
+				step.limbs.push_back(index);
+			}
+			else if ( key == "tilt_by_lift" && field.IsObject() && field.MemberCount() == 2 && field.HasMember("limb")
+				&& field.HasMember("factor") )
+			{
+				step.kind = RigStep::TILT_BY_LIFT;
+				int index = 0;
+				ok = limb(field["limb"], index) && number(field["factor"], 10, step.value[0]);
+				step.value[0] *= pi;
+				step.limbs.push_back(index);
+			}
+			else if ( key == "pitch_body" && field.IsBool() ) { step.kind = RigStep::PITCH_BODY; ok = true; }
+			else if ( key == "roll_with_body" && field.IsBool() ) { step.kind = RigStep::ROLL_WITH_BODY; ok = true; }
 			if ( entry.HasMember("then") && (key == "if" || key == "animate" || key == "approach") )
 			{
 				++members;

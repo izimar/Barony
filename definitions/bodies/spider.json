@@ -20,5 +20,350 @@
     {"model": 270, "tint": true, "pivot": 4, "heads": [{"head": [1118], "model": 1120}]},
     {"model": 269, "tint": true, "pivot": 3, "heads": [{"head": [1118], "model": 1121}], "values": {"2": 0.875}},
     {"model": 270, "tint": true, "pivot": 4, "heads": [{"head": [1118], "model": 1120}]}
-  ]
+  ],
+  "rig": {
+    "hidden": 18,
+    "body": [{"if": {"host": true}, "then": [{"set": {"z": 4.5}}, {"lift_z": true}]}],
+    "groups": {"leg": [{"roll_with_body": true}, {"set": {"pitch": 0}}]},
+    "parts": [
+      {
+        "name": "left_palp",
+        "steps": [
+          {
+            "if": {"not": {"attack": "none"}},
+            "then": [
+              {
+                "if": {"attack": "magic_windup1"},
+                "then": [
+                  {
+                    "if": {"attack_time": {"is": 0}},
+                    "then": [{"set": {"pitch": 0, "roll": 0, "stage": 0, "phase": 0}}, {"particles": true}],
+                    "else": [
+                      {
+                        "if": {"arachnophobia": true},
+                        "then": [{"animate": {"channel": "pitch", "rate": -0.05, "to": -0.05555555555555555}}],
+                        "else": [{"animate": {"channel": "pitch", "rate": -0.1, "to": -0.1111111111111111}}]
+                      },
+                      {
+                        "if": {"phase": 0},
+                        "then": [
+                          {
+                            "animate": {"channel": "roll", "rate": 0.1, "to": 0.25},
+                            "then": [{"set": {"phase": 1}}]
+                          }
+                        ],
+                        "else": [
+                          {
+                            "animate": {"channel": "roll", "rate": -0.1, "to": 0},
+                            "then": [{"set": {"phase": 0}}]
+                          }
+                        ]
+                      },
+                      {
+                        "if": {"windup": 3},
+                        "then": [{"if": {"host": true}, "then": [{"attack": {"pose": "melee1"}}]}]
+                      }
+                    ]
+                  }
+                ],
+                "else": [
+                  {
+                    "if": {"attack": "melee_windup1"},
+                    "then": [
+                      {
+                        "if": {"attack_time": {"is": 0}},
+                        "then": [{"set": {"pitch": 0, "roll": 0, "stage": 0}}],
+                        "else": [
+                          {
+                            "if": {"arachnophobia": true},
+                            "then": [{"animate": {"channel": "pitch", "rate": -0.125, "to": -0.18055555555555555}}],
+                            "else": [{"animate": {"channel": "pitch", "rate": -0.25, "to": -0.3611111111111111}}]
+                          },
+                          {
+                            "if": {"windup": 1},
+                            "then": [{"if": {"host": true}, "then": [{"attack": {"pose": "melee1"}}]}]
+                          }
+                        ]
+                      }
+                    ],
+                    "else": [
+                      {
+                        "if": {"attack": "melee1"},
+                        "then": [
+                          {
+                            "if": {"stage": 0},
+                            "then": [
+                              {
+                                "if": {"arachnophobia": true},
+                                "then": [
+                                  {
+                                    "animate": {"channel": "pitch", "rate": 0.2, "to": 0.25},
+                                    "then": [{"set": {"stage": 1}}]
+                                  }
+                                ],
+                                "else": [
+                                  {
+                                    "animate": {"channel": "pitch", "rate": 0.4, "to": 0.5},
+                                    "then": [{"set": {"stage": 1}}]
+                                  }
+                                ]
+                              }
+                            ],
+                            "else": [
+                              {
+                                "if": {"arachnophobia": true},
+                                "then": [
+                                  {
+                                    "animate": {"channel": "pitch", "rate": -0.125, "to": 0},
+                                    "then": [{"set": {"stage": 0, "roll": 0, "attack": 0}}]
+                                  }
+                                ],
+                                "else": [
+                                  {
+                                    "animate": {"channel": "pitch", "rate": -0.25, "to": 0},
+                                    "then": [{"set": {"stage": 0, "roll": 0, "attack": 0}}]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "else": [
+              {
+                "if": {"dist_above": 0.1},
+                "then": [
+                  {
+                    "if": {"phase": 0},
+                    "then": [
+                      {
+                        "animate": {"channel": "roll", "rate": 0.1, "to": 0.25},
+                        "then": [{"set": {"phase": 1}}]
+                      }
+                    ],
+                    "else": [{"animate": {"channel": "roll", "rate": -0.1, "to": 0}, "then": [{"set": {"phase": 0}}]}]
+                  }
+                ],
+                "else": [
+                  {
+                    "if": {"state": 0},
+                    "then": [
+                      {
+                        "if": {"phase": 0},
+                        "then": [
+                          {
+                            "animate": {"channel": "roll", "rate": 0.01, "to": 0.25},
+                            "then": [{"set": {"phase": 1}}]
+                          }
+                        ],
+                        "else": [
+                          {
+                            "animate": {"channel": "roll", "rate": -0.01, "to": 0},
+                            "then": [{"set": {"phase": 0}}]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "if": {"state": 0},
+            "then": [{"approach": {"channel": "tilt", "by": -0.05, "to": -0.05555555555555555}}],
+            "else": [
+              {
+                "if": {"attack": "magic_windup1"},
+                "then": [{"approach": {"channel": "tilt", "by": -0.05, "to": -0.1111111111111111}}],
+                "else": [
+                  {
+                    "if": {"attack": "melee_windup1"},
+                    "then": [{"approach": {"channel": "tilt", "by": -0.2, "to": -0.1111111111111111}}],
+                    "else": [{"approach": {"channel": "tilt", "by": 0.1, "to": 0.1111111111111111}}]
+                  }
+                ]
+              }
+            ]
+          },
+          {"pitch_body": true},
+          {"move": [2, 2, 0]},
+          {"add": {"yaw": 0.1}}
+        ]
+      },
+      {
+        "name": "right_palp",
+        "steps": [
+          {"follow": {"limb": "left_palp", "pitch": 1, "roll": -1}},
+          {"move": [2, -2, 0]},
+          {"add": {"yaw": -0.1}}
+        ]
+      },
+      {
+        "name": "thigh_a1",
+        "steps": [
+          {"do": "leg"},
+          {"move": [1, 2.5, 0]},
+          {"if": {"dist_above": 0.1}, "then": [{"bob": {"by": 0.1, "to": 1}}]},
+          {"add_bob": true},
+          {"add": {"yaw": 0.16666666666666666, "pitch": 0.25}}
+        ]
+      },
+      {
+        "name": "shin_a1",
+        "steps": [
+          {"do": "leg"},
+          {"attach": "thigh_a1"},
+          {"move": [3, 2, 0.5]},
+          {"add": {"pitch": -0.08333333333333334}},
+          {"tilt_by_lift": {"limb": "thigh_a1", "factor": -0.1}}
+        ]
+      },
+      {
+        "name": "thigh_a2",
+        "steps": [
+          {"do": "leg"},
+          {"move": [0, 3, 0]},
+          {"if": {"dist_above": 0.1}, "then": [{"bob": {"by": 0.1, "to": 1}}]},
+          {"add_bob": true},
+          {"add": {"yaw": 0.3333333333333333, "pitch": 0.25}}
+        ]
+      },
+      {
+        "name": "shin_a2",
+        "steps": [
+          {"do": "leg"},
+          {"attach": "thigh_a2"},
+          {"move": [1.75, 3, 0.5]},
+          {"add": {"pitch": -0.08333333333333334}},
+          {"tilt_by_lift": {"limb": "thigh_a2", "factor": -0.1}}
+        ]
+      },
+      {
+        "name": "thigh_a3",
+        "steps": [
+          {"do": "leg"},
+          {"move": [-0.5, 2, 0]},
+          {"if": {"dist_above": 0.1}, "then": [{"bob": {"by": 0.1, "to": 1}}]},
+          {"add_bob": true},
+          {"add": {"yaw": 0.625, "pitch": 0.25}}
+        ]
+      },
+      {
+        "name": "shin_a3",
+        "steps": [
+          {"do": "leg"},
+          {"attach": "thigh_a3"},
+          {"move": [-1.25, 3.25, 0.5]},
+          {"add": {"pitch": -0.08333333333333334}},
+          {"tilt_by_lift": {"limb": "thigh_a3", "factor": -0.1}}
+        ]
+      },
+      {
+        "name": "thigh_a4",
+        "steps": [
+          {"do": "leg"},
+          {"move": [-0.5, 2, 0]},
+          {"if": {"dist_above": 0.1}, "then": [{"bob": {"by": 0.1, "to": 1}}]},
+          {"add_bob": true},
+          {"add": {"yaw": 0.8333333333333333, "pitch": 0.25}}
+        ]
+      },
+      {
+        "name": "shin_a4",
+        "steps": [
+          {"do": "leg"},
+          {"attach": "thigh_a4"},
+          {"move": [-3, 1.75, 0.5]},
+          {"add": {"pitch": -0.08333333333333334}},
+          {"tilt_by_lift": {"limb": "thigh_a4", "factor": 0.1}}
+        ]
+      },
+      {
+        "name": "thigh_b1",
+        "steps": [
+          {"do": "leg"},
+          {"move": [1, -2.5, 0]},
+          {"if": {"dist_above": 0.1}, "then": [{"bob": {"by": 0.1, "to": 1}}]},
+          {"add_bob": true},
+          {"add": {"yaw": -0.16666666666666666, "pitch": 0.25}}
+        ]
+      },
+      {
+        "name": "shin_b1",
+        "steps": [
+          {"do": "leg"},
+          {"attach": "thigh_b1"},
+          {"move": [3, -2, 0.5]},
+          {"add": {"pitch": -0.08333333333333334}},
+          {"tilt_by_lift": {"limb": "thigh_b1", "factor": -0.1}}
+        ]
+      },
+      {
+        "name": "thigh_b2",
+        "steps": [
+          {"do": "leg"},
+          {"move": [0, -3, 0]},
+          {"if": {"dist_above": 0.1}, "then": [{"bob": {"by": 0.1, "to": 1}}]},
+          {"add_bob": true},
+          {"add": {"yaw": -0.3333333333333333, "pitch": 0.25}}
+        ]
+      },
+      {
+        "name": "shin_b2",
+        "steps": [
+          {"do": "leg"},
+          {"attach": "thigh_b2"},
+          {"move": [1.75, -3, 0.5]},
+          {"add": {"pitch": -0.08333333333333334}},
+          {"tilt_by_lift": {"limb": "thigh_b2", "factor": -0.1}}
+        ]
+      },
+      {
+        "name": "thigh_b3",
+        "steps": [
+          {"do": "leg"},
+          {"move": [-0.5, -2, 0]},
+          {"if": {"dist_above": 0.1}, "then": [{"bob": {"by": 0.1, "to": 1}}]},
+          {"add_bob": true},
+          {"add": {"yaw": -0.625, "pitch": 0.25}}
+        ]
+      },
+      {
+        "name": "shin_b3",
+        "steps": [
+          {"do": "leg"},
+          {"attach": "thigh_b3"},
+          {"move": [-1.25, -3.25, 0.5]},
+          {"add": {"pitch": -0.08333333333333334}},
+          {"tilt_by_lift": {"limb": "thigh_b3", "factor": -0.1}}
+        ]
+      },
+      {
+        "name": "thigh_b4",
+        "steps": [
+          {"do": "leg"},
+          {"move": [-0.5, -2, 0]},
+          {"if": {"dist_above": 0.1}, "then": [{"bob": {"by": 0.1, "to": 1}}]},
+          {"add_bob": true},
+          {"add": {"yaw": -0.8333333333333333, "pitch": 0.25}}
+        ]
+      },
+      {
+        "name": "shin_b4",
+        "steps": [
+          {"do": "leg"},
+          {"attach": "thigh_b4"},
+          {"move": [-3, -1.75, 0.5]},
+          {"add": {"pitch": -0.08333333333333334}},
+          {"tilt_by_lift": {"limb": "thigh_b4", "factor": 0.1}}
+        ]
+      }
+    ]
+  }
 }

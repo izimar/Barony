@@ -9,11 +9,11 @@
 // read it.
 namespace Overhaul
 {
-enum class RigChannel { PITCH, ROLL, YAW, X, Z, PHASE, STAGE, OVERSHOOT, WEAPON_YAW, ARMBENT, ATTACK, BODY_OVERSHOOT, Z_AT_MOST, FOCAL_X, FOCAL_Y, FOCAL_Z, ATTACK_TIME };
+enum class RigChannel { PITCH, ROLL, YAW, X, Z, PHASE, STAGE, OVERSHOOT, WEAPON_YAW, ARMBENT, ATTACK, BODY_OVERSHOOT, Z_AT_MOST, FOCAL_X, FOCAL_Y, FOCAL_Z, ATTACK_TIME, TILT };
 
 struct RigCondition
 {
-	enum Kind { ALL, ANY, NOT, HOST, ASLEEP, ATTACK, ATTACK_TIME, WINDUP, BODY_Z, PITCH, DIST, PHASE, STAGE, OVERSHOOTING, BODY_OVERSHOOT, LIFTED, ATTACK_FROM, AGE, ON_TICK, HAS_SPRITE, ROLL, STATE, WEAPON_YAW, ARMBENT };
+	enum Kind { ALL, ANY, NOT, HOST, ASLEEP, ATTACK, ATTACK_TIME, WINDUP, BODY_Z, PITCH, DIST, PHASE, STAGE, OVERSHOOTING, BODY_OVERSHOOT, LIFTED, ATTACK_FROM, AGE, ON_TICK, HAS_SPRITE, ROLL, STATE, WEAPON_YAW, ARMBENT, ARACHNOPHOBIA };
 	Kind kind = ALL;
 	std::vector<RigCondition> of; // ALL, ANY, NOT
 	std::vector<int> values;      // ATTACK: poses as positions in rigPoseNames, -1 for any attack, 0 for none
@@ -25,7 +25,7 @@ struct RigCondition
 // The attack poses a rig may name; position 0 is "none".
 constexpr const char* rigPoseNames[] = { "none", "melee_windup1", "melee1", "melee_windup2", "melee2",
 	"melee_windup3", "melee3", "golem_smash",
-	"magic_windup2", "cockatrice_double", "attack4", "attack5", "attack6" };
+	"magic_windup2", "cockatrice_double", "attack4", "attack5", "attack6", "magic_windup1" };
 
 struct RigValue
 {
@@ -61,13 +61,14 @@ struct RigAnimate
 struct RigStep
 {
 	enum Kind { IF, SET, ADD, MOVE, MOVE_BY_PIVOT, PIVOT, TWIST, SHARE_YAW, SWING, ANIMATE, FOLLOW, MATCH,
-		ATTACK, BODY_FRAMES, FACE_BODY, APPROACH, WATCH_PLAYER, DO, COPY_PITCH, LIFT_Z, SETTLE_HOVER, STUN, WEAPON_TURN, CYCLE, FLAP, SOUND, PARTICLES, PARALYZE, UNPARALYZE, TICK };
+		ATTACK, BODY_FRAMES, FACE_BODY, APPROACH, WATCH_PLAYER, DO, COPY_PITCH, LIFT_Z, SETTLE_HOVER, STUN, WEAPON_TURN, CYCLE, FLAP, SOUND, PARTICLES, PARALYZE, UNPARALYZE, TICK,
+		BOB, ADD_BOB, ATTACH, TILT_BY_LIFT, PITCH_BODY, ROLL_WITH_BODY };
 	Kind kind = IF;
 	RigCondition condition;
 	std::vector<RigStep> then, otherwise; // ANIMATE: then runs once it arrives
 	std::vector<RigValue> values;         // SET, ADD
 	std::vector<int> limbs;               // SHARE_YAW, FOLLOW, MATCH: limb positions
-	double value[3] = { 0.0, 0.0, 0.0 };  // MOVE, FOLLOW (pitch and roll factors), TWIST
+	double value[3] = { 0.0, 0.0, 0.0 };  // MOVE, FOLLOW (pitch and roll factors), TWIST, BOB (rate, top), TILT_BY_LIFT
 	int number = 0, extra = 0;            // PIVOT, ATTACK, SOUND (0 is the spotting sound), PARALYZE, STUN
 	RigSwing swing;
 	bool fromBody = false;     // APPROACH: the target is relative to the body's facing
