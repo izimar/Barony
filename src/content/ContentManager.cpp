@@ -948,6 +948,7 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 		}
 		else if ( key == "special" ) { ok = value.IsString(); if ( ok ) { enemy.special = value.GetString(); } }
 		else if ( key == "replaces" ) { ok = value.IsString(); if ( ok ) { enemy.replaces = value.GetString(); } }
+		else if ( key == "bounce" ) { ok = value.IsBool(); if ( ok ) { enemy.bounce = value.GetBool(); } }
 		else if ( key == "radius" ) { ok = wholeNumber(value, 1, 7); if ( ok ) { enemy.radius = value.GetInt(); } }
 		else if ( key == "size" )
 		{
