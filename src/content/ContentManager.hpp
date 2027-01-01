@@ -164,6 +164,7 @@ struct EnemyDefinition
 	std::vector<EnemyDrop> loot;
 	int radius = 0;                  // minimum collision half-width, 0 for the base's
 	double size = 1.0;               // how large it is drawn, standing on the same floor
+	bool bounce = true; // a slime variant: false draws it without squash, stretch or hop
 	std::map<int, int> models;       // stock model number to index in Package::enemyModels
 	std::vector<int> parts;          // by enemyPartNames, indices into enemyModels; empty if unused
 	std::map<std::string, ModelAdjust> adjust; // by stock model number or part name
