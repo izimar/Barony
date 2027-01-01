@@ -204,3 +204,4 @@ local.settings.json
 !/scripts/Test-Worktrees.ps1
 !/scripts/Package.ps1
 !/scripts/New-Ability.ps1
+!/scripts/Floor-Report.ps1
