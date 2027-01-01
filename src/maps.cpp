@@ -31,6 +31,7 @@
 #include "content/ContentManager.hpp"
 #include "content/FloorKitBuild.hpp"
 #include "content/Scenery.hpp"
+#include "content/SceneryLoader.hpp"
 
 int startfloor = 0;
 BaronyRNG map_rng;
@@ -7153,6 +7154,7 @@ void assignActions(map_t* map)
 {
 	bool itemsdonebefore = false;
 	Entity* vampireQuestChest = nullptr;
+	std::set<int> sceneryDrawn;
 
 	if ( map == nullptr )
 	{
@@ -9929,6 +9931,7 @@ void assignActions(map_t* map)
 					entity->flags[ENTITY_SKIP_CULLING] = true;
 					entity->sprite = Overhaul::Scenery::resolve(entity->sprite);
 				}
+				if ( Overhaul::Scenery::isModel(entity->sprite) ) { sceneryDrawn.insert(entity->sprite); }
 				entity->sizex = 0;
 				entity->sizey = 0;
 				entity->z = 7.5 - entity->floorDecorationHeightOffset * 0.25;
@@ -10114,6 +10117,7 @@ void assignActions(map_t* map)
 					entity->portalCustomSprite = Overhaul::Scenery::resolve(entity->portalCustomSprite);
 				}
 				entity->sprite = entity->portalCustomSprite;
+				if ( Overhaul::Scenery::isModel(entity->sprite) ) { sceneryDrawn.insert(entity->sprite); }
 				entity->sizex = 4;
 				entity->sizey = 4;
 				entity->yaw = Overhaul::Scenery::isModel(entity->portalCustomSprite) ? 0.0 : PI / 2; // scenery is authored in place
@@ -11155,6 +11159,9 @@ void assignActions(map_t* map)
 #endif
 
     keepInventoryGlobal = svFlags & SV_FLAG_KEEPINVENTORY;
+#ifndef EDITOR
+	Overhaul::SceneryLoader::use(sceneryDrawn);
+#endif
 }
 
 int mapLevel(int player, int radius, int _x, int _y, bool usingSpell)

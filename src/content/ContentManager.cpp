@@ -1975,12 +1975,10 @@ bool readPackage(Package& result, std::string& error)
 		std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> stream(
 			PHYSFS_openRead(("content/" + file).c_str()), PHYSFS_close);
 		PHYSFS_uint32 x, y, z;
-		const PHYSFS_uint32 limit = Scenery::maxSize;
 		if ( count > Scenery::maxModels || !result.files.count(file) || !stream
 			|| !PHYSFS_readULE32(stream.get(), &x) || !PHYSFS_readULE32(stream.get(), &y)
 			|| !PHYSFS_readULE32(stream.get(), &z)
-			|| !x || !y || !z || x > limit || y > limit || z > limit
-			|| PHYSFS_fileLength(stream.get()) != 780 + x * y * z )
+			|| !Scenery::validFile(x, y, z, PHYSFS_fileLength(stream.get())) )
 		{
 			error = "Missing or invalid scenery " + file;
 			return false;

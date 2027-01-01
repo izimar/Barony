@@ -16,6 +16,7 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/content/Rig.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/content/FloorKit.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/content/FloorKitBuild.cpp"
+	"${CMAKE_CURRENT_SOURCE_DIR}/content/SceneryLoader.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/collision.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/light.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/maps.cpp"

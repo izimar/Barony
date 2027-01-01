@@ -66,6 +66,7 @@ Two side pieces that stand next to each other, face the same way and have a role
 - The map's own trap, monster and loot flags apply to its tiles. Hand-placed monsters keep their name, stats and gear.
 - Tiles named in a map script count from the piece's own corner, so each turn needs its own numbers.
 - Solid tiles are walls for light, sight and movement. Scenery covers them.
+- Only the scenery models that the current map draws are in memory. The engine finds them in floor decorations (sprite 127) and custom portals (sprite 161) when it creates the map's entities. Scenery referenced any other way is not loaded, and the log says so when it is drawn.
 - Close the rock all the way up. Draw every face next to open space, not only those seen from a few spots, or the sky shows through.
 - Decide first whether the floor shows sky. If not, set the empty level's skybox to 247, which is plain black. Tile 246 is only transparent inside a level and shows as a bright sky here. Dark floors still get their bats with 247.
 - A blank marker (sprite 0) keeps random contents off its tile. On a wall tile it keeps traps off that wall.

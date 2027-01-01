@@ -369,6 +369,17 @@ int main(int argc, char** argv)
 		|| scenery::isReference(673) || scenery::isGlowing(scenery::lit) || !scenery::isGlowing(scenery::glowing + 1)
 		|| !scenery::isModel(102) || scenery::isModel(103) || scenery::isModel(99) ) { return 10; }
 	scenery::models() = {};
+	// Scenery both maps draw stays, the rest is released and only the new models load.
+	const auto first = scenery::changes({}, { 1, 2 });
+	const auto next = scenery::changes({ 1, 2, 3 }, { 2, 3, 4 });
+	const auto same = scenery::changes({ 2 }, { 2 });
+	const auto none = scenery::changes({ 5 }, {});
+	if ( !first.release.empty() || first.load != std::vector<int>{ 1, 2 }
+		|| next.release != std::vector<int>{ 1 } || next.load != std::vector<int>{ 4 }
+		|| !same.release.empty() || !same.load.empty()
+		|| none.release != std::vector<int>{ 5 } || !none.load.empty() ) { return 12; }
+	if ( !scenery::validFile(2, 3, 4, 804) || scenery::validFile(2, 3, 4, 100) || scenery::validFile(0, 3, 4, 780)
+		|| scenery::validFile(0x7f7f7f7f, 0x7f7f7f7f, 0x7f7f7f7f, 804) ) { return 13; }
 	unsigned char packet[joinSize] = {};
 	const std::string digest(64, 'B');
 	if ( !write(packet, sizeof(packet), "v5.0.2", digest)

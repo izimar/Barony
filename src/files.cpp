@@ -14,6 +14,7 @@
 #include "content/Enemies.hpp"
 #include "content/Scenery.hpp"
 #include "content/ExtraModels.hpp"
+#include "content/SceneryLoader.hpp"
 
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -4184,86 +4185,6 @@ static ConsoleCommand ccmd_writeModelCache("/write_model_cache", "",
 	});
 #endif
 
-// The surface optimizer above compares every new quad with all earlier ones, which
-// takes minutes on a landscape. Scenery only merges runs of equal cells along one axis.
-static void generateSceneryModel(const voxel_t& model, polymodel_t& mesh)
-{
-	namespace scenery = Overhaul::Scenery;
-	const int size[3] = { model.sizex, model.sizey, model.sizez };
-	const int stride[3] = { model.sizey * model.sizez, model.sizez, 1 };
-	constexpr real_t overlap = .03;
-	std::vector<polytriangle_t> faces;
-	for ( int axis = 0; axis < 3; ++axis )
-	{
-		const int u = (axis + 1) % 3;
-		const int v = (axis + 2) % 3;
-		for ( int side = 0; side < 2; ++side )
-		{
-			const int step = side ? stride[axis] : -stride[axis];
-			for ( int a = 0; a < size[axis]; ++a )
-			{
-				const bool edge = a == (side ? size[axis] - 1 : 0);
-				for ( int b = 0; b < size[u]; ++b )
-				{
-					for ( int c = 0; c < size[v]; )
-					{
-						const int begin = c;
-						int index = a * stride[axis] + b * stride[u] + c * stride[v];
-						const int color = model.data[index];
-						auto exposed = [&](int cell) {
-							return edge || model.data[cell + step] == scenery::empty;
-						};
-						++c;
-						if ( color >= scenery::hidden || !exposed(index) ) { continue; }
-						for ( index += stride[v]; c < size[v] && model.data[index] == color
-							&& exposed(index); index += stride[v] ) { ++c; }
-
-						vertex_t corner[4];
-						for ( int i = 0; i < 4; ++i )
-						{
-							real_t position[3];
-							position[axis] = a + side;
-							// Faces of different lengths meet along an edge. A slight overlap keeps the
-							// background from showing through as single pixels.
-							position[u] = b + (i == 1 || i == 2 ? 1 + overlap : -overlap);
-							position[v] = i >= 2 ? c + overlap : begin - overlap;
-							corner[i].x = (position[0] - size[0] / 2.0) * scenery::scale;
-							corner[i].y = (position[1] - size[1] / 2.0) * scenery::scale;
-							corner[i].z = (position[2] - size[2] / 2.0) * scenery::scale;
-						}
-						real_t normal[3] = { 0.0, 0.0, 0.0 };
-						normal[axis] = side ? 1.0 : -1.0;
-						polytriangle_t face;
-						face.normal.x = normal[0];
-						face.normal.y = normal[1];
-						face.normal.z = normal[2];
-						face.r = model.palette[color][0];
-						face.g = model.palette[color][1];
-						face.b = model.palette[color][2];
-						for ( int half = 0; half < 2; ++half )
-						{
-							// Winding follows the side that faces outward.
-							const int second = half + 1;
-							const int third = half + 2;
-							face.vertex[0] = corner[0];
-							face.vertex[1] = corner[side ? second : third];
-							face.vertex[2] = corner[side ? third : second];
-							faces.push_back(face);
-						}
-					}
-				}
-			}
-		}
-	}
-	mesh.numfaces = faces.size();
-	mesh.faces = nullptr;
-	if ( !faces.empty() )
-	{
-		mesh.faces = (polytriangle_t*)malloc(sizeof(polytriangle_t) * faces.size());
-		memcpy(mesh.faces, faces.data(), sizeof(polytriangle_t) * faces.size());
-	}
-}
-
 void generatePolyModels(int start, int end, bool forceCacheRebuild)
 {
 	const bool generateAll = start == 0 && end == nummodels;
@@ -4396,14 +4317,16 @@ void generatePolyModels(int start, int end, bool forceCacheRebuild)
 		updateLoadingScreen(30 + ((real_t)(c - start) / (end - start)) * 30.0);
 		numquads = 0;
 		polymodels[c].numfaces = 0;
+#ifndef EDITOR
+		if ( Overhaul::Scenery::isModel(c) )
+		{
+			Overhaul::SceneryLoader::forget(c); // the loader builds these, for the current map only
+			continue;
+		}
+#endif
 		voxel_t* model = models[c];
 		if ( !model )
 		{
-			continue;
-		}
-		if ( Overhaul::Scenery::isModel(c) )
-		{
-			generateSceneryModel(*model, polymodels[c]);
 			continue;
 		}
 		indexdown[0] = model->sizez * model->sizey;
@@ -5404,26 +5327,20 @@ void reloadModels(int start, int end) {
 	}
 	doLoadingScreen();
 
-	std::string modelsDirectory = PHYSFS_getRealDir("models/models.txt");
-	modelsDirectory.append(PHYSFS_getDirSeparator()).append("models/models.txt");
-	File* fp = openDataFile(modelsDirectory.c_str(), "rb");
-	for ( int c = 0; !fp->eof(); c++ )
+	// The whole range gets new buffers below, including models appended after models.txt.
+	for ( int c = start; c < end; ++c )
 	{
-		char name[128];
-		fp->gets2(name, sizeof(name));
-		if ( c >= start && c < end ) {
-			if (polymodels[c].vao) {
-				GL_CHECK_ERR(glDeleteVertexArrays(1, &polymodels[c].vao));
-			}
-            if (polymodels[c].positions) {
-                GL_CHECK_ERR(glDeleteBuffers(1, &polymodels[c].positions));
-            }
-            if (polymodels[c].colors) {
-                GL_CHECK_ERR(glDeleteBuffers(1, &polymodels[c].colors));
-            }
-            if (polymodels[c].normals) {
-                GL_CHECK_ERR(glDeleteBuffers(1, &polymodels[c].normals));
-            }
+		if ( polymodels[c].vao ) {
+			GL_CHECK_ERR(glDeleteVertexArrays(1, &polymodels[c].vao));
+		}
+		if ( polymodels[c].positions ) {
+			GL_CHECK_ERR(glDeleteBuffers(1, &polymodels[c].positions));
+		}
+		if ( polymodels[c].colors ) {
+			GL_CHECK_ERR(glDeleteBuffers(1, &polymodels[c].colors));
+		}
+		if ( polymodels[c].normals ) {
+			GL_CHECK_ERR(glDeleteBuffers(1, &polymodels[c].normals));
 		}
 	}
 
@@ -5469,6 +5386,76 @@ void reloadModels(int start, int end) {
 	loading = false;
 }
 
+// Fills the buffers already named by the model.
+static void fillVBOs(polymodel_t* model)
+{
+	std::unique_ptr<GLfloat[]> positions(new GLfloat[9 * model->numfaces]);
+	std::unique_ptr<GLfloat[]> colors(new GLfloat[9 * model->numfaces]);
+	std::unique_ptr<GLfloat[]> normals(new GLfloat[9 * model->numfaces]);
+	for ( uint64_t i = 0; i < (uint64_t)model->numfaces; i++ )
+	{
+		const polytriangle_t* face = &model->faces[i];
+		for ( uint64_t vert_index = 0; vert_index < 3; vert_index++ )
+		{
+			const uint64_t data_index = i * 9 + vert_index * 3;
+			const vertex_t* vert = &face->vertex[vert_index];
+
+			positions[data_index] = vert->x;
+			positions[data_index + 1] = -vert->z;
+			positions[data_index + 2] = vert->y;
+
+			colors[data_index] = face->r / 255.f;
+			colors[data_index + 1] = face->g / 255.f;
+			colors[data_index + 2] = face->b / 255.f;
+
+			normals[data_index] = face->normal.x;
+			normals[data_index + 1] = -face->normal.z;
+			normals[data_index + 2] = face->normal.y;
+		}
+	}
+	// NOTE: OpenGL 2.1 does not support vertex array objects!
+#ifdef VERTEX_ARRAYS_ENABLED
+	GL_CHECK_ERR(glBindVertexArray(model->vao));
+#endif
+
+	// position data
+	GL_CHECK_ERR(glBindBuffer(GL_ARRAY_BUFFER, model->positions));
+	GL_CHECK_ERR(glBufferData(GL_ARRAY_BUFFER, sizeof(GLfloat) * 9 * model->numfaces, positions.get(), GL_STATIC_DRAW));
+#ifdef VERTEX_ARRAYS_ENABLED
+	GL_CHECK_ERR(glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, nullptr));
+	GL_CHECK_ERR(glEnableVertexAttribArray(0));
+#endif
+
+	// color data
+	GL_CHECK_ERR(glBindBuffer(GL_ARRAY_BUFFER, model->colors));
+	GL_CHECK_ERR(glBufferData(GL_ARRAY_BUFFER, sizeof(GLfloat) * 9 * model->numfaces, colors.get(), GL_STATIC_DRAW));
+#ifdef VERTEX_ARRAYS_ENABLED
+	GL_CHECK_ERR(glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 0, nullptr));
+	GL_CHECK_ERR(glEnableVertexAttribArray(1));
+#endif
+
+	// normal data
+	GL_CHECK_ERR(glBindBuffer(GL_ARRAY_BUFFER, model->normals));
+	GL_CHECK_ERR(glBufferData(GL_ARRAY_BUFFER, sizeof(GLfloat) * 9 * model->numfaces, normals.get(), GL_STATIC_DRAW));
+#ifdef VERTEX_ARRAYS_ENABLED
+	GL_CHECK_ERR(glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 0, nullptr));
+	GL_CHECK_ERR(glEnableVertexAttribArray(2));
+#endif
+
+#ifndef VERTEX_ARRAYS_ENABLED
+	GL_CHECK_ERR(glBindBuffer(GL_ARRAY_BUFFER, 0));
+#endif
+}
+
+void uploadPolyModel(polymodel_t& model)
+{
+	GL_CHECK_ERR(glGenVertexArrays(1, &model.vao));
+	GL_CHECK_ERR(glGenBuffers(1, &model.positions));
+	GL_CHECK_ERR(glGenBuffers(1, &model.colors));
+	GL_CHECK_ERR(glGenBuffers(1, &model.normals));
+	fillVBOs(&model);
+}
+
 void generateVBOs(int start, int end)
 {
 	const int count = end - start;
@@ -5488,67 +5475,12 @@ void generateVBOs(int start, int end)
 	for ( uint64_t c = (uint64_t)start; c < (uint64_t)end; ++c )
 	{
 		polymodel_t* model = &polymodels[c];
-		std::unique_ptr<GLfloat[]> positions(new GLfloat[9 * model->numfaces]);
-		std::unique_ptr<GLfloat[]> colors(new GLfloat[9 * model->numfaces]);
-		std::unique_ptr<GLfloat[]> normals(new GLfloat[9 * model->numfaces]);
-		for ( uint64_t i = 0; i < (uint64_t)model->numfaces; i++ )
-		{
-			const polytriangle_t* face = &model->faces[i];
-			for ( uint64_t vert_index = 0; vert_index < 3; vert_index++ )
-			{
-				const uint64_t data_index = i * 9 + vert_index * 3;
-				const vertex_t* vert = &face->vertex[vert_index];
-
-				positions[data_index] = vert->x;
-				positions[data_index + 1] = -vert->z;
-				positions[data_index + 2] = vert->y;
-
-				colors[data_index] = face->r / 255.f;
-				colors[data_index + 1] = face->g / 255.f;
-				colors[data_index + 2] = face->b / 255.f;
-    
-				normals[data_index] = face->normal.x;
-				normals[data_index + 1] = -face->normal.z;
-				normals[data_index + 2] = face->normal.y;
-			}
-		}
 		model->vao = vaos[c - start];
 		model->positions = position_vbos[c - start];
 		model->colors = color_vbos[c - start];
 		model->normals = normal_vbos[c - start];
 
-		// NOTE: OpenGL 2.1 does not support vertex array objects!
-#ifdef VERTEX_ARRAYS_ENABLED
-		GL_CHECK_ERR(glBindVertexArray(model->vao));
-#endif
-
-		// position data
-		GL_CHECK_ERR(glBindBuffer(GL_ARRAY_BUFFER, model->positions));
-		GL_CHECK_ERR(glBufferData(GL_ARRAY_BUFFER, sizeof(GLfloat) * 9 * model->numfaces, positions.get(), GL_STATIC_DRAW));
-#ifdef VERTEX_ARRAYS_ENABLED
-		GL_CHECK_ERR(glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, nullptr));
-		GL_CHECK_ERR(glEnableVertexAttribArray(0));
-#endif
-
-		// color data
-		GL_CHECK_ERR(glBindBuffer(GL_ARRAY_BUFFER, model->colors));
-		GL_CHECK_ERR(glBufferData(GL_ARRAY_BUFFER, sizeof(GLfloat) * 9 * model->numfaces, colors.get(), GL_STATIC_DRAW));
-#ifdef VERTEX_ARRAYS_ENABLED
-		GL_CHECK_ERR(glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 0, nullptr));
-		GL_CHECK_ERR(glEnableVertexAttribArray(1));
-#endif
-
-		// normal data
-		GL_CHECK_ERR(glBindBuffer(GL_ARRAY_BUFFER, model->normals));
-		GL_CHECK_ERR(glBufferData(GL_ARRAY_BUFFER, sizeof(GLfloat) * 9 * model->numfaces, normals.get(), GL_STATIC_DRAW));
-#ifdef VERTEX_ARRAYS_ENABLED
-		GL_CHECK_ERR(glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 0, nullptr));
-		GL_CHECK_ERR(glEnableVertexAttribArray(2));
-#endif
-
-#ifndef VERTEX_ARRAYS_ENABLED
-		GL_CHECK_ERR(glBindBuffer(GL_ARRAY_BUFFER, 0));
-#endif
+		fillVBOs(model);
 
 		const int current = (int)c - start;
 		updateLoadingScreen(80 + (10 * current) / count);

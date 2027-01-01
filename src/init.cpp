@@ -855,20 +855,8 @@ int initApp(char const * const title, int fullscreen)
 			printlog("Loaded %d enemy models", static_cast<int>(enemyModels.size()));
 		}
 #ifndef EDITOR
-		for ( int i = 0; i < scenery.count; ++i )
-		{
-			auto name = Overhaul::Scenery::path(i).substr(5);
-			auto& model = models[scenery.first + i];
-			model = loadVoxel(&name[0]);
-			if ( !model )
-			{
-				printlog("Failed to load scenery %s", name.c_str());
-				FileIO::close(fp);
-				loading_done = true;
-				return 12;
-			}
-		}
-		if ( scenery.count ) { printlog("Loaded %d scenery models", scenery.count); }
+		// SceneryLoader fills these slots with the models the current map draws.
+		if ( scenery.count ) { printlog("Reserved %d scenery models", scenery.count); }
 		for ( const auto& entry : runeModels )
 		{
 			auto name = Overhaul::RuneModels::path(Overhaul::package().items.at(entry.first).id).substr(5); // mounted at the game root

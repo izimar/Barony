@@ -17,6 +17,7 @@ bool changeVideoMode(int new_xres = 0, int new_yres = 0);
 bool resizeWindow(int new_xres = 0, int new_yres = 0);
 void generatePolyModels(int start, int end, bool forceCacheRebuild);
 void generateVBOs(int start, int end);
+void uploadPolyModel(polymodel_t& model);
 void reloadModels(int start, int end);
 void generateTileTextures();
 void destroyTileTextures();

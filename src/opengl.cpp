@@ -18,6 +18,8 @@
 #include "game.hpp"
 #include "content/Enemies.hpp"
 #include "content/ContentManager.hpp"
+#include "content/Scenery.hpp"
+#include "content/SceneryLoader.hpp"
 #include "ui/Text.hpp"
 #include "ui/GameUI.hpp"
 #include "interface/interface.hpp"
@@ -1475,6 +1477,13 @@ static void glDrawVoxelModel(view_t* camera, Entity* entity, int mode, const Ove
 	if (modelindex < 0) {
 		modelindex = entity->sprite;
 	}
+#ifndef EDITOR
+	Overhaul::SceneryLoader::upload(); // no-op unless the map's scenery changed
+	if ( Overhaul::Scenery::isModel(modelindex) && !models[modelindex] )
+	{
+		Overhaul::SceneryLoader::reportMissing(modelindex);
+	}
+#endif
 	if (modelindex >= 0 && modelindex < nummodels) {
 		if (models[modelindex] != NULL) {
 			model = models[modelindex];
