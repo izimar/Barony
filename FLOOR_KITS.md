@@ -59,6 +59,10 @@ Two side pieces that stand next to each other, face the same way and have a role
 
 `traps.width` and `traps.reach` give the clear floor a trap needs, and `traps.light` its largest distance from a visible light. Leave `light` out to allow traps in the dark, as in the original game. With few lights, setting it makes each light give a trap away. `boulder` and `arrow` each hold `model`, `out` (distance from the middle of the wall tile), `height`, `first_plate` and `last_plate`. The generator skips a trap whose kind is left out, including the arrow traps it makes over a pit. It also skips a trap whose plates would reach into a piece with traps switched off, and a boulder whose plates would reach a pit. Models are scenery references, heights are quarter units and trap models face south. The kit never adds traps of its own.
 
+## Checking a floor
+
+`scripts\Floor-Report.ps1 -Floors 2 -Count 40` generates a floor many times in the silent game and prints what is on it: counts, monster kinds, whether the exit can be walked to, objects inside walls and the scenery rectangles against a budget of 2 million. `-Stock` measures the original floor and `-Baseline` prints saved numbers beside yours. It runs in `BaronyDev\runtime-report` with its own saves. It does not check looks, doors, keys, shops, digging or multiplayer.
+
 ## Piece maps
 
 - A piece is `cell` tiles wide and high. The empty level is at least `columns` times `cell` plus 3 wide and `rows` times `cell` plus 2 high.

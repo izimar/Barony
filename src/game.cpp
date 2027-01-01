@@ -22,6 +22,7 @@
 #include "classdescriptions.hpp"
 #include "interface/interface.hpp"
 #include "interface/consolecommand.hpp"
+#include "content/FloorReport.hpp"
 #include "magic/magic.hpp"
 #include "engine/audio/sound.hpp"
 #include "items.hpp"
@@ -7266,6 +7267,9 @@ int main(int argc, char** argv)
 						strcpy(configtoload, argv[c] + 5);
 						loadingconfig = true;
 					}
+					else if ( Overhaul::FloorReport::argument(argv[c]) )
+					{
+					}
 					else if (!strncmp(argv[c], "-quickstart=", 12))
 					{
 						strcpy(classtoquickstart, argv[c] + 12);
@@ -7455,6 +7459,9 @@ int main(int argc, char** argv)
 			}
 			DebugStats.t21PostHandleMessages = std::chrono::high_resolution_clock::now();
 			bool ranframes = handleEvents();
+#ifndef EDITOR
+			Overhaul::FloorReport::tick();
+#endif
 			DebugStats.t2PostEvents = std::chrono::high_resolution_clock::now();
 #ifdef DEBUG_EVENT_TIMERS
 			real_t accum = 1000 * std::chrono::duration_cast<std::chrono::duration<double>>(DebugStats.t2PostEvents - DebugStats.t21PostHandleMessages).count();
