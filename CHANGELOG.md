@@ -3,8 +3,12 @@
 ## 0.10.0 · Unreleased
 
 - Add the Iron Hills Dwarf race with its Keg spell and drinking perks. Cure ailment sobers the dwarf.
-- Add the Runesmith: a second ring slot on the equipment panel, a buff icon for jacinth runes, current rune strength in tooltips and on the stat sheet, a Runes window on the tinkering kit, fifteen gem runes and their icons and models. Lobby protocol 19.
+- Add the Runesmith: a second ring slot on the equipment panel, a buff icon for jacinth runes, current rune strength in tooltips and on the stat sheet, a Runes window on the tinkering kit, fifteen gem runes and their icons and models. A Runesmith starts wearing a garnet rune. Classes may start with added items. The Runesmith's starting kit only works runes and salvages, and stays with them through death. Lobby protocol 19.
 - Enemy variants of the ghoul can use whole-body `frames` and lie asleep in place of gravestones with `grave`. Slimes can now become variants.
+- Enemy variants can take another species' place with `replaces`, be drawn larger or smaller with `size`, and fit what a humanoid wears with `adjust` keys `helmet` and `mask`. A variant's remains use its models for everyone.
+- Wild monsters no longer fight each other, unless confusion, taboo or a ring of conflict makes them. Followers and summons still fight.
+- Every class starts with at least four torches. The `meal_buff` event reports a buff from food a player ate.
+- The Keg shows its range, and the dwarf bends its arms to hold things and wears headgear that fits. Lobby protocol 20.
 - A package can hold 1,000 scenery models, up from 256.
 - Scenery models load per map instead of all at startup, so memory no longer grows with every floor. Model numbers, maps, saves and network data are unchanged.
 - Reloading models no longer leaves the old buffers of enemy and scenery models in graphics memory.

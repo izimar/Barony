@@ -75,7 +75,11 @@ static void giveStartingItems(const Overhaul::ClassDefinition& definition, const
 	const bool local = players[player]->isLocalPlayer();
 	for ( const auto& entry : definition.items )
 	{
-		const int type = itemTypeByName(entry.item);
+		int type = itemTypeByName(entry.item);
+		for ( const auto& added : Overhaul::package().items )
+		{
+			if ( added.second.id == entry.item ) { type = added.first; }
+		}
 		if ( type < 0 || (!local && !entry.equip) ) { continue; }
 		int status = BROKEN;
 		while ( status < EXCELLENT && entry.status != Overhaul::itemStatusNames[status] ) { ++status; }
@@ -3639,6 +3643,20 @@ void initClass(const int player)
 				potion = POTION_POLYMORPH;
 				learned = GenericGUI[player].alchemyLearnRecipe(potion, false, false);
 			}
+		}
+
+		// Every class, added ones included, starts with at least four torches.
+		int torches = 0;
+		for ( node_t* node = stats[player]->inventory.first; node != nullptr; node = node->next )
+		{
+			Item* held = static_cast<Item*>(node->element);
+			if ( held && held->type == TOOL_TORCH ) { torches += held->count; }
+		}
+		if ( torches < 4 )
+		{
+			item = newItem(TOOL_TORCH, WORN, 0, 4 - torches, 0, true, nullptr);
+			item2 = itemPickup(player, item);
+			free(item);
 		}
 
 		if ( client_classes[player] == CLASS_SHAMAN )

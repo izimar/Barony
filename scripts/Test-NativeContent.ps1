@@ -409,10 +409,12 @@ try {
     Set-Content $worn @'
 on("before_damage", function(e) if e.blocked and e.type == "melee" then e.amount = e.amount // 10 end end)
 on("spell_hit", { spell = "spell_test" }, function(e) assert(e.target.exists); e.target:damage(e.power // 20, e.unit) end)
+on("meal_buff", { item = "food_tin" }, function(e) e.unit:heal(1000) end)
+on("meal_buff", function(e) assert(e.effect == "hp_regen" and e.strength == 1); e.unit:restore_mp(e.ticks // 10) end)
 on("update", function(e) e.unit:set_modifier("guard", { phys_resist = 20 }, 100); e.unit:spend_mp(1) end)
 '@ -Encoding ascii
     $result = & $Probe $root '--events' - spell_test 200 3
-    if ("$result" -cne 'amount 10 hp 0 mp -3 harm 5 resist 20') { throw "New events: $result" }
+    if ("$result" -cne 'amount 10 hp 0 mp 2 harm 5 resist 20') { throw "New events: $result" }
     # Timers: a timeout runs once, an interval repeats until it clears itself, a cleared
     # timeout never runs and a failing callback is stopped without affecting the others.
     Set-Content $worn @'

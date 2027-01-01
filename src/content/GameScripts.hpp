@@ -66,6 +66,8 @@ void cancelActions();
 void damage(Entity& target, Entity* attacker, const char* type, int& amount);
 // A player has eaten food or drunk a potion. category is "food" or "potion".
 void consumed(int player, int itemType, const char* category);
+// Food a player ate gave that player a buff. effect is a status effect number, ticks the time it added.
+void mealBuff(int player, int itemType, int effect, int strength, int ticks);
 // A content spell reached a target. power is the caster's spell power as a percentage.
 void spellHit(Entity& caster, Entity& target, int spellID, int power);
 // True if a spell definition covers this spell number.
