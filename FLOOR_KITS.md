@@ -28,6 +28,7 @@ All choices use the map seed. Every peer needs the same package.
 | `sides`, `min_sides` | Roles to hang off the route, in order, and how many must fit. Each doorway may take the place of one. |
 | `sides_per_path` | Optional. Side pieces that one route piece can lead to, 1 or 2. With 2 the route also needs the shape `eswn`. |
 | `outer_ends` | Optional. Puts the start and the exit on the edge of the grid, with their backs to the outside. |
+| `open_edges` | Optional. Players can step off any tile that has neither floor nor wall, and die once the middle of the body is past the edge. Monsters and followers still treat it as blocked, but die if thrown over. Whoever dies over an edge leaves their things where they last stood. Use wall tile 246 where something must stop a levitating player. |
 | `guests` | Optional. Native rooms that the kit draws itself. See below. |
 | `mix` | Optional. Side pieces drawn at random after `sides`: `least` and `most` of them in all, and `roles` with a `role`, its `weight` and the `most` a floor may have. Pieces beyond `least` are left out when there is no space. |
 | `links` | Optional. Walkways between neighboring side pieces. See below. |
@@ -49,7 +50,7 @@ Roles are `start`, `exit`, `path`, `door`, `fill` and any names used in `sides`,
 
 ### Rooms of the kit's own
 
-Each entry in `guests` has a `kind`, which is `secret`, `shop` or `treasure`, and a `role` that nothing else uses. When the generator wants that room, a piece with the role takes its place and no doorway is needed. `rim` keeps it on the edge of the grid with its back to the outside. The odds stay native. A kit that hosts `treasure` can have a treasure room and a secret exit on the same floor, which the native generator does not allow.
+Each entry in `guests` has a `kind`, which is `secret`, `shop`, `treasure` or `station`, and a `role` that nothing else uses. `station` is for maze kits only: the room is there when the floor has a crafting station, and the station is placed in its middle. When the generator wants that room, a piece with the role takes its place and no doorway is needed. `rim` keeps it on the edge of the grid with its back to the outside. The odds stay native. A kit that hosts `treasure` can have a treasure room and a secret exit on the same floor, which the native generator does not allow.
 
 The piece map holds what the native room would: the shopkeeper and stock, the way to the secret level, or the lock, door and chests. A secret exit made with a custom exit (sprite 161) has to jump one level, as the native ladder does. A treasure piece with several locks can use one piece for each, with weights.
 
@@ -81,3 +82,56 @@ Two side pieces that stand next to each other, face the same way and have a role
 - Shops and other rooms need about 20 free tiles around the grid. A floor that never has them needs a border of two.
 
 The package is refused when a map is missing or has the wrong size, or when the settings leave no possible layout. A piece that is not open where it should be is logged as an error naming the map. A room with no free doorway is logged as a warning and left out.
+
+## Maze kits
+
+A kit with `maze` in place of the grid settings builds a fixed frame with a random maze in part of it. It takes `guests`, `quiet`, `hall`, `leave_out`, `chances`, `props`, `traps`, `wall_gap`, `rooms`, `room_ceiling`, `open_edges` and `nodes` as above.
+
+| Map | Purpose |
+|---|---|
+| `maps/<id>.lmp` | The empty level, at least 5 tiles wider and 4 higher than the frame. |
+| `maps/<id>/frame.lmp` | Everything that is always there: start, exit, lights, scenery, and floor and ceiling under the maze. |
+| `maps/<id>/<part>.lmp` | Small maps laid over the frame on some floors, such as a bridge or its remains. |
+| `maps/<id>/<role>.lmp` | One for each room, `room_size` large. Only its objects are used, except for `guests` rooms. |
+| `maps/<id>/<door>_0.lmp` to `_3` | One tile: the locked door, by the side that leads out of the room (east, south, west, north). |
+| `maps/<id>/<key>.lmp` | One tile: the key. |
+| `maps/<id>/<stamp>.lmp` | One tile, for each `stamp` in `art`. |
+
+| Property of `maze` | Meaning |
+|---|---|
+| `area`, `size` | Where the maze is in the frame, and its width and height in tiles. |
+| `grid`, `spacing`, `drop` | Columns and rows of points the tunnels join, the tiles between them and the percent left out. |
+| `loops` | Joins beyond those that connect everything. |
+| `side`, `entrances`, `wide` | The side the maze opens on, a list for each opening of the grid rows it may use, and the percent chance that the route from each opening to the next is 2 tiles wide. Each opening runs straight on through the frame until it reaches an open tile, so the frame needs floor under that stretch. |
+| `tracks` | Percent of straight wide tunnels with tracks. They may stop partway. |
+| `rooms`, `room_size` | Each has a `role`, a `percent` and may be `locked`. A role listed in `guests` appears when the game wants that room. |
+| `dead_ends`, `trail_off` | Tunnel ends that must be left over, and how far they may run on. |
+| `shortcuts`, `hidden` | `least` and `most` of each. A shortcut is a short dig that `saves` that many tiles of walking. A hidden tunnel leads nowhere. |
+| `apart`, `clear` | Distance between dug walls and nodes, and tiles by the entrance side kept free of them and of rooms. |
+| `tries`, `fallback` | Layouts drawn before the fallback seed is used. The package is refused when the fallback gives none. |
+| `door`, `key` | Names of the door and key maps, needed with a locked room. The door map's tile has rock on both sides. The tile outside it has rock on its side one quarter turn clockwise from the way out, so a wall lock can hang there. |
+| `dark_puts_out` | On a dark floor, remove the light sources inside the maze. Those of the frame stay. |
+| `parts`, `choices` | Each part has an `id` and its `x` and `y` in the frame. One choice is drawn by `weight` and its `parts` are laid. |
+| `art` | Scenery by shape, see below. |
+
+Each `art` rule has `on` and `models` (`model`, `height`; one is picked) or a `stamp`. `on` is a tunnel tile's shape, `straight`, `bend`, `fork`, `cross`, `end` or `alone`, or `join` between two open tiles, `track`, `trail` (a tunnel that goes nowhere) or `crack` (the cover of a wall that can be dug). `width` limits it to tight (1), wide (2) or room (3) tiles, `step` to one place along a trail, and `percent` and `most` to some of them. Draw a straight open east and west, an end open east, a bend open east and south, a fork open east, south and west, a join or track running east, and a cover facing east, on the tile of its wall.
+
+Scenery does not keep monsters, loot or props off its tile on a maze floor.
+
+Every rule holds without digging: all rooms and openings are reached, and the key lies outside its door. Only cracked walls and nodes can be dug. Loot and monsters stay out of hidden tunnels, and chests and other furnishings go to rooms and tunnel ends.
+
+## Reward nodes
+
+A node is a definition under `definitions/dungeons/` with `node` in place of `kit`. Both kinds of kit list the ids they want in `nodes`.
+
+| Property | Meaning |
+|---|---|
+| `closed` | `model` and `height` of the cover, drawn facing east. It vanishes when the wall is dug. |
+| `opened` | Scenery inside the wall tile, seen once the wall is gone. |
+| `counts` | `count` and `weight`: how many a floor gets. |
+| `gold_percent` | All of the floor's nodes of this kind share this percent of the floor's other gold. |
+| `table` | Or one roll for each node: `item`, `weight` and `least` and `most` of it. Items are unidentified. |
+
+A pickaxe or digging magic pays a node out once, in place of the usual rocks. The reward comes from the map seed.
+
+`Floor-Report.ps1 -Layouts` also saves each floor's tiles and scenery. `scripts/voxel/FloorCheck.cs` rebuilds a floor from them and lists see-through gaps, holes in roofs, faces that flicker, scenery a player can walk into or is shut in by, and floating pieces. Its header shows how to run it.

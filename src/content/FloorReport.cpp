@@ -4,9 +4,13 @@
 #include "../stat.hpp"
 #include "../monster.hpp"
 #include "../player.hpp"
+#include "../mod_tools.hpp"
 #include "../magic/magic.hpp"
 #include "Scenery.hpp"
 #include "SceneryLoader.hpp"
+#include "Edges.hpp"
+#include "NodeSpots.hpp"
+#include "FloorKitBuild.hpp"
 #include "FloorReport.hpp"
 
 #include <cstdio>
@@ -22,6 +26,7 @@ namespace {
 std::vector<int> floors;
 int count = 16;
 std::string output = "floor-report.jsonl";
+bool layouts = false;
 size_t floorIndex = 0;
 int run = 0;
 bool requested = false; // a level change of ours is under way or done
@@ -67,6 +72,8 @@ const char* kind(const Entity& entity)
 	if ( b == &actItem ) { return "items"; }
 	if ( b == &actGoldBag ) { return "gold"; }
 	if ( b == &actChest ) { return "chests"; }
+	if ( b == &actWorkbench ) { return "workbenches"; }
+	if ( b == &actCauldron ) { return "cauldrons"; }
 	if ( b == &::actColliderDecoration ) { return "breakables"; }
 	if ( b == &actFountain ) { return "fountains"; }
 	if ( b == &actSink ) { return "sinks"; }
@@ -116,8 +123,60 @@ std::string object(const std::map<std::string, int>& values)
 	return result + '}';
 }
 
+// The tiles and scenery of the floor, for scripts/voxel/FloorCheck.cs. A tile is its floor, wall and ceiling;
+// a model is its slot, middle, turn in eighths, height in quarters and the side that keeps it there.
+// A thing is anything else that stands there with a model of its own: its name, sprite, middle, height, turn
+// and size, then once for each sprite the cells its model fills.
+void writeLayout(int floor)
+{
+	const std::string path = output + "." + std::to_string(floor) + "-" + std::to_string(run) + ".layout";
+	FILE* file = fopen(path.c_str(), "wb");
+	if ( !file ) { return; }
+	fprintf(file, "size %u %u\n", map.width, map.height);
+	if ( players[0] && players[0]->entity )
+	{
+		fprintf(file, "start %d %d\n", static_cast<int>(players[0]->entity->x) / 16, static_cast<int>(players[0]->entity->y) / 16);
+	}
+	for ( int y = 0; y < static_cast<int>(map.height); ++y )
+	{
+		for ( int x = 0; x < static_cast<int>(map.width); ++x )
+		{
+			const int at = y * MAPLAYERS + x * MAPLAYERS * map.height;
+			fprintf(file, "tile %d %d %d %d %d\n", x, y, map.tiles[at], map.tiles[at + OBSTACLELAYER], map.tiles[at + MAPLAYERS - 1]);
+		}
+	}
+	std::set<int> shapes;
+	for ( node_t* node = map.entities->first; node; node = node->next )
+	{
+		Entity& entity = *static_cast<Entity*>(node->element);
+		if ( !Scenery::isModel(entity.sprite) )
+		{
+			// Monsters walk away from where they stand, and things lying flat are too small to matter.
+			if ( entity.behavior == &actMonster || entity.flags[INVISIBLE] || entity.flags[SPRITE]
+				|| entity.sprite < 0 || entity.sprite >= static_cast<int>(nummodels) || !models[entity.sprite]
+				|| std::abs(entity.pitch) > .01 || std::abs(entity.roll) > .01 ) { continue; }
+			const voxel_t& shape = *models[entity.sprite];
+			if ( shapes.insert(entity.sprite).second )
+			{
+				std::string cells(static_cast<size_t>(shape.sizex) * shape.sizey * shape.sizez, '0');
+				for ( size_t n = 0; n < cells.size(); ++n ) { if ( shape.data[n] != 255 ) { cells[n] = '1'; } }
+				fprintf(file, "shape %d %d %d %d %s\n", entity.sprite, shape.sizex, shape.sizey, shape.sizez, cells.c_str());
+			}
+			const char* name = kind(entity);
+			fprintf(file, "thing %s %d %.2f %.2f %.2f %.4f %.2f %.2f %.2f %.3f %.3f %.3f\n", name ? name : "unnamed", entity.sprite,
+				entity.x, entity.y, entity.z, entity.yaw, entity.focalx, entity.focaly, entity.focalz,
+				entity.scalex, entity.scaley, entity.scalez);
+			continue;
+		}
+		fprintf(file, "model %d %.2f %.2f %d %d\n", entity.sprite - Scenery::models().first, entity.x, entity.y,
+			static_cast<int>(std::lround(entity.yaw / (PI / 4))), static_cast<int>(std::lround((7.5 - entity.z) * 4)));
+	}
+	fclose(file);
+}
+
 void record(int floor)
 {
+	if ( layouts ) { writeLayout(floor); }
 	std::map<std::string, int> counts, monsters, scenery;
 	std::vector<char> seen(map.width * map.height, 0);
 	if ( players[0] && players[0]->entity )
@@ -139,7 +198,9 @@ void record(int floor)
 	long long rectangles = 0;
 	std::set<int> models;
 	bool exitReachable = false;
-	int inWalls = 0, lockedDoors = 0;
+	int inWalls = 0, lockedDoors = 0, overDrop = 0;
+	Nodes::report(counts);
+	for ( const auto& value : FloorKit::lastBuild() ) { counts[value.first] = value.second; }
 	for ( node_t* node = map.entities->first; node; node = node->next )
 	{
 		Entity& entity = *static_cast<Entity*>(node->element);
@@ -155,6 +216,9 @@ void record(int floor)
 			++counts["exits"];
 			exitReachable = exitReachable || near(x, y);
 		}
+		// anything placed past an open edge
+		if ( (entity.behavior == &actMonster || entity.behavior == &actItem || entity.behavior == &actGoldBag || entity.behavior == &actChest
+			|| entity.behavior == &::actColliderDecoration) && Edges::over(entity.x, entity.y) ) { ++overDrop; }
 		if ( entity.behavior == &actMonster )
 		{
 			if ( const Stat* stats = entity.getStats() )
@@ -168,12 +232,14 @@ void record(int floor)
 		if ( const char* name = kind(entity) )
 		{
 			++counts[name];
+			if ( entity.behavior == &actGoldBag ) { counts["gold_value"] += entity.goldAmount; }
 			if ( entity.behavior == &actDoor && entity.doorLocked ) { ++lockedDoors; }
 			if ( (entity.behavior == &actItem || entity.behavior == &actGoldBag || entity.behavior == &actChest)
 				&& wall(x, y) ) { ++inWalls; }
 		}
 	}
 	counts["locked_doors"] = lockedDoors;
+	if ( overDrop ) { counts["over_drop"] = overDrop; }
 
 	FILE* file = fopen(output.c_str(), "ab");
 	if ( !file )
@@ -210,6 +276,11 @@ bool argument(const char* text)
 	if ( !strncmp(text, "-floorcount=", 12) )
 	{
 		count = std::max(1, atoi(text + 12));
+		return true;
+	}
+	if ( !strcmp(text, "-floorlayout") )
+	{
+		layouts = true;
 		return true;
 	}
 	if ( !strncmp(text, "-floorout=", 10) )
@@ -249,6 +320,13 @@ void tick()
 				return;
 			}
 		}
+	}
+	if ( !requested )
+	{
+		// Each game also draws which floors get treasure rooms and stations. Fix that too.
+		uniqueGameKey = 1;
+		treasure_room_generator.init();
+		mimic_generator.init();
 	}
 	requested = true;
 	secretlevel = false;

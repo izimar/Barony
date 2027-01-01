@@ -3307,6 +3307,7 @@ void Player::cleanUpOnEntityRemoval()
 	mechanics.gremlinBreakableCounter = 0;
 
 	mechanics.previouslyLevitating = false;
+	mechanics.lastFloorX = mechanics.lastFloorY = 0;
 
 	mechanics.donationRevealedOnFloor = 0;
 	mechanics.donationClaimed = false;

@@ -31,6 +31,7 @@
 #include "interface/consolecommand.hpp"
 #include "ui/GameUI.hpp"
 #include "content/Species.hpp"
+#include "content/Edges.hpp"
 
 /*-------------------------------------------------------------------------------
 
@@ -1106,6 +1107,13 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 						return 0;
 					}
 	
+					// Players step off open edges. Only a throw carries a monster over one.
+					if ( my && Overhaul::Edges::isDrop(x, y) && (my->behavior == &actPlayer
+						|| (my->behavior == &actMonster && my->getStats() && my->getStats()->getEffectActive(EFF_KNOCKBACK))) )
+					{
+						continue;
+					}
+
 					if ( !levitating && (!map.tiles[y * MAPLAYERS + x * MAPLAYERS * map.height] 
 						|| (((swimmingtiles[map.tiles[y * MAPLAYERS + x * MAPLAYERS * map.height]] && !waterWalking) 
 							|| (lavatiles[map.tiles[y * MAPLAYERS + x * MAPLAYERS * map.height]] && !lavaWalking))

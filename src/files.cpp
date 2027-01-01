@@ -27,6 +27,9 @@
 #include <future>
 
 #include "files.hpp"
+#ifndef EDITOR
+#include "content/NodeSpots.hpp"
+#endif
 #include "engine/audio/sound.hpp"
 #include "entity.hpp"
 #include "book.hpp"
@@ -2588,6 +2591,9 @@ int loadMap(const char* filename2, map_t* destmap, list_t* entlist, list_t* crea
 		}
 		destmap->liquidSfxPlayedTiles.clear();
 		destmap->tileAttributes.clear();
+#ifndef EDITOR
+		if ( destmap == &map ) { Overhaul::Nodes::clear(); }
+#endif
 	}
 	if ( destmap->tiles != nullptr )
 	{

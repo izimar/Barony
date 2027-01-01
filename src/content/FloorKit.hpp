@@ -2,9 +2,11 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 #include <rapidjson/document.h>
+#include "FloorMaze.hpp"
 
 // A floor kit builds a level from a grid of square map pieces that join through the middle of
 // their sides. The package describes the kit; this file reads it and plans layouts. It has no
@@ -93,14 +95,42 @@ struct Links
 	Art open, closed; // the walkway, and the edge of a side without one
 };
 
+// The other kind of kit: one fixed map, frame.lmp, with a maze filling part of it.
+struct MazeKit
+{
+	struct Part { std::string id; int x = 0, y = 0; }; // a small map laid over the frame
+	struct Choice { int weight = 1; std::vector<int> parts; };
+	struct Model { int model = 0; int height = 0; };
+	struct Art
+	{
+		std::string on;   // a shape of tunnel tile, join, track, trail or crack
+		int width = 0;    // 1 tight, 2 wide, 3 room, 0 any
+		int step = 0;     // how far along a tunnel that trails off, 0 any
+		int percent = 100;
+		int most = 0;     // on one floor, 0 for any number
+		std::vector<Model> models; // one is picked
+		std::string stamp;         // a one tile map whose objects are placed
+	};
+	FloorMaze::Settings settings;
+	int x = 0, y = 0; // of the maze in the frame
+	std::vector<Part> parts;
+	std::vector<Choice> choices;
+	std::vector<Art> art;
+	std::string door, key; // one tile maps for the locked room's door, one per side, and its key
+	bool darkPutsOut = false; // a dark floor has no lights in the maze
+};
+
 struct Kit
 {
+	std::shared_ptr<const MazeKit> maze; // null for a kit of grid pieces
+	std::vector<std::string> nodes;      // reward nodes placed on the floor
 	int columns = 0, rows = 0, cell = 0;
 	int routeMin = 0, routeMax = 0, bends = 0;
 	std::vector<std::string> sides; // side pieces in order of importance
 	int minSides = 0;
 	int sidesPerPath = 1; // side pieces one path piece can lead to
 	bool outerEnds = false; // the start and exit have their backs to the outside
+	bool openEdges = false; // players can step off tiles that have no floor, and die
 	std::vector<Guest> guests;
 	Mix mix;
 	Links links;

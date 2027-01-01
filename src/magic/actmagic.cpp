@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "../content/Species.hpp"
+#include "../content/NodeSpots.hpp"
 #include "../main.hpp"
 #include "../game.hpp"
 #include "../stat.hpp"
@@ -15925,7 +15926,8 @@ bool magicDig(Entity* parent, Entity* projectile, int numRocks, int randRocks)
 				{
 					randRocks = 1;
 				}
-				int i = numRocks + local_rng.rand() % randRocks;
+				// a wall that held a reward gives only that
+				int i = Overhaul::Nodes::open(hit.mapx, hit.mapy) ? 0 : numRocks + local_rng.rand() % randRocks;
 				for ( int c = 0; c < i; c++ )
 				{
 					Entity* rock = newEntity(-1, 1, map.entities, nullptr); //Rock entity.

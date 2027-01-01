@@ -30,6 +30,7 @@
 #include "ui/MainMenu.hpp"
 #include "content/ContentManager.hpp"
 #include "content/FloorKitBuild.hpp"
+#include "content/NodeSpots.hpp"
 #include "content/Scenery.hpp"
 #include "content/SceneryLoader.hpp"
 
@@ -1849,6 +1850,8 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 		need(shoplevel, "shop");
 		need(treasureRoomLevel, "treasure");
 		need(specialMapRooms.count > 0, "");
+		// A kit without a room for the station leaves it to be scattered, as usual.
+		need(floorKit->hosts("station") && treasure_room_generator.bForceStationSpawnForCurrentFloor(secretlevelexit), "station");
 		if ( !floorKit->assemble(mapList, needs, [](int count) { return map_rng.rand() % count; }) )
 		{
 			numlevels = 0;
@@ -3868,6 +3871,14 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 	std::vector<int> lavaEmptyTiles;
 
 	// monsters, decorations, and items
+	if ( floorKit )
+	{
+		for ( node_t* it = map.entities->first; it; it = it->next )
+		{
+			Entity* scenery = static_cast<Entity*>(it->element);
+			if ( floorKit->openUnderScenery(*scenery) ) { scenery->flags[PASSABLE] = true; }
+		}
+	}
 	numpossiblelocations = map.width * map.height;
 	for ( int y = 0; y < map.height; y++ )
 	{
@@ -3951,6 +3962,10 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 			}
 		}
 		if ( entity->sprite == 119 && ceilingTilesAllowed ) // ceiling tile no block stuff
+		{
+			continue;
+		}
+		if ( floorKit && floorKit->openUnderScenery(*entity) )
 		{
 			continue;
 		}
@@ -5048,6 +5063,10 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 			list_RemoveNode(entity->mynode); // the spot stays empty, so nothing else becomes more common
 			entity = nullptr;
 		}
+		if ( floorKit && entity != nullptr )
+		{
+			floorKit->seat(entity->sprite, x, y, possiblelocations, [](int count) { return static_cast<int>(map_rng.rand() % count); });
+		}
 		if ( entity != nullptr )
 		{
 			entity->x = x * 16;
@@ -5535,6 +5554,17 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 
 		free(possibleLocationsStations);
 		possibleLocationsStations = nullptr;
+
+		int kitX = 0, kitY = 0;
+		if ( floorKit && floorKit->station(kitX, kitY) )
+		{
+			stationLocations.assign(1, BreakableNode_t(1, kitX, kitY, 0));
+			if ( !possiblelocations[kitY + kitX * map.height] )
+			{
+				possiblelocations[kitY + kitX * map.height] = true;
+				++numpossiblelocations;
+			}
+		}
 
 		while ( !stationLocations.empty() )
 		{
@@ -11160,6 +11190,7 @@ void assignActions(map_t* map)
 
     keepInventoryGlobal = svFlags & SV_FLAG_KEEPINVENTORY;
 #ifndef EDITOR
+	if ( map == &::map ) { Overhaul::Nodes::shareGold(); }
 	Overhaul::SceneryLoader::use(sceneryDrawn);
 #endif
 }

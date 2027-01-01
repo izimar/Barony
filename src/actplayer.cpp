@@ -31,6 +31,7 @@
 #include "classdescriptions.hpp"
 #include "ui/MainMenu.hpp"
 #include "content/IronHills.hpp"
+#include "content/Edges.hpp"
 #include "interface/consolecommand.hpp"
 #ifdef USE_PLAYFAB
 #include "playfab.hpp"
@@ -9205,6 +9206,27 @@ void actPlayer(Entity* my)
 
 		my->creatureHandleLiftZ();
 
+		// Open edges. The host decides who has fallen, and remembers where each player last stood.
+		if ( multiplayer != CLIENT && stats[PLAYER_NUM]->HP > 0 )
+		{
+			if ( !Overhaul::Edges::over(my->x, my->y) )
+			{
+				players[PLAYER_NUM]->mechanics.lastFloorX = my->x;
+				players[PLAYER_NUM]->mechanics.lastFloorY = my->y;
+			}
+			else if ( !levitating )
+			{
+				my->setObituary(Language::get(3010)); // fell to their death.
+				stats[PLAYER_NUM]->killer = KilledBy::BOTTOMLESS_PIT;
+				Compendium_t::Events_t::eventUpdateWorld(PLAYER_NUM, Compendium_t::CPDM_PITS_DEATHS, "pits", 1);
+				my->setHP(0);
+				if ( stats[PLAYER_NUM]->type == AUTOMATON )
+				{
+					my->playerAutomatonDeathCounter = TICKS_PER_SECOND * 5;
+				}
+			}
+		}
+
 		if ( !levitating && prevlevitating )
 		{
 			int x, y, u, v;
@@ -9217,7 +9239,8 @@ void actPlayer(Entity* my)
 			{
 				for ( v = y - 1; v <= y + 1; v++ )
 				{
-					if ( entityInsideTile(my, u, v, 0, !checkSafeTiles) )
+					// open edges are judged by the middle of the body, above
+					if ( !Overhaul::Edges::isDrop(u, v) && entityInsideTile(my, u, v, 0, !checkSafeTiles) )
 					{
 						// intersecting with no floor, we might die.
 						deathTiles.push_back(std::make_pair(u, v));
@@ -10785,6 +10808,12 @@ void actPlayer(Entity* my)
 					}
 					if ( stats[PLAYER_NUM]->HP <= 0 )
 					{
+						// whatever killed them over an open edge, their things stay within reach
+						if ( Overhaul::Edges::over(my->x, my->y) && players[PLAYER_NUM]->mechanics.lastFloorX > 0 )
+						{
+							my->x = players[PLAYER_NUM]->mechanics.lastFloorX;
+							my->y = players[PLAYER_NUM]->mechanics.lastFloorY;
+						}
 						Compendium_t::Events_t::eventUpdateCodex(PLAYER_NUM, Compendium_t::CPDM_CLASS_WGT_SLOWEST, "wgt", players[PLAYER_NUM]->movement.getCharacterWeight());
 
 						if ( stats[PLAYER_NUM]->type == MYCONID )

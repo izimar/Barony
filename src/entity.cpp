@@ -22,6 +22,7 @@ See LICENSE for details.
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
+#include "content/NodeSpots.hpp"
 #include "items.hpp"
 #include "monster.hpp"
 #include "engine/audio/sound.hpp"
@@ -16439,8 +16440,8 @@ void Entity::attack(int pose, int charge, Entity* target)
 							else
 							{
 								playSoundPos(hit.x, hit.y, 67, 128); // bust wall
-								// spawn several rock items
-								i = 8 + local_rng.rand() % 4;
+								// spawn several rock items, unless the wall held a reward
+								i = Overhaul::Nodes::open(hit.mapx, hit.mapy) ? 0 : 8 + local_rng.rand() % 4;
 								for ( c = 0; c < i; c++ )
 								{
 									Entity* entity = newEntity(-1, 1, map.entities, nullptr); //Rock/item entity.

@@ -1,3 +1,4 @@
+#include <numeric>
 #include "content/ContentManager.hpp"
 #include "content/Scripts.hpp"
 #include <physfs.h>
@@ -356,6 +357,111 @@ static bool modifiersWork()
 	return !host.set("one more", values) && host.set("0", values);
 }
 
+// A maze kit and reward nodes, checked against the layout rules over many seeds.
+std::string checkMazeKits()
+{
+	namespace kits = Overhaul::FloorKit;
+	namespace mazes = Overhaul::FloorMaze;
+	namespace nodes = Overhaul::Nodes;
+	const std::string text = R"({"open_edges":true,"nodes":["ore"],"guests":[{"kind":"treasure","role":"vault"},{"kind":"shop","role":"stall"},{"kind":"station","role":"bench"}],
+		"maze":{"area":[2,2],"size":[42,48],"grid":[7,8],"spacing":6,"drop":12,"loops":4,"side":"e","entrances":[[0,1],[3,4],[6,7]],"wide":[100,50],"tracks":50,
+		"rooms":[{"role":"vault","locked":true},{"role":"stall"},{"role":"cave"},{"role":"bench"}],"dead_ends":4,"trail_off":5,
+		"shortcuts":{"least":2,"most":3,"saves":18},"hidden":{"least":2,"most":3},"apart":9,"clear":7,"tries":200,"fallback":7,"door":"gate","key":"key",
+		"parts":[{"id":"span","x":44,"y":10}],"choices":[{"weight":1,"parts":["span"]},{"weight":3}],
+		"art":[{"on":"straight","width":1,"percent":25,"models":[{"model":30000,"height":0}]},{"on":"crack","models":[{"model":30001,"height":0}]},{"on":"fork","most":2,"stamp":"glint"}]}})";
+	rapidjson::Document doc;
+	doc.Parse(text.c_str());
+	kits::Kit kit;
+	std::string error;
+	if ( !kits::read(doc, kit, error) ) { return "maze kit refused: " + error; }
+	if ( !kit.maze || !kit.openEdges || kit.nodes.size() != 1 ) { return "maze kit settings were lost"; }
+	const mazes::Settings& s = kit.maze->settings;
+	int refused = 0, fallbacks = 0, shortcuts = 0;
+	for ( unsigned seed = 0; seed < 1000; ++seed )
+	{
+		std::mt19937 rng(seed);
+		const auto pick = [&](int count) { return static_cast<int>(rng() % count); };
+		std::vector<int> rooms{ 0, 1, 2 };
+		if ( seed % 2 ) { rooms.push_back(3); }
+		const int count = 1 + seed % 8;
+		mazes::Layout layout, again;
+		if ( !mazes::plan(s, rooms, { { 0, count } }, pick, layout) ) { return "no maze for seed " + std::to_string(seed); }
+		refused += layout.refused;
+		fallbacks += layout.fellBack;
+		shortcuts += layout.shortcuts;
+		rng.seed(seed);
+		mazes::plan(s, rooms, { { 0, count } }, pick, again);
+		if ( again.tiles != layout.tiles ) { return "the same seed gave two mazes"; }
+		const std::string at = " at seed " + std::to_string(seed);
+		if ( layout.mouths.size() != 3 || layout.rooms.size() != rooms.size() || static_cast<int>(layout.nodes.size()) != count ) { return "wrong counts" + at; }
+		if ( layout.shortcuts < 2 || layout.shortcuts > 3 || layout.hidden < 2 || layout.hidden > 3 ) { return "wrong number of dug ways" + at; }
+		if ( static_cast<int>(layout.cracks.size()) != layout.shortcuts * 2 + layout.hidden ) { return "wrong number of cracked walls" + at; }
+		const auto d = layout.distances(layout.mouths[0].x, layout.mouths[0].y);
+		const auto reached = [&](int x, int y) { return d[x + y * layout.width] >= 0; };
+		for ( const auto& mouth : layout.mouths ) { if ( !reached(mouth.x, mouth.y) ) { return "an entrance is cut off" + at; } }
+		for ( const auto& room : layout.rooms ) { if ( !reached(room.x + s.roomWidth / 2, room.y + s.roomHeight / 2) ) { return "a room needs digging" + at; } }
+		for ( const auto& crack : layout.cracks )
+		{
+			if ( layout.open(crack.x, crack.y) || !layout.open(crack.x + mazes::dx[crack.side], crack.y + mazes::dy[crack.side]) ) { return "a cracked wall is not a wall beside a way" + at; }
+		}
+		for ( const auto& node : layout.nodes )
+		{
+			const auto& f = node.face;
+			if ( layout.at(f.x, f.y) != mazes::Rock || !reached(f.x + mazes::dx[f.side], f.y + mazes::dy[f.side]) ) { return "a node cannot be reached" + at; }
+			if ( f.x >= s.width - s.clear ) { return "a node is next to the entrances" + at; }
+		}
+		if ( !layout.hasDoor ) { return "the locked room has no door" + at; }
+		const int back = layout.door.side, round = (back + 1) % 4;
+		if ( layout.open(layout.door.x + mazes::dx[back] + mazes::dx[round], layout.door.y + mazes::dy[back] + mazes::dy[round]) ) { return "no wall for the lock" + at; }
+		// with the door shut, the room is cut off and the key is not
+		auto shut = layout;
+		shut.tiles[layout.door.x + layout.door.y * layout.width] = mazes::Rock;
+		const auto e = shut.distances(layout.mouths[0].x, layout.mouths[0].y);
+		for ( const auto& room : layout.rooms )
+		{
+			const bool open = e[room.x + s.roomWidth / 2 + (room.y + s.roomHeight / 2) * layout.width] >= 0;
+			if ( open == (room.role == "vault") ) { return "the door does not lock exactly the vault" + at; }
+		}
+		if ( e[layout.key.x + layout.key.y * layout.width] < 0 ) { return "the key is behind its own door" + at; }
+	}
+	if ( fallbacks > 20 ) { return "the fallback was needed too often: " + std::to_string(fallbacks); }
+	std::cout << "mazes: 1000 seeds, " << refused << " layouts refused, " << fallbacks << " fallbacks, " << shortcuts / 1000. << " shortcuts on average\n";
+
+	// settings that cannot work are refused when the package loads
+	for ( const auto& change : std::vector<std::pair<std::string, std::string>>{
+		{ R"("grid":[7,8])", R"("grid":[9,8])" }, { R"([6,7]])", R"([6,9]])" }, { R"("dead_ends":4)", R"("dead_ends":32)" },
+		{ R"({"role":"stall"},)", "" }, { R"("parts":["span"])", R"("parts":["none"])" }, { R"("on":"fork")", R"("on":"spiral")" }, { R"("door":"gate",)", "" } } )
+	{
+		std::string broken = text;
+		broken.replace(broken.find(change.first), change.first.size(), change.second);
+		rapidjson::Document bad;
+		bad.Parse(broken.c_str());
+		kits::Kit other;
+		if ( bad.HasParseError() || kits::read(bad, other, error) ) { return "accepted " + change.first + " as " + change.second; }
+	}
+
+	const std::string table = R"({"closed":{"model":30000,"height":0},"opened":{"model":30001,"height":0},
+		"counts":[{"count":1,"weight":20},{"count":2,"weight":55},{"count":3,"weight":18},{"count":4,"weight":7}],
+		"table":[{"item":"gem_rock","weight":48,"least":2,"most":4},{"item":"gem_glass","weight":312},{"item":"gem_ruby","weight":40}]})";
+	rapidjson::Document node;
+	node.Parse(table.c_str());
+	nodes::Def def;
+	if ( !nodes::read(node, def, error) ) { return "node refused: " + error; }
+	std::mt19937 rng(5);
+	const auto pick = [&](int count) { return static_cast<int>(rng() % count); };
+	std::vector<int> counts(5, 0), rolls(3, 0);
+	for ( int n = 0; n < 100000; ++n ) { ++counts[nodes::rollCount(def, pick)]; ++rolls[nodes::rollReward(def, pick)]; }
+	const auto near = [](int got, double percent) { return std::abs(got / 1000. - percent) < .5; };
+	if ( !near(counts[1], 20) || !near(counts[2], 55) || !near(counts[3], 18) || !near(counts[4], 7) ) { return "node counts do not match their weights"; }
+	if ( !near(rolls[0], 12) || !near(rolls[1], 78) || !near(rolls[2], 10) ) { return "node rewards do not match their weights"; }
+	const auto shares = nodes::split(901, 5);
+	if ( std::accumulate(shares.begin(), shares.end(), 0) != 901 || *std::max_element(shares.begin(), shares.end()) - *std::min_element(shares.begin(), shares.end()) > 1 ) { return "gold is not split evenly"; }
+	node.RemoveMember("table");
+	nodes::Def empty;
+	if ( nodes::read(node, empty, error) ) { return "a node without a reward was accepted"; }
+	return "";
+}
+
 int main(int argc, char** argv)
 {
 	if ( !modifiersWork() ) { return 11; }
@@ -399,6 +505,7 @@ int main(int argc, char** argv)
 	{
 		std::string problem = checkFloorKits();
 		if ( problem.empty() ) { problem = checkMixedKits(); }
+		if ( problem.empty() ) { problem = checkMazeKits(); }
 		std::cout << (problem.empty() ? "floor kits ok" : problem) << "\n";
 		return problem.empty() ? 0 : 11;
 	}
