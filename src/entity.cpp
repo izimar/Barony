@@ -13096,14 +13096,17 @@ void Entity::attack(int pose, int charge, Entity* target)
 						weaponType = (*weaponToBreak)->type;
 					}
 
-					if ( hitstats && hitstats->getEffectActive(EFF_SALAMANDER_HEART) == 4 && hitstats->type == SALAMANDER )
+					const bool stoneImmune = hitstats && hitstats->getEffectActive(EFF_SALAMANDER_HEART) == 4 && hitstats->type == SALAMANDER;
+					if ( stoneImmune )
 					{
 						damage = 0;
 						spawnBang(hit.entity->x, hit.entity->y, hit.entity->z);
 					}
 
 					Sint32 oldHP = hitstats->HP;
-					Overhaul::GameScripts::damage(*hit.entity, this, "melee", damage);
+					Overhaul::GameScripts::damage(*hit.entity, this, "melee", damage, !stoneImmune);
+					// absorbed completely, but a player still lost 1 HP
+					const bool chipped = damage == 0 && hitstats && hitstats->HP < oldHP;
 
 					if ( hitstats )
 					{
@@ -14574,7 +14577,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 								messagePlayerMonsterEvent(player, colorSpecial, *hitstats, Language::get(6510), Language::get(6511), MSG_COMBAT);
 							}
 
-							if ( damage == 0 )
+							if ( damage == 0 && !chipped )
 							{
 								// blow bounces off
 								messagePlayer(player, MESSAGE_COMBAT_BASIC, Language::get(691));
@@ -14787,7 +14790,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 								messagePlayerMonsterEvent(player, colorSpecial, *hitstats, Language::get(6510), Language::get(6511), MSG_COMBAT);
 							}
 
-							if ( damage == 0 )
+							if ( damage == 0 && !chipped )
 							{
 								// blow bounces off
 								if ( hitstats->sex )
@@ -15151,7 +15154,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 						else
 						{
 							strcpy((char*)net_packet->data, "SHAK");
-							if ( damage > 0 )
+							if ( damage > 0 || chipped )
 							{
 								net_packet->data[4] = 10 * shakeScale; // turns into .1
 								net_packet->data[5] = 10 * shakeScale;
@@ -15184,7 +15187,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 								cameravars[playerhit].shakey += 10 * shakeScale;
 							}
 						}
-						else if ( damage > 0 )
+						else if ( damage > 0 || chipped )
 						{
 							cameravars[playerhit].shakex += .1 * shakeScale;
 							cameravars[playerhit].shakey += 10 * shakeScale;
@@ -15198,7 +15201,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 
 					bool blowBouncesOff = false;
 
-					if ( damage > 0 )
+					if ( damage > 0 || chipped )
 					{
 						Entity* gib = spawnGib(hit.entity);
 						serverSpawnGibForClient(gib);
@@ -20641,10 +20644,12 @@ void Entity::humanoidAnimateWalk(Entity* limb, node_t* bodypartNode, int bodypar
 {
 	// An enemy definition may step faster or swing its limbs further.
 	double swing = PI / 4.0;
+	int footsteps = this->monsterFootstepType;
 	if ( const auto* enemy = Overhaul::Enemies::of(getUID()) )
 	{
 		walkSpeed *= enemy->walkSpeed;
 		swing *= enemy->walkSwing;
+		if ( enemy->footsteps >= 0 ) { footsteps = enemy->footsteps; }
 	}
 	if ( bodypart == LIMB_HUMANOID_RIGHTLEG || bodypart == LIMB_HUMANOID_LEFTARM )
 	{
@@ -20679,18 +20684,18 @@ void Entity::humanoidAnimateWalk(Entity* limb, node_t* bodypartNode, int bodypar
 							{
 								if ( limb->skill[0] == 0 ) // fix for waking up on sleep to reduce repeated sound bytes in race condition.
 								{
-									if ( this->monsterFootstepType == MONSTER_FOOTSTEP_USE_BOOTS )
+									if ( footsteps == MONSTER_FOOTSTEP_USE_BOOTS )
 									{
 										node_t* tempNode = list_Node(&this->children, 3);
 										if ( tempNode )
 										{
 											Entity* foot = (Entity*)tempNode->element;
-											playSoundEntityLocal(this, getMonsterFootstepSound(this->monsterFootstepType, foot->sprite), 32);
+											playSoundEntityLocal(this, getMonsterFootstepSound(footsteps, foot->sprite), 32);
 										}
 									}
 									else
 									{
-										playSoundEntityLocal(this, getMonsterFootstepSound(this->monsterFootstepType, 0), 32);
+										playSoundEntityLocal(this, getMonsterFootstepSound(footsteps, 0), 32);
 									}
 									limb->skill[0] = 1;
 								}
@@ -20710,18 +20715,18 @@ void Entity::humanoidAnimateWalk(Entity* limb, node_t* bodypartNode, int bodypar
 							{
 								if ( limb->skill[0] == 1 ) // fix for waking up on sleep to reduce repeated sound bytes in race condition.
 								{
-									if ( this->monsterFootstepType == MONSTER_FOOTSTEP_USE_BOOTS )
+									if ( footsteps == MONSTER_FOOTSTEP_USE_BOOTS )
 									{
 										node_t* tempNode = list_Node(&this->children, 3);
 										if ( tempNode )
 										{
 											Entity* foot = (Entity*)tempNode->element;
-											playSoundEntityLocal(this, getMonsterFootstepSound(this->monsterFootstepType, foot->sprite), 32);
+											playSoundEntityLocal(this, getMonsterFootstepSound(footsteps, foot->sprite), 32);
 										}
 									}
 									else
 									{
-										playSoundEntityLocal(this, getMonsterFootstepSound(this->monsterFootstepType, 0), 32);
+										playSoundEntityLocal(this, getMonsterFootstepSound(footsteps, 0), 32);
 									}
 									limb->skill[0] = 0;
 								}
@@ -22304,6 +22309,12 @@ void Entity::monsterAcquireAttackTarget(const Entity& target, Sint32 state, bool
 {
 	Stat* myStats = getStats();
 	if ( !myStats )
+	{
+		return;
+	}
+
+	// A script holding the target keeps a blow from drawing the monster away.
+	if ( monsterWasHit && Overhaul::GameScripts::keepsTarget(*this, target) )
 	{
 		return;
 	}

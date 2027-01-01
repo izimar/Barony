@@ -2670,9 +2670,10 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 	}},
 	// script stat bonuses
 	{'ENMY', [](){
-		if ( net_packet->len == 10 )
+		if ( net_packet->len == 11 )
 		{
-			Overhaul::Enemies::received(SDLNet_Read32(&net_packet->data[4]), SDLNet_Read16(&net_packet->data[8]));
+			Overhaul::Enemies::received(SDLNet_Read32(&net_packet->data[4]), SDLNet_Read16(&net_packet->data[8]),
+				static_cast<int>(net_packet->data[10]) - 1);
 		}
 	}},
 

@@ -31,8 +31,10 @@ constexpr int damageLimit = 1000000;
 constexpr int minutesLimit = 100;
 constexpr int strengthLimit = 2;
 constexpr int alliesLimit = 128;
+constexpr int holdLimit = 60 * 50; // ticks: one minute
 constexpr int durationLimit = 1000000;
 constexpr size_t sourceLength = 64;
+constexpr int soundLimit = enemySoundBase; // stock sound numbers; higher ones are a variant's own files
 const char* const unitType = "barony.unit";
 
 struct EventType
@@ -56,6 +58,12 @@ const EventType eventTypes[] = {
 	{ "monster_recover", { "monster", "variant" } },
 	{ "monster_strike", { "monster", "variant" } },
 	{ "monster_spawn", { "monster", "variant" } },
+	{ "monster_look", { "monster", "variant" } },
+	{ "monster_sound", { "monster", "variant" } },
+	{ "monster_damaged", { "monster", "variant" } },
+	{ "monster_target", { "monster", "variant" } },
+	{ "player_heal", { "class" } },
+	{ "ally_support", { "class" } },
 };
 
 struct Handler
@@ -108,6 +116,7 @@ struct Session::State
 	std::map<uint32_t, Action> actions; // by unit
 	uint64_t nextAction = 1;
 	bool skipAttack = false;
+	int running = 0; // calls into scripts under way
 	const std::string* code = nullptr; // the script being loaded
 	const std::string* loading = nullptr; // script being loaded, null once frozen
 	rapidjson::Document scratch;
@@ -766,6 +775,100 @@ int allies(lua_State* L)
 	return 1;
 }
 
+// unit:target(): who a monster is after, or nil.
+int currentTarget(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t target = state.world->target(checkUnit(L, state, 1, unused));
+	if ( target ) { pushUnit(L, target); }
+	else { lua_pushnil(L); }
+	return 1;
+}
+
+// unit:set_target(other [, hold ticks]): false if the monster cannot take that target now.
+int setTarget(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const uint32_t other = checkUnit(L, state, 2, unused);
+	const lua_Integer hold = luaL_optinteger(L, 3, 0);
+	luaL_argcheck(L, hold >= 0 && hold <= holdLimit, 3, "hold must be from 0 to 3000 ticks");
+	lua_pushboolean(L, state.world->setTarget(id, other, static_cast<int>(hold)));
+	return 1;
+}
+
+// unit:enemies(tiles): who a monster could turn on.
+int enemies(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const double tiles = luaL_checknumber(L, 2);
+	luaL_argcheck(L, tiles >= 0 && tiles <= 64, 2, "distance must be from 0 to 64 tiles");
+	uint32_t ids[alliesLimit];
+	const int count = state.world->enemies(id, tiles, ids, alliesLimit);
+	lua_createtable(L, count, 0);
+	for ( int i = 0; i < count; ++i )
+	{
+		pushUnit(L, ids[i]);
+		lua_rawseti(L, -2, i + 1);
+	}
+	return 1;
+}
+
+// unit:has_sight_of(other): whether a monster has an enemy in the open, however far or hidden.
+int hasSightOf(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const uint32_t other = checkUnit(L, state, 2, unused);
+	lua_pushboolean(L, state.world->hasSightOf(id, other));
+	return 1;
+}
+
+// unit:can_reach(other): whether a monster has a way to walk there.
+int canReach(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const uint32_t other = checkUnit(L, state, 2, unused);
+	lua_pushboolean(L, state.world->canReach(id, other));
+	return 1;
+}
+
+// unit:warn(other)
+int warn(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	state.world->warn(id, checkUnit(L, state, 2, unused));
+	return 0;
+}
+
+int isSneaking(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	lua_pushboolean(L, state.world->sneaking(checkUnit(L, state, 1, unused)));
+	return 1;
+}
+
+// unit:support(ally, ability): the unit has helped an ally, by whatever ability this names.
+int support(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const uint32_t ally = checkUnit(L, state, 2, unused);
+	state.world->support(id, ally, luaL_checkstring(L, 3));
+	return 0;
+}
+
 // unit:set_count(set id)
 int setCount(lua_State* L)
 {
@@ -931,7 +1034,9 @@ void resumeAction(State& state, uint32_t unit, int arguments)
 	action.running = true;
 	lua_sethook(thread, interrupt, LUA_MASKCOUNT, instructionLimit);
 	int results = 0;
+	++state.running;
 	const int status = lua_resume(thread, state.lua, arguments, &results);
+	--state.running;
 	if ( status == LUA_YIELD )
 	{
 		lua_pop(thread, results);
@@ -1176,6 +1281,14 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "set_cooldown") ) { pushFunction(L, state, setCooldown); }
 	else if ( !std::strcmp(key, "act") ) { pushFunction(L, state, act); }
 	else if ( !std::strcmp(key, "enemies_within") ) { pushFunction(L, state, enemiesWithin); }
+	else if ( !std::strcmp(key, "enemies") ) { pushFunction(L, state, enemies); }
+	else if ( !std::strcmp(key, "target") ) { pushFunction(L, state, currentTarget); }
+	else if ( !std::strcmp(key, "set_target") ) { pushFunction(L, state, setTarget); }
+	else if ( !std::strcmp(key, "can_reach") ) { pushFunction(L, state, canReach); }
+	else if ( !std::strcmp(key, "has_sight_of") ) { pushFunction(L, state, hasSightOf); }
+	else if ( !std::strcmp(key, "warn") ) { pushFunction(L, state, warn); }
+	else if ( !std::strcmp(key, "is_sneaking") ) { pushFunction(L, state, isSneaking); }
+	else if ( !std::strcmp(key, "support") ) { pushFunction(L, state, support); }
 	else if ( !std::strcmp(key, "set_modifier") ) { pushFunction(L, state, setModifier); }
 	else if ( !std::strcmp(key, "clear_modifier") ) { pushFunction(L, state, clearModifier); }
 	else if ( !std::strcmp(key, "modifier_total") ) { pushFunction(L, state, modifierTotal); }
@@ -1339,6 +1452,9 @@ struct Call
 	bool cancel;
 	int amount;
 	const char* attack; // static text, so dispatch holds nothing that needs destroying
+	bool hidden;        // monster_look: e.model was false
+	char model[48];     // monster_look: e.model was the name of a held model
+	int sound;
 };
 
 // A field a handler may change: a whole number from 1 to limit.
@@ -1403,6 +1519,28 @@ int dispatch(lua_State* L)
 			lua_setfield(L, -2, "attack");
 		}
 	}
+	if ( call.event.name == "monster_damaged" || call.event.name == "monster_target" )
+	{
+		setText(L, "monster", call.event.monster);
+		setText(L, "variant", call.event.variant);
+	}
+	if ( call.event.name == "monster_damaged" )
+	{
+		lua_pushinteger(L, call.event.amount);
+		lua_setfield(L, -2, "amount");
+		if ( call.event.attacker )
+		{
+			pushUnit(L, call.event.attacker);
+			lua_setfield(L, -2, "attacker");
+		}
+	}
+	if ( call.event.name == "monster_target" )
+	{
+		pushUnit(L, call.event.target);
+		lua_setfield(L, -2, "target");
+		lua_pushnumber(L, call.event.distance);
+		lua_setfield(L, -2, "distance");
+	}
 	if ( call.event.name == "monster_spawn" )
 	{
 		setText(L, "monster", call.event.monster);
@@ -1418,6 +1556,26 @@ int dispatch(lua_State* L)
 			lua_setfield(L, -2, trait.first.c_str());
 		}
 		lua_setfield(L, -2, "traits");
+	}
+	const bool look = call.event.name == "monster_look";
+	if ( look )
+	{
+		setText(L, "monster", call.event.monster);
+		setText(L, "variant", call.event.variant);
+		setText(L, "slot", call.event.slot);
+		setText(L, "kind", call.event.kind);
+		if ( call.hidden ) { lua_pushboolean(L, false); lua_setfield(L, -2, "model"); }
+		else if ( call.model[0] ) { lua_pushstring(L, call.model); lua_setfield(L, -2, "model"); }
+	}
+	const bool sound = call.event.name == "monster_sound";
+	if ( sound )
+	{
+		setText(L, "monster", call.event.monster);
+		setText(L, "variant", call.event.variant);
+		setText(L, "moment", call.event.moment);
+		if ( call.sound < 0 ) { lua_pushboolean(L, false); }
+		else { lua_pushinteger(L, call.sound); }
+		lua_setfield(L, -2, "sound");
 	}
 	if ( call.event.name == "equipment_changed" )
 	{
@@ -1449,6 +1607,19 @@ int dispatch(lua_State* L)
 		lua_setfield(L, -2, "strength");
 		lua_pushinteger(L, call.event.ticks);
 		lua_setfield(L, -2, "ticks");
+	}
+	if ( call.event.name == "ally_support" )
+	{
+		pushUnit(L, call.event.target);
+		lua_setfield(L, -2, "target");
+		setText(L, "ability", call.event.ability);
+	}
+	if ( call.event.name == "player_heal" )
+	{
+		pushUnit(L, call.event.target);
+		lua_setfield(L, -2, "target");
+		lua_pushinteger(L, call.event.amount);
+		lua_setfield(L, -2, "amount");
 	}
 	if ( call.event.name == "spell_hit" )
 	{
@@ -1482,6 +1653,34 @@ int dispatch(lua_State* L)
 	lua_insert(L, -2);
 	lua_pushvalue(L, -2);
 	lua_call(L, 1, 0);
+	if ( look )
+	{
+		lua_getfield(L, -1, "model");
+		size_t length = 0;
+		const char* const name = lua_type(L, -1) == LUA_TSTRING ? lua_tolstring(L, -1, &length) : nullptr;
+		if ( lua_isnil(L, -1) ) { call.hidden = false; call.model[0] = 0; }
+		else if ( lua_isboolean(L, -1) && !lua_toboolean(L, -1) ) { call.hidden = true; call.model[0] = 0; }
+		else if ( name && length > 0 && length < sizeof(call.model) )
+		{
+			call.hidden = false;
+			std::memcpy(call.model, name, length + 1);
+		}
+		else { return luaL_error(L, "e.model must be a held model's name, false or nil"); }
+		lua_pop(L, 1);
+	}
+	if ( sound )
+	{
+		lua_getfield(L, -1, "sound");
+		int whole = 0;
+		const lua_Integer value = lua_type(L, -1) == LUA_TNUMBER ? lua_tointegerx(L, -1, &whole) : 0;
+		if ( lua_isboolean(L, -1) && !lua_toboolean(L, -1) ) { call.sound = -1; }
+		else if ( whole && (value == call.sound || (value >= 0 && value < soundLimit)) )
+		{
+			call.sound = static_cast<int>(value);
+		}
+		else { return luaL_error(L, "e.sound must be a sound number from 0 to %d, or false", soundLimit - 1); }
+		lua_pop(L, 1);
+	}
 	if ( consume )
 	{
 		const int minutes = readBack(L, "minutes", minutesLimit);
@@ -1532,7 +1731,9 @@ bool protectedCall(State& state, lua_CFunction function, void* argument, std::st
 	lua_sethook(L, interrupt, LUA_MASKCOUNT, instructionLimit);
 	lua_pushcfunction(L, function);
 	lua_pushlightuserdata(L, argument);
+	++state.running;
 	const bool ok = lua_pcall(L, 1, 0, 0) == LUA_OK;
+	--state.running;
 	if ( !ok )
 	{
 		error = lua_type(L, -1) == LUA_TSTRING ? lua_tostring(L, -1) : "Lua error";
@@ -1673,6 +1874,14 @@ bool Session::takeSkipAttack()
 	return true;
 }
 
+bool Session::running() const { return state && state->running > 0; }
+
+bool Session::handles(const char* event) const
+{
+	return state && std::any_of(state->handlers.begin(), state->handlers.end(),
+		[event](const Handler& handler) { return !handler.disabled && handler.event == event; });
+}
+
 void Session::cancelActions()
 {
 	while ( state && !state->actions.empty() ) { endAction(*state, state->actions.begin()->first); }
@@ -1687,7 +1896,8 @@ void Session::fire(Event& event)
 	{
 		if ( !matches(handler, event) ) { continue; }
 		const char* attack = event.attack == "slam" ? "slam" : event.attack == "swing" ? "swing" : "";
-		Call call{ handler, event, event.minutes, event.strength, event.cancel, event.amount, attack };
+		Call call{ handler, event, event.minutes, event.strength, event.cancel, event.amount, attack, event.hidden, {}, event.sound };
+		std::strncpy(call.model, event.model.c_str(), sizeof(call.model) - 1);
 		std::string error;
 		if ( protectedCall(*state, dispatch, &call, error) )
 		{
@@ -1696,6 +1906,9 @@ void Session::fire(Event& event)
 			event.cancel = call.cancel;
 			event.amount = call.amount;
 			event.attack = call.attack;
+			event.hidden = call.hidden;
+			event.model = call.model;
+			event.sound = call.sound;
 			continue;
 		}
 		handler.disabled = true;

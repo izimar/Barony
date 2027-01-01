@@ -98,6 +98,21 @@ public:
 	virtual int enemiesWithin(uint32_t id, double tiles) = 0; // around a monster
 	virtual void log(const char* message) = 0;
 
+	// Targeting. Monster units only.
+	virtual uint32_t target(uint32_t) { return 0; } // 0 without one
+	// Turns the monster on an enemy. For holdTicks, being hit or catching sight of someone else
+	// does not switch it back. False if the monster cannot take that target now.
+	virtual bool setTarget(uint32_t, uint32_t, int) { return false; }
+	// Players and their followers that are enemies of the monster, in range and in the open.
+	virtual int enemies(uint32_t, double, uint32_t*, int) { return 0; }
+	virtual bool canReach(uint32_t, uint32_t) { return true; } // whether the monster has a way there
+	// An enemy with no wall or closed door between, at any range, invisible or not.
+	virtual bool hasSightOf(uint32_t, uint32_t) { return false; }
+	// The monster turns to the other, who is told if a player.
+	virtual void warn(uint32_t, uint32_t) {}
+	virtual bool sneaking(uint32_t) { return false; }
+	virtual void support(uint32_t, uint32_t, const char*) {} // raises ally_support shortly after
+
 	// Spawning and gear. These have defaults so that a world without them still works.
 	virtual void beginSpawn(uint32_t) {} // random() now follows this monster's own generator
 	virtual void endSpawn() {}
@@ -130,7 +145,7 @@ struct Event
 	std::string category; // before_consume: "ration"; consume: "food" or "potion"
 	std::string spell;    // spell_cast: "rally"; spell_hit: the spell's internal name
 	std::string effect;   // meal_buff: the status effect the food gave
-	std::string type;     // before_damage: "melee", "ranged" or "magic"
+	std::string type;     // before_damage and monster_damaged: "melee", "ranged" or "magic"
 	std::string set;      // before_durability_loss: the item's set, if any
 	bool cancel = false;  // before_durability_loss: handlers may change this
 	int minutes = 0;      // before_consume: handlers may change this
@@ -139,8 +154,10 @@ struct Event
 	int floor = 0;        // update: changes whenever the party changes floors
 	unsigned changed = 0; // equipment_changed: a bit per slot, in the order of slotNames
 	bool blocked = false; // before_damage: the unit was blocking
-	int amount = 0;       // before_damage: handlers may change this
-	uint32_t target = 0;  // spell_hit
+	int amount = 0;       // before_damage: handlers may change this; monster_damaged: read only
+	uint32_t target = 0;  // spell_hit, monster_target, player_heal and ally_support
+	std::string ability;  // ally_support: what helped
+	uint32_t attacker = 0; // monster_damaged: 0 if nobody
 	int power = 100;      // spell_hit: the caster's spell power as a percentage
 	std::string monster;  // monster_attack and monster_think: species name
 	bool graze = false;   // monster_strike: the blow did no harm
@@ -154,6 +171,12 @@ struct Event
 	std::string attack;   // monster_attack: handlers may set "slam" or "swing"; empty leaves it to the game
 	int defaultItems = 0; // monster_spawn: item slots the map left to chance
 	std::vector<std::pair<std::string, int>> traits; // monster_spawn: what the engine decided before it
+	std::string slot;     // monster_look: one of slotNames
+	std::string kind;     // monster_look: what is in the slot, such as "sword" or "shield"
+	std::string model;    // monster_look: handlers may name a held model to draw instead
+	bool hidden = false;  // monster_look: handlers set this by making e.model false
+	std::string moment;   // monster_sound: "spot", "idle", "death", "wake" or "other"
+	int sound = 0;        // monster_sound: handlers may change this; -1 for silence
 };
 
 constexpr const char* slotNames[] = { "weapon", "offhand", "mask", "helmet", "gloves", "boots",
@@ -183,6 +206,8 @@ public:
 	void attackReady(uint32_t unit); // resumes an action waiting for an attack
 	void cancelActions();
 	bool takeSkipAttack(); // true once if an action asked to skip the ready attack
+	bool running() const;  // a script is executing now
+	bool handles(const char* event) const;
 
 	struct State;
 private:

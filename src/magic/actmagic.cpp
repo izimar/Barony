@@ -3881,6 +3881,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 								int holyHeal = getSpellDamageSecondaryFromID(SPELL_HOLY_BEAM, parent, parent ? parent->getStats() : nullptr, my, (my->actmagicSpellbookBonus / 100.f));
 								spell_changeHealth(hit.entity, holyHeal);
 								int heal = std::max(hitstats->HP - oldHP, 0);
+								Overhaul::GameScripts::playerHealed(parent, *hit.entity, heal);
 								if ( heal >= 0 )
 								{
 									if ( heal > 0 )
@@ -20552,6 +20553,7 @@ void actRadiusMagic(Entity* my)
 					int oldHP = ent->getHP();
 					spell_changeHealth(ent, amount);
 					int heal = std::max(ent->getHP() - oldHP, 0);
+					Overhaul::GameScripts::playerHealed(caster, *ent, heal);
 					totalHeal += heal;
 					if ( heal > 0 )
 					{
@@ -20581,6 +20583,7 @@ void actRadiusMagic(Entity* my)
 					int oldHP = ent->getHP();
 					spell_changeHealth(ent, amount, false, false);
 					int heal = std::max(ent->getHP() - oldHP, 0);
+					Overhaul::GameScripts::playerHealed(caster, *ent, heal);
 					totalHeal += heal;
 					if ( heal > 0 )
 					{
@@ -20707,6 +20710,7 @@ void actRadiusMagic(Entity* my)
 						{
 							if ( ent->setEffect(EFF_SANCTUARY, effectStrength, effectDuration, false, true, true) )
 							{
+								Overhaul::GameScripts::supported(caster, *ent, "spell");
 								spawnMagicEffectParticles(ent->x, ent->y, ent->z, 174);
 								firstEffect = false;
 

@@ -1345,11 +1345,17 @@ void actThrown(Entity* my)
 					}
 				}
 
+				// creampies and an ally's harmless potion are meant to do nothing
+				const bool harmless = item->type == FOOD_CREAMPIE
+					|| (parent && parent->behavior == &actPlayer && parent->checkFriend(hit.entity)
+						&& itemCategory(item) == POTION && !item->doesPotionHarmAlliesOnThrown());
+				bool chipped = false; // absorbed completely, but a player still lost 1 HP
 				char whatever[256] = "";
 				if ( !friendlyHit )
 				{
 					Sint32 oldHP = hitstats->HP;
-					Overhaul::GameScripts::damage(*hit.entity, parent, "ranged", damage);
+					Overhaul::GameScripts::damage(*hit.entity, parent, "ranged", damage, !harmless);
+					chipped = damage == 0 && hitstats && hitstats->HP < oldHP;
 
 					if ( hitstats )
 					{
@@ -1971,7 +1977,7 @@ void actThrown(Entity* my)
 					return;
 				}
 
-				if ( damage > 0 )
+				if ( damage > 0 || chipped )
 				{
 					Entity* gib = spawnGib(hit.entity);
 					serverSpawnGibForClient(gib);
@@ -2167,7 +2173,7 @@ void actThrown(Entity* my)
 							else
 							{
 								messagePlayerMonsterEvent(parent->skill[2], color, *hitstats, Language::get(690), Language::get(690), MSG_COMBAT_BASIC);
-								if ( damage == 0 )
+								if ( damage == 0 && !chipped )
 								{
 									messagePlayer(parent->skill[2], MESSAGE_COMBAT_BASIC, Language::get(447));
 								}
@@ -2186,7 +2192,7 @@ void actThrown(Entity* my)
 							else
 							{
 								messagePlayerMonsterEvent(parent->skill[2], color, *hitstats, Language::get(690), Language::get(694), MSG_COMBAT_BASIC);
-								if ( damage == 0 )
+								if ( damage == 0 && !chipped )
 								{
 									if ( hitstats->sex )
 									{
@@ -2205,7 +2211,7 @@ void actThrown(Entity* my)
 				{
 					Uint32 color = makeColorRGB(255, 0, 0);
 					messagePlayerColor(hit.entity->skill[2], MESSAGE_COMBAT, color, Language::get(588), itemname.c_str()); // hit by a flying
-					if ( damage == 0 && !wasPotion )
+					if ( damage == 0 && !chipped && !wasPotion )
 					{
 						messagePlayer(hit.entity->skill[2], MESSAGE_COMBAT, Language::get(452));
 					}

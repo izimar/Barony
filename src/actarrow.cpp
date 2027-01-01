@@ -951,7 +951,9 @@ void actArrow(Entity* my)
 					/*messagePlayer(0, "My damage: %d, AC: %d, Pierce: %d", my->arrowPower, AC(hitstats), my->arrowArmorPierce);
 					messagePlayer(0, "Resolved to %d damage.", damage);*/
 					Sint32 oldHP = hitstats->HP;
-					Overhaul::GameScripts::damage(*hit.entity, parent, "ranged", damage);
+					Overhaul::GameScripts::damage(*hit.entity, parent, "ranged", damage, true);
+					// absorbed completely, but a player still lost 1 HP
+					const bool chipped = damage == 0 && hitstats && hitstats->HP < oldHP;
 
 					if ( hitstats )
 					{
@@ -1084,7 +1086,7 @@ void actArrow(Entity* my)
 						}
 					}
 
-					if ( damage > 0 )
+					if ( damage > 0 || chipped )
 					{
 						Entity* gib = spawnGib(hit.entity);
 						serverSpawnGibForClient(gib);
@@ -1841,7 +1843,7 @@ void actArrow(Entity* my)
 						}
 					}
 
-					if ( damage == 0 && !statusEffectApplied && !armorDegraded )
+					if ( damage == 0 && !chipped && !statusEffectApplied && !armorDegraded )
 					{
 						playSoundEntity(hit.entity, 66, 64); //*tink*
 						if ( hit.entity->behavior == &actPlayer )
@@ -1867,7 +1869,7 @@ void actArrow(Entity* my)
 							}
 						}
 					}
-					else if ( damage == 0 && (statusEffectApplied || armorDegraded) )
+					else if ( damage == 0 && !chipped && (statusEffectApplied || armorDegraded) )
 					{
 						playSoundEntity(hit.entity, 28, 64);
 					}
