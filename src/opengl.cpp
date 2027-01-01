@@ -17,6 +17,9 @@
 #include "monster.hpp"
 #include "game.hpp"
 #include "content/Enemies.hpp"
+#ifndef EDITOR
+#include "content/HeldLooks.hpp"
+#endif
 #include "content/ContentManager.hpp"
 #include "content/Scenery.hpp"
 #include "content/SceneryLoader.hpp"
@@ -1434,6 +1437,12 @@ static int enemyModel(Entity* entity)
 		const int part = humanoidPart(entity, enemy->base == "skeleton");
 		if ( part >= 0 ) { return Overhaul::Enemies::firstModel() + enemy->parts[part]; }
 	}
+	const int look = Overhaul::Enemies::look(uid);
+	if ( look >= 0 && look < static_cast<int>(enemy->looks.size()) )
+	{
+		const auto dressed = enemy->looks[look].second.find(entity->sprite);
+		if ( dressed != enemy->looks[look].second.end() ) { return Overhaul::Enemies::firstModel() + dressed->second; }
+	}
 	const auto model = enemy->models.find(entity->sprite);
 	return model == enemy->models.end() ? -1 : Overhaul::Enemies::firstModel() + model->second;
 }
@@ -1649,12 +1658,22 @@ static void glDrawVoxelModel(view_t* camera, Entity* entity, int mode, const Ove
     const Overhaul::ModelAdjust unfitted;
     const Overhaul::ModelAdjust* adjust = &unfitted;
 #ifndef EDITOR
+    const Overhaul::HeldLook* const look = attachment ? nullptr : Overhaul::heldLook(modelindex);
     if ( attachment ) { adjust = &attachment->fit; }
+    else if ( look ) { adjust = &look->fit; }
     else if ( const auto* fitted = enemyAdjust(entity) ) { adjust = fitted; }
 #endif
     v = vec4((entity->focalx + adjust->offset[0]) * 2.f * size, -(entity->focalz + adjust->offset[2]) * 2.f * size,
         (entity->focaly + adjust->offset[1]) * 2.f * size, 0.f);
     (void)translate_mat(&m, &t, &v); t = m;
+#ifndef EDITOR
+    if ( look )
+    {
+        (void)rotate_mat(&m, &t, -look->turn * 180.f / PI, &i.y); t = m;
+        (void)rotate_mat(&m, &t, -look->tilt * 180.f / PI, &i.z); t = m;
+        (void)rotate_mat(&m, &t, look->roll * 180.f / PI, &i.x); t = m;
+    }
+#endif
     v = vec4(entity->scalex * adjust->scale[0] * size, entity->scaley * adjust->scale[1] * size,
         entity->scalez * adjust->scale[2] * size, 0.f);
     (void)scale_mat(&m, &t, &v); t = m;

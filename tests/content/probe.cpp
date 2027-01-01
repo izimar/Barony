@@ -266,6 +266,7 @@ struct FakeWorld : Overhaul::Scripting::World
 	{
 		if ( id != present && id != 100 && id != 101 && id != 200 ) { return false; } // 200: an enemy
 		out = { 17, 30, 9, 20, id == present ? classId : "", id == 100 ? 3.0 : id == 101 ? 20.0 : 0.0, 0.0 };
+		out.player = playersKnown && (id == present || id == 101);
 		return true;
 	}
 	int ac(uint32_t id) override { return 17 + bonuses[id].total(Overhaul::MOD_AC); }
@@ -288,7 +289,7 @@ struct FakeWorld : Overhaul::Scripting::World
 	void damage(uint32_t, int amount, uint32_t) override { harmed += amount; }
 	void addMaxHp(uint32_t, int amount) override { maxHp += amount; }
 	void addMaxMp(uint32_t, int amount) override { maxMp += amount; }
-	int random(int count) override { return roll < 0 ? count - 1 : roll; }
+	int random(int count) override { return roll < 0 ? count - 1 : roll % count; }
 	std::string hands[2]; // weapon, offhand
 	int cursedHand = -1;
 	bool held(uint32_t, int hand, std::string& item, bool& cursed) override
@@ -313,6 +314,19 @@ struct FakeWorld : Overhaul::Scripting::World
 	void setCooldown(uint32_t, int ticks) override { wait = ticks; }
 	int crowd = 0;
 	int enemiesWithin(uint32_t, double) override { return crowd; }
+	// Targeting: a monster after unit 1, with units 1 and 101 in reach.
+	bool playersKnown = false; // units 1 and 101 count as players
+	uint32_t aimed = 1;
+	int heldFor = 0;
+	uint32_t target(uint32_t) override { return aimed; }
+	bool setTarget(uint32_t, uint32_t other, int ticks) override
+	{
+		if ( other != 1 && other != 101 ) { return false; }
+		aimed = other;
+		heldFor = ticks;
+		return true;
+	}
+	int enemies(uint32_t, double, uint32_t* out, int) override { out[0] = 1; out[1] = 101; return 2; }
 	void log(const char* message) override { std::cout << "log " << message << '\n'; }
 };
 
@@ -509,6 +523,32 @@ int main(int argc, char** argv)
 		}
 		std::cout << "cancel " << loss.cancel << '\n';
 	}
+	// --sound <variant> <moment>: what a monster about to play sound 999 plays, for each random roll.
+	else if ( argc == 5 && std::string(argv[2]) == "--sound" )
+	{
+		namespace scripting = Overhaul::Scripting;
+		FakeWorld world;
+		scripting::Session session;
+		if ( !session.load(pkg, &world, error) )
+		{
+			std::cout << error << '\n';
+			result = 8;
+		}
+		for ( int roll = 0; roll < 5; ++roll )
+		{
+			world.roll = roll;
+			scripting::Event cry;
+			cry.name = "monster_sound";
+			cry.unit = 200;
+			cry.monster = "ghoul";
+			cry.variant = argv[3];
+			cry.moment = argv[4];
+			cry.sound = 999;
+			session.fire(cry);
+			std::cout << cry.sound << ' ';
+		}
+		std::cout << '\n';
+	}
 	// --timers <ticks>: fires one update event, then advances script time.
 	else if ( argc == 4 && std::string(argv[2]) == "--timers" )
 	{
@@ -563,6 +603,35 @@ int main(int argc, char** argv)
 			<< session.acting(1) << " cooldown " << world.wait
 			<< (attack.attack.empty() ? "" : " attack ") << attack.attack
 			<< (skipped ? " skipped" : "") << '\n';
+	}
+	// --targeting: unit 1 hits monster 200 for 10, then the monster's targeting check.
+	else if ( argc == 3 && std::string(argv[2]) == "--targeting" )
+	{
+		namespace scripting = Overhaul::Scripting;
+		FakeWorld world;
+		world.playersKnown = true;
+		scripting::Session session;
+		if ( !session.load(pkg, &world, error) )
+		{
+			std::cout << error << '\n';
+			result = 8;
+		}
+		scripting::Event hurt;
+		hurt.name = "monster_damaged";
+		hurt.unit = 200;
+		hurt.monster = "goblin";
+		hurt.type = "melee";
+		hurt.amount = 10;
+		hurt.attacker = 1;
+		session.fire(hurt);
+		scripting::Event check;
+		check.name = "monster_target";
+		check.unit = 200;
+		check.monster = "goblin";
+		check.target = world.aimed;
+		check.distance = 2;
+		session.fire(check);
+		std::cout << "target " << world.aimed << " hold " << world.heldFor << '\n';
 	}
 	// --events <worn item id or -> <spell> <target unit> <updates of 5 ticks>
 	// A blocked hit of 100 on unit 1, then the spell landing from unit 1 and the time passing.

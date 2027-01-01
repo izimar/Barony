@@ -6,6 +6,7 @@
 #include "Scripts.hpp"
 #include "Scenery.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -949,6 +950,16 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 		else if ( key == "special" ) { ok = value.IsString(); if ( ok ) { enemy.special = value.GetString(); } }
 		else if ( key == "replaces" ) { ok = value.IsString(); if ( ok ) { enemy.replaces = value.GetString(); } }
 		else if ( key == "bounce" ) { ok = value.IsBool(); if ( ok ) { enemy.bounce = value.GetBool(); } }
+		else if ( key == "footsteps" )
+		{
+			// In the order of the MONSTER_FOOTSTEP_ numbers.
+			static const char* const steps[] = { "none", "stomp", "skeleton", "leather", "boots" };
+			ok = false;
+			for ( int i = 0; value.IsString() && i < 5; ++i )
+			{
+				if ( std::string(value.GetString()) == steps[i] ) { enemy.footsteps = i; ok = true; }
+			}
+		}
 		else if ( key == "radius" ) { ok = wholeNumber(value, 1, 7); if ( ok ) { enemy.radius = value.GetInt(); } }
 		else if ( key == "size" )
 		{
@@ -1027,6 +1038,30 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 					enemy.models[number] = index;
 				}
 			}
+		}
+		else if ( key == "looks" )
+		{
+			ok = value.IsObject() && value.MemberCount() <= 16;
+			for ( auto look = ok ? value.MemberBegin() : value.MemberEnd(); ok && look != value.MemberEnd(); ++look )
+			{
+				std::map<int, int> models;
+				ok = look->value.IsObject();
+				for ( auto model = ok ? look->value.MemberBegin() : look->value.MemberEnd(); ok && model != look->value.MemberEnd(); ++model )
+				{
+					const int number = std::atoi(model->name.GetString());
+					int index = 0;
+					if ( number <= 0 || std::to_string(number) != model->name.GetString() ) { ok = false; break; }
+					if ( !enemyModel(result, model->value, index, error) ) { return false; }
+					models[number] = index;
+				}
+				if ( ok ) { enemy.looks.emplace_back(look->name.GetString(), models); }
+			}
+		}
+		else if ( key == "sex" )
+		{
+			const std::string sex = value.IsString() ? value.GetString() : "";
+			ok = sex == "male" || sex == "female";
+			if ( ok ) { enemy.sex = sex == "male" ? 0 : 1; }
 		}
 		else if ( key == "grave" ) { ok = value.IsBool(); if ( ok ) { enemy.grave = value.GetBool(); } }
 		else if ( key == "frames" )
@@ -1866,6 +1901,48 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 	return ok;
 }
 
+// A held model's fit: offset and scale like an enemy's "adjust", and turn, tilt and roll in turns.
+bool readHeldLook(const std::string& model, Package& result, std::string& error)
+{
+	HeldLook look;
+	const std::string path = model.substr(0, model.rfind('.')) + ".json";
+	if ( result.files.count(path) )
+	{
+		rapidjson::Document doc;
+		if ( !readObject("content/" + path, doc, error) ) { return false; }
+		const auto three = [](const rapidjson::Value& value, float* out, float limit)
+		{
+			if ( !value.IsArray() || value.Size() != 3 ) { return false; }
+			for ( int i = 0; i < 3; ++i )
+			{
+				if ( !value[i].IsNumber() || std::fabs(value[i].GetDouble()) > limit ) { return false; }
+				out[i] = static_cast<float>(value[i].GetDouble());
+			}
+			return true;
+		};
+		bool ok = versionOne(doc);
+		for ( auto member = doc.MemberBegin(); ok && member != doc.MemberEnd(); ++member )
+		{
+			const std::string key = member->name.GetString();
+			const rapidjson::Value& value = member->value;
+			float* const angle = key == "turn" ? &look.turn : key == "tilt" ? &look.tilt
+				: key == "roll" ? &look.roll : nullptr;
+			if ( angle )
+			{
+				ok = value.IsNumber() && std::fabs(value.GetDouble()) <= 1.0;
+				if ( ok ) { *angle = static_cast<float>(value.GetDouble() * 6.283185307179586); }
+			}
+			else if ( key == "offset" ) { ok = three(value, look.fit.offset, 64.f); }
+			else if ( key == "scale" ) { ok = three(value, look.fit.scale, 8.f); }
+			else if ( key == "follow_arm" ) { ok = value.IsBool(); if ( ok ) { look.followArm = value.GetBool(); } }
+			else { ok = key == "version"; }
+		}
+		if ( !ok ) { error = "Invalid held model fit " + path; return false; }
+	}
+	result.heldLooks[model] = look;
+	return true;
+}
+
 bool gameAsset(const std::string& path, const std::string& category)
 {
 	static const std::set<std::string> roots = {
@@ -1948,10 +2025,10 @@ bool readPackage(Package& result, std::string& error)
 		|| !manifest.HasMember("version") || !manifest["version"].IsString() || !manifest["version"].GetStringLength()
 		|| !manifest.HasMember("base_game") || manifest["base_game"] != "5.0.2"
 		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 17
-		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 15
+		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 16
 		|| !manifest.HasMember("enabled") || !manifest["enabled"].IsBool() || !manifest["enabled"].GetBool() )
 	{
-		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 17, API 15)";
+		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 17, API 16)";
 		return false;
 	}
 	rapidjson::Document globals;
@@ -1992,11 +2069,16 @@ bool readPackage(Package& result, std::string& error)
 		}
 	}
 	int extraModelCount = 0;
-	for ( const std::string prefix : { "game/models/abilities/", "game/models/player_races/" } )
+	for ( const std::string prefix : { "game/models/abilities/", "game/models/player_races/", "game/models/held/" } )
 	{
 		for ( auto file = result.files.lower_bound(prefix); file != result.files.end()
 			&& file->compare(0, prefix.size(), prefix) == 0; ++file )
 		{
+			if ( prefix == "game/models/held/" )
+			{
+				if ( file->size() > 5 && file->compare(file->size() - 5, 5, ".json") == 0 ) { continue; }
+				if ( !readHeldLook(*file, result, error) ) { return false; }
+			}
 			std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> stream(
 				PHYSFS_openRead(("content/" + *file).c_str()), PHYSFS_close);
 			PHYSFS_uint32 x = 0, y = 0, z = 0;

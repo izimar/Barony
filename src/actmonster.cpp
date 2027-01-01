@@ -5435,6 +5435,7 @@ void actMonster(Entity* my)
 #endif
 								if ( doIdleSound )
 								{
+									const Overhaul::Enemies::SoundCue cue("idle");
 									MONSTER_SOUND = playSoundEntity(my, MONSTER_IDLESND + (local_rng.rand() % MONSTER_IDLEVAR), 128);
 								}
 							}
@@ -6699,7 +6700,8 @@ timeToGoAgain:
 					hitstats = entity->getStats();
 					if ( hitstats != nullptr )
 					{
-						if ( (my->checkEnemy(entity) || my->monsterTarget == entity->getUID() || ringconflict) )
+						if ( (my->checkEnemy(entity) || my->monsterTarget == entity->getUID() || ringconflict)
+							&& !Overhaul::GameScripts::keepsTarget(*my, *entity) )
 						{
 							tangent = atan2( entity->y - my->y, entity->x - my->x );
 							dir = my->yaw - tangent;
@@ -7191,6 +7193,7 @@ timeToGoAgain:
 									{
 										if ( !my->monsterAllyGetPlayerLeader() || (my->monsterAllyGetPlayerLeader() && local_rng.rand() % 3 == 0) )
 										{
+											const Overhaul::Enemies::SoundCue cue("idle");
 											MONSTER_SOUND = playSoundEntity(my, MONSTER_IDLESND + (local_rng.rand() % MONSTER_IDLEVAR), 128);
 										}
 									}

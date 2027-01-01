@@ -62,6 +62,12 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
                 foreach ($slot in 0..1) { $expected += "$relative/$slot.vox" }
                 continue
             }
+            if ($relative -ceq 'game/models/held') {
+                New-SyntheticSkins "$Layout/$relative" 0
+                Set-Content "$Layout/$relative/0.json" '{"version":1}' -Encoding ascii
+                $expected += "$relative/0.vox","$relative/0.json"
+                continue
+            }
             if ($relative -ceq 'game/models/abilities') {
                 New-SyntheticSkins "$Layout/$relative" 0
                 $expected += "$relative/0.vox"
@@ -98,7 +104,7 @@ $classes = "$root/definitions/classes"
 $globalPath = "$root/game/data/gameplaymodifiers.json"
 New-Item -ItemType Directory -Path $classes,"$root/game/data" -Force | Out-Null
 try {
-    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":17,"requires_engine_api":15}'
+    $manifest = '{"enabled":true,"id":"barony-overhaul","version":"0.0.1","base_game":"5.0.2","content_schema":17,"requires_engine_api":16}'
     $globals = '{"version":1}'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     Set-Content $globalPath $globals -Encoding ascii
@@ -285,7 +291,7 @@ try {
         Assert-Probe $root 1 'monster_spawn_percent'
     }
     Remove-Item $rules
-    Set-Content "$root/content.json" ($manifest.Replace('api":15','api":16')) -Encoding ascii
+    Set-Content "$root/content.json" ($manifest.Replace('api":16','api":17')) -Encoding ascii
     Assert-Probe $root 1 'Incompatible'
     Set-Content "$root/content.json" $manifest -Encoding ascii
     # An ability setting must name a defined class; its number stays reserved without one.
@@ -437,6 +443,29 @@ end)
     }
     Set-Content $worn 'set_timeout(1, function() end)' -Encoding ascii
     Assert-Probe $root 1 'timers can only be started from a handler'
+    # Targeting: a script hears who hurt a monster and turns the monster on someone else.
+    Set-Content $worn @'
+local hurt = {}
+on("monster_damaged", { monster = "goblin" }, function(e)
+  if e.type == "melee" and e.attacker then hurt[e.unit.id] = e.amount end
+end)
+on("monster_target", function(e)
+  if hurt[e.unit.id] ~= 10 or e.distance ~= 2 or e.unit:target().id ~= e.target.id then return end
+  for _, other in ipairs(e.unit:enemies(8)) do
+    if other.id ~= e.target.id then e.unit:set_target(other, 150) end
+  end
+end)
+'@ -Encoding ascii
+    $result = & $Probe $root '--targeting'
+    if ("$result" -cne 'target 101 hold 150') { throw "Script targeting: $result" }
+    Set-Content $worn 'on("monster_target", function(e) e.unit:set_target(e.target, -1) end)' -Encoding ascii
+    $result = @(& $Probe $root '--targeting')
+    if ($result[0] -notmatch 'worn\.lua.*disabled' -or $result[-1] -cne 'target 1 hold 0') { throw "Bad hold was not isolated: $result" }
+    # The team's threat rules run against the same world: two to choose from, one picked and held.
+    Copy-Item -LiteralPath "$PSScriptRoot/../../Barony-Content/lua/events/threat.lua" -Destination $worn -Force
+    $result = @(& $Probe $root '--targeting')
+    if ($result -match 'disabled' -or $result[-1] -cnotmatch '^target (1|101) hold 75$') { throw "Threat rules: $result" }
+    Set-Content $worn '' -Encoding ascii
     # The built-in kobold special: it borrows a spellbook and puts it back after the next
     # attack, or when it cannot act, waits too long or the engine cancels.
     Set-Content $worn '' -Encoding ascii
@@ -470,6 +499,16 @@ end)
     Set-Content $worn 'on("monster_attack", function(e) e.attack = "bite" end)' -Encoding ascii
     $result = @(& $Probe $root '--monster' crystalgolem '-')
     if ($result[0] -notmatch 'worn\.lua.*disabled' -or $result[-1] -notmatch 'attack slam$') { throw "Bad attack value: $result" }
+    # monster_sound: a script picks by variant and moment, may silence, and is dropped if it picks badly.
+    Set-Content $worn 'on("monster_sound", { variant = "test_brute" }, function(e) local list = ({ spot = { 7, 8 }, idle = { false } })[e.moment]; if list then e.sound = list[math.random(#list)] end end)' -Encoding ascii
+    foreach ($case in @(@('test_brute','spot','7 8 7 8 7 '), @('test_brute','idle','-1 -1 -1 -1 -1 '), @('test_brute','death','999 999 999 999 999 '),
+        @('test_other','spot','999 999 999 999 999 '))) {
+        $result = & $Probe $root '--sound' $case[0] $case[1]
+        if ("$result" -cne $case[2]) { throw "Monster sound $($case[0]) $($case[1]): $result" }
+    }
+    Set-Content $worn 'on("monster_sound", function(e) e.sound = 20000 end)' -Encoding ascii
+    $result = @(& $Probe $root '--sound' test_brute spot)
+    if ($result[0] -notmatch 'worn\.lua.*disabled' -or $result[-1] -cne '999 999 999 999 999 ') { throw "Bad sound number: $result" }
     # The built-in goatman special: hold, throw on the next attack, then skip one to re-arm.
     Set-Content $worn '' -Encoding ascii
     foreach ($case in @(@('-','held 1 released 0 acting 1 cooldown 0'), @('t','held 1 released 0 acting 1 cooldown 0'),

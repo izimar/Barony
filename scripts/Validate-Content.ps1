@@ -428,10 +428,10 @@ for ($slot = 0; $slot -lt $scenery.Count; ++$slot) {
         if ($reader.BaseStream.Length -ne (780 + $size)) { throw "Invalid size in $path" }
     } finally { $reader.Dispose() }
 }
-$extraModels = @($files -cmatch '^game/models/(abilities|player_races)/')
+$extraModels = @($files -cmatch '^game/models/(abilities|player_races|held)/.+(?<!\.json)$')
 if ($extraModels.Count -gt 256) { throw 'At most 256 additional models.' }
 foreach ($path in $extraModels) {
-    if ($path -cnotmatch '^game/models/(abilities|player_races)/.+\.vox$') { throw "Invalid model path $path" }
+    if ($path -cnotmatch '^game/models/(abilities|player_races|held)/.+\.vox$') { throw "Invalid model path $path" }
     $reader = [IO.BinaryReader]::new([IO.File]::OpenRead("$root/$path"))
     try {
         if ($reader.BaseStream.Length -lt 781) { throw "Invalid size in $path" }
@@ -450,7 +450,7 @@ if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or
     $manifest.base_game -isnot [string] -or $manifest.base_game -cne '5.0.2' -or
     $manifest.version -isnot [string] -or $manifest.version -cnotmatch '^\d+\.\d+\.\d+(-poc\.\d+)?$' -or
     ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 17 -or
-    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 15 -or
+    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 16 -or
     $manifest.enabled -isnot [bool]) { throw 'Incompatible game content manifest.' }
 $payload = Join-Path $root 'game/data/gameplaymodifiers.json'
 if ($files -cnotcontains 'game/data/gameplaymodifiers.json') { throw 'Missing gameplaymodifiers.json' }

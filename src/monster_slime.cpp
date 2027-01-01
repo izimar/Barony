@@ -351,7 +351,9 @@ void slimeSprayAttack(Entity* my)
 		// play casting sound
 		playSoundEntityLocal(my, 170, 64);
 		// monster scream
-		playSoundEntityLocal(my, MONSTER_SPOTSND, 128);
+		// A script may pick a custom slime's cry, so the host plays it for everyone.
+		if ( !Overhaul::Enemies::of(my->getUID()) ) { playSoundEntityLocal(my, MONSTER_SPOTSND, 128); }
+		else if ( multiplayer != CLIENT ) { playSoundEntity(my, MONSTER_SPOTSND, 128); }
 	}
 }
 
