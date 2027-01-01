@@ -412,7 +412,7 @@ if ($files -cmatch '^game/models/monster_skins/') {
 }
 # Scenery slots are numbered from zero without gaps. Limits match content/Scenery.hpp.
 $scenery = @($files -cmatch '^game/models/scenery/')
-if ($scenery.Count -gt 256) { throw 'At most 256 scenery models.' }
+if ($scenery.Count -gt 1000) { throw 'At most 1000 scenery models.' }
 for ($slot = 0; $slot -lt $scenery.Count; ++$slot) {
     $path = "game/models/scenery/$slot.vox"
     if ($files -cnotcontains $path) { throw "Missing scenery $path" }

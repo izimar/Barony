@@ -12,7 +12,7 @@ namespace Scenery {
 // They resolve to appended model indices when the map's entities are created.
 constexpr int lit = 30000;     // shaded by the lightmap
 constexpr int glowing = 31000; // drawn at full brightness
-constexpr int maxModels = 256;
+constexpr int maxModels = glowing - lit; // every slot a map can name
 constexpr int maxSize = 256;
 // One scenery cell spans two native voxels, or 1/16 of a tile.
 constexpr float scale = 2.f;

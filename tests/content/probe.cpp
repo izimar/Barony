@@ -368,6 +368,10 @@ int main(int argc, char** argv)
 		|| scenery::resolve(scenery::lit + 3) != 0 || scenery::resolve(673) != 0
 		|| scenery::isReference(673) || scenery::isGlowing(scenery::lit) || !scenery::isGlowing(scenery::glowing + 1)
 		|| !scenery::isModel(102) || scenery::isModel(103) || scenery::isModel(99) ) { return 10; }
+	// Every slot that a map reference can name resolves.
+	scenery::models().count = scenery::maxModels;
+	if ( scenery::resolve(scenery::lit + 999) != 1099 || scenery::resolve(scenery::glowing + 999) != 1099
+		|| scenery::isReference(scenery::glowing + 1000) ) { return 10; }
 	scenery::models() = {};
 	// Scenery both maps draw stays, the rest is released and only the new models load.
 	const auto first = scenery::changes({}, { 1, 2 });
