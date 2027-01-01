@@ -5234,6 +5234,7 @@ void item_Food(Item*& item, int player)
 				players[player]->entity->modMP(1 + local_rng.rand() % 2);
 				Uint32 color = makeColorRGB(0, 255, 0);
 				players[player]->entity->setEffect(EFF_MP_REGEN, true, std::max(stats[player]->EFFECTS_TIMERS[EFF_MP_REGEN], 10 * TICKS_PER_SECOND), false);
+				Overhaul::GameScripts::mealBuff(player, item->type, EFF_MP_REGEN, 1, 10 * TICKS_PER_SECOND);
 				messagePlayerColor(player, MESSAGE_HINT, color, Language::get(6882));
 				playSoundEntity(players[player]->entity, 168, 128);
 
@@ -5348,11 +5349,13 @@ void item_Food(Item*& item, int player)
 			{
 				players[player]->entity->setEffect(EFF_HP_MP_REGEN, true, 
 					stats[player]->EFFECTS_TIMERS[EFF_HP_MP_REGEN] + TICKS_PER_SECOND * 30 * item->beatitude, false);
+				Overhaul::GameScripts::mealBuff(player, item->type, EFF_HP_MP_REGEN, 1, TICKS_PER_SECOND * 30 * item->beatitude);
 			}
 			else if ( stats[player]->getEffectActive(EFF_BLESS_FOOD) )
 			{
 				players[player]->entity->setEffect(EFF_HP_MP_REGEN, true, 
 					stats[player]->EFFECTS_TIMERS[EFF_HP_MP_REGEN] + TICKS_PER_SECOND * 30, false);
+				Overhaul::GameScripts::mealBuff(player, item->type, EFF_HP_MP_REGEN, 1, TICKS_PER_SECOND * 30);
 
 				int caster = (int)stats[player]->getEffectActive(EFF_BLESS_FOOD) - 1;
 				if ( caster >= 0 && caster < MAXPLAYERS )
@@ -5494,6 +5497,7 @@ void item_Food(Item*& item, int player)
 					const Uint8 strength = buff.strength;
 					players[player]->entity->setEffect(effectID, strength,
 						stats[player]->EFFECTS_TIMERS[effectID] + TICKS_PER_SECOND * seconds, false);
+					Overhaul::GameScripts::mealBuff(player, item->type, effectID, strength, TICKS_PER_SECOND * seconds);
 				}
 			}
 		}
@@ -5705,6 +5709,7 @@ void item_FoodTin(Item*& item, int player)
 				players[player]->entity->modMP(1 + local_rng.rand() % 2);
 				Uint32 color = makeColorRGB(0, 255, 0);
 				players[player]->entity->setEffect(EFF_MP_REGEN, true, std::max(stats[player]->EFFECTS_TIMERS[EFF_MP_REGEN], 10 * TICKS_PER_SECOND), false);
+				Overhaul::GameScripts::mealBuff(player, item->type, EFF_MP_REGEN, 1, 10 * TICKS_PER_SECOND);
 				messagePlayerColor(player, MESSAGE_HINT, color, Language::get(6882));
 				playSoundEntity(players[player]->entity, 168, 128);
 
@@ -5783,10 +5788,12 @@ void item_FoodTin(Item*& item, int player)
 			if ( item->beatitude > 0 )
 			{
 				players[player]->entity->setEffect(EFF_HP_MP_REGEN, true, stats[player]->EFFECTS_TIMERS[EFF_HP_MP_REGEN] + TICKS_PER_SECOND * 30 * item->beatitude, false);
+				Overhaul::GameScripts::mealBuff(player, item->type, EFF_HP_MP_REGEN, 1, TICKS_PER_SECOND * 30 * item->beatitude);
 			}
 			else if ( stats[player]->getEffectActive(EFF_BLESS_FOOD) )
 			{
 				players[player]->entity->setEffect(EFF_HP_MP_REGEN, true, stats[player]->EFFECTS_TIMERS[EFF_HP_MP_REGEN] + TICKS_PER_SECOND * 30, false);
+				Overhaul::GameScripts::mealBuff(player, item->type, EFF_HP_MP_REGEN, 1, TICKS_PER_SECOND * 30);
 
 				int caster = (int)stats[player]->getEffectActive(EFF_BLESS_FOOD) - 1;
 				if ( caster >= 0 && caster < MAXPLAYERS )
@@ -5804,12 +5811,14 @@ void item_FoodTin(Item*& item, int player)
 			stats[player]->setEffectActive(EFF_HP_REGEN, 1);
 			stats[player]->EFFECTS_TIMERS[EFF_HP_REGEN] += buffDuration;
 			Compendium_t::Events_t::eventUpdate(player, Compendium_t::CPDM_TIN_REGEN_HP, FOOD_TIN, 1);
+			Overhaul::GameScripts::mealBuff(player, item->type, EFF_HP_REGEN, 1, buffDuration);
 		}
 		if ( mpBuff )
 		{
 			stats[player]->setEffectActive(EFF_MP_REGEN, 1);
 			stats[player]->EFFECTS_TIMERS[EFF_MP_REGEN] += buffDuration;
 			Compendium_t::Events_t::eventUpdate(player, Compendium_t::CPDM_TIN_REGEN_MP, FOOD_TIN, 1);
+			Overhaul::GameScripts::mealBuff(player, item->type, EFF_MP_REGEN, 1, buffDuration);
 		}
 	}
 	else

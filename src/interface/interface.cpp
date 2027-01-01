@@ -4887,6 +4887,16 @@ bool FollowerRadialMenu::monsterGyroBotDisallowedCommands(int option)
 	return false;
 }
 
+// A rune kit salvages and works runes. It neither crafts nor repairs, except that broken
+// it may repair itself, or it could never forge again.
+static bool runeKitBlocks(const int player, const GenericGUIMenu::TinkeringFilter filter)
+{
+	const Item* kit = GenericGUI[player].tinkeringKitItem;
+	if ( !kit || kit->type != TOOL_TINKERING_KIT || kit->appearance != ITEM_RUNE_KIT_APPEARANCE ) { return false; }
+	return filter == GenericGUIMenu::TINKER_FILTER_CRAFTABLE
+		|| (filter == GenericGUIMenu::TINKER_FILTER_REPAIRABLE && kit->status > BROKEN);
+}
+
 bool GenericGUIMenu::isItemRemoveCursable(const Item* item)
 {
 	if ( !item )
@@ -7688,6 +7698,7 @@ void GenericGUIMenu::openGUI(int type, Item* itemOpenedWith)
 	{
 		workstationEntityUid = 0;
 		tinkeringKitItem = itemOpenedWith;
+		if ( runeKitBlocks(gui_player, tinkeringFilter) ) { tinkeringFilter = TINKER_FILTER_SALVAGEABLE; }
 		tinkeringCreateCraftableItemList();
 		if ( tinkeringFilter == TINKER_FILTER_CRAFTABLE )
 		{
@@ -10615,7 +10626,7 @@ void GenericGUIMenu::tinkeringFreeLists()
 
 bool GenericGUIMenu::tinkeringCraftItem(Item* item)
 {
-	if ( !item )
+	if ( !item || runeKitBlocks(gui_player, TINKER_FILTER_CRAFTABLE) )
 	{
 		return false;
 	}
@@ -12388,7 +12399,7 @@ bool GenericGUIMenu::tinkeringKitRollIfShouldBreak()
 
 bool GenericGUIMenu::tinkeringRepairItem(Item* item)
 {
-	if ( !item )
+	if ( !item || (item != tinkeringKitItem && runeKitBlocks(gui_player, TINKER_FILTER_REPAIRABLE)) )
 	{
 		return false;
 	}
@@ -12543,7 +12554,8 @@ bool GenericGUIMenu::tinkeringRepairItem(Item* item)
 				if ( tinkeringConsumeMaterialsForRepair(item, false) )
 				{
 					Uint32 repairedAppearance = std::min((item->appearance % 10) + 1, static_cast<Uint32>(4));
-					if ( repairedAppearance == 4 )
+					if ( item->type == TOOL_TINKERING_KIT && item->appearance == ITEM_RUNE_KIT_APPEARANCE ) { repairedAppearance = item->appearance; }
+					else if ( repairedAppearance == 4 )
 					{
 						repairedAppearance = ITEM_TINKERING_APPEARANCE;
 					}
@@ -15324,6 +15336,20 @@ void GenericGUIMenu::TinkerGUI_t::updateTinkerMenu()
 		}
 	}
 
+	if ( runeKitBlocks(playernum, parentGUI.tinkeringFilter) )
+	{
+		parentGUI.tinkeringFilter = TINKER_FILTER_SALVAGEABLE;
+		onTinkerChangeTabAction(playernum);
+	}
+	if ( runeKitBlocks(playernum, TINKER_FILTER_CRAFTABLE) )
+	{
+		baseFrame->findField("filter craft txt")->setColor(makeColor(90, 90, 90, 255));
+		if ( runeKitBlocks(playernum, TINKER_FILTER_REPAIRABLE) )
+		{
+			baseFrame->findField("filter repair txt")->setColor(makeColor(90, 90, 90, 255));
+		}
+	}
+
 	if ( parentGUI.tinkeringFilter == TINKER_FILTER_CRAFTABLE )
 	{
 		costScrapText->setText(Language::get(4130));
@@ -15529,7 +15555,7 @@ void GenericGUIMenu::TinkerGUI_t::updateTinkerMenu()
 						onTinkerChangeTabAction(playernum);
 						animPromptMoveLeft = false;
 					}
-					else if ( parentGUI.tinkeringFilter == TINKER_FILTER_SALVAGEABLE )
+					else if ( parentGUI.tinkeringFilter == TINKER_FILTER_SALVAGEABLE && !runeKitBlocks(playernum, TINKER_FILTER_REPAIRABLE) )
 					{
 						parentGUI.tinkeringFilter = TINKER_FILTER_REPAIRABLE;
 						onTinkerChangeTabAction(playernum);
@@ -15552,7 +15578,7 @@ void GenericGUIMenu::TinkerGUI_t::updateTinkerMenu()
 					{
 						//parentGUI.tinkeringFilter = TINKER_FILTER_REPAIRABLE;
 					}
-					else if ( parentGUI.tinkeringFilter == TINKER_FILTER_SALVAGEABLE )
+					else if ( parentGUI.tinkeringFilter == TINKER_FILTER_SALVAGEABLE && !runeKitBlocks(playernum, TINKER_FILTER_CRAFTABLE) )
 					{
 						parentGUI.tinkeringFilter = TINKER_FILTER_CRAFTABLE;
 						onTinkerChangeTabAction(playernum);
@@ -16099,6 +16125,7 @@ void GenericGUIMenu::TinkerGUI_t::createTinkerMenu()
 			filterBtn->setHideSelectors(true);
 			filterBtn->setMenuConfirmControlType(0);
 			filterBtn->setCallback([](Button& button) {
+				if ( runeKitBlocks(button.getOwner(), GenericGUIMenu::TINKER_FILTER_CRAFTABLE) ) { return; }
 				auto oldTab = GenericGUI[button.getOwner()].tinkeringFilter;
 				bool changeToDifferentTab = oldTab != GenericGUIMenu::TINKER_FILTER_CRAFTABLE;
 				GenericGUI[button.getOwner()].tinkeringFilter = GenericGUIMenu::TINKER_FILTER_CRAFTABLE;
@@ -16133,6 +16160,7 @@ void GenericGUIMenu::TinkerGUI_t::createTinkerMenu()
 			filterBtn->setHideSelectors(true);
 			filterBtn->setMenuConfirmControlType(0);
 			filterBtn->setCallback([](Button& button) {
+				if ( runeKitBlocks(button.getOwner(), GenericGUIMenu::TINKER_FILTER_REPAIRABLE) ) { return; }
 				auto oldTab = GenericGUI[button.getOwner()].tinkeringFilter;
 				bool changeToDifferentTab = oldTab != GenericGUIMenu::TINKER_FILTER_REPAIRABLE;
 				GenericGUI[button.getOwner()].tinkeringFilter = GenericGUIMenu::TINKER_FILTER_REPAIRABLE;

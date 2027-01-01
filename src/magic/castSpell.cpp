@@ -564,8 +564,32 @@ static void kegPulse(Entity* keg)
 
 // The Keg falls from chest height to rest on the floor.
 constexpr real_t kegRestZ = 5.75;
-static void actKeg(Entity* keg)
+// Draws the drinking range on the ground. Every machine draws its own.
+static void showKegRange(Entity* keg)
 {
+	if ( keg->skill[3] ) { return; }
+	keg->skill[3] = 1;
+	if ( Entity* ring = createParticleAOEIndicator(keg, keg->x, keg->y, 0.0, Overhaul::spellDefinition("spell_keg")->seconds * TICKS_PER_SECOND, IronHills::treeRadius) )
+	{
+		if ( auto* indicator = AOEIndicators_t::getIndicator(ring->actSpriteUseCustomSurface) )
+		{
+			indicator->indicatorColor = makeColor(252, 184, 64, 220);
+			indicator->radiusMin = 4;
+			indicator->radius = 4;
+			indicator->loop = true;
+			indicator->loopType = 1; // grow out, then linger at the edge
+			indicator->loopTimer = TICKS_PER_SECOND;
+			indicator->gradient = 4;
+			indicator->framesPerTick = 1;
+			indicator->ticksPerUpdate = 1;
+			indicator->delayTicks = 0;
+		}
+	}
+}
+
+void actKeg(Entity* keg)
+{
+	showKegRange(keg);
 	if ( multiplayer == CLIENT ) { return; }
 	if ( keg->z < kegRestZ )
 	{

@@ -593,6 +593,13 @@ int main(int argc, char** argv)
 		landed.spell = argv[4];
 		landed.target = std::strtoul(argv[5], nullptr, 10);
 		session.fire(landed);
+		scripting::Event meal;
+		meal.name = "meal_buff";
+		meal.unit = 1;
+		meal.effect = "hp_regen";
+		meal.strength = 1;
+		meal.ticks = 50;
+		session.fire(meal);
 		scripting::Event update;
 		update.name = "update";
 		update.unit = 1;

@@ -8014,8 +8014,22 @@ int Item::getLootBagNumItems() const
 	return 0;
 }
 
+bool runeKitSurvivesDeath(const int player, const Item& item)
+{
+	if ( item.type != TOOL_TINKERING_KIT || item.appearance != ITEM_RUNE_KIT_APPEARANCE ) { return false; }
+	const auto* added = Overhaul::classDefinition(client_classes[player]);
+	if ( !added ) { return false; }
+	for ( const auto& entry : added->items )
+	{
+		if ( entry.appearance == static_cast<int>(ITEM_RUNE_KIT_APPEARANCE) ) { return true; }
+	}
+	return false;
+}
+
 void Item::itemFindUniqueAppearance(Item* tempItem, std::unordered_set<Uint32>& appearancesOfSimilarItems)
 {
+	// The mark is what limits a rune kit, so it is never renumbered.
+	if ( tempItem && tempItem->type == TOOL_TINKERING_KIT && tempItem->appearance == ITEM_RUNE_KIT_APPEARANCE ) { return; }
 	if ( !appearancesOfSimilarItems.empty() && tempItem )
 	{
 		if ( tempItem->runeRank() || readOnce(*tempItem) )

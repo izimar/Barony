@@ -4,6 +4,7 @@
 #include "../stat.hpp"
 #include "../entity.hpp"
 #include "../monster.hpp"
+#include "../scores.hpp"
 #include "../items.hpp"
 #include "../player.hpp"
 #include "../prng.hpp"
@@ -151,6 +152,27 @@ void widen(Entity& monster, const EnemyDefinition& enemy)
 	}
 }
 
+// What the stock troll's boss gets on top of a troll: see initTroll.
+void crownThumpus(Entity& monster, Stat& stat)
+{
+	auto& rng = monster.entity_rng ? *monster.entity_rng : local_rng;
+	stat.HP *= 2;
+	stat.MAXHP *= 2;
+	stat.OLDHP = stat.HP;
+	stat.GOLD += 300;
+	stat.LVL += 10;
+	for ( int i = 0; i < 3; ++i )
+	{
+		Entity* const gnome = summonMonster(GNOME, monster.x, monster.y);
+		if ( !gnome ) { continue; }
+		gnome->parent = monster.getUID();
+		if ( Stat* const follower = gnome->getStats() ) { follower->leader_uid = gnome->parent; }
+		gnome->seedEntityRNG(rng.getU32());
+		newItem(MASK_MOUTH_ROSE, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(),
+			false, &stat.inventory);
+	}
+}
+
 void send(uint32_t uid, int number)
 {
 	for ( int i = 1; i < MAXPLAYERS; ++i )
@@ -180,22 +202,25 @@ void voice(Entity& monster, Stat& stat, const EnemyDefinition& enemy)
 	}
 }
 
+// Players' summons and followers keep their species.
+bool playersOwn(Entity& monster, const Stat& stat)
+{
+	const Entity* const leader = stat.leader_uid ? uidToEntity(stat.leader_uid) : nullptr;
+	return (leader && leader->behavior == &actPlayer) || monster.monsterAllySummonRank
+		|| monster.monsterAllyGetPlayerLeader();
+}
+
 // A naturally spawned monster of the right species, rolled against each variant in turn.
 int roll(Entity& monster, const Stat& stat)
 {
-	// Players' summons and followers keep their species.
-	const Entity* const leader = stat.leader_uid ? uidToEntity(stat.leader_uid) : nullptr;
-	if ( (leader && leader->behavior == &actPlayer) || monster.monsterAllySummonRank
-		|| monster.monsterAllyGetPlayerLeader() )
-	{
-		return -1;
-	}
+	if ( playersOwn(monster, stat) ) { return -1; }
 	const std::string special = const_cast<Stat&>(stat).getAttribute("special_npc");
 	const auto& enemies = package().enemies;
 	for ( size_t i = 0; i < enemies.size(); ++i )
 	{
 		const EnemyDefinition& enemy = enemies[i];
-		if ( !enemy.spawnPercent || enemy.base != monstertypename[stat.type] || enemy.special != special
+		if ( !enemy.spawnPercent || !enemy.replaces.empty() || enemy.base != monstertypename[stat.type]
+			|| enemy.special != special
 			|| currentlevel < enemy.minFloor )
 		{
 			continue;
@@ -216,6 +241,45 @@ void assign(Stat& stat, const char* id)
 	stat.MISC_FLAGS[STAT_FLAG_DISABLE_MINIBOSS] = 1;
 }
 
+void replace(Entity& monster, Stat& stat)
+{
+	if ( multiplayer == CLIENT || playersOwn(monster, stat) || !stat.getAttribute(attribute).empty() ) { return; }
+	std::string special = stat.getAttribute("special_npc");
+	// A monster named in a map keeps its identity.
+	if ( special.empty() && stat.name[0] && getMonsterLocalizedName(stat.type) != stat.name ) { return; }
+	// The troll's boss roll, made here because the troll never initializes once replaced.
+	if ( special.empty() && stat.type == TROLL && !monster.flags[USERFLAG2]
+		&& !stat.MISC_FLAGS[STAT_FLAG_DISABLE_MINIBOSS] && !stat.leader_uid
+		&& (local_rng.rand() % 50 == 0 || (*cvar_summonBosses && conductGameChallenges[CONDUCT_CHEATS_ENABLED])) )
+	{
+		for ( const auto& enemy : package().enemies )
+		{
+			if ( enemy.replaces == "troll" && enemy.special == "thumpus" ) { special = enemy.special; }
+		}
+	}
+	for ( const auto& enemy : package().enemies )
+	{
+		if ( enemy.replaces != monstertypename[stat.type] || enemy.special != special || currentlevel < enemy.minFloor
+			|| static_cast<int>(local_rng.rand() % 100) >= enemy.spawnPercent )
+		{
+			continue;
+		}
+		for ( int type = 0; type < NUMMONSTERS; ++type )
+		{
+			if ( enemy.base != monstertypename[type] ) { continue; }
+			// The numbers stay. What it may wear and wield is the new species'.
+			Stat base(type + 1000);
+			for ( int i = 0; i < 10 * ITEM_SLOT_NUMPROPERTIES; ++i ) { stat.EDITOR_ITEMS[i] = base.EDITOR_ITEMS[i]; }
+			stat.type = static_cast<Monster>(type);
+			stat.setAttribute("spawn_no_sleep", "1");
+			stat.setEffectActive(EFF_ASLEEP, 0);
+			stat.EFFECTS_TIMERS[EFF_ASLEEP] = 0;
+			assign(stat, enemy.id.c_str()); // also keeps it from becoming a boss of the new species
+			return;
+		}
+	}
+}
+
 void spawned(Entity& monster, Stat& stat)
 {
 	if ( multiplayer == CLIENT || package().enemies.empty() ) { return; }
@@ -228,6 +292,7 @@ void spawned(Entity& monster, Stat& stat)
 	if ( stat.getAttribute(appliedAttribute).empty() )
 	{
 		apply(enemy, monster, stat);
+		if ( enemy.replaces == "troll" && enemy.special == "thumpus" ) { crownThumpus(monster, stat); }
 		stat.setAttribute(attribute, enemy.id);
 		stat.setAttribute(appliedAttribute, "1"); // followers arrive on a new floor already changed
 	}

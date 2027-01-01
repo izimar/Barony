@@ -68,7 +68,8 @@ void initGoblin(Entity* my, Stat* myStats)
 			    rng.rand() % 50 == 0 &&
 			    !my->flags[USERFLAG2] &&
 			    !myStats->MISC_FLAGS[STAT_FLAG_DISABLE_MINIBOSS];
-			if ( (boss || (*cvar_summonBosses && conductGameChallenges[CONDUCT_CHEATS_ENABLED])) && myStats->leader_uid == 0 )
+			if ( (boss || (*cvar_summonBosses && conductGameChallenges[CONDUCT_CHEATS_ENABLED])) && myStats->leader_uid == 0
+				&& myStats->getAttribute("content_enemy").empty() )
 			{
 			    potatoking = true;
 				myStats->setAttribute("special_npc", "potato king");

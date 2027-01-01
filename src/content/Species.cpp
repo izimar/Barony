@@ -939,6 +939,11 @@ XpRules xpRules(const Stat& stat)
 	XpRules rules = xpRules(stat.type);
 	const EnemyDefinition* const variant = variantOf(stat);
 	if ( !variant ) { return rules; }
+	// A variant that takes another species' place pays what that one would.
+	for ( int type = 0; type < NUMMONSTERS; ++type )
+	{
+		if ( variant->replaces == monstertypename[type] ) { rules = xpRules(static_cast<Monster>(type)); }
+	}
 	for ( const auto& entry : variant->xp )
 	{
 		if ( entry.first == "kill" ) { rules.kill = entry.second; }

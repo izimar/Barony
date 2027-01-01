@@ -50,6 +50,7 @@ const EventType eventTypes[] = {
 	{ "before_damage", { "class", "type" } },
 	{ "consume", { "class", "item", "category" } },
 	{ "spell_hit", { "class", "spell" } },
+	{ "meal_buff", { "class", "item" } },
 	{ "monster_attack", { "monster", "variant" } },
 	{ "monster_think", { "monster", "variant" } },
 	{ "monster_recover", { "monster", "variant" } },
@@ -1440,6 +1441,14 @@ int dispatch(lua_State* L)
 		lua_setfield(L, -2, "blocked");
 		lua_pushinteger(L, call.amount);
 		lua_setfield(L, -2, "amount");
+	}
+	if ( call.event.name == "meal_buff" )
+	{
+		setText(L, "effect", call.event.effect);
+		lua_pushinteger(L, call.event.strength);
+		lua_setfield(L, -2, "strength");
+		lua_pushinteger(L, call.event.ticks);
+		lua_setfield(L, -2, "ticks");
 	}
 	if ( call.event.name == "spell_hit" )
 	{

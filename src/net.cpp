@@ -1908,11 +1908,12 @@ Entity* receiveEntity(Entity* entity)
 -------------------------------------------------------------------------------*/
 
 #include "content/ExtraModels.hpp"
+void actKeg(Entity* keg);
 void clientActions(Entity* entity)
 {
 	if ( entity->sprite >= 0 && entity->sprite == Overhaul::ExtraModels::find("game/models/abilities/keg.vox") )
 	{
-		entity->behavior = &actEmpty;
+		entity->behavior = &actKeg;
 		return;
 	}
 	int playernum;
@@ -3205,6 +3206,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 		Entity* gib = spawnGibClient(x, y, z, sprite);
 		gib->flags[SPRITE] = net_packet->data[12] & (1 << 0);
 		gib->skill[5] = net_packet->data[12] & (1 << 1); // poof
+		gib->parent = SDLNet_Read32(&net_packet->data[13]);
 		if ( !spawn_blood && !gib->flags[SPRITE] && gib->sprite != 5 )
 		{
 			gib->flags[INVISIBLE] = true;
