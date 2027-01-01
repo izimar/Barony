@@ -2,6 +2,7 @@
 
 ## 0.10.0 · Unreleased
 
+- Custom classes put their race's abilities on the hotbar, in the first free slots.
 - Add the Iron Hills Dwarf race with its Keg spell and drinking perks. Cure ailment sobers the dwarf.
 - Add the Runesmith: a second ring slot on the equipment panel, a buff icon for jacinth runes, current rune strength in tooltips and on the stat sheet, a Runes window on the tinkering kit, fifteen gem runes and their icons and models. A Runesmith starts wearing a garnet rune. Classes may start with added items. The Runesmith's starting kit only works runes and salvages, and stays with them through death. Lobby protocol 19.
 - Enemy variants of the ghoul can use whole-body `frames` and lie asleep in place of gravestones with `grave`. Slimes can now become variants.
