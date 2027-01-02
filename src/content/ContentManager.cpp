@@ -1892,6 +1892,11 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 		ok = FloorKit::read(doc["kit"], result.floorKits[id], error);
 		if ( ok && doc.MemberCount() != 3 ) { error = "unexpected property beside kit"; ok = false; }
 	}
+	else if ( category == "dungeons" && doc.HasMember("node") )
+	{
+		ok = Nodes::read(doc["node"], result.floorNodes[id], error);
+		if ( ok && doc.MemberCount() != 3 ) { error = "unexpected property beside node"; ok = false; }
+	}
 	else if ( category == "abilities" )
 	{
 		error = "behavior belongs in lua/ as on(...); only rally, commanding_presence and double_strength are settings";
@@ -2098,7 +2103,27 @@ bool readPackage(Package& result, std::string& error)
 	{
 		const std::string base = "game/maps/" + kit.first;
 		const auto& rules = kit.second;
+		for ( const auto& node : rules.nodes )
+		{
+			if ( !result.floorNodes.count(node) ) { error = "Floor kit " + kit.first + " names an unknown node " + node; return false; }
+		}
 		std::vector<std::string> maps{ base + ".lmp" };
+		// A maze kit's maps and the size each one must be, 0 for any.
+		std::map<std::string, std::pair<int, int>> sizes;
+		if ( const auto* maze = rules.maze.get() )
+		{
+			const auto add = [&](const std::string& name, int width, int height)
+			{
+				maps.push_back(base + "/" + name + ".lmp");
+				sizes[maps.back()] = { width, height };
+			};
+			add("frame", 0, 0);
+			for ( const auto& part : maze->parts ) { add(part.id, 0, 0); }
+			for ( const auto& room : maze->settings.rooms ) { add(room.role, maze->settings.roomWidth, maze->settings.roomHeight); }
+			for ( int side = 0; side < 4 && !maze->door.empty(); ++side ) { add(maze->door + "_" + std::to_string(side), 1, 1); }
+			if ( !maze->key.empty() ) { add(maze->key, 1, 1); }
+			for ( const auto& art : maze->art ) { if ( !art.stamp.empty() ) { add(art.stamp, 1, 1); } }
+		}
 		for ( const auto& piece : kit.second.pieces )
 		{
 			for ( int turn = 0; turn < 4; ++turn )
@@ -2120,6 +2145,22 @@ bool readPackage(Package& result, std::string& error)
 			{
 				error = "Floor kit map " + map + " is not a current Barony map";
 				return false;
+			}
+			if ( const auto* maze = rules.maze.get() )
+			{
+				const auto size = sizes.find(map);
+				if ( size != sizes.end() && size->second.first && (width != static_cast<PHYSFS_uint32>(size->second.first) || height != static_cast<PHYSFS_uint32>(size->second.second)) )
+				{
+					error = "Floor kit map " + map + " must be " + std::to_string(size->second.first) + " by " + std::to_string(size->second.second) + " tiles";
+					return false;
+				}
+				if ( map == base + "/frame.lmp" && (width < static_cast<PHYSFS_uint32>(maze->x + maze->settings.width)
+					|| height < static_cast<PHYSFS_uint32>(maze->y + maze->settings.height)) )
+				{
+					error = "Floor kit map " + map + " is smaller than its maze";
+					return false;
+				}
+				continue;
 			}
 			const PHYSFS_uint32 cell = rules.cell, across = rules.levelWidth(), down = rules.levelHeight();
 			if ( &map == &maps.front() ? width < across || height < down : width != cell || height != cell )

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FloorKit.hpp"
+#include "Nodes.hpp"
 #include "Modifiers.hpp"
 #include "AnimationData.hpp"
 #include "BodyData.hpp"
@@ -228,6 +229,7 @@ struct Package
 	std::map<std::string, std::string> definitions;
 	std::map<std::string, std::string> scripts;
 	std::map<std::string, FloorKit::Kit> floorKits; // by level set
+	std::map<std::string, Nodes::Def> floorNodes;   // reward nodes, by id
 	std::string root;
 	std::string digest = std::string(64, '0');
 	std::map<int, ClassDefinition> classes; // added classes by class number

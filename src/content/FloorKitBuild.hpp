@@ -10,6 +10,11 @@ class Entity;
 // attach; monsters, loot, traps and everything else stay with the native generator.
 namespace Overhaul {
 namespace FloorKit {
+// What the last floor built by a kit chose, for the floor report. Empty when no kit built it.
+const std::map<std::string, int>& lastBuild();
+// Whether a loaded model is the leaf of a kit's locked door. Clients only learn a door's model.
+bool isDoorLeaf(int model);
+
 class Floor
 {
 public:
@@ -25,6 +30,12 @@ public:
 	// Chooses where a room goes. Rooms from outside the kit are attached to a free door. A room that the
 	// kit draws itself gets the contents of the kit's own map.
 	bool place(map_t& room, const std::string& kind, bool first, const bool* open, int& x, int& y);
+	// Moves a furnishing that would block a narrow tunnel to a room or the end of a tunnel.
+	// Maze floors are dressed tile by tile, so their scenery leaves a tile free for what the floor generator places.
+	bool openUnderScenery(const Entity& entity) const;
+	void seat(int sprite, int& x, int& y, const bool* possible, const Pick& pick) const;
+	// The middle of the kit's own station room, when this floor has one.
+	bool station(int& x, int& y) const;
 	// The kit is copied over the rooms it holds. Their objects have to stay.
 	bool keeps(const map_t& copied, int x, int y) const;
 	// Native rooms have gaps in the ceiling that would show the sky. Call once their contents are chosen.
@@ -35,6 +46,9 @@ public:
 	// Moves an object clear of scenery that stands in front of the walls beside it. It can cross the
 	// tile's edge, so find its tile with tileOf.
 	void settle(Entity& entity) const;
+	// Moves a barrel, crate or the like out of the walls it backs onto, by the size of its model. Only in a maze
+	// kit. Call once its kind is known. False, and nothing done, if it is wider than its tunnel.
+	bool settleBreakable(Entity& entity) const;
 	// Whether the kit wants none of this furnishing from the generator.
 	bool leavesOut(int sprite) const;
 	static int tileOf(double position) { return static_cast<int>(position + 8) / 16; }
@@ -51,8 +65,8 @@ public:
 private:
 	struct Door { int x, y, out; bool used; };
 	struct Area { int x, y, width, height; };
-	struct Rules { int x, y; bool traps, monsters, loot; };
-	struct Hosted { std::string kind, map; int x, y; bool placed; };
+	struct Rules { int x, y, width, height; bool traps, monsters, loot; };
+	struct Hosted { std::string kind, map; int x, y, width, height; bool placed; };
 	const Kit& kit;
 	const std::string id;
 	Plan layout;
@@ -64,15 +78,25 @@ private:
 	std::vector<Rules> pieceRules; // pieces whose maps switch random contents off
 	std::vector<int> steps; // walking distance from the start, -1 for walls
 	int originX = 0, originY = 0;
+	int stationX = -1, stationY = -1; // in the kit's own room
 	bool kitPlaced = false;
 	bool scanned = false;
 	std::vector<bool> taken, noTrap;
 	std::vector<std::pair<int, int>> lights;
+	std::unique_ptr<FloorMaze::Layout> maze; // of a maze kit
+	std::vector<std::pair<std::string, FloorMaze::Face>> gridNodes; // nodes of a grid kit, by id
 
 	Floor(const std::string& id, const Kit& kit) : kit(kit), id(id) {}
 	const TrapArt& art(bool arrow) const { return arrow ? kit.traps.arrow : kit.traps.boulder; }
 	bool copyPiece(const Cell& cell, int cellX, int cellY, const Pick& pick);
 	bool link();
+	bool assembleMaze(list_t& rooms, const Needs& needs, const Pick& pick);
+	bool stamp(const std::string& name, const std::string& role, int left, int top, bool tiles, const Pick& pick);
+	void copyObjects(map_t& source, const std::string& role, int left, int top, const Pick& pick);
+	std::vector<std::pair<int, int>> props; // maze tiles with a model that only some tunnels have
+	std::vector<std::pair<int, int>> passages; // carved beyond the maze, in its own tiles
+	void dressMaze(const Pick& pick);
+	void placeGridNodes(const Pick& pick);
 	void furnish(const Pick& pick);
 	void scan();
 };

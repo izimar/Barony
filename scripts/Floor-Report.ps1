@@ -5,7 +5,7 @@ Generates floors many times in the game and prints what is on them.
   scripts\Floor-Report.ps1 -Floors 6 -Stock                   the original floor, no package
   scripts\Floor-Report.ps1 -Floors 1 -Baseline stock.json     ours beside saved original numbers
 
--Out saves the summary as JSON. The game runs in BaronyDev\runtime-report, which has its own saves
+-Layouts also saves each floor for scripts\voxel\FloorCheck.cs. -Out saves the summary as JSON. The game runs in BaronyDev\runtime-report, which has its own saves
 and reads the other files of BaronyDev\runtime through directory links. Do not delete that folder
 recursively with a tool that follows links.
 #>
@@ -18,6 +18,7 @@ param(
     [string]$Exe,
     [string]$Baseline,
     [string]$Out,
+    [switch]$Layouts,
     [int]$RectangleBudget = 2000000,
     [int]$TimeoutSeconds = 1800
 )
@@ -63,6 +64,10 @@ try {
     }
     $arguments = '-windowed','-size=640x360','-nosound','-quickstart=warrior',
         "-floorreport=$($Floors -join ',')","-floorcount=$Count",'-floorout=floor-report.jsonl'
+    if ($Layouts) {
+        Remove-Item "$runtime\floor-report.jsonl.*.layout" -ErrorAction SilentlyContinue
+        $arguments += '-floorlayout'
+    }
     $process = Start-Process "$runtime\barony.exe" -WorkingDirectory $runtime -ArgumentList $arguments -PassThru
 } finally {
     $env:BARONY_CONTENT_ROOT = $previousRoot

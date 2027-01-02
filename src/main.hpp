@@ -477,6 +477,7 @@ typedef struct map_t
 	static const Uint32 TILE_ATTRIBUTE_SLOW = 1 << 2;
 	static const Uint32 TILE_ATTRIBUTE_GREASE = 1 << 3;
 	static const Uint32 TILE_ATTRIBUTE_TREASURE_ROOM = 1 << 4;
+	static const Uint32 TILE_ATTRIBUTE_DROP = 1 << 5; // an edge players can step off, see content/Edges.hpp
 	bool tileHasAttribute(int x, int y, int layer, Uint32 attribute);
 	void setMapHDRSettings();
 	char filename[256];

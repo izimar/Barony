@@ -594,7 +594,7 @@ $usedData = @([regex]::Matches($lua, 'content\.get\s*\(?\s*["'']([^"'']+)["'']')
     $reference = $_.Groups[1].Value
     if ($definitions.Keys -ccontains $reference) { $definitions[$reference] } else { $reference }
 })
-$kits = @($definitions.Keys | Where-Object { $_ -cmatch '^dungeons/' -and (Get-Content (Join-Path $root $definitions[$_]) -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties['kit'] })
+$kits = @($definitions.Keys | Where-Object { $_ -cmatch '^dungeons/' -and (Get-Content (Join-Path $root $definitions[$_]) -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties.Name -cmatch '^(kit|node)$' })
 $unbound = @($definitions.Keys | Where-Object { $_ -cnotin $kits -and $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(animations|bodies|classes|enemies|equipment|sets|loot|species|spells)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
 $unbound += @($patches | Where-Object { $_ -cnotin $usedData })
 if ($unbound.Count) { Write-Warning "Registered data with no gameplay consumer: $($unbound -join ', ')" }

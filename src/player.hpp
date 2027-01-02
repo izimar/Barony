@@ -2445,6 +2445,7 @@ public:
 		bool ensembleRequireRecast = false;
 		bool ensembleTakenInitialMP = false;
 		bool previouslyLevitating = false;
+		double lastFloorX = 0, lastFloorY = 0; // where they last stood clear of an open edge
 		Uint32 donationRevealedOnFloor = 0;
 		bool donationClaimed = false;
 		std::map<Uint32, std::map<Uint32, Uint32>> targetsCompelled;

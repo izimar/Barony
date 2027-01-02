@@ -1,5 +1,6 @@
 #include "FloorKit.hpp"
 
+#include "FloorReader.hpp"
 #include "Scenery.hpp"
 #include <algorithm>
 #include <random>
@@ -8,85 +9,6 @@
 namespace Overhaul {
 namespace FloorKit {
 namespace {
-// Reads one object. The first problem is kept, and leftover members are an error.
-class Reader
-{
-	const rapidjson::Value& value;
-	const std::string where;
-	std::string& error;
-	size_t used = 0;
-public:
-	Reader(const rapidjson::Value& value, const std::string& where, std::string& error)
-		: value(value), where(where), error(error)
-	{
-		if ( error.empty() && !value.IsObject() ) { error = where + " must be an object"; }
-	}
-	void fail(const std::string& what) { if ( error.empty() ) { error = where + "." + what; } }
-	const rapidjson::Value* find(const char* key, bool required)
-	{
-		if ( !error.empty() ) { return nullptr; }
-		const auto it = value.FindMember(key);
-		if ( it == value.MemberEnd() )
-		{
-			if ( required ) { fail(std::string(key) + " is missing"); }
-			return nullptr;
-		}
-		++used;
-		return &it->value;
-	}
-	void integer(const char* key, int& result, int low, int high, bool required = true)
-	{
-		const auto* v = find(key, required);
-		if ( !v ) { return; }
-		if ( !v->IsInt() || v->GetInt() < low || v->GetInt() > high )
-		{
-			fail(std::string(key) + " must be an integer from " + std::to_string(low) + " to " + std::to_string(high));
-			return;
-		}
-		result = v->GetInt();
-	}
-	void number(const char* key, double& result, double low, double high, bool required = true)
-	{
-		const auto* v = find(key, required);
-		if ( !v ) { return; }
-		if ( !v->IsNumber() || v->GetDouble() < low || v->GetDouble() > high ) { fail(std::string(key) + " is out of range"); return; }
-		result = v->GetDouble();
-	}
-	void name(const char* key, std::string& result, bool required = true)
-	{
-		const auto* v = find(key, required);
-		if ( v && !isName(*v) ) { fail(std::string(key) + " must be 1 to 32 lowercase letters, digits or underscores"); }
-		else if ( v ) { result = v->GetString(); }
-	}
-	void flag(const char* key, bool& result)
-	{
-		const auto* v = find(key, false);
-		if ( v && !v->IsBool() ) { fail(std::string(key) + " must be true or false"); }
-		else if ( v ) { result = v->GetBool(); }
-	}
-	void model(const char* key, int& result)
-	{
-		integer(key, result, Scenery::lit, Scenery::glowing + Scenery::maxModels - 1);
-	}
-	const rapidjson::Value* array(const char* key, bool required, size_t limit)
-	{
-		const auto* v = find(key, required);
-		if ( v && (!v->IsArray() || v->Empty() || v->Size() > limit) )
-		{
-			fail(std::string(key) + " must be a list of 1 to " + std::to_string(limit));
-			return nullptr;
-		}
-		return v;
-	}
-	static bool isName(const rapidjson::Value& v)
-	{
-		if ( !v.IsString() || !v.GetStringLength() || v.GetStringLength() > 32 ) { return false; }
-		const std::string text = v.GetString();
-		return text.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") == std::string::npos;
-	}
-	void done() { if ( error.empty() && used != value.MemberCount() ) { error = where + " has an unexpected property"; } }
-};
-
 void readArt(Reader& traps, const char* key, TrapArt& art, int reach, std::string& error)
 {
 	const auto* v = traps.find(key, false);
@@ -110,12 +32,298 @@ void readArt(Reader& links, const char* key, Links::Art& art, std::string& error
 	reader.number("out", art.out, 0, 336);
 	reader.done();
 }
+void readTraps(const rapidjson::Value& value, Kit& kit, std::string& error)
+{
+	Reader reader(value, "kit.traps", error);
+	reader.integer("width", kit.traps.width, 1, 9);
+	if ( error.empty() && kit.traps.width % 2 == 0 ) { reader.fail("width must be odd"); }
+	reader.integer("reach", kit.traps.reach, 1, 10);
+	reader.number("light", kit.traps.light, 0, 50, false);
+	reader.model("plate_model", kit.traps.plateModel);
+	reader.integer("plate_height", kit.traps.plateHeight, -100, 100);
+	readArt(reader, "boulder", kit.traps.boulder, kit.traps.reach, error);
+	readArt(reader, "arrow", kit.traps.arrow, kit.traps.reach, error);
+	reader.done();
+}
+
+// Settings that both kinds of kit take.
+void readShared(Reader& root, Kit& kit, std::string& error)
+{
+	root.integer("quiet", kit.quiet, 0, 100, false);
+	root.integer("hall", kit.hall, 0, 10, false);
+	root.integer("wall_gap", kit.wallGap, 0, 7, false);
+	root.name("rooms", kit.rooms, false);
+	root.integer("room_ceiling", kit.roomCeiling, 0, 1000, false);
+	root.flag("open_edges", kit.openEdges);
+	if ( const auto* list = root.array("nodes", false, 8) )
+	{
+		for ( const auto& id : list->GetArray() )
+		{
+			if ( !Reader::isName(id) ) { root.fail("nodes must hold node ids"); break; }
+			kit.nodes.push_back(id.GetString());
+		}
+	}
+	if ( const auto* list = root.array("guests", false, 4) )
+	{
+		for ( const auto& item : list->GetArray() )
+		{
+			Guest guest;
+			Reader reader(item, "kit.guests", error);
+			reader.name("kind", guest.kind);
+			reader.name("role", guest.role);
+			reader.flag("rim", guest.rim);
+			reader.done();
+			if ( guest.kind != "secret" && guest.kind != "shop" && guest.kind != "treasure" && guest.kind != "station" )
+			{
+				reader.fail("kind must be secret, shop, treasure or station");
+			}
+			for ( const auto& other : kit.guests )
+			{
+				if ( other.kind == guest.kind || other.role == guest.role ) { reader.fail("kind and role can each be used once"); }
+			}
+			kit.guests.push_back(guest);
+		}
+	}
+	if ( const auto* list = root.array("leave_out", false, 7) )
+	{
+		// The furnishings that the generator scatters: campfire, fountain, sink, chest, headstone, table and chair.
+		const std::set<int> scattered = { 12, 14, 15, 21, 39, 59, 60 };
+		for ( const auto& sprite : list->GetArray() )
+		{
+			if ( !sprite.IsInt() || !scattered.count(sprite.GetInt()) ) { root.fail("leave_out must hold 12, 14, 15, 21, 39, 59 or 60"); break; }
+			if ( std::count(kit.leaveOut.begin(), kit.leaveOut.end(), sprite.GetInt()) ) { root.fail("leave_out holds a sprite twice"); break; }
+			kit.leaveOut.push_back(sprite.GetInt());
+		}
+	}
+	if ( const auto* list = root.array("props", false, 16) )
+	{
+		for ( const auto& item : list->GetArray() )
+		{
+			Prop prop;
+			Reader reader(item, "kit.props", error);
+			reader.integer("count", prop.count, 1, 20);
+			if ( const auto* sprites = reader.array("sprites", true, 16) )
+			{
+				for ( const auto& sprite : sprites->GetArray() )
+				{
+					if ( !sprite.IsInt() || sprite.GetInt() < 1 || sprite.GetInt() > 1000 ) { reader.fail("sprites must hold editor sprite numbers"); break; }
+					prop.sprites.push_back(sprite.GetInt());
+				}
+			}
+			reader.done();
+			kit.props.push_back(prop);
+		}
+	}
+}
+
+namespace Maze = Overhaul::FloorMaze;
+
+void readList(Reader& reader, const char* key, std::vector<int>& result, size_t size, int low, int high, bool required = true)
+{
+	const auto* list = reader.array(key, required, size);
+	if ( !list ) { return; }
+	result.clear();
+	for ( const auto& v : list->GetArray() )
+	{
+		if ( !v.IsInt() || v.GetInt() < low || v.GetInt() > high ) { reader.fail(std::string(key) + " is out of range"); break; }
+		result.push_back(v.GetInt());
+	}
+}
+
+void readRange(Reader& maze, const char* key, int& least, int& most, int* saves, std::string& error)
+{
+	const auto* v = maze.find(key, false);
+	if ( !v ) { return; }
+	Reader reader(*v, std::string("kit.maze.") + key, error);
+	reader.integer("least", least, 0, 16);
+	reader.integer("most", most, least, 16);
+	if ( saves ) { reader.integer("saves", *saves, 1, 200, false); }
+	reader.done();
+}
+
+bool readMaze(const rapidjson::Value& value, Kit& kit, MazeKit& maze, std::string& error)
+{
+	Maze::Settings& s = maze.settings;
+	Reader reader(value, "kit.maze", error);
+	std::vector<int> area, grid, size{ 5, 4 };
+	readList(reader, "area", area, 2, 0, 250);
+	std::vector<int> extent;
+	readList(reader, "size", extent, 2, 6, 120);
+	readList(reader, "grid", grid, 2, 2, 20);
+	if ( error.empty() && (area.size() != 2 || extent.size() != 2 || grid.size() != 2) ) { reader.fail("area, size and grid each need two numbers"); }
+	readList(reader, "room_size", size, 2, 3, 11, false);
+	if ( !error.empty() || size.size() != 2 ) { reader.fail("room_size needs two numbers"); return false; }
+	maze.x = area[0];
+	maze.y = area[1];
+	s.width = extent[0];
+	s.height = extent[1];
+	s.columns = grid[0];
+	s.rows = grid[1];
+	s.roomWidth = size[0];
+	s.roomHeight = size[1];
+	reader.integer("spacing", s.spacing, 4, 20);
+	reader.integer("drop", s.drop, 0, 60, false);
+	reader.integer("loops", s.loops, 0, 64, false);
+	std::string side = "e";
+	reader.name("side", side, false);
+	const auto sideIndex = std::string("eswn").find(side);
+	if ( side.size() != 1 || sideIndex == std::string::npos ) { reader.fail("side must be e, s, w or n"); }
+	else { s.side = static_cast<int>(sideIndex); }
+	if ( const auto* list = reader.array("entrances", true, 8) )
+	{
+		for ( const auto& one : list->GetArray() )
+		{
+			std::vector<int> choices;
+			if ( one.IsArray() ) { for ( const auto& n : one.GetArray() ) { if ( n.IsInt() ) { choices.push_back(n.GetInt()); } } }
+			if ( choices.empty() || choices.size() != one.Size() ) { reader.fail("entrances must hold lists of grid places"); break; }
+			s.entrances.push_back(choices);
+		}
+	}
+	readList(reader, "wide", s.wide, 8, 0, 100, false);
+	reader.integer("tracks", s.tracks, 0, 100, false);
+	if ( const auto* list = reader.array("rooms", false, 12) )
+	{
+		for ( const auto& item : list->GetArray() )
+		{
+			Maze::Room room;
+			Reader entry(item, "kit.maze.rooms", error);
+			entry.name("role", room.role);
+			entry.integer("percent", room.percent, 1, 100, false);
+			entry.flag("locked", room.locked);
+			entry.done();
+			for ( const auto& guest : kit.guests ) { if ( guest.role == room.role ) { room.guest = true; } }
+			for ( const auto& other : s.rooms ) { if ( other.role == room.role ) { entry.fail("role " + room.role + " is used twice"); } }
+			s.rooms.push_back(room);
+		}
+	}
+	for ( const auto& guest : kit.guests )
+	{
+		const auto same = [&](const Maze::Room& room) { return room.role == guest.role; };
+		if ( error.empty() && std::none_of(s.rooms.begin(), s.rooms.end(), same) ) { reader.fail("rooms has no " + guest.role); }
+	}
+	reader.integer("dead_ends", s.deadEnds, 0, 32, false);
+	reader.integer("trail_off", s.trailOff, 0, 12, false);
+	readRange(reader, "shortcuts", s.shortcutLeast, s.shortcutMost, &s.shortcutSaves, error);
+	readRange(reader, "hidden", s.hiddenLeast, s.hiddenMost, nullptr, error);
+	if ( const auto* v = reader.find("detour", false) )
+	{
+		Reader detour(*v, "kit.maze.detour", error);
+		detour.integer("steps", s.detourSteps, 0, 200);
+		detour.integer("turns", s.detourTurns, 0, 40);
+		detour.done();
+	}
+	reader.integer("apart", s.apart, 1, 40, false);
+	reader.integer("clear", s.clear, 0, 40, false);
+	reader.integer("tries", s.tries, 1, 2000, false);
+	int fallback = 1;
+	reader.integer("fallback", fallback, 1, 1000000, false);
+	s.fallback = static_cast<unsigned>(fallback);
+	reader.name("door", maze.door, false);
+	reader.name("key", maze.key, false);
+	if ( error.empty() && (maze.door.empty() || maze.key.empty())
+		&& std::any_of(s.rooms.begin(), s.rooms.end(), [](const Maze::Room& room) { return room.locked; }) ) { reader.fail("a locked room needs door and key"); }
+	reader.flag("dark_puts_out", maze.darkPutsOut);
+	if ( const auto* leaf = reader.find("door_leaf", false) )
+	{
+		Reader entry(*leaf, "kit.maze.door_leaf", error);
+		entry.model("model", maze.doorLeaf.model);
+		entry.integer("height", maze.doorLeaf.height, -400, 1000);
+		entry.done();
+	}
+	if ( const auto* list = reader.array("parts", false, 32) )
+	{
+		for ( const auto& item : list->GetArray() )
+		{
+			MazeKit::Part part;
+			Reader entry(item, "kit.maze.parts", error);
+			entry.name("id", part.id);
+			entry.integer("x", part.x, 0, 255);
+			entry.integer("y", part.y, 0, 255);
+			entry.done();
+			maze.parts.push_back(part);
+		}
+	}
+	if ( const auto* list = reader.array("choices", false, 32) )
+	{
+		for ( const auto& item : list->GetArray() )
+		{
+			MazeKit::Choice choice;
+			Reader entry(item, "kit.maze.choices", error);
+			entry.integer("weight", choice.weight, 1, 1000);
+			if ( const auto* ids = entry.array("parts", false, 32) )
+			{
+				for ( const auto& id : ids->GetArray() )
+				{
+					size_t n = 0;
+					while ( n < maze.parts.size() && !(Reader::isName(id) && maze.parts[n].id == id.GetString()) ) { ++n; }
+					if ( n == maze.parts.size() ) { entry.fail("parts must hold ids from kit.maze.parts"); break; }
+					choice.parts.push_back(static_cast<int>(n));
+				}
+			}
+			entry.done();
+			maze.choices.push_back(choice);
+		}
+	}
+	if ( const auto* list = reader.array("art", false, 128) )
+	{
+		const std::set<std::string> kinds = { "straight", "bend", "fork", "cross", "end", "alone", "join", "track", "trail", "crack", "span" };
+		for ( const auto& item : list->GetArray() )
+		{
+			MazeKit::Art art;
+			Reader entry(item, "kit.maze.art", error);
+			entry.name("on", art.on);
+			entry.integer("width", art.width, 0, 3, false);
+			entry.integer("step", art.step, 0, 12, false);
+			entry.integer("percent", art.percent, 1, 100, false);
+			entry.integer("most", art.most, 0, 1000, false);
+			entry.name("stamp", art.stamp, false);
+			if ( const auto* models = entry.array("models", false, 16) )
+			{
+				for ( const auto& one : models->GetArray() )
+				{
+					MazeKit::Model model;
+					Reader m(one, "kit.maze.art.models", error);
+					m.model("model", model.model);
+					m.integer("height", model.height, -400, 1000);
+					m.done();
+					art.models.push_back(model);
+				}
+			}
+			entry.done();
+			if ( error.empty() && !kinds.count(art.on) ) { entry.fail("on " + art.on + " is not a shape"); }
+			if ( error.empty() && art.models.empty() && art.stamp.empty() ) { entry.fail("needs models or a stamp"); }
+			maze.art.push_back(art);
+		}
+	}
+	reader.done();
+	if ( error.empty() ) { const auto problem = Maze::check(s); if ( !problem.empty() ) { reader.fail(problem); } }
+	return error.empty();
+}
 }
 
 bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 {
 	error.clear();
 	Reader root(value, "kit", error);
+	if ( const auto* v = root.find("maze", false) )
+	{
+		auto maze = std::make_shared<MazeKit>();
+		readShared(root, kit, error);
+		if ( const auto* traps = root.find("traps", false) ) { readTraps(*traps, kit, error); }
+		if ( !readMaze(*v, kit, *maze, error) ) { return false; }
+		root.done();
+		kit.maze = maze;
+		// the last resort must work with every room and the most nodes
+		std::vector<int> rooms;
+		for ( int n = 0; n < static_cast<int>(maze->settings.rooms.size()); ++n ) { rooms.push_back(n); }
+		FloorMaze::Layout layout;
+		std::mt19937 rng(maze->settings.fallback);
+		if ( error.empty() && !FloorMaze::plan(maze->settings, rooms, {}, [&](int count) { return static_cast<int>(rng() % count); }, layout) )
+		{
+			root.fail("maze has no possible layout");
+		}
+		return error.empty();
+	}
 	root.integer("columns", kit.columns, 2, 8);
 	root.integer("rows", kit.rows, 2, 8);
 	root.integer("cell", kit.cell, 5, 21);
@@ -128,11 +336,6 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 	}
 	root.integer("bends", kit.bends, 0, std::max(0, kit.routeMin - 2), false);
 	root.integer("dark_stretch", kit.darkStretch, 0, 64, false);
-	root.integer("quiet", kit.quiet, 0, 100, false);
-	root.integer("hall", kit.hall, 0, 10, false);
-	root.integer("wall_gap", kit.wallGap, 0, 7, false);
-	root.name("rooms", kit.rooms, false);
-	root.integer("room_ceiling", kit.roomCeiling, 0, 1000, false);
 	if ( const auto* list = root.array("sides", false, 16) )
 	{
 		for ( const auto& side : list->GetArray() )
@@ -144,24 +347,8 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 	root.integer("min_sides", kit.minSides, 0, static_cast<int>(kit.sides.size()), false);
 	root.integer("sides_per_path", kit.sidesPerPath, 1, 2, false);
 	root.flag("outer_ends", kit.outerEnds);
-	if ( const auto* list = root.array("guests", false, 3) )
-	{
-		for ( const auto& item : list->GetArray() )
-		{
-			Guest guest;
-			Reader reader(item, "kit.guests", error);
-			reader.name("kind", guest.kind);
-			reader.name("role", guest.role);
-			reader.flag("rim", guest.rim);
-			reader.done();
-			if ( guest.kind != "secret" && guest.kind != "shop" && guest.kind != "treasure" ) { reader.fail("kind must be secret, shop or treasure"); }
-			for ( const auto& other : kit.guests )
-			{
-				if ( other.kind == guest.kind || other.role == guest.role ) { reader.fail("kind and role can each be used once"); }
-			}
-			kit.guests.push_back(guest);
-		}
-	}
+	readShared(root, kit, error);
+	if ( error.empty() && kit.guest("station") ) { root.fail("a station room needs a maze kit"); }
 	if ( const auto* v = root.find("mix", false) )
 	{
 		Reader reader(*v, "kit.mix", error);
@@ -281,17 +468,6 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 			kit.chances.push_back(chance);
 		}
 	}
-	if ( const auto* list = root.array("leave_out", false, 7) )
-	{
-		// The furnishings that the generator scatters: campfire, fountain, sink, chest, headstone, table and chair.
-		const std::set<int> scattered = { 12, 14, 15, 21, 39, 59, 60 };
-		for ( const auto& sprite : list->GetArray() )
-		{
-			if ( !sprite.IsInt() || !scattered.count(sprite.GetInt()) ) { root.fail("leave_out must hold 12, 14, 15, 21, 39, 59 or 60"); break; }
-			if ( std::count(kit.leaveOut.begin(), kit.leaveOut.end(), sprite.GetInt()) ) { root.fail("leave_out holds a sprite twice"); break; }
-			kit.leaveOut.push_back(sprite.GetInt());
-		}
-	}
 	std::vector<std::string> needed = kit.sides;
 	needed.insert(needed.end(), { "start", "exit" });
 	for ( const auto& rare : kit.rareSides ) { needed.push_back(rare.role); }
@@ -318,38 +494,7 @@ bool read(const rapidjson::Value& value, Kit& kit, std::string& error)
 			root.fail("guests needs roles of their own");
 		}
 	}
-	if ( const auto* list = root.array("props", false, 16) )
-	{
-		for ( const auto& item : list->GetArray() )
-		{
-			Prop prop;
-			Reader reader(item, "kit.props", error);
-			reader.integer("count", prop.count, 1, 20);
-			if ( const auto* sprites = reader.array("sprites", true, 16) )
-			{
-				for ( const auto& sprite : sprites->GetArray() )
-				{
-					if ( !sprite.IsInt() || sprite.GetInt() < 1 || sprite.GetInt() > 1000 ) { reader.fail("sprites must hold editor sprite numbers"); break; }
-					prop.sprites.push_back(sprite.GetInt());
-				}
-			}
-			reader.done();
-			kit.props.push_back(prop);
-		}
-	}
-	if ( const auto* v = root.find("traps", false) )
-	{
-		Reader reader(*v, "kit.traps", error);
-		reader.integer("width", kit.traps.width, 1, 9);
-		if ( error.empty() && kit.traps.width % 2 == 0 ) { reader.fail("width must be odd"); }
-		reader.integer("reach", kit.traps.reach, 1, 10);
-		reader.number("light", kit.traps.light, 0, 50, false);
-		reader.model("plate_model", kit.traps.plateModel);
-		reader.integer("plate_height", kit.traps.plateHeight, -100, 100);
-		readArt(reader, "boulder", kit.traps.boulder, kit.traps.reach, error);
-		readArt(reader, "arrow", kit.traps.arrow, kit.traps.reach, error);
-		reader.done();
-	}
+	if ( const auto* v = root.find("traps", false) ) { readTraps(*v, kit, error); }
 	root.done();
 	// Settings that are fine one by one can still leave no room for each other.
 	for ( unsigned seed = 0; seed < 8 && error.empty(); ++seed )

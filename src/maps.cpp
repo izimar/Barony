@@ -30,6 +30,7 @@
 #include "ui/MainMenu.hpp"
 #include "content/ContentManager.hpp"
 #include "content/FloorKitBuild.hpp"
+#include "content/NodeSpots.hpp"
 #include "content/Scenery.hpp"
 #include "content/SceneryLoader.hpp"
 
@@ -237,6 +238,17 @@ bool TreasureRoomGenerator::bForceSpawnForCurrentFloor(int secretlevelexit, bool
 		return floor.find(currentlevel) != floor.end();
 	}
 	return false;
+}
+
+// Draws an iron door with a leaf from its floor kit, which also draws the stonework round it.
+static void useDoorLeaf(Entity& frame, Entity& door, std::set<int>& sceneryDrawn)
+{
+	const int model = Overhaul::Scenery::resolve(frame.skill[Overhaul::Scenery::doorLeafSkill]);
+	if ( !model ) { return; }
+	door.sprite = model;
+	door.z = 7.5 - frame.skill[Overhaul::Scenery::doorLeafHeightSkill] * 0.25;
+	frame.flags[INVISIBLE] = true;
+	sceneryDrawn.insert(model);
 }
 
 Sint32 doorFrameSprite() {
@@ -1849,6 +1861,8 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 		need(shoplevel, "shop");
 		need(treasureRoomLevel, "treasure");
 		need(specialMapRooms.count > 0, "");
+		// A kit without a room for the station leaves it to be scattered, as usual.
+		need(floorKit->hosts("station") && treasure_room_generator.bForceStationSpawnForCurrentFloor(secretlevelexit), "station");
 		if ( !floorKit->assemble(mapList, needs, [](int count) { return map_rng.rand() % count; }) )
 		{
 			numlevels = 0;
@@ -3868,6 +3882,14 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 	std::vector<int> lavaEmptyTiles;
 
 	// monsters, decorations, and items
+	if ( floorKit )
+	{
+		for ( node_t* it = map.entities->first; it; it = it->next )
+		{
+			Entity* scenery = static_cast<Entity*>(it->element);
+			if ( floorKit->openUnderScenery(*scenery) ) { scenery->flags[PASSABLE] = true; }
+		}
+	}
 	numpossiblelocations = map.width * map.height;
 	for ( int y = 0; y < map.height; y++ )
 	{
@@ -3951,6 +3973,10 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 			}
 		}
 		if ( entity->sprite == 119 && ceilingTilesAllowed ) // ceiling tile no block stuff
+		{
+			continue;
+		}
+		if ( floorKit && floorKit->openUnderScenery(*entity) )
 		{
 			continue;
 		}
@@ -5048,6 +5074,10 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 			list_RemoveNode(entity->mynode); // the spot stays empty, so nothing else becomes more common
 			entity = nullptr;
 		}
+		if ( floorKit && entity != nullptr )
+		{
+			floorKit->seat(entity->sprite, x, y, possiblelocations, [](int count) { return static_cast<int>(map_rng.rand() % count); });
+		}
 		if ( entity != nullptr )
 		{
 			entity->x = x * 16;
@@ -5535,6 +5565,17 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 
 		free(possibleLocationsStations);
 		possibleLocationsStations = nullptr;
+
+		int kitX = 0, kitY = 0;
+		if ( floorKit && floorKit->station(kitX, kitY) )
+		{
+			stationLocations.assign(1, BreakableNode_t(1, kitX, kitY, 0));
+			if ( !possiblelocations[kitY + kitX * map.height] )
+			{
+				possiblelocations[kitY + kitX * map.height] = true;
+				++numpossiblelocations;
+			}
+		}
 
 		while ( !stationLocations.empty() )
 		{
@@ -6189,6 +6230,10 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 			{
 				int picked = map_rng.discrete(chances.data(), chances.size());
 				breakable->colliderDamageTypes = ids[picked];
+			}
+			for ( int tries = 0; floorKit && !floorKit->settleBreakable(*breakable) && tries < 20 && top.id < 0; ++tries )
+			{
+				breakable->colliderDamageTypes = ids[map_rng.discrete(chances.data(), chances.size())]; // one that fits here
 			}
 
 			bool monsterEventExists = false;
@@ -10650,6 +10695,7 @@ void assignActions(map_t* map)
 				childEntity->doorForceLockedUnlocked = entity->doorForceLockedUnlocked;
 				childEntity->doorDisableOpening = entity->doorDisableOpening;
 				childEntity->doorUnlockWhenPowered = entity->doorUnlockWhenPowered;
+				useDoorLeaf(*entity, *childEntity, sceneryDrawn);
 
 				childEntity = newEntity(doorFrameSprite(), 0, map->entities, nullptr); //Door entity.
 				childEntity->flags[INVISIBLE] = true;
@@ -10704,6 +10750,7 @@ void assignActions(map_t* map)
 				childEntity->doorForceLockedUnlocked = entity->doorForceLockedUnlocked;
 				childEntity->doorDisableOpening = entity->doorDisableOpening;
 				childEntity->doorUnlockWhenPowered = entity->doorUnlockWhenPowered;
+				useDoorLeaf(*entity, *childEntity, sceneryDrawn);
 
 				childEntity = newEntity(doorFrameSprite(), 0, map->entities, nullptr); //Door entity.
 				childEntity->flags[INVISIBLE] = true;
@@ -11166,6 +11213,7 @@ void assignActions(map_t* map)
 
     keepInventoryGlobal = svFlags & SV_FLAG_KEEPINVENTORY;
 #ifndef EDITOR
+	if ( map == &::map ) { Overhaul::Nodes::shareGold(); }
 	Overhaul::SceneryLoader::use(sceneryDrawn);
 #endif
 }

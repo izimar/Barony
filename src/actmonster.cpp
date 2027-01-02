@@ -33,6 +33,7 @@
 #include "content/GameScripts.hpp"
 #include "content/Species.hpp"
 #include "content/Enemies.hpp"
+#include "content/Edges.hpp"
 
 float limbs[NUMMONSTERS][30][3];
 
@@ -2331,6 +2332,15 @@ void actMonster(Entity* my)
 			sendPacketSafe(net_sock, -1, net_packet, 0);
 		}
 		return;
+	}
+
+	// thrown over an open edge. What it drops falls after it.
+	Stat* falling = Overhaul::Edges::over(my->x, my->y) ? my->getStats() : nullptr;
+	if ( falling && falling->HP > 0 && !isLevitating(falling) )
+	{
+		my->setObituary(Language::get(3010)); // fell to their death.
+		falling->killer = KilledBy::BOTTOMLESS_PIT;
+		my->setHP(0);
 	}
 
 	if ( (my->monsterExtraReflexTick > 0 && ticks % (TICKS_PER_SECOND) == (Uint32)my->monsterExtraReflexTick) )
