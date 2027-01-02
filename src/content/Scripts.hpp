@@ -53,6 +53,8 @@ public:
 	virtual ~World() = default;
 	virtual bool unit(uint32_t id, UnitState& out) = 0; // false once the unit is gone
 	virtual void heal(uint32_t id, int amount) = 0;
+	virtual double healingReceived(uint32_t) { return 100.0; } // percent of a healing spell or potion it gets
+	virtual bool setStatus(uint32_t, const char*, int, int) { return false; } // false if no added effect has the name
 	virtual void restoreMp(uint32_t id, int amount) = 0;
 	virtual void spendMp(uint32_t id, int amount) = 0; // down to none
 	virtual void addMaxHp(uint32_t id, int amount) = 0;

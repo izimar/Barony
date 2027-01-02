@@ -200,6 +200,16 @@ private:
 		return slot >= 0 && slot < static_cast<int>(sizeof(slots) / sizeof(slots[0])) ? slots[slot] : nullptr;
 	}
 
+	static int addedEffect(const char* name)
+	{
+		static_assert(firstAddedEffect > EFF_DUCKED && firstAddedEffect + addedEffectSlots <= NUMEFFECTS, "effect slots");
+		for ( const auto& effect : package().effects )
+		{
+			if ( effect.id == name ) { return effect.number; }
+		}
+		return -1;
+	}
+
 	static int effectIndex(const char* name)
 	{
 		int index = 0;
@@ -432,6 +442,25 @@ public:
 		else { found.stats->HP = found.stats->OLDHP = hp; }
 	}
 
+	double healingReceived(uint32_t id) override
+	{
+		const Unit found = find(id);
+		return found.entity ? 100.0 * found.entity->getHealingSpellPotionModifierFromEffects(false) : 100.0;
+	}
+
+	bool setStatus(uint32_t id, const char* name, int strength, int ticks) override
+	{
+		const int effect = addedEffect(name);
+		if ( effect < 0 ) { return false; }
+		const Unit found = find(id);
+		if ( !found.stats ) { return true; }
+		if ( strength ) { found.stats->setEffectActive(effect, static_cast<Uint8>(strength)); }
+		else { found.stats->clearEffect(effect); }
+		found.stats->EFFECTS_TIMERS[effect] = strength ? ticks : 0;
+		if ( found.player >= 0 ) { serverUpdateEffects(found.player); }
+		return true;
+	}
+
 	void restoreMp(uint32_t id, int amount) override
 	{
 		const Unit found = find(id);
@@ -550,6 +579,12 @@ public:
 			if ( std::strcmp(speciesEffectNames[effect], name) ) { continue; }
 			const Unit found = find(id);
 			return found.stats ? found.stats->getEffectActive(effect) : 0;
+		}
+		const int added = addedEffect(name);
+		if ( added >= 0 )
+		{
+			const Unit found = find(id);
+			return found.stats ? found.stats->getEffectActive(added) : 0;
 		}
 		return -1;
 	}

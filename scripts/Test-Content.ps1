@@ -35,9 +35,14 @@ try {
     Copy-Item -LiteralPath "$PSScriptRoot\..\..\Barony-Content\ids.lock.json" -Destination $source
     New-Item -ItemType Directory -Path "$source\definitions" | Out-Null
     Copy-Item -LiteralPath "$PSScriptRoot\..\..\Barony-Content\definitions\classes" -Destination "$source\definitions\classes" -Recurse
-    # A class may start with an added item, so the rune the Runesmith wears comes too.
+    # A class may start with an added item, so those come too, with the spells their books teach.
     New-Item -ItemType Directory -Path "$source\definitions\equipment","$source\game\items\images","$source\game\models\items" -Force | Out-Null
-    Copy-Item -LiteralPath "$PSScriptRoot\..\..\Barony-Content\definitions\equipment\accessories\rune_garnet.json" -Destination "$source\definitions\equipment"
+    $content = "$PSScriptRoot\..\..\Barony-Content"
+    $starting = @(Get-ChildItem -LiteralPath "$content\definitions\classes" -Filter '*.json' | ForEach-Object {
+        (Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).items | ForEach-Object { $_.item } } | Sort-Object -Unique)
+    Get-ChildItem -LiteralPath "$content\definitions\equipment" -Recurse -File -Filter '*.json' |
+        Where-Object { $starting -ccontains $_.BaseName } | Copy-Item -Destination "$source\definitions\equipment"
+    Copy-Item -LiteralPath "$content\definitions\spells" -Destination "$source\definitions\spells" -Recurse
     Copy-Item -LiteralPath "$PSScriptRoot\..\..\Barony-Content\game\items\images\runes" -Destination "$source\game\items\images\runes" -Recurse
     Copy-Item -LiteralPath "$PSScriptRoot\..\..\Barony-Content\game\models\items\runes" -Destination "$source\game\models\items\runes" -Recurse
     $settings = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json

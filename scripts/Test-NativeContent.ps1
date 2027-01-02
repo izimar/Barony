@@ -80,7 +80,7 @@ function Test-ContentFolders([string]$Source, [string]$Layout) {
             }
             if ($relative -ceq 'game/models/player_races') { continue }
             # Settings, classes and items have fixed fields, so they take no sample data.
-            if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|animations|bodies|loot|species|spells)(/|$)') { continue }
+            if ($relative -cmatch '^definitions/(abilities|classes|enemies|equipment|sets|animations|bodies|loot|species|spells|effects)(/|$)') { continue }
             $ext = 'json'
             $record = [ordered]@{id=$id;version=1}
             $text = switch ($tree) {
@@ -391,6 +391,8 @@ try {
     Assert-Probe $root 0 '602 test_book spellbook_shadow_tag 0 0' '--items'
     foreach ($bad in @(
         @("$root/definitions/spells/test_curse.json", $spell, '"mana":9', '"mana":0', 'mana'),
+        @("$root/definitions/spells/test_curse.json", $spell, '"mana":9', '"mana":9,"skill":101', 'skill must be from 0 to 100'),
+        @("$root/definitions/spells/test_curse.json", $spell, '"mana":9', '"mana":9,"script_only":true', 'needs the base spell_trolls_blood'),
         @("$gear/test_book.json", $book, 'spell_test_curse', 'spell_nothing', 'teaches'),
         @("$gear/test_book.json", $book, '"teaches":"spell_test_curse"', '"casts":"spell_fireball"', 'casts'),
         @("$root/definitions/progression/tinkering.json", $pace, '200', '50', 'learn_rate_percent'))) {
@@ -398,6 +400,18 @@ try {
         Assert-Probe $root 1 $bad[4]
         Set-Content $bad[0] $bad[1] -Encoding ascii
     }
+    # A script-only area spell and a status effect that scripts set.
+    Set-Content "$root/definitions/spells/test_curse.json" ($spell.Replace('spell_shadow_tag', 'spell_trolls_blood').Replace('"mana":9', '"mana":9,"skill":65,"script_only":true')) -Encoding ascii
+    New-Item -ItemType Directory -Path "$root/definitions/effects" -Force | Out-Null
+    $status = '{"version":1,"id":"test_glow","name":"Glow","tooltip":"t","icon":"items/images/a.png"}'
+    Set-Content "$root/definitions/effects/test_glow.json" $status -Encoding ascii
+    Assert-Probe $root 1 'effects/test_glow has no number'
+    $numberedLock = Get-Content $lock -Raw
+    Set-Content $lock ($numberedLock.Replace('"spells":{', '"effects":{"test_glow":136},"spells":{')) -Encoding ascii
+    Assert-Probe $root 0 '602 test_book spellbook_shadow_tag 0 0' '--items'
+    Set-Content "$root/definitions/effects/test_glow.json" ($status.Replace('a.png', 'a.gif')) -Encoding ascii
+    Assert-Probe $root 1 'icon must be a game image path'
+    Remove-Item "$root/definitions/effects" -Recurse
     Remove-Item "$root/definitions/spells/test_curse.json","$gear/test_book.json","$root/definitions/progression/tinkering.json"
     Set-Content $lock $current -Encoding ascii
     New-Item -ItemType Directory -Path "$root/lua/abilities/shared" -Force | Out-Null
@@ -421,6 +435,22 @@ on("update", function(e) e.unit:set_modifier("guard", { phys_resist = 20 }, 100)
 '@ -Encoding ascii
     $result = & $Probe $root '--events' - spell_test 200 3
     if ("$result" -cne 'amount 10 hp 0 mp 2 harm 5 resist 20') { throw "New events: $result" }
+    # The healing bonus reaches scripts, and a status can be set, read and ended.
+    Set-Content $worn @'
+on("update", function(e)
+  assert(e.unit:healing_received() == 100)
+  e.unit:set_modifier("mend", { healing = 24 }, 10)
+  assert(e.unit:healing_received() == 124)
+  e.unit:set_status("glow", 2, 50)
+  assert(e.unit:has_effect("glow") == 2)
+  e.unit:set_status("glow", 0)
+  assert(e.unit:has_effect("glow") == nil)
+  e.unit:heal(8)
+  e.unit:clear_modifier("mend")
+end)
+'@ -Encoding ascii
+    $result = & $Probe $root '--events' - - 1 1
+    if ("$result" -notmatch 'hp 8 ') { throw "Healing bonus or statuses: $result" }
     # Timers: a timeout runs once, an interval repeats until it clears itself, a cleared
     # timeout never runs and a failing callback is stopped without affecting the others.
     Set-Content $worn @'

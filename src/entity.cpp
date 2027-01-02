@@ -28989,7 +28989,8 @@ real_t Entity::getHealingSpellPotionModifierFromEffects(bool processLevelup)
 				}
 			}
 		}
+		result += myStats->modifiers.total(Overhaul::MOD_HEALING) / 100.0;
 	}
 
-	return result;
+	return std::max<real_t>(0.0, result);
 }

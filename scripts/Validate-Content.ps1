@@ -193,7 +193,7 @@ function Update-Ids {
 }
 
 # Items, sets and loot tables, mirroring loadItems in content/ContentManager.cpp.
-$bonusNames = @('ac') + $attributeNames + @('magic_resist','mp_regen','max_hp','max_mp','phys_resist','move_speed','hp_regen','ranged_damage')
+$bonusNames = @('ac') + $attributeNames + @('magic_resist','mp_regen','max_hp','max_mp','phys_resist','move_speed','hp_regen','ranged_damage','healing')
 
 function Assert-Bonuses($Value, [string]$Where) {
     Assert-Keys $Value $bonusNames "$Where bonuses"
@@ -294,10 +294,12 @@ function Assert-RuleContent([string]$Key, [string]$Path, [string]$Id, [string[]]
         $required = @('version','id','no_minotaur_floors','baron_ends_classic_run'); $optional = @('monster_spawn_percent')
     } elseif ($Key -ceq 'dungeons/prop_skins') {
         $required = @('version','id','floors','camp_radius','camp_pieces','camp_anchors','keep_pieces','skins'); $optional = @()
+    } elseif ($Key -clike 'effects/*') {
+        $required = @('version','id','name','tooltip','icon'); $optional = @()
     } elseif ($Key -ceq 'progression/tinkering') {
         $required = @('version','id','learn_rate_percent','novice_chance_percent'); $optional = @()
     } else {
-        $required = @('version','id','name','tooltip','mana'); $optional = @('base','seconds','icon')
+        $required = @('version','id','name','tooltip','mana'); $optional = @('base','seconds','icon','skill','script_only')
     }
     Assert-Keys $record ($required + $optional) $Path
     foreach ($name in $required) {
@@ -332,6 +334,10 @@ function Assert-RuleContent([string]$Key, [string]$Path, [string]$Id, [string[]]
     } elseif ($Key -ceq 'progression/tinkering') {
         Assert-Whole $record.learn_rate_percent 100 1000 "$Path learn_rate_percent"
         Assert-Whole $record.novice_chance_percent 0 100 "$Path novice_chance_percent"
+    } elseif ($Key -clike 'effects/*') {
+        Assert-Text $record.name 48 '^[ -$&-~]+$' "$Path name"
+        Assert-Text $record.tooltip 256 '^[ -$&-~\n]+$' "$Path tooltip"
+        Assert-Text $record.icon 63 '^(?!/)(?!.*\.\.)[ -~]+\.png$' "$Path icon"
     } else {
         Assert-Text $record.name 48 '^[ -$&-~]+$' "$Path name"
         Assert-Text $record.tooltip 256 '^[ -~\n]+$' "$Path tooltip"
@@ -339,6 +345,11 @@ function Assert-RuleContent([string]$Key, [string]$Path, [string]$Id, [string[]]
         Assert-Whole $record.mana $minMana 200 "$Path mana"
         if ($record.PSObject.Properties['seconds']) { Assert-Whole $record.seconds 1 600 "$Path seconds" }
         if ($record.PSObject.Properties['icon']) { Assert-Text $record.icon 63 '^(?!/)(?!.*\.\.)[ -~]+\.png$' "$Path icon" }
+        if ($record.PSObject.Properties['skill']) { Assert-Whole $record.skill 0 100 "$Path skill" }
+        if ($record.PSObject.Properties['script_only'] -and ($record.script_only -isnot [bool] -or
+            !$record.PSObject.Properties['base'] -or $record.base -cne 'spell_trolls_blood')) {
+            throw "script_only is true or false and needs the base spell_trolls_blood in $Path"
+        }
         $target = if ($record.PSObject.Properties['base']) { $record.base } else { "spell_$Id" }
         if ($target -isnot [string] -or ($SpellNames -and $target -cne 'spell_rally' -and $SpellNames -cnotcontains $target)) { throw "$Path names no stock spell" }
     }
@@ -407,7 +418,7 @@ function Get-PackageDigest([string[]]$Files) {
 $root = (Get-Item -LiteralPath $ContentRoot).FullName
 Assert-PlainEntry $root
 # Class and item numbers, matching content/ClassNames.hpp.
-$numbered = [ordered]@{ classes = @(26, 39); equipment = @(600, 663); spells = @(226, 241) }
+$numbered = [ordered]@{ classes = @(26, 39); equipment = @(600, 663); spells = @(226, 241); effects = @(136, 159) }
 Update-Ids
 # Keep non-runtime project files out of both the package and multiplayer signature.
 $files = @(Get-Inventory)
@@ -567,7 +578,7 @@ foreach ($file in $files) {
                 }
             }
         }
-    } elseif ($category -ceq 'spells' -or $key -cin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules') {
+    } elseif ($category -cin 'spells','effects' -or $key -cin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules') {
         Assert-RuleContent $key $entry.FullName $id $spellNames
         continue
     } elseif (!$isSetting -and $category -cnotin 'classes','equipment','sets','loot') {
@@ -638,7 +649,7 @@ $usedData = @([regex]::Matches($lua, 'content\.get\s*\(?\s*["'']([^"'']+)["'']')
     if ($definitions.Keys -ccontains $reference) { $definitions[$reference] } else { $reference }
 })
 $kits = @($definitions.Keys | Where-Object { $_ -cmatch '^dungeons/' -and (Get-Content (Join-Path $root $definitions[$_]) -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties.Name -cmatch '^(kit|node)$' })
-$unbound = @($definitions.Keys | Where-Object { $_ -cnotin $kits -and $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(animations|bodies|classes|enemies|equipment|sets|loot|species|spells)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules','dungeons/prop_skins' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
+$unbound = @($definitions.Keys | Where-Object { $_ -cnotin $kits -and $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(animations|bodies|classes|enemies|equipment|sets|loot|species|spells|effects)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules','dungeons/prop_skins' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
 $unbound += @($patches | Where-Object { $_ -cnotin $usedData })
 if ($unbound.Count) { Write-Warning "Registered data with no gameplay consumer: $($unbound -join ', ')" }
 if (($config.version -isnot [int] -and $config.version -isnot [long]) -or $config.version -ne 1) {

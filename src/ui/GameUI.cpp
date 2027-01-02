@@ -6154,6 +6154,26 @@ void StatusEffectQueue_t::loadStatusEffectsJSON()
 						}
 					}
 				}
+				// Status effects from the content package.
+				for ( const auto& added : Overhaul::package().effects )
+				{
+					auto& entry = StatusEffectDefinitions_t::allEffects[added.number];
+					entry = EffectDefinitionEntry_t();
+					entry.effect_id = added.number;
+					entry.internal_name = added.id;
+					entry.name = added.name;
+					entry.desc = "\x1E ";
+					for ( const char c : added.tooltip )
+					{
+						entry.desc += c;
+						if ( c == '\n' ) { entry.desc += "\x1E "; }
+					}
+					entry.imgPath = added.icon;
+					entry.useSpellIDForImg = -1;
+					entry.sustainedSpellID = -1;
+					entry.neverDisplay = false;
+					entry.tooltipWidth = defaultTooltipWidth;
+				}
 				printlog("[JSON]: Successfully read json file %s", inputPath.c_str());
 			}
 		}
@@ -6401,6 +6421,25 @@ void draw_status_effect_numbers_fn(const Widget& widget, SDL_Rect pos) {
 		int player = parent->getOwner();
 		if ( player >= 0 && player < MAXPLAYERS )
 		{
+			// Added status effects show their strength as a number.
+			for ( const auto& added : Overhaul::package().effects )
+			{
+				const Uint8 strength = stats[player]->getEffectActive(added.number);
+				if ( !strength ) { continue; }
+				for ( auto img : frame->getImages() )
+				{
+					if ( img->disabled || img->path.find(added.icon) == std::string::npos ) { continue; }
+					if ( auto text = Text::get(std::to_string(strength).c_str(),
+						"fonts/pixel_maz_multiline.ttf#16#2", 0xFFFFFFFF, 0) )
+					{
+						text->drawColor(SDL_Rect{ 0,0,0,0 },
+							SDL_Rect{ pos.x + img->pos.x + img->pos.w - (int)text->getWidth(),
+							pos.y + img->pos.y + img->pos.h - (int)text->getHeight(), 0, 0 },
+							SDL_Rect{ 0, 0, Frame::virtualScreenX, Frame::virtualScreenY },
+							makeColor(255, 255, 255, 255));
+					}
+				}
+			}
 			if ( stats[player]->MISC_FLAGS[STAT_FLAG_ASSISTANCE_PLAYER_PTS] > 0
 				|| stats[player]->getEffectActive(EFF_ENSEMBLE_FLUTE)
 				|| stats[player]->getEffectActive(EFF_ENSEMBLE_LUTE) 
