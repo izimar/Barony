@@ -27,6 +27,7 @@
 #include "mod_tools.hpp"
 #include "paths.hpp"
 #include "content/GameScripts.hpp"
+#include "content/LonelyMountain.hpp"
 
 /*-------------------------------------------------------------------------------
 
@@ -2038,7 +2039,7 @@ void actColliderDecoration(Entity* my)
 				{
 					if ( players[i]->entity && players[i]->entity->isBlind() )
 					{
-						if ( stats[i]->type == GNOME )
+						if ( stats[i]->gnomePerks() )
 						{
 							telepathy |= (1 << i);
 						}
@@ -6134,7 +6135,7 @@ void actBell(Entity* my)
 											Entity* gib = spawnGib(entity);
 											int dmg = getBellDmgOnEntity(entity);
 											Sint32 oldHP = stats->HP;
-											entity->modHP(-dmg);
+											entity->modHP(-LonelyMountain::hit(*entity, dmg, false));
 											if ( entity->behavior == &actPlayer )
 											{
 												if ( stats->HP < oldHP )
@@ -6189,7 +6190,7 @@ void actBell(Entity* my)
 													if ( puller->behavior == &actPlayer )
 													{
 														messagePlayerMonsterEvent(puller->skill[2], makeColorRGB(0, 255, 0), *stats, Language::get(692), Language::get(697), MSG_COMBAT);
-														if ( stats->type == GNOME )
+														if ( stats->gnomePerks() )
 														{
 															steamAchievementClient(puller->skill[2], "BARONY_ACH_JUBBAITED");
 														}

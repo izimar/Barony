@@ -710,6 +710,18 @@ int checkStat(lua_State* L, const char* name)
 	return stat;
 }
 
+// Kept out of line so that setModifier holds no string: a Lua error jumps out of it, and the
+// Windows unwinder could otherwise destroy a string that was never made.
+#ifdef _MSC_VER
+__declspec(noinline)
+#else
+__attribute__((noinline))
+#endif
+bool storeModifier(Modifiers& modifiers, const char* source, const ModifierValues& values, int ticks)
+{
+	return modifiers.set(source, values, ticks);
+}
+
 // unit:set_modifier(source, values [, ticks])
 int setModifier(lua_State* L)
 {
@@ -734,7 +746,7 @@ int setModifier(lua_State* L)
 	const lua_Integer ticks = luaL_optinteger(L, 4, 0);
 	luaL_argcheck(L, ticks >= 0 && ticks <= durationLimit, 4, "invalid duration");
 	// Nothing below raises a Lua error while the source string is alive.
-	const bool added = modifiers.set(source, values, static_cast<int>(ticks));
+	const bool added = storeModifier(modifiers, source, values, static_cast<int>(ticks));
 	if ( !added ) { return luaL_error(L, "too many modifiers on one unit"); }
 	return 0;
 }
@@ -1491,6 +1503,11 @@ int dispatch(lua_State* L)
 	setText(L, "spell", call.event.spell);
 	setText(L, "set", call.event.set);
 	setText(L, "type", call.event.type);
+	if ( durability )
+	{
+		lua_pushboolean(L, call.event.ranged);
+		lua_setfield(L, -2, "ranged");
+	}
 	if ( call.event.name == "monster_attack" || call.event.name == "monster_think"
 		|| call.event.name == "monster_recover" || call.event.name == "monster_strike" )
 	{

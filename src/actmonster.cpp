@@ -34,6 +34,7 @@
 #include "content/Species.hpp"
 #include "content/Enemies.hpp"
 #include "content/Edges.hpp"
+#include "content/GondorHorn.hpp"
 
 float limbs[NUMMONSTERS][30][3];
 
@@ -1432,7 +1433,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 				Stat* followerStats = follower->getStats();
 				if ( followerStats )
 				{
-					if ( !Overhaul::follower(followerStats->type).uncounted )
+					if ( !Overhaul::follower(followerStats->type).uncounted && !Overhaul::GondorHorn::summoned(*followerStats) )
 					{
 						++numFollowers;
 					}
@@ -1445,9 +1446,9 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 			//TODO: Control humanoids in general? Or otherwise something from each tileset.
 			// "follower" in the species records: what joins whom
 				const Overhaul::Follower& recruit = Overhaul::follower(race);
-				const Overhaul::Follower& leader = Overhaul::follower(stats[monsterclicked]->type);
+				const Overhaul::Follower& leader = Overhaul::follower(stats[monsterclicked]->hobbitForm() ? HUMAN : stats[monsterclicked]->type);
 				const std::string raceName = race > NOTHING && race < NUMMONSTERS ? monstertypename[race] : "";
-				const std::string bodyName = monstertypename[stats[monsterclicked]->type];
+				const std::string bodyName = monstertypename[stats[monsterclicked]->hobbitForm() ? HUMAN : stats[monsterclicked]->type];
 				const bool welcome = std::find(recruit.notBy.begin(), recruit.notBy.end(), bodyName) == recruit.notBy.end();
 				const bool kin = std::find(leader.leads.begin(), leader.leads.end(), raceName) != leader.leads.end()
 					&& !(race == VAMPIRE && myStats->getAttribute("special_npc") == "bram kindly")
@@ -1543,7 +1544,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 						Stat* followerStats = follower->getStats();
 						if ( followerStats )
 						{
-							if ( !Overhaul::follower(followerStats->type).uncounted )
+							if ( !Overhaul::follower(followerStats->type).uncounted && !Overhaul::GondorHorn::summoned(*followerStats) )
 							{
 								++numFollowers;
 							}
@@ -1554,9 +1555,9 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 				{
 					// "follower" in the species records: what joins whom
 				const Overhaul::Follower& recruit = Overhaul::follower(race);
-				const Overhaul::Follower& leader = Overhaul::follower(stats[monsterclicked]->type);
+				const Overhaul::Follower& leader = Overhaul::follower(stats[monsterclicked]->hobbitForm() ? HUMAN : stats[monsterclicked]->type);
 				const std::string raceName = race > NOTHING && race < NUMMONSTERS ? monstertypename[race] : "";
-				const std::string bodyName = monstertypename[stats[monsterclicked]->type];
+				const std::string bodyName = monstertypename[stats[monsterclicked]->hobbitForm() ? HUMAN : stats[monsterclicked]->type];
 				const bool welcome = std::find(recruit.notBy.begin(), recruit.notBy.end(), bodyName) == recruit.notBy.end();
 				const bool kin = std::find(leader.leads.begin(), leader.leads.end(), raceName) != leader.leads.end()
 					&& !(race == VAMPIRE && myStats->getAttribute("special_npc") == "bram kindly")
@@ -2436,6 +2437,7 @@ void actMonster(Entity* my)
 		if ( multiplayer != CLIENT && myStats )
 		{
 			Overhaul::Enemies::spawned(*my, *myStats);
+			Overhaul::GondorHorn::equip(*my, *myStats);
 		}
 
 		MONSTER_INIT = 2;
@@ -11383,6 +11385,13 @@ void Entity::monsterAllySendCommand(int command, int destX, int destY, Uint32 ui
 		{
 			return;
 		}
+	}
+
+	// Soldiers of the Horn keep their own kit: nothing is taken from them or handed to them.
+	if ( (command == ALLY_CMD_DROP_EQUIP || command == ALLY_CMD_CLASS_TOGGLE || command == ALLY_CMD_PICKUP_TOGGLE)
+		&& Overhaul::GondorHorn::summoned(*myStats) )
+	{
+		return;
 	}
 
 	// do a final check if player can use this command.

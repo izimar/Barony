@@ -10,7 +10,9 @@ See LICENSE for details.
 -------------------------------------------------------------------------------*/
 
 #include "content/Species.hpp"
+#include "content/Hobbit.hpp"
 #include "main.hpp"
+#include "content/LonelyMountain.hpp"
 #include "content/Bodies.hpp"
 #include "content/Animations.hpp"
 #include "content/Enemies.hpp"
@@ -3233,6 +3235,8 @@ void Entity::setMP(int amount, bool updateClients)
 	{
 		amount = entitystats->MAXMP;
 	}
+	// Plate only comes back with time, so nothing that restores mana adds to it.
+	if ( entitystats && this->behavior == &actPlayer && !godmode && LonelyMountain::is(*entitystats) ) { amount = std::min(amount, entitystats->MP); }
 	if ( !entitystats || amount == entitystats->MP )
 	{
 		return;
@@ -3408,7 +3412,8 @@ void Entity::drainMP(int amount, bool notifyOverexpend)
 		Compendium_t::Events_t::eventUpdateCodex(player, Compendium_t::CPDM_MP_SPENT_TOTAL, "mp", oldMP - entitystats->MP);
 	}
 
-	if ( overdrawn < 0 )
+	// Running out of plate never costs the dwarf health.
+	if ( overdrawn < 0 && !(behavior == &actPlayer && LonelyMountain::is(*entitystats)) )
 	{
 		if ( player >= 0 && notifyOverexpend )
 		{
@@ -3843,6 +3848,21 @@ void Entity::handleEffects(Stat* myStats)
 		if ( myStats->getEffectActive(EFF_STURDINESS) )
 		{
 			maxHPMod += 10;
+		}
+
+		if ( behavior == &actPlayer && LonelyMountain::is(*myStats) )
+		{
+			// A share of the health the character has without any bonus.
+			maxHPMod += (myStats->MAXHP - myStats->MISC_FLAGS[STAT_FLAG_HP_BONUS]) * LonelyMountain::healthPercent / 100;
+		}
+
+		if ( behavior == &actPlayer && LonelyMountain::is(*myStats) ) { maxMPMod = myStats->MISC_FLAGS[STAT_FLAG_MP_BONUS]; }
+
+		if ( behavior == &actPlayer && myStats->hobbitTraits() )
+		{
+			// A share of the total, so of the base and every bonus together.
+			const int total = myStats->MAXHP - myStats->MISC_FLAGS[STAT_FLAG_HP_BONUS] + maxHPMod;
+			maxHPMod -= (total * Hobbit::maxHPPercentLost + 50) / 100;
 		}
 
 		if ( maxHPMod != myStats->MISC_FLAGS[STAT_FLAG_HP_BONUS] )
@@ -4396,6 +4416,7 @@ void Entity::handleEffects(Stat* myStats)
 		}
 		int hpRestore = Entity::getHPRestoreOnLevelUp(this, myStats, hpMod);
 		int mpRestore = Entity::getMPRestoreOnLevelUp(this, myStats, mpMod);
+		if ( behavior == &actPlayer && LonelyMountain::is(*myStats) ) { mpMod = 0; mpRestore = 0; }
 
 		modHP(hpRestore);
 
@@ -5056,7 +5077,7 @@ void Entity::handleEffects(Stat* myStats)
 		}
 	}
 
-	if ( myStats->type == GNOME )
+	if ( myStats->gnomePerks() )
 	{
 		int chance = 0;
 		if ( behavior == &actPlayer )
@@ -5284,7 +5305,7 @@ void Entity::handleEffects(Stat* myStats)
 	}
 
 	// regaining energy over time
-	if ( player >= 0 && myStats->ironHillsTraits() ) { this->char_energize = 0; }
+	if ( player >= 0 && (myStats->ironHillsTraits() || LonelyMountain::is(*myStats)) ) { this->char_energize = 0; }
 	else if ( player >= 0
 		&& ((myStats->playerRace == RACE_SALAMANDER
 			&& myStats->stat_appearance == 0)
@@ -10316,7 +10337,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 									messagePlayerColor(playerhit, MESSAGE_STATUS, color, Language::get(2523));
 								}
 							}
-							tmpEntity->modHP(-explodeDmg);
+							tmpEntity->modHP(-LonelyMountain::hit(*tmpEntity, explodeDmg, false));
 						}
 					}
 				}
@@ -11993,7 +12014,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 						axe += 1 * players[this->skill[2]]->mechanics.getBreakableCounterTier();
 					}
 				}
-				if ( myStats->type == GNOME )
+				if ( myStats->gnomePerks() )
 				{
 					if ( !shapeshifted && myStats->weapon && myStats->weapon->type == TOOL_PICKAXE )
 					{
@@ -13423,7 +13444,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 							{
 								degradeWeapon = false;
 							}
-							else if ( myStats->weapon && myStats->weapon->type == TOOL_PICKAXE && myStats->type == GNOME )
+							else if ( myStats->weapon && myStats->weapon->type == TOOL_PICKAXE && myStats->gnomePerks() )
 							{
 								degradeWeapon = false;
 							}
@@ -13872,7 +13893,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 					if ( (hitstats->getEffectActive(EFF_WEBBED) || hitstats->getEffectActive(EFF_MAGIC_GREASE) 
 						|| pose == PLAYER_POSE_GOLEM_SMASH 
 						|| hit.entity->myconidReboundOnHit(this)
-						|| (myStats->type == GNOME && myStats->weapon && !shapeshifted && myStats->weapon->type == TOOL_PICKAXE))
+						|| (myStats->gnomePerks() && myStats->weapon && !shapeshifted && myStats->weapon->type == TOOL_PICKAXE))
 						&& !hitstats->getEffectActive(EFF_KNOCKBACK) && hit.entity->setEffect(EFF_KNOCKBACK, true, 30, false) )
 					{
 						real_t baseMultiplier = 0.7;
@@ -13893,7 +13914,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 								}
 							}
 						}
-						else if ( (myStats->type == GNOME && myStats->weapon && !shapeshifted && myStats->weapon->type == TOOL_PICKAXE) )
+						else if ( (myStats->gnomePerks() && myStats->weapon && !shapeshifted && myStats->weapon->type == TOOL_PICKAXE) )
 						{
 							baseMultiplier = 0.7;
 							if ( behavior == &actPlayer )
@@ -16059,7 +16080,7 @@ void Entity::attack(int pose, int charge, Entity* target)
 											cameravars[playerhit].shakex += 0.2;
 											cameravars[playerhit].shakey += 20;
 										}
-										tmpEntity->modHP(-explodeDmg);
+										tmpEntity->modHP(-LonelyMountain::hit(*tmpEntity, explodeDmg, false));
 										if ( playerhit >= 0 )
 										{
 											Uint32 color = makeColorRGB(255, 0, 0);
@@ -18920,6 +18941,14 @@ bool Entity::checkEnemy(Entity* your)
 			{
 				result = true;
 			}
+			else if ( behavior == &actPlayer && myStats->hobbitForm() )
+			{
+				result = swornenemies[HUMAN][yourStats->type]; // not the gnome's allegiances
+			}
+			else if ( behavior == &actMonster && your->behavior == &actPlayer && yourStats->hobbitForm() )
+			{
+				result = swornenemies[myStats->type][HUMAN];
+			}
 			else if ( behavior == &actPlayer && myStats->type != HUMAN )
 			{
 				// "player_race" in the species record
@@ -19248,6 +19277,14 @@ bool Entity::checkFriend(Entity* your)
 			else if ( yourStats->type == SHOPKEEPER && behavior == &actPlayer )
 			{
 				result = !ShopkeeperPlayerHostility.isPlayerEnemy(this->skill[2]);
+			}
+			else if ( behavior == &actPlayer && myStats->hobbitForm() )
+			{
+				result = monsterally[HUMAN][yourStats->type]; // not the gnome's allegiances
+			}
+			else if ( behavior == &actMonster && your->behavior == &actPlayer && yourStats->hobbitForm() )
+			{
+				result = monsterally[myStats->type][HUMAN];
 			}
 			else if ( behavior == &actPlayer && myStats->type != HUMAN )
 			{
@@ -24301,7 +24338,7 @@ void Entity::playerStatIncrease(int playerClass, int chosenStats[3])
 					}
 				}
 			}
-			if ( stat->type == GNOME )
+			if ( stat->gnomePerks() )
 			{
 				for ( int i = 0; i < NUMSTATS; ++i )
 				{
@@ -24710,7 +24747,7 @@ int Entity::getManaringFromEquipment(Entity* my, Stat& myStats, bool isPlayer)
 
 int Entity::getManaRegenInterval(Entity* my, Stat& myStats, bool isPlayer, bool excludeItemsEffectsBonus)
 {
-	if ( isPlayer && myStats.ironHillsTraits() ) { return -1; }
+	if ( isPlayer && (myStats.ironHillsTraits() || LonelyMountain::is(myStats)) ) { return -1; }
 	int regenTime = getBaseManaRegen(my, myStats, excludeItemsEffectsBonus);
 	double manaring = 0;
 	if ( isPlayer && myStats.type != HUMAN )
@@ -25100,6 +25137,10 @@ int Entity::getHealthRegenInterval(Entity* my, Stat& myStats, bool isPlayer, boo
 					}
 					regenPerMinute += statVal * ClassBaseGrowths::statRegenHP[i];
 				}
+			}
+			if ( !excludeItemsEffectsBonus )
+			{
+				regenPerMinute *= 1.0 + std::max(-75, myStats.modifiers.total(Overhaul::MOD_HP_REGEN)) / 100.0;
 			}
 			if ( healring > 0 )
 			{

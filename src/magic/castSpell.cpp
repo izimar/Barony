@@ -12,8 +12,10 @@
 #include "../content/GameScripts.hpp"
 #include "../content/Species.hpp"
 #include "../content/IronHills.hpp"
+#include "../content/GondorHorn.hpp"
 #include "../content/ClassNames.hpp"
 #include "../main.hpp"
+#include "../content/LonelyMountain.hpp"
 #include "../game.hpp"
 #include "../stat.hpp"
 #include "../entity.hpp"
@@ -234,7 +236,8 @@ void castSpellInit(Uint32 caster_uid, spell_t* spell, bool usingSpellbook, bool 
 
 	}
 
-	if ( (caster->behavior == &actPlayer && stat->type == VAMPIRE) || (usingTome && spell->ID != SPELL_OVERCHARGE) )
+	if ( (caster->behavior == &actPlayer && stat->type == VAMPIRE) || (usingTome && spell->ID != SPELL_OVERCHARGE
+		&& !(caster->behavior == &actPlayer && LonelyMountain::is(*stat))) )
 	{
 		// allow overexpending.
 	}
@@ -712,6 +715,9 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 	}
 
 	if ( spell->ID >= firstAddedSpell && spell->ID == IronHills::keg() ) { return plantKeg(*caster); }
+	// Refused before any mana is taken.
+	const bool horn = spell->ID >= firstAddedSpell && spell->ID == Overhaul::GondorHorn::spell();
+	if ( horn && !Overhaul::GondorHorn::ready(*caster) ) { return nullptr; }
 
 	if (!spell->elements.first)
 	{
@@ -781,7 +787,8 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 
 	if ( !using_magicstaff && !trap && !usingFoci && stat && player >= 0 )
 	{
-		newbie = spell->ID != SPELL_RALLY && isSpellcasterBeginner(player, caster, spell->skillID);
+		newbie = spell->ID != SPELL_RALLY && !horn && isSpellcasterBeginner(player, caster, spell->skillID)
+			&& !(stat->hobbitTraits() && spell->ID == SPELL_INVISIBILITY); // no beginner's extra cost
 
 		if ( usingSpellbook && stat->shield && itemCategory(stat->shield) == SPELLBOOK )
 		{
@@ -918,6 +925,8 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 			overdrewIntoHP = true;
 		}
 	}
+	// The mana is paid; the Horn is none of the spell shapes below.
+	if ( horn ) { return Overhaul::GondorHorn::blow(*caster); }
 
 
 	if ( caster->behavior == &actPlayer )
@@ -9587,6 +9596,7 @@ bool spellIsNaturallyLearnedByRaceOrClass(Entity* caster, Stat& stat, int spellI
 	}
 
 	// player races:
+	if ( stat.hobbitTraits() && spellID == SPELL_INVISIBILITY ) { return true; }
 	if ( stat.ironHillsTraits() && spellID >= 0 && spellID == IronHills::keg() ) { return true; }
 	if ( stat.playerRace == RACE_INSECTOID && stat.stat_appearance == 0 && (spellID == SPELL_DASH || spellID == SPELL_FLUTTER || spellID == SPELL_ACID_SPRAY) )
 	{

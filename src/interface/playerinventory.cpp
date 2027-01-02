@@ -22,6 +22,7 @@
 #include "../player.hpp"
 #include "interface.hpp"
 #include "../content/IronHills.hpp"
+#include "../content/GondorHorn.hpp"
 #include "consolecommand.hpp"
 #include "../ui/GameUI.hpp"
 #include "../ui/Frame.hpp"
@@ -4786,14 +4787,15 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
     
     auto& appraisal = players[player]->inventoryUI.appraisal;
     
-    // The tooltip is only rebuilt when something changes, so rebuild it as the Keg counts down.
+    // The tooltip is only rebuilt when something changes, so rebuild it as a recharge counts down.
     if ( item->type == SPELL_ITEM )
     {
-        spell_t* keg = getSpellFromItem(player, item, false);
-        if ( keg && keg->ID == IronHills::keg() )
+        spell_t* spell = getSpellFromItem(player, item, false);
+        const int ticksLeft = spell ? Overhaul::GondorHorn::spellRecharge(player, spell->ID) : -1;
+        if ( ticksLeft >= 0 )
         {
             static int shownSeconds[MAXPLAYERS] = {};
-            const int seconds = (stats[player]->MISC_FLAGS[Stat::kegTicks] + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
+            const int seconds = (ticksLeft + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
             if ( seconds != shownSeconds[player] )
             {
                 shownSeconds[player] = seconds;
@@ -4952,10 +4954,11 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
         
         if ( item->type == SPELL_ITEM )
         {
-            spell_t* keg = getSpellFromItem(player, item, false);
-            if ( keg && keg->ID == IronHills::keg() )
+            spell_t* spell = getSpellFromItem(player, item, false);
+            const int ticksLeft = spell ? Overhaul::GondorHorn::spellRecharge(player, spell->ID) : -1;
+            if ( ticksLeft >= 0 )
             {
-                const int seconds = (stats[player]->MISC_FLAGS[Stat::kegTicks] + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
+                const int seconds = (ticksLeft + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
                 const size_t len = strlen(buf);
                 if ( seconds > 0 ) { snprintf(buf + len, sizeof(buf) - len, "  %d:%02d", seconds / 60, seconds % 60); }
                 else { snprintf(buf + len, sizeof(buf) - len, "  Ready"); }

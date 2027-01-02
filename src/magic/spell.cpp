@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "../main.hpp"
+#include "../content/Hobbit.hpp"
 #include "../game.hpp"
 #include "../stat.hpp"
 #include "../entity.hpp"
@@ -827,6 +828,11 @@ int getSustainCostOfSpell(spell_t* spell, Entity* caster)
 
 int getCostOfSpell(spell_t* spell, Entity* caster)
 {
+	if ( spell && spell->ID == SPELL_INVISIBILITY && caster && caster->behavior == &actPlayer
+		&& caster->getStats() && caster->getStats()->hobbitTraits() )
+	{
+		return Hobbit::invisibilityCost;
+	}
 	if ( spell && spell->ID == SPELL_RALLY ) { return Overhaul::package().rally.cost; }
 	int cost = 0;
 	if ( !spell )

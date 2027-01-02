@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/Hobbit.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "items.hpp"
@@ -320,7 +321,7 @@ void actHudArm(Entity* my)
 				my->sprite = 2330;
 				break;
 			case GNOME:
-				my->sprite = 2322;
+				my->sprite = Hobbit::model(stats[HUDARM_PLAYERNUM]->isHobbit(), "hud_right", 2322);
 				break;
 			default:
 				my->sprite = 634;

@@ -1,6 +1,9 @@
 #include "../main.hpp"
+#include "../content/LonelyMountain.hpp"
 #include "MainMenu.hpp"
 #include "../content/IronHills.hpp"
+#include "../content/AddedRaces.hpp"
+#include "../content/Hobbit.hpp"
 #include "../content/LobbyCompatibility.hpp"
 #include "Frame.hpp"
 #include "Image.hpp"
@@ -8613,13 +8616,22 @@ bind_failed:
 	}
 
 	// number of player selectable races
-	static int selectableRaces() { return IronHills::available() ? 15 : 14; }
+	static constexpr int stockRaces = 14;
+	static int selectableRaces() { return stockRaces + AddedRaces::count(); }
+
+	// The race a row of the race list picks.
+	static int raceOfRow(int row)
+	{
+		if ( row >= stockRaces ) { return AddedRaces::at(row - stockRaces); }
+		return row > RACE_INSECTOID ? row + 4 : RACE_HUMAN + row;
+	}
 
 /******************************************************************************/
+	int getLangEntryForPlayerRaceName(int race);
 	int getLangEntryForMainMenuRaceName(int race)
 	{
-		if ( race == 14 ) { return 9500; }
-		if ( race >= 9 && race < selectableRaces() )
+		if ( race >= stockRaces ) { return AddedRaces::find(AddedRaces::at(race - stockRaces))->nameLine; }
+		if ( race >= 9 && race < stockRaces )
 		{
 			return (race - 9) + 6779;
 		}
@@ -8629,19 +8641,19 @@ bind_failed:
 		}
 		return 5369;
 	}
-	int getLangEntryForPlayerRaceName(int race);
-	// The button on a character card is too narrow for the longest name, so it gets a second line.
+	// The button on a character card is too narrow for a long name, so a dwarf name is split over lines.
 	static std::string raceButtonText(int race)
 	{
 		std::string text = Language::get(getLangEntryForPlayerRaceName(race));
 		const size_t space = text.rfind(' ');
-		if ( race == RACE_IRON_HILLS_DWARF && space != std::string::npos ) { text[space] = '\n'; }
+		if ( AddedRaces::find(race) && space != std::string::npos ) { text[space] = '\n'; }
+		if ( race == RACE_LONELY_MOUNTAIN_DWARF ) { std::replace(text.begin(), text.end(), ' ', '\n'); }
 		return text;
 	}
 	int getLangEntryForPlayerRaceName(int race)
 	{
-		if ( race == RACE_IRON_HILLS_DWARF ) { return 9500; }
-		if ( race > RACE_IMP && race < NUMRACES )
+		if ( const auto* added = AddedRaces::find(race) ) { return added->nameLine; }
+		if ( race > RACE_IMP && race <= RACE_SALAMANDER )
 		{
 			return (race - RACE_IMP - 1) + 6779;
 		}
@@ -13718,6 +13730,29 @@ failed:
 		}
 	}
 
+	// The in-game race panel of a hobbit. Its body is a gnome's, whose racials it does not have.
+	static void hobbitDetailsText(Frame& card)
+	{
+		auto details = card.findField("details"); assert(details);
+		auto right = card.findField("details_right"); assert(right);
+		std::string text = "Innate Spells\n\x1E Invisibility (10 MP)\n\n";
+		text += Player::CharacterSheet_t::getHoverTextString("race_traits");
+		text += "\n\x1E 15% less max HP\n\x1E Starts with 80 Stealth\n\nNeutral To\n\x1E Humans";
+		for ( auto field : { details, right } )
+		{
+			field->clearLinesToColor();
+			field->clearIndividualLinePadding();
+			field->setPaddingPerLine(-2);
+		}
+		details->addColorToLine(0, color_pro);
+		details->addColorToLine(3, color_traits);
+		details->addColorToLine(7, color_pro);
+		details->setIndividualLinePadding(2, -8);
+		details->setIndividualLinePadding(6, -8);
+		details->setText(text.c_str());
+		right->setText("");
+	}
+
 	void RaceDescriptions::update_details_text(Frame& card, void* stats) 
 	{
 		Monster race = HUMAN;
@@ -13726,6 +13761,15 @@ failed:
 			race = getMonsterFromPlayerRace(static_cast<Stat*>(stats)->playerRace);
 		}
 		Monster modifiedRace = static_cast<Stat*>(stats)->type;
+		if ( static_cast<Stat*>(stats)->isHobbit() )
+		{
+			if ( modifiedRace == GNOME || modifiedRace == HUMAN )
+			{
+				hobbitDetailsText(card);
+				return;
+			}
+			race = modifiedRace; // shapeshifted: the form's text, with nothing of a gnome's
+		}
 		if ( ::arachnophobia_filter )
 		{
 			if ( modifiedRace == SPIDER )
@@ -13861,6 +13905,27 @@ failed:
 			raceDescriptionData.textLeft = "Traits\n- Beer restores 10% max MP\n- No mana regeneration\n- Drunk: +0.25 HP regen\n- No drunk penalties\n\nInnate Spell\n- Keg (0 MP)\n  Gets everyone nearby\n  drunk for 20s, then\n  drops 1-3 beers.\n  Recharges in 5 min.";
 			raceDescriptionData.textRight = "";
 			raceDescriptionData.racialSpells = "Keg";
+		}
+		else if ( race == RACE_SINDAR_ELF )
+		{
+			raceDescriptionData.title = "Sindar Elf";
+			raceDescriptionData.textLeft = "Traits\n- 10% faster movement\n- 10% more ranged damage\n- Ranged weapons wear\n  half as fast\n- HP regen is halved\n- MP regen is halved\n- Male only";
+			raceDescriptionData.textRight = "";
+			raceDescriptionData.racialSpells = "";
+		}
+		else if ( race == RACE_LONELY_MOUNTAIN_DWARF )
+		{
+			raceDescriptionData.title = "Lonely Mountain Dwarf";
+			raceDescriptionData.textLeft = "\nTraits\n- +15% max health\n- Spells cost plate\n- Male only\n\nMithril Plate\n- Halves hits while\n  at 25% or more\n- A hit wears off 25%,\n  15% if blocked\n- Regains 1% every 3s\n- 1 MP costs 1%";
+			raceDescriptionData.textRight = "";
+			raceDescriptionData.racialSpells = "";
+		}
+		else if ( race == RACE_TUCKBOROUGH_HOBBIT )
+		{
+			raceDescriptionData.title = "Tuckborough Hobbit";
+			raceDescriptionData.textLeft = "\nTraits\n- 15% less max HP\n- Starts with 80 Stealth\n- Male only\n\nInnate Spell\n- Invisibility (10 MP)\n  Castable at any\n  magic skill. Drains\n  mana while it lasts.\n\nNeutral To\n- Humans";
+			raceDescriptionData.textRight = "";
+			raceDescriptionData.racialSpells = "Invisibility";
 		}
 
 	    auto details_title = card.findField("details_title");
@@ -14078,11 +14143,7 @@ failed:
 				{
                     success = true;
 
-					int pickedRace = RACE_HUMAN + c;
-					if ( pickedRace > RACE_INSECTOID )
-					{
-						pickedRace += 4;
-					}
+					const int pickedRace = raceOfRow(c);
                     if (stats[index]->playerRace != pickedRace ) {
                         stats[index]->playerRace = pickedRace;
                         if (!inputs.hasController(index)) {
@@ -14105,7 +14166,7 @@ failed:
 						male->setColor(stats[index]->sex == MALE ? makeColorRGB(255, 255, 255) : makeColorRGB(127, 127, 127));
 						male->setHighlightColor(stats[index]->sex == MALE ? makeColorRGB(255, 255, 255) : makeColorRGB(127, 127, 127));
 					}
-					else if (stats[index]->playerRace == RACE_INCUBUS) {
+					else if (stats[index]->playerRace == RACE_INCUBUS || AddedRaces::maleOnly(stats[index]->playerRace)) {
                         if (wasHuman) {
                             stats[index]->stat_appearance = 0;
                         }
@@ -14252,6 +14313,14 @@ failed:
 		auto bottom = static_cast<Frame*>(button.getParent()); assert(bottom);
 		auto card = static_cast<Frame*>(bottom->getParent()); assert(card);
 		auto male = bottom->findButton("male");
+		if ( AddedRaces::maleOnly(stats[index]->playerRace) )
+		{
+			soundError();
+			button.setPressed(false);
+			button.setColor(makeColorRGB(127, 127, 127));
+			button.setHighlightColor(makeColorRGB(127, 127, 127));
+			return;
+		}
 		stats[index]->sex = FEMALE;
 		if (male) {
 			male->setPressed(stats[index]->sex == MALE);
@@ -16081,11 +16150,7 @@ failed:
                 race_button_fn(button, false);
                 });
 
-			int pickedRace = RACE_HUMAN + c;
-			if ( pickedRace > RACE_INSECTOID )
-			{
-				pickedRace += 4;
-			}
+			const int pickedRace = raceOfRow(c);
 		    if (stats[index]->playerRace == pickedRace ) {
 			    race->setPressed(true);
 		    }
@@ -16140,7 +16205,7 @@ failed:
 		    }
 		    label->setText(Language::get(getLangEntryForMainMenuRaceName(c)));
 		    label->setFont(smallfont_outline);
-		    label->setSize(SDL_Rect{32, c * 36, c == 14 ? 200 : 108, 36});
+		    label->setSize(SDL_Rect{32, c * 36, c >= 14 ? 200 : 108, 36});
 		    label->setHJustify(Field::justify_t::LEFT);
 		    label->setVJustify(Field::justify_t::CENTER);
 		}
@@ -17899,7 +17964,7 @@ failed:
 						chances[RACE_GNOME] = 1;
 						chances[RACE_SALAMANDER] = 1;
 					}
-					if ( IronHills::available() ) { chances[RACE_IRON_HILLS_DWARF] = 1; }
+					for ( int c = 0; c < AddedRaces::count(); ++c ) { chances[AddedRaces::at(c)] = 1; }
 					stats[index]->playerRace = RNG.discrete(chances.data(), chances.size());
 				}
 			}
@@ -17919,7 +17984,7 @@ failed:
             if (stats[index]->playerRace == RACE_SUCCUBUS) {
                 stats[index]->sex = sex_t::FEMALE;
             }
-            else if (stats[index]->playerRace == RACE_INCUBUS) {
+            else if (stats[index]->playerRace == RACE_INCUBUS || AddedRaces::maleOnly(stats[index]->playerRace)) {
                 stats[index]->sex = sex_t::MALE;
             }
             else {
@@ -24158,8 +24223,8 @@ failed:
         }
         
         // portrait
-        const std::string portrait_path =
-            monsterData.getAllyIconFromSprite(playerHeadSprite(
+        const std::string portrait_path = info.players[player].race == RACE_TUCKBOROUGH_HOBBIT && Hobbit::available()
+            ? std::string("*#images/ui/HUD/allies/HUD_HPBar_HeadHobbit.png") : monsterData.getAllyIconFromSprite(playerHeadSprite(
                 (Monster)getMonsterFromPlayerRace(info.players[player].race),
                 (sex_t)info.players[player].stats.sex,
                 (int)info.players[player].stats.statscore_appearance));

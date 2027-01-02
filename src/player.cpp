@@ -3432,7 +3432,7 @@ bool monsterIsFriendlyForTooltip(const int player, Entity& entity)
 	{
 		return true;
 	}
-	else if ( targetEntityType == TROLL && (playerRace == GNOME) )
+	else if ( targetEntityType == TROLL && (playerRace == GNOME) && !stats[player]->isHobbit() )
 	{
 		return true;
 	}
@@ -3754,7 +3754,7 @@ real_t Player::WorldUI_t::tooltipInRange(Entity& tooltip)
 					&& !(parent->isInertMimic())
 					&& ((multiplayer != CLIENT && parent->checkEnemy(player.entity)) 
 						|| (multiplayer == CLIENT 
-							&& !parent->monsterAllyGetPlayerLeader() && !monsterally[parent->getMonsterTypeFromSprite()][stats[player.playernum]->type])) )
+							&& !parent->monsterAllyGetPlayerLeader() && !monsterally[parent->getMonsterTypeFromSprite()][stats[player.playernum]->hobbitForm() ? HUMAN : stats[player.playernum]->type])) )
 				{
 					// monsters have wider interact angle for aim assist
 					interactAngle = (PI / 6);
@@ -8742,7 +8742,7 @@ bool Player::PlayerMechanics_t::rollRngProc(Player::PlayerMechanics_t::RngRollTy
 
 int Player::PlayerMechanics_t::getWealthTier()
 {
-	if ( stats[player.playernum]->type == GNOME )
+	if ( stats[player.playernum]->gnomePerks() )
 	{
 		if ( stats[player.playernum]->GOLD >= 100 && stats[player.playernum]->GOLD < 1000 )
 		{

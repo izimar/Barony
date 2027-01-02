@@ -877,7 +877,7 @@ void actArrow(Entity* my)
 						{
 							if ( my->z >= 5.5 )
 							{
-								if ( Overhaul::hasTrait(hitstats->type, Overhaul::Trait::SmallTarget) )
+								if ( Overhaul::hasTrait(hitstats->hobbitForm() ? HUMAN : hitstats->type, Overhaul::Trait::SmallTarget) )
 								{
 									hitWeaklyOnTarget = false;
 								}

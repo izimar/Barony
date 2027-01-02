@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/Hobbit.hpp"
 #include "game.hpp"
 #include "collision.hpp"
 #include "player.hpp"
@@ -298,10 +299,11 @@ Monster Entity::getMonsterTypeFromSprite() const
 	return result;
 }
 
-#include "content/ExtraModels.hpp"
+#include "content/AddedRaces.hpp"
 Monster Entity::getMonsterTypeFromSprite(const int sprite)
 {
-	if ( sprite >= 0 && sprite == Overhaul::ExtraModels::find("game/models/player_races/iron_hills_dwarf/head.vox") ) { return HUMAN; }
+	if ( Hobbit::isHead(sprite) ) { return GNOME; }
+	if ( AddedRaces::ofHead(sprite) ) { return HUMAN; }
 	Sint32 mySprite = sprite;
 	static std::unordered_map<Sint32, Monster> spriteToMonster;
 	static unsigned generation = 0;

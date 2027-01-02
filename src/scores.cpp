@@ -10,9 +10,13 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/LonelyMountain.hpp"
 #include "content/GameScripts.hpp"
+#include "content/GondorHorn.hpp"
 #include "content/ContentManager.hpp"
 #include "content/IronHills.hpp"
+#include "content/AddedRaces.hpp"
+#include "content/Hobbit.hpp"
 #include "files.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -5950,7 +5954,7 @@ int SaveGameInfo::populateFromSession(const int playernum)
 				node != nullptr; node = node->next ) {
 				auto entity = uidToEntity(*((Uint32*)node->element));
 				Stat* follower = entity ? entity->getStats() : nullptr;
-				if ( follower ) {
+				if ( follower && !Overhaul::GondorHorn::summoned(*follower) ) {
 					SaveGameInfo::Player::stat_t stats;
 					stats.name = follower->name;
 					stats.type = follower->type;
@@ -7018,7 +7022,7 @@ list_t* loadGameFollowers(const SaveGameInfo& info) {
 
 int SaveGameInfo::Player::isCharacterValidFromDLC()
 {
-	if ( !Overhaul::classExists(this->char_class) || (this->race == RACE_IRON_HILLS_DWARF && !IronHills::available()) )
+	if ( !Overhaul::classExists(this->char_class) || (this->race > RACE_SALAMANDER && !AddedRaces::available(this->race)) )
 	{
 		return INVALID_CHARACTER; // the saved class is no longer defined: never substitute another
 	}

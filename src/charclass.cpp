@@ -10,6 +10,8 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/LonelyMountain.hpp"
+#include "content/Hobbit.hpp"
 #include "content/IronHills.hpp"
 #include "game.hpp"
 #include "stat.hpp"
@@ -765,6 +767,7 @@ void initClassStats(const int classnum, void* myStats)
 	stat->MAXHP = std::max(1, stat->MAXHP);
 	stat->MP = std::max(1, stat->MP);
 	stat->MAXMP = std::max(1, stat->MAXMP);
+	if ( LonelyMountain::is(*stat) ) { LonelyMountain::fill(*stat); }
 	stat->OLDHP = stat->HP;
 }
 
@@ -787,6 +790,8 @@ void initClass(const int player)
 		hotbar_t.clear();
 		players[player]->paperDoll.clear();
 	}
+
+	if ( stats[player]->playerRace == RACE_LONELY_MOUNTAIN_DWARF ) { stats[player]->sex = MALE; } // male only
 
 	bool curseItems = false;
 	if ( (stats[player]->playerRace == RACE_SUCCUBUS || stats[player]->playerRace == RACE_INCUBUS)
@@ -3523,6 +3528,14 @@ void initClass(const int player)
 		}
 	}
 
+	if ( stats[player]->isHobbit() )
+	{
+		stats[player]->sex = MALE;
+		if ( stats[player]->hobbitTraits() && stats[player]->getProficiency(PRO_STEALTH) < Hobbit::startingStealth )
+		{
+			stats[player]->setProficiency(PRO_STEALTH, Hobbit::startingStealth);
+		}
+	}
 	players[player]->mechanics.ducksInARow.clear();
 	if ( client_classes[player] == CLASS_HERMIT )
 	{
@@ -3564,7 +3577,11 @@ void initClass(const int player)
 	}
 	if ( isLocalPlayer )
 	{
-		if ( stats[player]->ironHillsTraits() && IronHills::available() )
+		if ( stats[player]->hobbitTraits() )
+		{
+			addSpell(SPELL_INVISIBILITY, player, true);
+		}
+		else if ( stats[player]->ironHillsTraits() && IronHills::available() )
 		{
 			addSpell(IronHills::keg(), player, true);
 		}

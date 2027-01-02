@@ -10,7 +10,10 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/LonelyMountain.hpp"
 #include "content/IronHills.hpp"
+#include "content/AddedRaces.hpp"
+#include "content/Hobbit.hpp"
 #include "content/ContentManager.hpp"
 #include <list>
 #include "draw.hpp"
@@ -494,7 +497,7 @@ int isCharacterValidFromDLC(int player, int characterClass, int race, int appear
 
 int isCharacterValidFromDLC(Stat& myStats, int characterClass)
 {
-	if ( !Overhaul::classExists(characterClass) || (myStats.playerRace == RACE_IRON_HILLS_DWARF && !IronHills::available()) )
+	if ( !Overhaul::classExists(characterClass) || (myStats.playerRace > RACE_SALAMANDER && !AddedRaces::available(myStats.playerRace)) )
 	{
 		return INVALID_CHARACTER;
 	}

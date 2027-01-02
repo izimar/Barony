@@ -29,6 +29,7 @@
 #include "prng.hpp"
 #include "mod_tools.hpp"
 #include "scrolls.hpp"
+#include "content/LonelyMountain.hpp"
 
 bool potionUseAbundanceEffect(Item* item, Entity* entity, Entity* usedBy)
 {
@@ -1088,7 +1089,7 @@ bool item_PotionSickness(Item*& item, Entity* entity, Entity* usedBy)
 	}
 	messagePlayer(player, MESSAGE_HINT, Language::get(761));
 	int oldHP = stats->HP;
-	entity->modHP(-damage);
+	entity->modHP(-LonelyMountain::hit(*entity, damage, false));
 	stats->setEffectActive(EFF_POISONED, 1);
 	if ( usedBy && usedBy != entity )
 	{
@@ -1995,7 +1996,7 @@ bool item_PotionAcid(Item*& item, Entity* entity, Entity* usedBy)
 	}
 	messagePlayer(player, MESSAGE_HINT, Language::get(770));
 	int oldHP = stats->HP;
-	entity->modHP(-damage);
+	entity->modHP(-LonelyMountain::hit(*entity, damage, false));
 	playSoundEntity(entity, 28, 64);
 
 	if ( usedBy && usedBy != entity )
@@ -2116,7 +2117,7 @@ bool item_PotionUnstableStorm(Item*& item, Entity* entity, Entity* usedBy, Entit
 	{
 		messagePlayer(player, MESSAGE_HINT, Language::get(770));
 		int oldHP = stats->HP;
-		entity->modHP(-damage);
+		entity->modHP(-LonelyMountain::hit(*entity, damage, false));
 		playSoundEntity(entity, 28, 64);
 
 		if ( usedBy && usedBy != entity )

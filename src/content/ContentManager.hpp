@@ -215,6 +215,17 @@ struct RallySettings
 	int mp_interval = 2;
 };
 
+struct HornSettings
+{
+	int cooldown = 600; // seconds
+	int hp = 40, hpPerLevel = 4;
+	int strength = 2, strengthPerTen = 4, dexterity = 3, dexterityPerTwenty = 3, constitution = 2, constitutionPerTen = 3;
+	int skill = 20, fullSkillLevel = 30;
+	int ironLevel = 10, steelLevel = 20;
+	int sound = -1;   // in enemySounds
+	std::string soundFile;
+};
+
 struct Package
 {
 	// All paths are package-relative with forward slashes. Lookups never open arbitrary paths.
@@ -263,6 +274,7 @@ struct Package
 	int tinkeringRate = 100;
 	int tinkeringNovice = 0;
 	RallySettings rally;
+	HornSettings horn;
 	int presenceDivisor = 8;
 	int doublePercent = 5;
 	int mappingBase = 16;

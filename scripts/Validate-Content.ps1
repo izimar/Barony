@@ -193,7 +193,7 @@ function Update-Ids {
 }
 
 # Items, sets and loot tables, mirroring loadItems in content/ContentManager.cpp.
-$bonusNames = @('ac') + $attributeNames + @('magic_resist','mp_regen','max_hp','max_mp','phys_resist')
+$bonusNames = @('ac') + $attributeNames + @('magic_resist','mp_regen','max_hp','max_mp','phys_resist','move_speed','hp_regen','ranged_damage')
 
 function Assert-Bonuses($Value, [string]$Where) {
     Assert-Keys $Value $bonusNames "$Where bonuses"
@@ -463,6 +463,19 @@ $ranges = @{
     captain_rally_mp_interval = @(1, 60)
     captain_presence_divisor = @(1, 100)
     cook_double_percent = @(0, 100)
+    horn_cooldown_seconds = @(1, 3600)
+    horn_soldier_hp = @(1, 999)
+    horn_soldier_hp_per_level = @(0, 100)
+    horn_soldier_str = @(0, 100)
+    horn_soldier_str_per_10_levels = @(0, 100)
+    horn_soldier_dex = @(0, 100)
+    horn_soldier_dex_per_20_levels = @(0, 100)
+    horn_soldier_con = @(0, 100)
+    horn_soldier_con_per_10_levels = @(0, 100)
+    horn_soldier_skill = @(0, 100)
+    horn_soldier_full_skill_level = @(2, 999)
+    horn_iron_level = @(1, 999)
+    horn_steel_level = @(1, 999)
 }
 $config = Read-ContentObject $payload @('version')
 $definitions = @{}
@@ -471,6 +484,10 @@ $abilitySettings = @{
     rally = @{ fields = @('captain_rally_cost','captain_rally_seconds','captain_rally_ac','captain_rally_mp_interval') }
     commanding_presence = @{ fields = @('captain_presence_divisor') }
     double_strength = @{ fields = @('cook_double_percent') }
+    horn_of_gondor = @{ texts = @('horn_sound'); fields = @('horn_cooldown_seconds','horn_soldier_hp','horn_soldier_hp_per_level',
+        'horn_soldier_str','horn_soldier_str_per_10_levels','horn_soldier_dex','horn_soldier_dex_per_20_levels',
+        'horn_soldier_con','horn_soldier_con_per_10_levels','horn_soldier_skill','horn_soldier_full_skill_level',
+        'horn_iron_level','horn_steel_level') }
 }
 $reserved = @($abilitySettings.Values | ForEach-Object { $_.fields })
 $patches = @($files -clike 'patches/*')
@@ -522,7 +539,7 @@ foreach ($file in $files) {
     $entry = Get-Item -LiteralPath (Join-Path $root $file)
     $isSetting = $category -ceq 'abilities' -and $abilitySettings.ContainsKey($id)
     if ($category -ceq 'abilities' -and !$isSetting) {
-        throw "Behavior belongs in lua/ as on(...); only rally, commanding_presence and double_strength are settings: $file"
+        throw "Behavior belongs in lua/ as on(...); only rally, horn_of_gondor, commanding_presence and double_strength are settings: $file"
     } elseif ($key -ceq 'items/scroll_magicmapping') {
         $record = Read-ContentObject $entry.FullName @('version','id') $radiusFields
         foreach ($field in $radiusFields) {
@@ -547,7 +564,9 @@ foreach ($file in $files) {
         continue
     }
     if ($category -ceq 'classes') {
-        Assert-ClassDefinition $entry.FullName $id ($itemNames + $addedItems) $spellNames
+        # A class may start with a spell the package adds, as well as a stock one.
+        $classSpells = @(if ($spellNames) { $spellNames + $addedSpellNames })
+        Assert-ClassDefinition $entry.FullName $id ($itemNames + $addedItems) $classSpells
         $definition = Get-Content -LiteralPath $entry.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
         $spellClasses[$id] = @(if ($definition.PSObject.Properties['spells']) { $definition.spells | ForEach-Object { $_.spell } })
         continue
@@ -562,9 +581,10 @@ foreach ($file in $files) {
     }
     $metadata = @('version','id','class')
     $fields = $abilitySettings[$id].fields
+    $texts = @(if ($abilitySettings[$id].ContainsKey('texts')) { $abilitySettings[$id].texts })
     if ($CheckSchemas) {
         $schema = Get-Content -LiteralPath "$root/schemas/$category/$id.schema.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-        $required = $metadata + $fields
+        $required = $metadata + $fields + $texts
         if ($schema.additionalProperties -ne $false -or
             (Compare-Object $required $schema.required -CaseSensitive) -or
             (Compare-Object $required $schema.properties.PSObject.Properties.Name -CaseSensitive) -or
@@ -577,8 +597,11 @@ foreach ($file in $files) {
             if ($rule.type -cne 'integer' -or $rule.minimum -ne $ranges[$field][0] -or
                 $rule.maximum -ne $ranges[$field][1]) { throw "Integer limits differ for $field." }
         }
+        foreach ($text in $texts) {
+            if ($schema.properties.$text.type -cne 'string') { throw "$text must be a string in the schema." }
+        }
     }
-    $record = Read-ContentObject $entry.FullName ($metadata + $fields)
+    $record = Read-ContentObject $entry.FullName ($metadata + $fields + $texts)
     if ($record.id -isnot [string] -or $record.id -cne $id -or ($record.version -isnot [int] -and $record.version -isnot [long]) -or $record.version -ne 1) {
         throw "Invalid ability id or version in $entry"
     }
@@ -586,6 +609,9 @@ foreach ($file in $files) {
     $nativeAbilities[$id] = $record
     foreach ($field in $fields) {
         Assert-Whole $record.$field $ranges[$field][0] $ranges[$field][1] "$entry $field"
+    }
+    foreach ($text in $texts) {
+        if ($record.$text -isnot [string] -or $files -cnotcontains $record.$text) { throw "$entry $text names no package file" }
     }
 }
 # Scripts name the data they read with content.get("category/id") or a full path.

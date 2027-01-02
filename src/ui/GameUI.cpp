@@ -11,7 +11,11 @@
 #include "Widget.hpp"
 
 #include "../main.hpp"
+#include "../content/LonelyMountain.hpp"
 #include "../content/IronHills.hpp"
+#include "../content/AddedRaces.hpp"
+#include "../content/Hobbit.hpp"
+#include "../content/GondorHorn.hpp"
 #include "../game.hpp"
 #include "../menu.hpp"
 #include "../interface/interface.hpp"
@@ -511,6 +515,7 @@ static ConsoleVariable<bool> cvar_mp_flash_whole_bar("/mp_flash_whole_bar", true
 struct MPBarPaths_t
 {
 	static const std::map<std::string, std::string> normalMPBars;
+	static const std::map<std::string, std::string> plateBars;
 	static const std::map<std::string, std::string> automatonHTBars;
 	static const std::map<std::string, std::string> automatonSTBars;
 	static const std::map<std::string, std::string> insectoidENBars;
@@ -521,6 +526,10 @@ struct MPBarPaths_t
 		{
 			return automatonHTBars;
 		}*/
+		if ( LonelyMountain::is(*stats[player]) )
+		{
+			return plateBars;
+		}
 		if ( stats[player]->type == AUTOMATON )
 		{
 			/*if ( keystatus[SDLK_g] )
@@ -592,6 +601,36 @@ const std::map<std::string, std::string> MPBarPaths_t::normalMPBars = {
 	{ "mp img fade", "*#images/ui/HUD/hpmpbars/HUD_Bars_MPMidFade_00.png" },
 
 	{ "mp img value", "*#images/ui/HUD/hpmpbars/HUD_Bars_MPNumBase_00.png" }
+};
+const std::map<std::string, std::string> MPBarPaths_t::plateBars = {
+	{ "mp img progress bot", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateBot_00.png" },
+	{ "mp img progress bot 1", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateBot_01.png" },
+	{ "mp img progress bot 2", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateBot_02.png" },
+	{ "mp img progress bot 3", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateBot_03.png" },
+
+	{ "mp img progress endcap","*#images/ui/HUD/hpmpbars/HUD_Bars_PlateEnd_00.png" },
+	{ "mp img progress endcap 1","*#images/ui/HUD/hpmpbars/HUD_Bars_PlateEnd_01.png" },
+
+	{ "mp img progress endcap flash", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateEnd_F00.png" },
+	{ "mp img progress endcap flash 1", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateEnd_F01.png" },
+	{ "mp img progress endcap flash 2", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateEnd_F02.png" },
+	{ "mp img progress endcap flash 3", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateEnd_F03.png" },
+	{ "mp img progress endcap flash 4", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateEnd_F04.png" },
+	{ "mp img progress endcap flash b", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateEnd_F00b.png" },
+	{ "mp img progress endcap flash c", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateEnd_F00c.png" },
+	{ "mp img progress endcap flash d", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateEnd_F00d.png" },
+
+	{ "mp img fade endcap", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateEndFade_00.png" },
+
+	{ "mp img progress", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateMid_00.png" },
+	{ "mp img progress 1", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateMid_01.png" },
+	{ "mp img progress 2", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateMid_02.png" },
+	{ "mp img progress 3", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateMid_03.png" },
+
+	{ "mp img fade bot",	"*#images/ui/HUD/hpmpbars/HUD_Bars_PlateMidFade_00.png" },
+	{ "mp img fade", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateMidFade_00.png" },
+
+	{ "mp img value", "*#images/ui/HUD/hpmpbars/HUD_Bars_PlateNumBase_00.png" }
 };
 
 const std::map<std::string, std::string> MPBarPaths_t::automatonHTBars = {
@@ -2542,7 +2581,9 @@ void updateAllyBarFrame(const int player, Frame* baseFrame, int activeBars, int 
 			}
 			else
 			{
-				portraitImg->path = monsterData.getAllyIconFromSprite(followerBar.model, followerBar.monsterType);
+				portraitImg->path = Hobbit::isHead(followerBar.model)
+					? std::string("*#images/ui/HUD/allies/HUD_HPBar_HeadHobbit.png")
+					: std::string(monsterData.getAllyIconFromSprite(followerBar.model, followerBar.monsterType));
 			}
 
 			nameField->setSize(SDL_Rect{ hpFramePos.x, 0, entryFrame->getSize().w - hpFramePos.x, nameField->getSize().h });
@@ -3279,6 +3320,18 @@ void updateAllyBarFrame(const int player, Frame* baseFrame, int activeBars, int 
 			if ( !mpProgressEndcap->disabled )
 			{
 				mpProgressEndCapFlash->pos.x = mpProgressEndcap->pos.x - (mpProgressEndCapFlash->pos.w - mpProgressEndcap->pos.w);
+			}
+			// A Lonely Mountain Dwarf's plate shows gold here too. The stock art is blue, so it can't be tinted.
+			const bool plated = followerStats && LonelyMountain::is(*followerStats);
+			for ( auto image : { mpProgressBase, mpProgress, mpProgressEndcap, mpProgressEndCapFlash, mpProgressEndcapDamaged } )
+			{
+				image->color = plated ? makeColor(232, 188, 48, 255) : 0xFFFFFFFF;
+				if ( plated ) { image->path = "images/system/white.png"; }
+			}
+			if ( !plated )
+			{
+				mpProgressEndcap->path = "*#images/ui/HUD/allies/HUD_MPBar_Fill_End_00.png";
+				mpProgressEndcapDamaged->path = "*#images/ui/HUD/allies/HUD_MPBar_Fill_End_Damaged.png";
 			}
 		}
 		followerBar.bInit = true;
@@ -21684,9 +21737,14 @@ void Player::CharacterSheet_t::updateCharacterInfo()
 		}
 		std::string race = getMonsterLocalizedName(type).c_str();
 		capitalizeString(race);
-		if ( type == HUMAN && stats[player.playernum]->playerRace == RACE_IRON_HILLS_DWARF )
+		const auto* added = AddedRaces::find(stats[player.playernum]->playerRace);
+		if ( type == HUMAN && added )
 		{
-			race = Language::get(9500);
+			race = Language::get(added->nameLine);
+		}
+		else if ( stats[player.playernum]->isHobbit() && (type == GNOME || type == HUMAN) )
+		{
+			race = Language::get(9503);
 		}
 		else if ( type == HUMAN )
 		{
@@ -23002,14 +23060,14 @@ void updateSlotFrameFromItem(Frame* slotFrame, void* itemPtr, bool forceUnusable
 	{
 		spriteImage->path = getItemSpritePath(player, *item);
 	}
-	// The Keg's icon turns grey until it can be placed again.
-	if ( item->type == SPELL_ITEM && IronHills::keg() >= 0 && stats[player]->MISC_FLAGS[Stat::kegTicks] > 0 )
+	// The Keg's and the Horn's icons turn grey until they can be used again.
+	if ( item->type == SPELL_ITEM )
 	{
-		spell_t* keg = getSpellFromItem(player, item, false);
-		const size_t name = spriteImage->path.rfind("spells/keg.png");
-		if ( keg && keg->ID == IronHills::keg() && name != std::string::npos )
+		spell_t* spell = getSpellFromItem(player, item, false);
+		if ( spell && Overhaul::GondorHorn::spellRecharge(player, spell->ID) > 0 )
 		{
-			spriteImage->path.replace(name, std::string::npos, "spells/keg_cooldown.png");
+			const size_t end = spriteImage->path.rfind(".png");
+			if ( end != std::string::npos ) { spriteImage->path.insert(end, "_cooldown"); }
 		}
 	}
 	bool disableBackgrounds = false;

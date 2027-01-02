@@ -22,6 +22,7 @@
 #include "paths.hpp"
 #include "prng.hpp"
 #include "mod_tools.hpp"
+#include "content/GondorHorn.hpp"
 
 /*-------------------------------------------------------------------------------
 
@@ -167,7 +168,7 @@ void onItemPickedUp(Entity& who, Uint32 itemUid)
 bool entityWantsJewel(int tier, Entity& entity, Stat& stats, bool checkTypeOnly)
 {
 	int req = -1;
-	switch ( stats.type )
+	switch ( stats.hobbitForm() ? HUMAN : stats.type )
 	{
 		case GNOME:
 		case GOBLIN:
@@ -258,7 +259,8 @@ bool jewelItemRecruit(Entity* parent, Entity* entity, int itemStatus, const char
 			if ( followerStats )
 			{
 				if ( !(followerStats->type == SENTRYBOT || followerStats->type == GYROBOT
-					|| followerStats->type == SPELLBOT || followerStats->type == DUMMYBOT) )
+					|| followerStats->type == SPELLBOT || followerStats->type == DUMMYBOT
+					|| Overhaul::GondorHorn::summoned(*followerStats)) )
 				{
 					++numFollowers;
 				}
