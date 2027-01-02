@@ -547,7 +547,7 @@ foreach ($file in $files) {
         continue
     }
     if ($category -ceq 'classes') {
-        Assert-ClassDefinition $entry.FullName $id $itemNames $spellNames
+        Assert-ClassDefinition $entry.FullName $id ($itemNames + $addedItems) $spellNames
         $definition = Get-Content -LiteralPath $entry.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
         $spellClasses[$id] = @(if ($definition.PSObject.Properties['spells']) { $definition.spells | ForEach-Object { $_.spell } })
         continue

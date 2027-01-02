@@ -157,11 +157,15 @@ struct EnemyDefinition
 	std::string special; // if set, replaces this named stock monster and no ordinary one
 	int spawnPercent = 0; // chance that a naturally spawned base monster is this instead
 	int minFloor = 0;
+	// Another species whose place this takes: it keeps that species' numbers and never sleeps.
+	std::string replaces;
 	std::map<std::string, int> stats;
 	std::map<std::string, std::string> equipment; // slot to item
 	std::vector<std::string> inventory;
 	std::vector<EnemyDrop> loot;
 	int radius = 0;                  // minimum collision half-width, 0 for the base's
+	double size = 1.0;               // how large it is drawn, standing on the same floor
+	bool bounce = true; // a slime variant: false draws it without squash, stretch or hop
 	std::map<int, int> models;       // stock model number to index in Package::enemyModels
 	std::vector<int> parts;          // by enemyPartNames, indices into enemyModels; empty if unused
 	std::map<std::string, ModelAdjust> adjust; // by stock model number or part name

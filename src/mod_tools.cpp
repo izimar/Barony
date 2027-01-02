@@ -10359,21 +10359,24 @@ void ClassHotbarConfig_t::assignHotbarSlots(const int player)
 	}
 
 	// Class layouts don't know about racial spells, so the Keg takes the first free slot.
+	// Added classes have no racial slots at all, so every spell they start with gets one.
+	const bool added = Overhaul::classDefinition(classnum) != nullptr;
 	for ( node_t* node = stats[player]->inventory.first; node != nullptr; node = node->next )
 	{
 		Item* item = static_cast<Item*>(node->element);
-		if ( !item || itemCategory(item) != SPELL_CAT ) { continue; }
+		if ( !item || itemCategory(item) != SPELL_CAT || item->appearance >= 1000 ) { continue; }
 		spell_t* spell = getSpellFromItem(player, item, false);
-		if ( !spell || spell->ID != IronHills::keg() ) { continue; }
+		if ( !spell || (!added && spell->ID != IronHills::keg()) ) { continue; }
+		auto& slots = hotbar_t.slots();
+		if ( std::any_of(slots.begin(), slots.end(), [item](const hotbar_slot_t& slot) { return slot.item == item->uid; }) ) { continue; }
 		for ( int i = 0; i < NUM_HOTBAR_SLOTS; ++i )
 		{
-			if ( hotbar_t.slots()[i].item == 0 )
+			if ( slots[i].item == 0 )
 			{
-				hotbar_t.slots()[i].item = item->uid;
+				slots[i].item = item->uid;
 				break;
 			}
 		}
-		break;
 	}
 }
 

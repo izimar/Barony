@@ -1038,6 +1038,11 @@ extern int decoyBoxRange;
 // unique monster item appearance to avoid being dropped on death.
 static const int MONSTER_ITEM_UNDROPPABLE_APPEARANCE = 1234567890;
 static const int ITEM_TINKERING_APPEARANCE = 987654320;
+// Marks a class's starting tinkering kit that only works runes and salvages.
+// A content class asks for it with "appearance": 777.
+static const Uint32 ITEM_RUNE_KIT_APPEARANCE = 777;
+// A Runesmith's rune kit stays with them through death.
+bool runeKitSurvivesDeath(int player, const Item& item);
 static const int ITEM_GENERATED_QUIVER_APPEARANCE = 1122334455;
 
 enum SpellbookColors

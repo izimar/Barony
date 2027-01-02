@@ -17,6 +17,8 @@
 #include "entity.hpp"
 #include "items.hpp"
 #include "monster.hpp"
+#include "content/ContentManager.hpp"
+#include "content/Enemies.hpp"
 #include "engine/audio/sound.hpp"
 #include "net.hpp"
 #include "collision.hpp"
@@ -378,8 +380,17 @@ void slimeAnimate(Entity* my, Stat* myStats, double dist)
     auto& slimeStand = my->skill[24];
     auto& slimeBob = my->fskill[24];
 	auto& slimeJump = my->fskill[25];
+    // A variant with "bounce": false keeps its shape: one frame at rest and no squash and stretch.
+	const auto* variant = Overhaul::Enemies::of(my->getUID());
+	const bool still = variant && !variant->bounce;
+
     // idle & walk cycle
-    if (!MONSTER_ATTACK) {
+    if (!MONSTER_ATTACK && still) {
+        slimeStand = 0;
+        my->scalex = my->scaley = my->scalez = 1.0;
+        my->sprite = getSlimeFrame(color, 0);
+        my->focalz = 0.0;
+    } else if (!MONSTER_ATTACK) {
         const real_t squishRate = dist < 0.1 ? 1.5 : 3.0;
         const real_t squishFactor = dist < 0.1 ? 0.05 : 0.3;
         const real_t inc = squishRate * (PI / TICKS_PER_SECOND);
@@ -452,7 +463,7 @@ void slimeAnimate(Entity* my, Stat* myStats, double dist)
 			}
 
 			const real_t squishRate = 3.0;
-			real_t squishFactor = 0.3;
+			real_t squishFactor = still ? 0.0 : 0.3;
 
 			const int interval1 = (TICKS_PER_SECOND) - slimeSprayDelayOffset;
 			const int interval2 = (TICKS_PER_SECOND) + 8 - slimeSprayDelayOffset;
@@ -463,7 +474,7 @@ void slimeAnimate(Entity* my, Stat* myStats, double dist)
 			{
 				my->sprite = getSlimeFrame(color, 2);
 				const real_t inc = squishRate * 3.0 * (PI / TICKS_PER_SECOND);
-				squishFactor = 0.15;
+				squishFactor = still ? 0.0 : 0.15;
 				slimeBob = fmod(slimeBob + inc, PI * 2);
 			}
 			else if ( MONSTER_ATTACKTIME >= interval1 && MONSTER_ATTACKTIME < interval2 )
@@ -626,7 +637,9 @@ void slimeAnimate(Entity* my, Stat* myStats, double dist)
 		}
 	}
 
-	my->focalz += -sin(slimeJump) * 6.0;
+	if (!still) {
+		my->focalz += -sin(slimeJump) * 6.0;
+	}
 	
 	auto& slimeWaterBob = my->fskill[23];
 	bool swimming = false;

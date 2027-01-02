@@ -2366,6 +2366,10 @@ void actMonster(Entity* my)
 		if (myStats)
 		{
 			myStats->monster_sound = NULL;
+			if ( multiplayer != CLIENT && !MONSTER_INIT )
+			{
+				Overhaul::Enemies::replace(*my, *myStats);
+			}
 			switch ( myStats->type )
 			{
 				case HUMAN: initHuman(my, myStats); break;

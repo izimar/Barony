@@ -947,7 +947,14 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 			if ( ok ) { enemy.name = value.GetString(); }
 		}
 		else if ( key == "special" ) { ok = value.IsString(); if ( ok ) { enemy.special = value.GetString(); } }
+		else if ( key == "replaces" ) { ok = value.IsString(); if ( ok ) { enemy.replaces = value.GetString(); } }
+		else if ( key == "bounce" ) { ok = value.IsBool(); if ( ok ) { enemy.bounce = value.GetBool(); } }
 		else if ( key == "radius" ) { ok = wholeNumber(value, 1, 7); if ( ok ) { enemy.radius = value.GetInt(); } }
+		else if ( key == "size" )
+		{
+			ok = value.IsNumber() && value.GetDouble() >= 0.5 && value.GetDouble() <= 3.0;
+			if ( ok ) { enemy.size = value.GetDouble(); }
+		}
 		else if ( key == "spawn" )
 		{
 			ok = value.IsObject();
@@ -1061,7 +1068,7 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 			{
 				const std::string name = part->name.GetString();
 				const int number = std::atoi(name.c_str());
-				ok = ((number > 0 && std::to_string(number) == name)
+				ok = ((number > 0 && std::to_string(number) == name) || name == "helmet" || name == "mask"
 					|| std::find(std::begin(enemyPartNames), std::end(enemyPartNames), name) != std::end(enemyPartNames))
 					&& readAdjust(part->value, enemy.adjust[name]);
 			}

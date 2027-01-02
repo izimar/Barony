@@ -1377,6 +1377,25 @@ static const Overhaul::ModelAdjust* enemyAdjust(Entity* entity)
 		}
 	}
 	const auto found = enemy->adjust.find(std::to_string(entity->sprite));
+	// What a humanoid wears on its head, whatever it is.
+	Entity* const owner = entity->behavior == &actMonster ? nullptr : uidToEntity(entity->parent);
+	if ( owner && owner->behavior == &actMonster )
+	{
+		for ( const auto& worn : { std::make_pair(LIMB_HUMANOID_HELMET, "helmet"), std::make_pair(LIMB_HUMANOID_MASK, "mask") } )
+		{
+			const node_t* const node = list_Node(&owner->children, worn.first);
+			if ( !node || node->element != entity ) { continue; }
+			const auto fit = found != enemy->adjust.end() ? found : enemy->adjust.find(worn.second);
+			if ( fit == enemy->adjust.end() ) { return nullptr; }
+			if ( entity->roll == 0 ) { return &fit->second; }
+			// Most masks are drawn turned a quarter, which swaps their side and down.
+			static Overhaul::ModelAdjust turned;
+			turned = fit->second;
+			std::swap(turned.offset[1], turned.offset[2]);
+			std::swap(turned.scale[1], turned.scale[2]);
+			return &turned;
+		}
+	}
 	return found == enemy->adjust.end() ? nullptr : &found->second;
 }
 
@@ -1582,11 +1601,31 @@ static void glDrawVoxelModel(view_t* camera, Entity* entity, int mode, const Ove
 		{
 			// The frames are cropped, so stand them on the floor. The rounded sleeping pose
 			// sinks a voxel further so it doesn't look like it hovers.
-			drawZ = (Overhaul::Enemies::resting(*entity) ? 8.5 : 8.0) - model->sizez / 4.0;
+			drawZ = (Overhaul::Enemies::resting(*entity) ? 8.5 : 8.0) - model->sizez / 4.0
+				- entity->focalz; // the ghoul body's offset, applied below, would lift it
 		}
 	}
 #endif
-    v = vec4(entity->x * 2.f, -drawZ * 2.f - 1, entity->y * 2.f, 0.f);
+	real_t drawX = entity->x, drawY = entity->y;
+	float size = 1.f;
+#ifndef EDITOR
+	// A larger variant: its limbs and what it holds spread out from where it stands.
+	if ( const auto* enemy = Overhaul::Enemies::of(entity->behavior == &actMonster ? entity->getUID() : entity->parent) )
+	{
+		if ( enemy->size != 1.0 )
+		{
+			size = enemy->size;
+			const Entity* const owner = entity->behavior == &actMonster ? entity : uidToEntity(entity->parent);
+			if ( owner && owner->behavior == &actMonster && entity->behavior != &actGib )
+			{
+				drawX = owner->x + (entity->x - owner->x) * size;
+				drawY = owner->y + (entity->y - owner->y) * size;
+				drawZ = 8.0 + (drawZ - 8.0) * size; // 8 is the floor
+			}
+		}
+	}
+#endif
+    v = vec4(drawX * 2.f, -drawZ * 2.f - 1, drawY * 2.f, 0.f);
     (void)translate_mat(&m, &t, &v); t = m;
 
 #ifndef EDITOR
@@ -1613,11 +1652,11 @@ static void glDrawVoxelModel(view_t* camera, Entity* entity, int mode, const Ove
     if ( attachment ) { adjust = &attachment->fit; }
     else if ( const auto* fitted = enemyAdjust(entity) ) { adjust = fitted; }
 #endif
-    v = vec4((entity->focalx + adjust->offset[0]) * 2.f, -(entity->focalz + adjust->offset[2]) * 2.f,
-        (entity->focaly + adjust->offset[1]) * 2.f, 0.f);
+    v = vec4((entity->focalx + adjust->offset[0]) * 2.f * size, -(entity->focalz + adjust->offset[2]) * 2.f * size,
+        (entity->focaly + adjust->offset[1]) * 2.f * size, 0.f);
     (void)translate_mat(&m, &t, &v); t = m;
-    v = vec4(entity->scalex * adjust->scale[0], entity->scaley * adjust->scale[1],
-        entity->scalez * adjust->scale[2], 0.f);
+    v = vec4(entity->scalex * adjust->scale[0] * size, entity->scaley * adjust->scale[1] * size,
+        entity->scalez * adjust->scale[2] * size, 0.f);
     (void)scale_mat(&m, &t, &v); t = m;
     GL_CHECK_ERR(glUniformMatrix4fv(shader.uniform("uModel"), 1, false, (float*)&m)); // model matrix
     

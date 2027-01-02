@@ -5246,7 +5246,8 @@ void Entity::handleEffects(Stat* myStats)
 	if ( myStats->getEffectActive(EFF_HP_MP_REGEN) && (svFlags & SV_FLAG_HUNGER)
 		&& myStats->EFFECTS_TIMERS[EFF_HP_MP_REGEN] > 0 && myStats->HP > 0 )
 	{
-		if ( behavior == &actPlayer )
+		// Followers can have this too, from a meal shared with them.
+		if ( behavior == &actPlayer || behavior == &actMonster )
 		{
 			int foodMod = 5;
 			int interval = std::max(1, (30 * TICKS_PER_SECOND) / foodMod);
@@ -18600,6 +18601,40 @@ Returns true if my and your are enemies, otherwise returns false
 
 -------------------------------------------------------------------------------*/
 
+// A monster on nobody's side. Players' followers and summons are not, nor are the wandering humans
+// who can be recruited.
+static bool wildMonster(Entity& entity)
+{
+	Stat* const stat = entity.behavior == &actMonster ? entity.getStats() : nullptr;
+	if ( !stat || stat->type == HUMAN || entity.monsterAllySummonRank || entity.monsterAllyGetPlayerLeader()
+		|| stat->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ALLY
+		|| stat->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_RECRUITABLE
+		|| (stat->type == INCUBUS && !strncmp(stat->name, "inner demon", strlen("inner demon"))) )
+	{
+		return false;
+	}
+	Entity* const leader = stat->leader_uid ? uidToEntity(stat->leader_uid) : nullptr;
+	if ( leader && leader->behavior == &actPlayer ) { return false; }
+	Stat* const leaderStats = leader ? leader->getStats() : nullptr;
+	return !leaderStats || leaderStats->type != HUMAN;
+}
+
+// Wild monsters leave each other alone, whatever their species, unless a player's magic says otherwise.
+static bool wildTruce(Entity& one, Entity& other)
+{
+	if ( !wildMonster(one) || !wildMonster(other) ) { return false; }
+	for ( Entity* entity : { &one, &other } )
+	{
+		Stat* const stat = entity->getStats();
+		if ( stat->getEffectActive(EFF_CONFUSED) || stat->getEffectActive(EFF_TABOO) ) { return false; }
+	}
+	for ( int i = 0; i < MAXPLAYERS; ++i )
+	{
+		if ( stats[i] && stats[i]->wornRing(RING_CONFLICT) ) { return false; }
+	}
+	return true;
+}
+
 bool Entity::checkEnemy(Entity* your)
 {
 	if ( your && behavior != &actPlayer && Overhaul::Enemies::resting(*your) )
@@ -18791,6 +18826,11 @@ bool Entity::checkEnemy(Entity* your)
 		{
 			return true;
 		}
+	}
+
+	if ( wildTruce(*this, *your) )
+	{
+		return false;
 	}
 
 	// if you have a leader, check whether we are enemies instead
@@ -22288,6 +22328,12 @@ void Entity::monsterAcquireAttackTarget(const Entity& target, Sint32 state, bool
 	}
 
 	if ( target.getRace() == DUCK_SMALL )
+	{
+		return;
+	}
+
+	// A stray shot from another monster starts no fight.
+	if ( wildTruce(*this, const_cast<Entity&>(target)) )
 	{
 		return;
 	}

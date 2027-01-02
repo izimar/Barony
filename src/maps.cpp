@@ -7297,7 +7297,9 @@ void assignActions(map_t* map)
                             constexpr int num_slots = sizeof(items) / sizeof(items[0]);
                             for (int c = 0; c < num_slots; ++c) {
                                 if (*(items[c])) {
-                                    if ((*(items[c]))->node) {
+                                    if ((*(items[c]))->node && runeKitSurvivesDeath(numplayers, **(items[c]))) {
+                                        // stays in the inventory, unequipped
+                                    } else if ((*(items[c]))->node) {
                                         list_RemoveNode((*(items[c]))->node);
                                     } else {
                                         free((*(items[c])));
@@ -7313,6 +7315,10 @@ void assignActions(map_t* map)
                                 if ( itemCategory(item) == SPELL_CAT )
                                 {
                                     continue;    // don't drop spells on death, stupid!
+                                }
+                                if ( runeKitSurvivesDeath(numplayers, *item) )
+                                {
+                                    continue;
                                 }
                                 list_RemoveNode(node);
                             }

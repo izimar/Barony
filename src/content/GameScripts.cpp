@@ -1168,6 +1168,18 @@ void consumed(int player, int itemType, const char* category)
 	fire(event, player);
 }
 
+void mealBuff(int player, int itemType, int effect, int strength, int ticks)
+{
+	if ( !ready() || !players[player] || !players[player]->entity || ticks <= 0 ) { return; }
+	Scripting::Event event;
+	event.name = "meal_buff";
+	event.item = itemNameStrings[itemType + 2];
+	event.effect = speciesEffectNames[effect];
+	event.strength = strength;
+	event.ticks = ticks;
+	fire(event, player);
+}
+
 void spellHit(Entity& caster, Entity& target, int spellID, int power)
 {
 	if ( caster.behavior != &actPlayer || !ready() ) { return; }

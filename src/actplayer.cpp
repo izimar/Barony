@@ -11115,6 +11115,10 @@ void actPlayer(Entity* my)
 									{
 										continue;    // don't drop spells on death, stupid!
 									}
+									if ( runeKitSurvivesDeath(PLAYER_NUM, *item) )
+									{
+										continue;
+									}
 									if ( item->type >= ARTIFACT_SWORD && item->type <= ARTIFACT_GLOVES )
 									{
 										if ( itemIsEquipped(item, PLAYER_NUM) )
@@ -11248,7 +11252,7 @@ void actPlayer(Entity* my)
                                 constexpr int num_slots = sizeof(items) / sizeof(items[0]);
                                 for (int c = 0; c < num_slots; ++c) {
                                     Item* slot = items[c];
-                                    if (slot) {
+                                    if (slot && !runeKitSurvivesDeath(PLAYER_NUM, *slot)) {
                                         stats[0]->addItemToLootingBag(PLAYER_NUM, my->x, my->y, *slot);
                                     }
                                 }
@@ -12935,6 +12939,7 @@ void actPlayer(Entity* my)
 						|| (insectoidLevitating && PLAYER_ATTACK == 0 && PLAYER_ATTACKTIME == 0) )
 					{
 						if ( entity->sprite != IronHills::part("armright") ) { entity->sprite += 2 * (stats[PLAYER_NUM]->weapon != NULL); }
+						else if ( stats[PLAYER_NUM]->weapon != NULL && IronHills::part("armright_bent") >= 0 ) { entity->sprite = IronHills::part("armright_bent"); }
 
 						if ( stats[PLAYER_NUM]->weapon == nullptr && entity->sprite != IronHills::part("armright")
 							&& (insectoidLevitating || ((PLAYER_ATTACK == MONSTER_POSE_MAGIC_WINDUP1 || PLAYER_ATTACK == MONSTER_POSE_MAGIC_WINDUP2) && showEquipment)) )
@@ -13094,6 +13099,7 @@ void actPlayer(Entity* my)
 							}
 						}
 						if ( entity->sprite != IronHills::part("armleft") ) { entity->sprite += 2 * (bendArm); }
+						else if ( bendArm && IronHills::part("armleft_bent") >= 0 ) { entity->sprite = IronHills::part("armleft_bent"); }
 					}
 					if ( multiplayer == SERVER )
 					{
@@ -13960,6 +13966,27 @@ void actPlayer(Entity* my)
 					helmet->scalex = helmscalex;
 					helmet->scaley = helmscaley;
 					helmet->scalez = helmscalez;
+				}
+
+				// The dwarf's head is broader than a human's and sits lower, so move and widen
+				// what it wears. Moving the limbs, not their focal points, suits turned models too.
+				if ( IronHills::part("head") >= 0 && my->sprite == IronHills::part("head") )
+				{
+					static ConsoleVariable<Vector4> helmFit("/dwarf_helm", { -0.5f, 1.25f, 1.3f, 0.f }); // forward, down, width
+					static ConsoleVariable<Vector4> maskFit("/dwarf_mask", { 1.25f, 2.25f, 1.2f, 0.f });
+					auto fit = [my](Entity* worn, const Vector4& v)
+					{
+						worn->x += v.x * cos(my->yaw);
+						worn->y += v.x * sin(my->yaw);
+						worn->z += v.y;
+						worn->scalex = v.z;
+						worn->scaley = v.z;
+						worn->scalez = v.z;
+					};
+					if ( helmet ) { fit(helmet, *helmFit); }
+					Vector4 face = *maskFit;
+					if ( entity->sprite == 165 || entity->sprite == 1196 ) { face.x -= 1.f; } // glasses sit flat on the nose
+					fit(entity, face);
 				}
 				break;
 				}

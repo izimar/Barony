@@ -129,6 +129,7 @@ struct Event
 	std::string item;     // consume, before_consume and before_durability_loss: item name
 	std::string category; // before_consume: "ration"; consume: "food" or "potion"
 	std::string spell;    // spell_cast: "rally"; spell_hit: the spell's internal name
+	std::string effect;   // meal_buff: the status effect the food gave
 	std::string type;     // before_damage: "melee", "ranged" or "magic"
 	std::string set;      // before_durability_loss: the item's set, if any
 	bool cancel = false;  // before_durability_loss: handlers may change this

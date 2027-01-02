@@ -20,6 +20,8 @@ inline int& firstModel()
 }
 // Marks a monster that has not initialized yet, so it becomes this variant.
 void assign(Stat& stat, const char* id);
+// The host's monster is about to initialize: a variant that "replaces" its species may take its place.
+void replace(Entity& monster, Stat& stat);
 // The host's monster is initializing: roll for a variant and apply it.
 void spawned(Entity& monster, Stat& stat);
 // The host, every game tick: repeats which monsters are variants.
