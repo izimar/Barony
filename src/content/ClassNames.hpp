@@ -41,4 +41,7 @@ constexpr int addedItemSlots = 64;
 // Spell numbers for added spells, after the stock spells. They travel as one byte.
 constexpr int firstAddedSpell = 226;
 constexpr int addedSpellSlots = 16;
+// Status effect numbers for added effects, after the stock ones and below NUMEFFECTS.
+constexpr int firstAddedEffect = 136;
+constexpr int addedEffectSlots = 24;
 constexpr int addedClassSlots = 14; // ends below the 40 classes the compendium's ids allow

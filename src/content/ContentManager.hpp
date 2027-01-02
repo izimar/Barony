@@ -97,6 +97,18 @@ struct SpellDefinition
 	int number = 0;           // added spells only
 	int mana = 0;
 	int seconds = 0;          // how long its effect lasts, 0 for the base spell's
+	int skill = -1;           // skill needed to learn it, -1 for the base spell's
+	bool scriptOnly = false;  // reaches whom its base does, but only scripts act on them
+};
+
+// A status effect that only scripts set. It shows an icon with its strength and does nothing else.
+struct EffectDefinition
+{
+	std::string id;
+	std::string name;
+	std::string tooltip;
+	std::string icon; // game image path
+	int number = 0;
 };
 
 struct SetDefinition
@@ -264,6 +276,7 @@ struct Package
 	std::vector<LootTable> loot;
 	PropSkinRules propSkins; // dungeons/prop_skins
 	std::vector<SpellDefinition> spells;
+	std::vector<EffectDefinition> effects;
 	std::map<std::string, HeldLook> heldLooks; // by the package path of the model
 	// Floor rules, from dungeons/floor_rules: main dungeon floors where no minotaur hunts, and
 	// whether a classic mode run still ends at Baron Herx instead of going on to Baphomet.

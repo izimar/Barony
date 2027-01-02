@@ -385,7 +385,8 @@ bool readLock(Package& result, rapidjson::Document& lock, std::string& error)
 	{
 		if ( !readObject("content/ids.lock.json", lock, error) ) { return false; }
 		if ( !versionOne(lock) || lock.MemberCount() != 1u + (lock.HasMember("classes") ? 1 : 0)
-			+ (lock.HasMember("equipment") ? 1 : 0) + (lock.HasMember("spells") ? 1 : 0) )
+			+ (lock.HasMember("equipment") ? 1 : 0) + (lock.HasMember("spells") ? 1 : 0)
+			+ (lock.HasMember("effects") ? 1 : 0) )
 		{
 			error = "ids.lock.json expects version 1 and known categories";
 			return false;
@@ -472,6 +473,19 @@ bool spellName(const std::string& name)
 	return name.compare(0, 6, "spell_") == 0 && name.size() < 48 && identifier(name);
 }
 
+bool readIcon(const rapidjson::Value& value, std::string& icon, std::string& error)
+{
+	std::string path;
+	if ( !readText(value, path, 63, false) || path.front() == '/' || path.find("..") != std::string::npos
+		|| path.size() < 5 || path.compare(path.size() - 4, 4, ".png") )
+	{
+		error = "icon must be a game image path ending in .png";
+		return false;
+	}
+	icon = path;
+	return true;
+}
+
 // Definitions with a base add a spell and take a number; the rest change a stock spell.
 bool loadSpells(Package& result, const rapidjson::Value& lock, std::string& error)
 {
@@ -489,7 +503,7 @@ bool loadSpells(Package& result, const rapidjson::Value& lock, std::string& erro
 	}
 	const auto spell = [&](const std::string& id, const rapidjson::Document& doc)
 	{
-		if ( !checkMembers(doc, { "name", "tooltip", "mana" }, { "base", "seconds", "icon" }, error) ) { return false; }
+		if ( !checkMembers(doc, { "name", "tooltip", "mana" }, { "base", "seconds", "icon", "skill", "script_only" }, error) ) { return false; }
 		SpellDefinition next;
 		next.id = id;
 		next.internalName = "spell_" + id;
@@ -520,21 +534,62 @@ bool loadSpells(Package& result, const rapidjson::Value& lock, std::string& erro
 			if ( !wholeNumber(doc["seconds"], 1, 600) ) { error = "seconds must be from 1 to 600"; return false; }
 			next.seconds = doc["seconds"].GetInt();
 		}
-		if ( doc.HasMember("icon") )
+		if ( doc.HasMember("skill") )
 		{
-			std::string path;
-			if ( !readText(doc["icon"], path, 63, false) || path.front() == '/' || path.find("..") != std::string::npos
-				|| path.size() < 5 || path.compare(path.size() - 4, 4, ".png") )
+			if ( !wholeNumber(doc["skill"], 0, 100) ) { error = "skill must be from 0 to 100"; return false; }
+			next.skill = doc["skill"].GetInt();
+		}
+		if ( doc.HasMember("script_only") )
+		{
+			if ( !doc["script_only"].IsBool() || next.base != "spell_trolls_blood" )
 			{
-				error = "icon must be a game image path ending in .png";
+				error = "script_only is true or false and needs the base spell_trolls_blood";
 				return false;
 			}
-			next.icon = path;
+			next.scriptOnly = doc["script_only"].GetBool();
 		}
+		if ( doc.HasMember("icon") && !readIcon(doc["icon"], next.icon, error) ) { return false; }
 		result.spells.push_back(std::move(next));
 		return true;
 	};
 	return eachDefinition(result, "spells", spell, error);
+}
+
+// Status effects that scripts set with unit:set_status.
+bool loadEffects(Package& result, const rapidjson::Value& lock, std::string& error)
+{
+	std::map<std::string, int> slots;
+	if ( !Registry::assign({ "effects", firstAddedEffect, addedEffectSlots }, result.definitions, lock, slots, error) )
+	{
+		return false;
+	}
+	const auto effect = [&](const std::string& id, const rapidjson::Document& doc)
+	{
+		if ( !checkMembers(doc, { "name", "tooltip", "icon" }, {}, error) ) { return false; }
+		EffectDefinition next;
+		next.id = id;
+		next.number = slots.at(id);
+		if ( std::any_of(std::begin(speciesEffectNames), std::end(speciesEffectNames),
+			[&id](const char* known) { return id == known; }) )
+		{
+			error = "uses the name of a stock effect";
+			return false;
+		}
+		if ( !readText(doc["name"], next.name, 48, false) || next.name.find('%') != std::string::npos )
+		{
+			error = "name must be 1 to 48 characters without %";
+			return false;
+		}
+		if ( !readText(doc["tooltip"], next.tooltip, 256, true) || next.tooltip.find('%') != std::string::npos )
+		{
+			error = "tooltip must be 1 to 256 characters without %";
+			return false;
+		}
+		if ( !readIcon(doc["icon"], next.icon, error) ) { return false; }
+		result.effects.push_back(std::move(next));
+		return true;
+	};
+	return eachDefinition(result, "effects", effect, error);
 }
 
 // Items, the sets made of them and where they are found.
@@ -1917,7 +1972,7 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 	}
 	bool ok = true;
 	if ( category == "classes" || category == "equipment" || category == "sets" || category == "loot"
-		|| category == "spells" || category == "enemies"
+		|| category == "spells" || category == "effects" || category == "enemies"
 		|| category == "species" || category == "animations"
 		|| category == "bodies" || key == "dungeons/prop_skins" )
 	{
@@ -2163,7 +2218,8 @@ bool readPackage(Package& result, std::string& error)
 	}
 	addedItems = &result.definitions;
 	rapidjson::Document lock;
-	if ( !readLock(result, lock, error) || !loadSpells(result, lock, error) || !loadItems(result, lock, error)
+	if ( !readLock(result, lock, error) || !loadSpells(result, lock, error)
+		|| !loadEffects(result, lock, error) || !loadItems(result, lock, error)
 		|| !loadClasses(result, lock, error) ) { return false; }
 	if ( !loadEnemies(result, error) || !loadSpecies(result, error)
 		|| !loadAnimations(result, error)

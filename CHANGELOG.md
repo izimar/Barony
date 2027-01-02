@@ -2,6 +2,7 @@
 
 ## 0.10.0 · Unreleased
 
+- Packages can add status effects that scripts set and that show their strength as a number, set the skill a spell needs, and make an area spell that only scripts act on. The new `healing` modifier raises what healing spells and potions give, and scripts can read it. Lobby protocol 24.
 - The Lonely Mountain Dwarf's plate only halves a hit it can pay for in full, and is kept otherwise.
 - Enemy variants can set a `glow`, a package can give a bestiary entry its own model, and a package data file can choose how props look. Engine API 17. Lobby protocol 23.
 - Floor kits can build a fixed frame with a random maze in it, and can have open edges that players fall from. Reward nodes pay out once when dug. See [floor kits](FLOOR_KITS.md). The floor report counts nodes, their gold, refused layouts and anything past an edge, and now fixes the per-game draws so that reports repeat exactly. Lobby protocol 21. The floor check finds monsters and ground that are partly in a wall or a model.

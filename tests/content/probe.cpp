@@ -10,6 +10,7 @@
 #include <iostream>
 #include <random>
 #include <set>
+#include <sstream>
 
 // Plans many floors and walks each one. Returns an empty string when the planner keeps its promises.
 std::string checkFloorKits()
@@ -283,9 +284,12 @@ struct FakeWorld : Overhaul::Scripting::World
 	int allies(uint32_t, uint32_t* out, int) override { out[0] = 100; out[1] = 101; return 2; }
 	bool banner(uint32_t, double& x, double& y) override { x = 3; y = 4; return planted; }
 	void heal(uint32_t, int amount) override { hp += amount; }
+	double healingReceived(uint32_t id) override { return 100.0 + bonuses[id].total(Overhaul::MOD_HEALING); }
+	std::map<std::string, int> statuses;
+	bool setStatus(uint32_t, const char* name, int strength, int) override { statuses[name] = strength; return true; }
 	void restoreMp(uint32_t, int amount) override { mp += amount; }
 	void spendMp(uint32_t, int amount) override { mp -= amount; }
-	int effect(uint32_t, const char* name) override { return std::string(name) == "trolls_blood" ? 1 : 0; }
+	int effect(uint32_t, const char* name) override { return std::string(name) == "trolls_blood" ? 1 : statuses[name]; }
 	int harmed = 0;
 	void damage(uint32_t, int amount, uint32_t) override { harmed += amount; }
 	void addMaxHp(uint32_t, int amount) override { maxHp += amount; }
@@ -771,9 +775,10 @@ int main(int argc, char** argv)
 		scripting::Event landed;
 		landed.name = "spell_hit";
 		landed.unit = 1;
-		landed.spell = argv[4];
 		landed.target = std::strtoul(argv[5], nullptr, 10);
-		session.fire(landed);
+		// Several spells joined by + land one after another.
+		std::stringstream casts(argv[4]);
+		while ( std::getline(casts, landed.spell, '+') ) { session.fire(landed); }
 		scripting::Event meal;
 		meal.name = "meal_buff";
 		meal.unit = 1;

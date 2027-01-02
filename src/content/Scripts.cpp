@@ -975,6 +975,34 @@ int hasEffect(lua_State* L)
 	return 1;
 }
 
+// unit:healing_received(): percent of a healing spell or potion the unit gets, 100 without bonuses.
+int healingReceived(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	lua_pushnumber(L, state.world->healingReceived(id));
+	return 1;
+}
+
+// unit:set_status(effect, strength, ticks): an added status effect; strength 0 ends it.
+int setStatus(lua_State* L)
+{
+	State& state = self(L);
+	UnitState unused;
+	const uint32_t id = checkUnit(L, state, 1, unused);
+	const char* name = luaL_checkstring(L, 2);
+	const lua_Integer strength = luaL_checkinteger(L, 3);
+	const lua_Integer ticks = luaL_optinteger(L, 4, 0);
+	luaL_argcheck(L, strength >= 0 && strength <= 255, 3, "strength must be from 0 to 255");
+	luaL_argcheck(L, ticks >= (strength ? 1 : 0) && ticks <= durationLimit, 4, "invalid duration");
+	if ( !state.world->setStatus(id, name, static_cast<int>(strength), static_cast<int>(ticks)) )
+	{
+		return luaL_error(L, "unknown added effect %s", name);
+	}
+	return 0;
+}
+
 // unit:damage(amount [, source])
 int damage(lua_State* L)
 {
@@ -1335,6 +1363,8 @@ int unitIndex(lua_State* L)
 	else if ( !std::strcmp(key, "set_stat") ) { pushFunction(L, state, setStat); }
 	else if ( !std::strcmp(key, "damage") ) { pushFunction(L, state, damage); }
 	else if ( !std::strcmp(key, "heal") ) { pushFunction(L, state, unitMethod<&World::heal>); }
+	else if ( !std::strcmp(key, "healing_received") ) { pushFunction(L, state, healingReceived); }
+	else if ( !std::strcmp(key, "set_status") ) { pushFunction(L, state, setStatus); }
 	else if ( !std::strcmp(key, "restore_mp") ) { pushFunction(L, state, unitMethod<&World::restoreMp>); }
 	else if ( !std::strcmp(key, "spend_mp") ) { pushFunction(L, state, unitMethod<&World::spendMp>); }
 	else if ( !std::strcmp(key, "add_max_hp") ) { pushFunction(L, state, unitMethod<&World::addMaxHp>); }

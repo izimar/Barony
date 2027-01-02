@@ -6195,7 +6195,9 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 				{
 					int amount = element->duration;
 					// A spell definition keeps the duration fixed and scales what a script heals.
-					const bool defined = Overhaul::GameScripts::spellDefined(spell->ID);
+					const auto* definition = Overhaul::spellDefinition(spell->spell_internal_name);
+					const bool defined = definition != nullptr;
+					const bool scriptOnly = definition && definition->scriptOnly;
 					int power = 100;
 					if ( defined )
 					{
@@ -6215,10 +6217,10 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 						messagePlayerColor(player, MESSAGE_COMBAT, makeColorRGB(255, 255, 255), Language::get(3400));
 					}
 
-					caster->setEffect(EFF_TROLLS_BLOOD, true, amount, true);
+					if ( !scriptOnly ) { caster->setEffect(EFF_TROLLS_BLOOD, true, amount, true); }
 					Overhaul::GameScripts::spellHit(*caster, *caster, spell->ID, power);
 					Uint32 color = makeColorRGB(0, 255, 0);
-					messagePlayerColor(i, MESSAGE_HINT, color, Language::get(3490));
+					if ( !scriptOnly ) { messagePlayerColor(i, MESSAGE_HINT, color, Language::get(3490)); }
 					for ( node = map.creatures->first; node; node = node->next )
 					{
 						Entity* entity = (Entity*)(node->element);
@@ -6233,11 +6235,11 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 
 						if ( entityDist(entity, caster) <= HEAL_RADIUS && entity->checkFriend(caster) )
 						{
-							entity->setEffect(EFF_TROLLS_BLOOD, true, amount, true);
+							if ( !scriptOnly ) { entity->setEffect(EFF_TROLLS_BLOOD, true, amount, true); }
 							Overhaul::GameScripts::spellHit(*caster, *entity, spell->ID, power);
 							playSoundEntity(entity, 168, 128);
 							spawnMagicEffectParticles(entity->x, entity->y, entity->z, 169);
-							if ( entity->behavior == &actPlayer )
+							if ( entity->behavior == &actPlayer && !scriptOnly )
 							{
 								messagePlayerColor(entity->skill[2], MESSAGE_HINT, color, Language::get(3490));
 							}

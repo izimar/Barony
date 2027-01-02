@@ -1719,6 +1719,7 @@ void ItemTooltips_t::readItemLocalizationsFromFile(bool forceLoadBaseDirectory)
 		next.internalName = added.internalName;
 		next.mana = added.mana;
 		if ( added.seconds ) { next.duration = added.seconds * TICKS_PER_SECOND; }
+		if ( added.skill >= 0 ) { next.difficulty = added.skill; }
 		if ( !added.base.empty() )
 		{
 			next.spellbookInternalName = next.magicstaffInternalName = next.fociInternalName = "";
