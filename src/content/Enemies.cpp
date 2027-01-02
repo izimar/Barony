@@ -46,6 +46,7 @@ const EnemyDefinition* graveVariant(const std::string& special)
 	}
 	return nullptr;
 }
+const EnemyDefinition* previewed = nullptr;
 std::unordered_map<uint32_t, int> variants; // by entity UID, to the number in package().enemies
 std::unordered_map<uint32_t, int> looks;    // by entity UID, to the number in its variant's looks
 uint64_t floorSeen = 0;
@@ -504,8 +505,19 @@ void listen(Entity& monster)
 		}
 	}
 }
+void preview(const char* special)
+{
+	previewed = nullptr;
+	if ( !special || firstModel() < 0 ) { return; }
+	for ( const EnemyDefinition& enemy : package().enemies )
+	{
+		if ( enemy.special == special && enemy.spawnPercent >= 100 ) { previewed = &enemy; return; }
+	}
+}
+
 const EnemyDefinition* of(uint32_t uid)
 {
+	if ( uid == previewUid ) { return previewed; }
 	checkFloor();
 	const auto found = variants.find(uid);
 	if ( found == variants.end() ) { return nullptr; }

@@ -31,6 +31,7 @@
 #include "content/ContentManager.hpp"
 #include "content/FloorKitBuild.hpp"
 #include "content/NodeSpots.hpp"
+#include "content/PropSkins.hpp"
 #include "content/Scenery.hpp"
 #include "content/SceneryLoader.hpp"
 
@@ -1556,6 +1557,9 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 		}
 	}
 
+#ifndef EDITOR
+	Overhaul::PropSkins::clearZones();
+#endif
 	// a floor kit builds its own rooms once we know which others it has to make space for
 	const auto floorKit = Overhaul::FloorKit::Floor::find(levelset);
 
@@ -11215,6 +11219,7 @@ void assignActions(map_t* map)
 #ifndef EDITOR
 	if ( map == &::map ) { Overhaul::Nodes::shareGold(); }
 	Overhaul::SceneryLoader::use(sceneryDrawn);
+	if ( map == &::map ) { Overhaul::PropSkins::apply(); }
 #endif
 }
 

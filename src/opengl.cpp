@@ -1503,7 +1503,7 @@ static void glDrawVoxelModel(view_t* camera, Entity* entity, int mode, const Ove
 	}
 #endif
 	if (modelindex < 0) {
-		modelindex = entity->sprite;
+		modelindex = entity->skinModel && entity->sprite == entity->skinOf ? entity->skinModel : entity->sprite;
 	}
 #ifndef EDITOR
 	Overhaul::SceneryLoader::upload(); // no-op unless the map's scenery changed
@@ -1719,6 +1719,16 @@ static void glDrawVoxelModel(view_t* camera, Entity* entity, int mode, const Ove
     } else {
         uploadLightUniforms(camera, shader, entity, mode, true);
     }
+#ifndef EDITOR
+    // A variant that gives off light of its own.
+    const auto* glowing = Overhaul::Enemies::firstModel() < 0 || entity->flags[BRIGHT] || mode != REALCOLORS ? nullptr
+        : Overhaul::Enemies::of(entity->behavior == &actMonster ? entity->getUID() : entity->parent);
+    if ( glowing && (glowing->glow[0] > 0.0 || glowing->glow[1] > 0.0 || glowing->glow[2] > 0.0) )
+    {
+        const GLfloat glow[4] = { (float)glowing->glow[0], (float)glowing->glow[1], (float)glowing->glow[2], 0.f };
+        GL_CHECK_ERR(glUniform4fv(shader.uniform("uColorAdd"), 1, glow));
+    }
+#endif
     
     // draw mesh
 #ifdef VERTEX_ARRAYS_ENABLED

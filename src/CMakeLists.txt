@@ -22,6 +22,7 @@ list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/content/FloorKitBuild.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/content/NodeSpots.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/content/SceneryLoader.cpp"
+	"${CMAKE_CURRENT_SOURCE_DIR}/content/PropSkins.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/content/FloorReport.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/collision.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/light.cpp"

@@ -125,6 +125,7 @@ bool Floor::copyPiece(const Cell& cell, int cellX, int cellY, const Pick& pick)
 	else
 	{
 		const int left = cellX * kit.cell, top = cellY * kit.cell;
+		zones.push_back({ left, top, kit.cell, kit.cell, piece.id, cell.role });
 		for ( int x = 0; x < kit.cell; ++x )
 		{
 			for ( int y = 0; y < kit.cell; ++y )
@@ -200,6 +201,7 @@ bool Floor::stamp(const std::string& name, const std::string& role, int left, in
 			}
 		}
 		copyObjects(source, role, left, top, pick);
+		zones.push_back({ left, top, static_cast<int>(source.width), static_cast<int>(source.height), name, role });
 		const Rules own{ left, top, static_cast<int>(source.width), static_cast<int>(source.height),
 			source.flags[MAP_FLAG_DISABLETRAPS] == 1, source.flags[MAP_FLAG_DISABLEMONSTERS] == 1, source.flags[MAP_FLAG_DISABLELOOT] == 1 };
 		if ( own.traps || own.monsters || own.loot ) { pieceRules.push_back(own); }
@@ -982,6 +984,12 @@ void Floor::closeCeilings()
 void Floor::applyPieces()
 {
 	if ( kit.openEdges ) { Edges::mark(); }
+	for ( auto zone : zones )
+	{
+		zone.x += originX;
+		zone.y += originY;
+		PropSkins::addZone(zone);
+	}
 	std::vector<std::pair<std::string, FloorMaze::Face>> placed = gridNodes;
 	if ( maze )
 	{

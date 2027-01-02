@@ -13916,7 +13916,7 @@ failed:
 		else if ( race == RACE_LONELY_MOUNTAIN_DWARF )
 		{
 			raceDescriptionData.title = "Lonely Mountain Dwarf";
-			raceDescriptionData.textLeft = "\nTraits\n- +15% max health\n- Spells cost plate\n- Male only\n\nMithril Plate\n- Halves hits while\n  at 25% or more\n- A hit wears off 25%,\n  15% if blocked\n- Regains 1% every 3s\n- 1 MP costs 1%";
+			raceDescriptionData.textLeft = "\nTraits\n- +15% max health\n- Spells cost plate\n- Male only\n\nMithril Plate\n- Halves a hit for\n  25% of the bar,\n  15% if blocked\n- Too low: full hit,\n  bar is kept\n- Regains 1% every 3s\n- 1 MP costs 1%";
 			raceDescriptionData.textRight = "";
 			raceDescriptionData.racialSpells = "";
 		}

@@ -180,12 +180,12 @@ try {
     Set-Content $classPath $badClass -Encoding ASCII
     Assert-Rejected { & $check } 'Missing mp'
     Copy-Item -LiteralPath "$source\cook.json" -Destination $classPath -Force
-    $settings.requires_engine_api = 17
+    $settings.requires_engine_api = 18
     $settings | ConvertTo-Json -Compress | Set-Content $manifest -Encoding ASCII
     Assert-Rejected { & $check } 'Incompatible'
     Assert-Rejected { & $launch -PrepareOnly } 'Incompatible'
     & $launch -Vanilla -PrepareOnly 6>$null
-    $settings.requires_engine_api = 16
+    $settings.requires_engine_api = 17
     $settings | ConvertTo-Json -Compress | Set-Content $manifest -Encoding ASCII
     & $deploy 6>$null
     Test-SettingEdit classes/cook @{id='captain'} -Invalid
