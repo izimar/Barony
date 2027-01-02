@@ -290,6 +290,8 @@ struct Package
 	// least chance it has below basic skill.
 	int tinkeringRate = 100;
 	int tinkeringNovice = 0;
+	// Whether new characters can be of the base game's classes, from progression/class_choice.
+	bool baseClasses = true;
 	RallySettings rally;
 	HornSettings horn;
 	int presenceDivisor = 8;
@@ -308,6 +310,8 @@ bool mount(const std::string& root, std::string& error, ItemCheck knownItem = nu
 const ClassDefinition* classDefinition(int classId);
 const SpellDefinition* spellDefinition(const std::string& internalName); // null if not defined
 bool classExists(int classId); // compiled or added; empty slots are hidden everywhere
+bool classSelectable(int classId); // open to new characters; existing ones keep any class that exists
+int defaultClass(); // the first selectable class
 std::string classInternalName(int classId); // "class_<id>", empty without a class
 int classNumber(const std::string& internalName); // -1 if unknown
 bool isPackagePath(const std::string& path);

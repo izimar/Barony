@@ -33306,7 +33306,7 @@ void GenericGUIMenu::AssistShrineGUI_t::createAssistShrine()
 							!= VALID_OK_CHARACTER )
 						{
 							// reset class
-							gui.savedClass = CLASS_BARBARIAN;
+							gui.savedClass = Overhaul::defaultClass();
 						}
 					}
 				}
@@ -33485,7 +33485,7 @@ void GenericGUIMenu::AssistShrineGUI_t::createAssistShrine()
 					!= VALID_OK_CHARACTER )
 				{
 					// reset class
-					gui.savedClass = CLASS_BARBARIAN;
+					gui.savedClass = Overhaul::defaultClass();
 
 					gui.addNotification(Language::get(6338), Language::get(6333), "",
 						GenericGUIMenu::AssistShrineGUI_t::AssistNotification_t::NOTIF_CLASS_RESET);

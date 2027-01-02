@@ -14197,8 +14197,8 @@ failed:
 					}
 					if (isCharacterValidFromDLC(*stats[index], client_classes[index]) != VALID_OK_CHARACTER) {
 						// perhaps the class is not valid for this race.
-						// if so, change the class to the default (Barbarian)
-						client_classes[index] = 0; // TODO CHALLENGE RUN
+						// if so, change the class to the default
+						client_classes[index] = Overhaul::defaultClass(); // TODO CHALLENGE RUN
 
 						if ( gameModeManager.currentSession.challengeRun.isActive() )
 						{
@@ -16494,9 +16494,9 @@ failed:
 				auto check = isCharacterValidFromDLC(*stats[index], client_classes[index]);
 				if (check != VALID_OK_CHARACTER) {
 					// player tried to play a class they haven't unlocked for this race
-					// revert them to a barbarian.
+					// revert them to the default class.
 					soundError();
-					client_classes[index] = CLASS_BARBARIAN;
+					client_classes[index] = Overhaul::defaultClass();
 					stats[index]->clearStats();
 					initClass(index);
 					sendPlayerOverNet();
@@ -17037,7 +17037,8 @@ failed:
 		    (*class_name->getTickCallback())(*class_name);
 		}
 
-		const auto listed = listedClasses();
+		auto listed = listedClasses();
+		listed.erase(std::remove_if(listed.begin(), listed.end(), [](int c) { return !isClassOffered(c); }), listed.end());
 		const int num_listed = static_cast<int>(listed.size());
 		const int height = std::max(254, 6 + 54 * (int)(num_listed / 4 + ((num_listed % 4) ? 1 : 0)));
 
@@ -17180,7 +17181,7 @@ failed:
             saveLastCharacter(index, multiplayer);
         });
 
-		auto current_class_name = classKey(Overhaul::classExists(client_classes[index]) ? client_classes[index] : 0);
+		auto current_class_name = classKey(isClassOffered(client_classes[index]) ? client_classes[index] : Overhaul::defaultClass());
 
         bool selected_button = false;
 		static const std::string prefix = "*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/";
@@ -17472,7 +17473,7 @@ failed:
             stats[index]->playerRace = RACE_HUMAN;
             stats[index]->sex = static_cast<sex_t>(RNG.getU8() % 2);
             stats[index]->stat_appearance = RNG.uniform(0, NUMAPPEARANCES - 1);
-            client_classes[index] = 0;
+            client_classes[index] = Overhaul::defaultClass();
 
 			bool challengeRunModified = false;
 			if ( gameModeManager.currentSession.challengeRun.isActive() )
@@ -19115,7 +19116,7 @@ failed:
 						stats[c]->playerRace = RACE_HUMAN;
 						stats[c]->sex = static_cast<sex_t>(RNG.getU8() % 2);
 						stats[c]->stat_appearance = RNG.uniform(0, NUMAPPEARANCES - 1);
-						client_classes[c] = 0;
+						client_classes[c] = Overhaul::defaultClass();
 					}
 
 					bool challengeRunModified = false;

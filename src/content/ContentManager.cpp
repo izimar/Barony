@@ -2003,6 +2003,12 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 		fields.integer("novice_chance_percent", result.tinkeringNovice, 0, 100);
 		ok = fields.complete();
 	}
+	else if ( key == "progression/class_choice" )
+	{
+		ok = checkMembers(doc, { "base_classes" }, {}, error);
+		if ( ok && !doc["base_classes"].IsBool() ) { error = "base_classes must be true or false"; ok = false; }
+		if ( ok ) { result.baseClasses = doc["base_classes"].GetBool(); }
+	}
 	else if ( key == "abilities/rally" )
 	{
 		if ( !readOwner(doc, id, result) ) { error = path + " expected a class"; return false; }
@@ -2221,6 +2227,11 @@ bool readPackage(Package& result, std::string& error)
 	if ( !readLock(result, lock, error) || !loadSpells(result, lock, error)
 		|| !loadEffects(result, lock, error) || !loadItems(result, lock, error)
 		|| !loadClasses(result, lock, error) ) { return false; }
+	if ( !result.baseClasses && result.classes.empty() )
+	{
+		error = "progression/class_choice leaves no class to play";
+		return false;
+	}
 	if ( !loadEnemies(result, error) || !loadSpecies(result, error)
 		|| !loadAnimations(result, error)
 		|| !loadBodies(result, error) || !loadPropSkins(result, error) ) { return false; }
@@ -2382,6 +2393,16 @@ bool classExists(int classId)
 {
 	return (classId >= 0 && classId < static_cast<int>(playerClassInternalNames.size()))
 		|| classDefinition(classId);
+}
+
+bool classSelectable(int classId)
+{
+	return active.baseClasses ? classExists(classId) : classDefinition(classId) != nullptr;
+}
+
+int defaultClass()
+{
+	return active.baseClasses || active.classes.empty() ? 0 : active.classes.begin()->first;
 }
 
 std::string classInternalName(int classId)

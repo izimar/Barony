@@ -311,6 +311,15 @@ try {
     }
     Set-Content $lock ($baseLock.Replace('"captain": 27', '"captain": 27, "gone": 28, "tinker": 29')) -Encoding ascii
     Assert-Probe $root 0 '^26 cook 27 captain 29 tinker$' '--classes'
+    # Hiding the base classes from new characters keeps them known to the game.
+    Assert-Probe $root 0 '^0 1 1 0$' '--class-choice'
+    $choice = "$root/definitions/progression/class_choice.json"
+    New-Item -ItemType Directory -Path "$root/definitions/progression" -Force | Out-Null
+    foreach ($case in @(@('true','^0 1 1 0$',0), @('false','^26 0 1 0$',0), @('1','base_classes must be true or false',1))) {
+        Set-Content $choice ('{"version":1,"id":"class_choice","base_classes":' + $case[0] + '}') -Encoding ascii
+        Assert-Probe $root $case[2] $case[1] '--class-choice'
+    }
+    Remove-Item $choice
     Assert-Probe $root 0 'start 0 0' tinker
     Remove-Item "$classes/tinker.json"
     Set-Content $lock $baseLock -Encoding ascii

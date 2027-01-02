@@ -573,6 +573,13 @@ int main(int argc, char** argv)
 		std::cout << '\n';
 		if ( Overhaul::classExists(39) || !Overhaul::classExists(25) ) { result = 12; }
 	}
+	// The default class, then whether new characters can be a base class, an added one and an empty slot.
+	else if ( argc == 3 && std::string(argv[2]) == "--class-choice" )
+	{
+		std::cout << Overhaul::defaultClass() << ' ' << Overhaul::classSelectable(0) << ' '
+			<< Overhaul::classSelectable(26) << ' ' << Overhaul::classSelectable(39) << '\n';
+		if ( !Overhaul::classExists(0) ) { result = 12; }
+	}
 	else if ( argc == 3 && std::string(argv[2]) == "--items" )
 	{
 		for ( const auto& item : pkg.items )
