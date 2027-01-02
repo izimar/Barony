@@ -7,6 +7,9 @@
 #include "../net.hpp"
 #include "../mod_tools.hpp"
 #include "Bodies.hpp"
+#include "GameScripts.hpp"
+#include "HeldLooks.hpp"
+#include "Scripts.hpp"
 #include "MotionData.hpp"
 #include "Motion.hpp"
 #include <algorithm>
@@ -136,6 +139,43 @@ void attach(Entity* my, Entity* limb, int species, int part, const Motion& motio
 	}
 }
 
+// Slots, as numbered in Scripting::slotNames.
+enum Slot { WEAPON_SLOT, OFFHAND_SLOT, MASK_SLOT, HELMET_SLOT, GLOVES_SLOT, BOOTS_SLOT, BREASTPLATE_SLOT, CLOAK_SLOT };
+
+// The item to draw in a slot: none when a monster_look handler hides it. Host only.
+Item* worn(Entity* my, Stat* stats, int slot, Item* item)
+{
+	if ( !item || my->behavior != &actMonster ) { return item; }
+	return GameScripts::monsterLook(*my, *stats, slot, *item) == GameScripts::lookHidden ? nullptr : item;
+}
+
+// A held limb showing its item, or the model a monster_look handler chose for it.
+void showHeld(Entity* my, Stat* stats, Entity* limb, int slot, Item* item)
+{
+	const int look = my->behavior == &actMonster
+		? GameScripts::monsterLook(*my, *stats, slot, *item) : GameScripts::lookDefault;
+	limb->sprite = look >= 0 ? look : itemModel(item);
+	if ( look == GameScripts::lookHidden ) { limb->flags[INVISIBLE] = true; }
+}
+
+// A held look that is part of the arm moves exactly as the arm does.
+void followArm(const Entity* arm, Entity* held)
+{
+	if ( !arm ) { return; }
+	const HeldLook* const look = heldLook(held->sprite);
+	if ( !look || !look->followArm ) { return; }
+	held->x = arm->x;
+	held->y = arm->y;
+	held->z = arm->z;
+	held->yaw = arm->yaw;
+	held->pitch = arm->pitch;
+	held->roll = arm->roll;
+	held->focalx = arm->focalx;
+	held->focaly = arm->focaly;
+	held->focalz = arm->focalz;
+	held->scalex = held->scaley = held->scalez = 1.0;
+}
+
 void arm(Entity* my, Stat* stats, Entity* limb, int species, const MotionPart& part, int bodypart,
 	const Hooks& hooks)
 {
@@ -144,7 +184,7 @@ void arm(Entity* my, Stat* stats, Entity* limb, int species, const MotionPart& p
 	{
 		if ( multiplayer != CLIENT )
 		{
-			if ( stats->gloves == nullptr )
+			if ( worn(my, stats, GLOVES_SLOT, stats->gloves) == nullptr )
 			{
 				limb->sprite = ownModel(part.model, *my, stats);
 			}
@@ -365,7 +405,8 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				{
 					if ( multiplayer != CLIENT )
 					{
-						if ( !part.wears || myStats->breastplate == nullptr || !itemModel(myStats->breastplate, shortItems(*motion, *my), my) )
+						if ( !part.wears || !worn(my, myStats, BREASTPLATE_SLOT, myStats->breastplate)
+							|| !itemModel(myStats->breastplate, shortItems(*motion, *my), my) )
 						{
 							entity->sprite = ownModel(part.model, *my, myStats);
 						}
@@ -381,7 +422,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				{
 					// A client only has the model to go by.
 					const bool wide = multiplayer != CLIENT
-						? myStats->breastplate != nullptr && itemModel(myStats->breastplate, shortItems(*motion, *my), my)
+						? worn(my, myStats, BREASTPLATE_SLOT, myStats->breastplate) && itemModel(myStats->breastplate, shortItems(*motion, *my), my)
 						: armored(part, entity->sprite);
 					if ( wide )
 					{
@@ -392,7 +433,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				if ( part.armoredDepth > 0.0 )
 				{
 					const bool wide = multiplayer != CLIENT
-						? myStats->breastplate != nullptr && itemModel(myStats->breastplate, shortItems(*motion, *my), my)
+						? worn(my, myStats, BREASTPLATE_SLOT, myStats->breastplate) && itemModel(myStats->breastplate, shortItems(*motion, *my), my)
 						: armored(part, entity->sprite);
 					if ( wide ) { entity->scaley = part.armoredDepth; }
 				}
@@ -419,7 +460,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				{
 					if ( multiplayer != CLIENT )
 					{
-						if ( !part.wears || myStats->shoes == nullptr )
+						if ( !part.wears || !worn(my, myStats, BOOTS_SLOT, myStats->shoes) )
 						{
 							entity->sprite = ownModel(part.model, *my, myStats);
 						}
@@ -458,8 +499,8 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 					}
 					else
 					{
-						entity->sprite = itemModel(myStats->weapon);
 						entity->flags[INVISIBLE] = itemCategory(myStats->weapon) == SPELLBOOK;
+						showHeld(my, myStats, entity, WEAPON_SLOT, myStats->weapon);
 					}
 					sync(my, entity, bodypart, true);
 				}
@@ -483,7 +524,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 					else
 					{
 						entity->flags[INVISIBLE] = false;
-						entity->sprite = itemModel(myStats->shield);
+						showHeld(my, myStats, entity, OFFHAND_SLOT, myStats->shield);
 						if ( motion->quiverModel && itemTypeIsQuiver(myStats->shield->type) )
 						{
 							if ( motion->quiverByHead ) { entity->handleQuiverThirdPersonModel(*myStats, my->sprite); }
@@ -502,12 +543,13 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				}
 				if ( hooks.shield ) { hooks.shield(*my, *entity, shieldarm); }
 				else { my->handleHumanoidShieldLimb(entity, shieldarm); }
+				followArm(shieldarm, entity);
 				break;
 			case LIMB_HUMANOID_CLOAK:
 				if ( motion->cloakPivot >= 0 ) { pivot(entity, species, motion->cloakPivot); }
 				if ( multiplayer != CLIENT )
 				{
-					if ( myStats->cloak == nullptr || myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
+					if ( !worn(my, myStats, CLOAK_SLOT, myStats->cloak) || myStats->getEffectActive(EFF_INVISIBLE) || wearingring ) //TODO: isInvisible()?
 					{
 						entity->flags[INVISIBLE] = true;
 					}
@@ -540,7 +582,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				if ( multiplayer != CLIENT )
 				{
 					entity->sprite = itemModel(myStats->helmet);
-					entity->flags[INVISIBLE] = myStats->helmet == nullptr
+					entity->flags[INVISIBLE] = !worn(my, myStats, HELMET_SLOT, myStats->helmet)
 						|| myStats->getEffectActive(EFF_INVISIBLE) || wearingring; //TODO: isInvisible()?
 					sync(my, entity, bodypart, true);
 				}
@@ -562,7 +604,7 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 				entity->roll = PI / 2;
 				if ( multiplayer != CLIENT )
 				{
-					entity->flags[INVISIBLE] = myStats->mask == nullptr
+					entity->flags[INVISIBLE] = !worn(my, myStats, MASK_SLOT, myStats->mask)
 						|| myStats->getEffectActive(EFF_INVISIBLE) || wearingring; //TODO: isInvisible()?
 					if ( myStats->mask != nullptr )
 					{
@@ -626,8 +668,9 @@ void humanoid(Entity* my, Stat* myStats, double dist, int species, const Hooks& 
 	if ( shieldNode )
 	{
 		Entity* shieldEntity = static_cast<Entity*>(shieldNode->element);
+		const HeldLook* const look = heldLook(shieldEntity->sprite);
 		if ( shieldEntity->sprite != items[TOOL_TORCH].index && shieldEntity->sprite != items[TOOL_LANTERN].index
-			&& shieldEntity->sprite != items[TOOL_CRYSTALSHARD].index )
+			&& shieldEntity->sprite != items[TOOL_CRYSTALSHARD].index && !(look && look->followArm) )
 		{
 			shieldEntity->yaw -= PI / 6;
 		}

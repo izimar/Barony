@@ -10,6 +10,7 @@
 #include "../prng.hpp"
 #include "../collision.hpp"
 #include "../engine/audio/sound.hpp"
+#include "GameScripts.hpp"
 #include "Enemies.hpp"
 #include "ContentManager.hpp"
 #include "Species.hpp"
@@ -46,6 +47,7 @@ const EnemyDefinition* graveVariant(const std::string& special)
 	return nullptr;
 }
 std::unordered_map<uint32_t, int> variants; // by entity UID, to the number in package().enemies
+std::unordered_map<uint32_t, int> looks;    // by entity UID, to the number in its variant's looks
 uint64_t floorSeen = 0;
 
 // UIDs are only meaningful on the floor they were given out on.
@@ -56,6 +58,7 @@ void checkFloor()
 	if ( now != floorSeen )
 	{
 		variants.clear();
+		looks.clear();
 		floorSeen = now;
 	}
 }
@@ -173,8 +176,21 @@ void crownThumpus(Entity& monster, Stat& stat)
 	}
 }
 
+// The look a monster's "body_look" attribute names, -1 for the variant's own models.
+int lookOf(const EnemyDefinition& enemy, Stat& stat)
+{
+	const std::string name = stat.getAttribute("body_look");
+	for ( size_t i = 0; i < enemy.looks.size(); ++i )
+	{
+		if ( enemy.looks[i].first == name ) { return static_cast<int>(i); }
+	}
+	return -1;
+}
+
 void send(uint32_t uid, int number)
 {
+	const auto found = looks.find(uid);
+	const int look = found == looks.end() ? -1 : found->second;
 	for ( int i = 1; i < MAXPLAYERS; ++i )
 	{
 		if ( client_disconnected[i] || players[i]->isLocalPlayer() ) { continue; }
@@ -182,7 +198,8 @@ void send(uint32_t uid, int number)
 		SDLNet_Write32(uid, &net_packet->data[4]);
 		SDLNet_Write16(static_cast<Uint16>(number), &net_packet->data[8]);
 		net_packet->address = net_clients[i - 1];
-		net_packet->len = 10;
+		net_packet->data[10] = static_cast<Uint8>(look + 1);
+		net_packet->len = 11;
 		sendPacketSafe(net_sock, -1, net_packet, i - 1);
 	}
 }
@@ -237,6 +254,11 @@ int roll(Entity& monster, const Stat& stat)
 
 void assign(Stat& stat, const char* id)
 {
+	// Before the species starts, which picks the head by sex.
+	for ( const auto& enemy : package().enemies )
+	{
+		if ( enemy.id == id && enemy.sex >= 0 ) { stat.sex = enemy.sex ? FEMALE : MALE; }
+	}
 	stat.setAttribute(attribute, id);
 	stat.MISC_FLAGS[STAT_FLAG_DISABLE_MINIBOSS] = 1;
 }
@@ -299,6 +321,7 @@ void spawned(Entity& monster, Stat& stat)
 	widen(monster, enemy);
 	voice(monster, stat, enemy);
 	variants[monster.getUID()] = number;
+	looks[monster.getUID()] = lookOf(enemy, stat); // a saved monster keeps its look
 	printlog("[Content] enemy %s spawned as a %s (uid %u)", enemy.id.c_str(), enemy.base.c_str(), monster.getUID());
 	if ( multiplayer == SERVER ) { send(monster.getUID(), number); }
 }
@@ -318,11 +341,27 @@ void update()
 	}
 }
 
-void received(uint32_t uid, int number)
+void dressed(Entity& monster, Stat& stat)
+{
+	const auto found = variants.find(monster.getUID());
+	if ( multiplayer == CLIENT || found == variants.end() ) { return; }
+	looks[monster.getUID()] = lookOf(package().enemies[found->second], stat);
+	if ( multiplayer == SERVER ) { send(found->first, found->second); }
+}
+
+int look(uint32_t uid)
+{
+	checkFloor();
+	const auto found = looks.find(uid);
+	return found == looks.end() ? -1 : found->second;
+}
+
+void received(uint32_t uid, int number, int look)
 {
 	if ( number < 0 || number >= static_cast<int>(package().enemies.size()) ) { return; }
 	checkFloor();
 	variants[uid] = number;
+	looks[uid] = look < static_cast<int>(package().enemies[number].looks.size()) ? look : -1;
 	if ( Entity* monster = uidToEntity(uid) ) { widen(*monster, package().enemies[number]); }
 }
 
@@ -344,13 +383,26 @@ void dropLoot(const EnemyDefinition& enemy, Stat& stat)
 	}
 }
 
+namespace
+{
+const char* soundCue = nullptr; // what the sound about to play is for, when the caller says
+}
+
+SoundCue::SoundCue(const char* moment) : previous(soundCue) { soundCue = moment; }
+SoundCue::~SoundCue() { soundCue = previous; }
+
 int sound(uint32_t uid, int stock)
 {
-	if ( package().enemies.empty() ) { return stock; }
-	const EnemyDefinition* const enemy = of(uid);
-	if ( !enemy ) { return stock; }
-	const auto found = enemy->replacedSounds.find(stock);
-	return found == enemy->replacedSounds.end() ? stock : enemySoundBase + found->second;
+	int chosen = stock;
+	if ( const EnemyDefinition* const enemy = package().enemies.empty() ? nullptr : of(uid) )
+	{
+		const auto found = enemy->replacedSounds.find(stock);
+		if ( found != enemy->replacedSounds.end() ) { chosen = enemySoundBase + found->second; }
+	}
+	if ( multiplayer == CLIENT ) { return chosen; }
+	Entity* const monster = uidToEntity(uid);
+	return monster && monster->behavior == &actMonster
+		? GameScripts::monsterSound(*monster, stock, chosen, soundCue) : chosen;
 }
 
 bool hasGraveVariant(const char* special)
@@ -396,7 +448,10 @@ void wake(Entity& monster, Entity* by)
 	if ( multiplayer == CLIENT || !resting(monster) ) { return; }
 	monster.monsterSpecialState = 0;
 	serverUpdateEntitySkill(&monster, 33);
-	playSoundEntity(&monster, 29, 128);
+	{
+		const SoundCue cue("wake");
+		playSoundEntity(&monster, 29, 128);
+	}
 	// A moment to react. Set last: a stunned monster will not take a target.
 	const auto stun = [&monster]() { monster.setEffect(EFF_STUNNED, true, TICKS_PER_SECOND / 2, false); };
 	if ( !by ) { stun(); return; }

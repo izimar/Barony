@@ -3,7 +3,12 @@
 ## 0.10.0 · Unreleased
 
 - Floor kits can build a fixed frame with a random maze in it, and can have open edges that players fall from. Reward nodes pay out once when dug. See [floor kits](FLOOR_KITS.md). The floor report counts nodes, their gold, refused layouts and anything past an edge, and now fixes the per-game draws so that reports repeat exactly. Lobby protocol 21. The floor check finds monsters and ground that are partly in a wall or a model.
+- Enemy variants can have named `looks`, other bodies a script picks with the `body_look` attribute. Lobby peers need the same build.
+- Add the `monster_look` Lua event and held models in `game/models/held/`, which change how a monster's gear looks without changing the gear. Engine API 16.
+- Scripts can change what a monster sounds like with the `monster_sound` event: when it spots, idles, dies, wakes or makes any other sound. Engine API 16.
+- Blocking and armor no longer stop a physical hit completely: a melee hit, arrow or thrown item that would do no damage to a player now reaches `before_damage` with an `amount` of 0, and the content's rule takes 1 HP. Blocking skill and on-hit effects still treat it as an absorbed hit.
 - Custom classes put their race's abilities on the hotbar, in the first free slots.
+- Scripts can read and change monster targets: `monster_damaged` and `monster_target` events, and `target`, `enemies`, `set_target`, `can_reach` and `warn` on monster units, `is_sneaking`, and a `player_heal` event. Play is unchanged without a script that uses them. Engine API 16.
 - Add the Iron Hills Dwarf race with its Keg spell and drinking perks. Cure ailment sobers the dwarf.
 - Add the Runesmith: a second ring slot on the equipment panel, a buff icon for jacinth runes, current rune strength in tooltips and on the stat sheet, a Runes window on the tinkering kit, fifteen gem runes and their icons and models. A Runesmith starts wearing a garnet rune. Classes may start with added items. The Runesmith's starting kit only works runes and salvages, and stays with them through death. Lobby protocol 19.
 - Enemy variants of the ghoul can use whole-body `frames` and lie asleep in place of gravestones with `grave`. Slimes can now become variants.

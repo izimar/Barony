@@ -9,6 +9,7 @@
 
 -------------------------------------------------------------------------------*/
 
+#include "content/Enemies.hpp"
 #include "content/Species.hpp"
 #include "content/GameScripts.hpp"
 #include "main.hpp"
@@ -414,6 +415,12 @@ void skeletonDie(Entity* my)
 		}
 	}
 
+	// Before the nodes go: they hold the stats a monster_sound script needs.
+	{
+		const Overhaul::Enemies::SoundCue cue("death");
+		playSoundEntity(my, 94, 128);
+	}
+
 	my->removeMonsterDeathNodes();
 
 	int c;
@@ -472,7 +479,6 @@ void skeletonDie(Entity* my)
 			serverSpawnGibForClient(entity);
 		}
 	}
-	playSoundEntity(my, 94, 128);
 	list_RemoveNode(my->mynode);
 	return;
 }

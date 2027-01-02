@@ -134,6 +134,15 @@ struct ModelAdjust
 	float scale[3] = { 1.f, 1.f, 1.f };
 };
 
+// A model a monster can be shown holding in place of an item's own, named by monster_look.
+// Read natively because every peer draws it. Angles are in radians.
+struct HeldLook
+{
+	ModelAdjust fit;               // offset and scale, in the holding limb's space
+	float turn = 0.f, tilt = 0.f, roll = 0.f; // about the model's own middle
+	bool followArm = false;        // rigidly part of the arm, not held by the hand
+};
+
 // An extra model a variant wears on one of its limbs, drawn moving with it.
 struct EnemyAttachment
 {
@@ -166,7 +175,10 @@ struct EnemyDefinition
 	int radius = 0;                  // minimum collision half-width, 0 for the base's
 	double size = 1.0;               // how large it is drawn, standing on the same floor
 	bool bounce = true; // a slime variant: false draws it without squash, stretch or hop
+	int footsteps = -1; // what walking sounds like, a MONSTER_FOOTSTEP_ number; -1 for the base's
 	std::map<int, int> models;       // stock model number to index in Package::enemyModels
+	// Other bodies a script can give it, by name: used in place of "models" where they have a number.
+	std::vector<std::pair<std::string, std::map<int, int>>> looks;
 	std::vector<int> parts;          // by enemyPartNames, indices into enemyModels; empty if unused
 	std::map<std::string, ModelAdjust> adjust; // by stock model number or part name
 	double walkSpeed = 1.0, walkSwing = 1.0;   // multiples of the base's
@@ -190,6 +202,7 @@ struct EnemyDefinition
 	// frames and resting. Indices into enemyModels; empty if unused.
 	std::vector<int> frames;
 	bool grave = false;              // sleeps where a gravestone stood until disturbed
+	int sex = -1;                    // 0 male, 1 female, -1 as the species rolls
 };
 
 // Read natively because clients show these or the engine draws with them.
@@ -236,6 +249,7 @@ struct Package
 	std::map<std::string, Models> models;
 	std::vector<LootTable> loot;
 	std::vector<SpellDefinition> spells;
+	std::map<std::string, HeldLook> heldLooks; // by the package path of the model
 	// Floor rules, from dungeons/floor_rules: main dungeon floors where no minotaur hunts, and
 	// whether a classic mode run still ends at Baron Herx instead of going on to Baphomet.
 	std::set<int> noMinotaurFloors;

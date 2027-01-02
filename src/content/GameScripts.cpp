@@ -9,11 +9,14 @@
 #include "../book.hpp"
 #include "../monster.hpp"
 #include "../magic/magic.hpp"
+#include "../collision.hpp"
+#include "../paths.hpp"
 #include "GameScripts.hpp"
 #include "../mod_tools.hpp"
 #include <unordered_map>
 #include "Species.hpp"
 #include "Enemies.hpp"
+#include "ExtraModels.hpp"
 #include "Scripts.hpp"
 #include "ClassNames.hpp"
 #include "ContentManager.hpp"
@@ -35,6 +38,40 @@ constexpr uint32_t playerSlot = 0x80000000u;
 constexpr int updateInterval = 5;           // ticks between update events
 constexpr int resendInterval = TICKS_PER_SECOND; // for nonzero totals
 Uint32 elapsed = 0; // game ticks, not advanced while paused
+
+// A script's hold on a monster's target, until the elapsed tick given.
+struct Hold
+{
+	Uint32 target = 0;
+	Uint32 until = 0;
+};
+std::unordered_map<Uint32, Hold> holds;
+
+// When each player was last told that a monster turned on them, in elapsed ticks (0: not yet).
+Uint32 warned[MAXPLAYERS] = {};
+
+// Help given to allies since the last tick, raised as events from update() so that a script
+// reporting it is not run from inside its own handler.
+struct Support
+{
+	uint32_t giver = 0, ally = 0;
+	std::string ability;
+};
+std::vector<Support> supports;
+constexpr size_t supportLimit = 256;
+
+void queueSupport(uint32_t giver, uint32_t ally, const char* ability)
+{
+	if ( giver != ally && (giver & playerSlot) && supports.size() < supportLimit )
+	{
+		supports.push_back({ giver, ally, ability });
+	}
+}
+
+bool creature(const Entity* entity)
+{
+	return entity && (entity->behavior == &actPlayer || entity->behavior == &actMonster);
+}
 
 uint32_t unitId(const Entity& entity)
 {
@@ -83,6 +120,35 @@ int piecesWorn(const Item* const (&worn)[wornSlots], const SetDefinition& set)
 // By Category number.
 const char* const categoryNames[] = { "weapon", "armor", "amulet", "potion", "scroll", "magicstaff", "ring",
 	"spellbook", "gem", "thrown", "tool", "food", "book", "spell", "tome" };
+
+// Whether walls and closed doors leave a line from one creature to another. Creatures standing
+// between them do not count, so a front line does not hide the players behind it.
+bool inOpen(Entity& from, Entity& to, real_t range)
+{
+	const real_t angle = atan2(to.y - from.y, to.x - from.x);
+	std::vector<Entity*> passed;
+	bool open = false;
+	// A line trace leaves out invisible creatures. Whether to look at one is the caller's business,
+	// so the creature asked about counts while its line is traced.
+	const bool blocked = to.flags[BLOCKSIGHT], hidden = to.flags[INVISIBLE];
+	to.flags[BLOCKSIGHT] = true;
+	to.flags[INVISIBLE] = false;
+	for ( ;; )
+	{
+		lineTrace(&from, from.x, from.y, angle, range, LINETRACE_IGNORE_ENTITIES, false);
+		if ( !creature(hit.entity) || hit.entity == &to || hit.entity->flags[PASSABLE] )
+		{
+			open = hit.entity == &to;
+			break;
+		}
+		hit.entity->flags[PASSABLE] = true;
+		passed.push_back(hit.entity);
+	}
+	for ( Entity* entity : passed ) { entity->flags[PASSABLE] = false; }
+	to.flags[BLOCKSIGHT] = blocked;
+	to.flags[INVISIBLE] = hidden;
+	return open;
+}
 
 class GameWorld : public Scripting::World
 {
@@ -506,6 +572,124 @@ public:
 	{
 		const Unit found = monster(id);
 		return found.entity ? numTargetsAroundEntity(found.entity, tiles * 16.0, PI, MONSTER_TARGET_ENEMY) : 0;
+	}
+
+	uint32_t target(uint32_t id) override
+	{
+		const Unit found = monster(id);
+		if ( !found.entity ) { return 0; }
+		const Entity* current = uidToEntity(found.entity->monsterTarget);
+		return creature(current) ? unitId(*current) : 0;
+	}
+
+	bool setTarget(uint32_t id, uint32_t otherId, int holdTicks) override
+	{
+		const Unit found = monster(id);
+		const Unit other = find(otherId);
+		if ( !canAct(id) || !other.entity || !other.stats || other.stats->HP <= 0 || found.entity == other.entity ) { return false; }
+		Entity& monster = *found.entity;
+		// Followers take their orders from their leader.
+		if ( monster.monsterAllyIndex >= 0 || found.stats->getEffectActive(EFF_DISORIENTED)
+			|| found.stats->getEffectActive(EFF_CONFUSED) ) { return false; }
+		// Only a monster that is waiting or already fighting: other states are its own attacks or talk.
+		const Sint32 state = monster.monsterState;
+		if ( state != MONSTER_STATE_WAIT && state != MONSTER_STATE_ATTACK
+			&& state != MONSTER_STATE_PATH && state != MONSTER_STATE_HUNT ) { return false; }
+		if ( !monster.checkEnemy(other.entity) ) { return false; }
+		if ( uidToEntity(monster.monsterTarget) != other.entity )
+		{
+			// A script may run in the middle of an attack that still needs what it hit.
+			const hit_t saved = hit;
+			monster.monsterAcquireAttackTarget(*other.entity, MONSTER_STATE_PATH);
+			hit = saved;
+			if ( monster.monsterTarget != other.entity->getUID() ) { return false; }
+			serverUpdateEntitySkill(&monster, 0);
+		}
+		if ( holdTicks > 0 ) { holds[monster.getUID()] = { static_cast<Uint32>(monster.monsterTarget), elapsed + static_cast<Uint32>(holdTicks) }; }
+		else { holds.erase(monster.getUID()); }
+		return true;
+	}
+
+	int enemies(uint32_t id, double tiles, uint32_t* out, int capacity) override
+	{
+		const Unit found = monster(id);
+		if ( !found.entity ) { return 0; }
+		Entity* const my = found.entity;
+		const real_t range = tiles * 16.0;
+		const hit_t saved = hit;
+		int count = 0;
+		const auto consider = [&](Entity* other) {
+			if ( !other || other == my || count >= capacity || entityDist(my, other) > range ) { return; }
+			const Stat* otherStats = other->getStats();
+			if ( !otherStats || otherStats->HP <= 0 || !other->monsterIsTargetable() || other->isInvisible()
+				|| !my->checkEnemy(other) ) { return; }
+			if ( inOpen(*my, *other, range) ) { out[count++] = unitId(*other); }
+		};
+		for ( int i = 0; i < MAXPLAYERS; ++i )
+		{
+			if ( !client_disconnected[i] && players[i] ) { consider(players[i]->entity); }
+		}
+		for ( node_t* node = map.creatures ? map.creatures->first : nullptr; node; node = node->next )
+		{
+			Entity* other = static_cast<Entity*>(node->element);
+			if ( other && other->behavior == &actMonster && other->monsterAllyGetPlayerLeader() ) { consider(other); }
+		}
+		hit = saved;
+		return count;
+	}
+
+	bool hasSightOf(uint32_t id, uint32_t otherId) override
+	{
+		const Unit found = monster(id);
+		const Unit other = find(otherId);
+		if ( !found.entity || !other.entity || !other.stats || other.stats->HP <= 0 || found.entity == other.entity
+			|| !other.entity->monsterIsTargetable() || !found.entity->checkEnemy(other.entity) ) { return false; }
+		const hit_t saved = hit;
+		const bool open = inOpen(*found.entity, *other.entity, entityDist(found.entity, other.entity) + 16.0);
+		hit = saved;
+		return open;
+	}
+
+	void support(uint32_t id, uint32_t allyId, const char* ability) override
+	{
+		if ( find(id).entity && find(allyId).entity ) { queueSupport(id, allyId, ability); }
+	}
+
+	bool canReach(uint32_t id, uint32_t otherId) override
+	{
+		const Unit found = monster(id);
+		const Unit other = find(otherId);
+		if ( !found.entity || !other.entity ) { return false; }
+		list_t* const path = generatePath(static_cast<int>(found.entity->x / 16), static_cast<int>(found.entity->y / 16),
+			static_cast<int>(other.entity->x / 16), static_cast<int>(other.entity->y / 16),
+			found.entity, other.entity, GeneratePathTypes::GENERATE_PATH_BOSS_TRACKING_IDLE);
+		if ( !path ) { return false; }
+		list_FreeAll(path);
+		free(path);
+		return true;
+	}
+
+	void warn(uint32_t id, uint32_t otherId) override
+	{
+		const Unit found = monster(id);
+		const Unit other = find(otherId);
+		if ( !found.entity || !found.stats || !other.entity ) { return; }
+		found.entity->lookAtEntity(*other.entity);
+		// A pack turning at once should not fill the message log.
+		if ( other.player >= 0 && (!warned[other.player] || elapsed - warned[other.player] >= 3 * TICKS_PER_SECOND) )
+		{
+			warned[other.player] = elapsed;
+			// A content variant goes by its own name, not its species'.
+			const auto* variant = Enemies::of(found.entity->getUID());
+			const std::string name = variant && !variant->name.empty() ? variant->name : getMonsterLocalizedName(found.stats->type);
+			messagePlayerColor(other.player, MESSAGE_COMBAT, makeColorRGB(255, 160, 0), "The %s turns on you!", name.c_str());
+		}
+	}
+
+	bool sneaking(uint32_t id) override
+	{
+		const Unit found = find(id);
+		return found.stats && found.stats->sneaking;
 	}
 
 	// A stock special in progress, or anything that stops a monster choosing, ends an action.
@@ -955,6 +1139,8 @@ void runStart(int player)
 	fire(event, player);
 }
 
+static void monsterTargets();
+
 void update()
 {
 	if ( multiplayer == CLIENT || intro ) { return; }
@@ -998,6 +1184,22 @@ void update()
 			event.floor = currentlevel + (secretlevel ? 1000 : 0);
 			fire(event, i);
 		}
+	}
+	if ( ready() )
+	{
+		std::vector<Support> given;
+		given.swap(supports);
+		for ( const Support& support : given )
+		{
+			const int player = static_cast<int>(support.giver & ~playerSlot);
+			if ( client_disconnected[player] || !players[player] || !players[player]->entity ) { continue; }
+			Scripting::Event event;
+			event.name = "ally_support";
+			event.target = support.ally;
+			event.ability = support.ability;
+			fire(event, player);
+		}
+		monsterTargets();
 	}
 	if ( multiplayer == SERVER )
 	{
@@ -1056,6 +1258,79 @@ bool monsterAttack(Entity& monster, Stat& stat, double distance, bool& slam, boo
 	return session.acting(id);
 }
 
+static const char* itemKind(const Item& item)
+{
+	if ( item.isShield() ) { return "shield"; }
+	switch ( itemCategory(&item) )
+	{
+		case WEAPON: break;
+		default: return "other";
+	}
+	switch ( getWeaponSkill(&item) )
+	{
+		case PRO_SWORD: return "sword";
+		case PRO_AXE: return "axe";
+		case PRO_MACE: return "mace";
+		case PRO_POLEARM: return "polearm";
+		case PRO_RANGED: return "ranged";
+		default: return "other";
+	}
+}
+
+int monsterLook(Entity& monster, Stat& stat, int slot, const Item& item)
+{
+	if ( !ready() || !session.handles("monster_look") ) { return lookDefault; }
+	// Asked once for each item a monster shows on this floor, then remembered.
+	struct Shown { int item = -1; int look = lookDefault; };
+	static std::map<std::pair<uint32_t, int>, Shown> shown;
+	static uint64_t floor = 0;
+	const uint64_t now = (static_cast<uint64_t>(mapseed) << 32) | static_cast<uint32_t>(currentlevel * 2 + (secretlevel ? 1 : 0) + 1);
+	if ( floor != now ) { shown.clear(); floor = now; }
+	Shown& last = shown[std::make_pair(monster.getUID(), slot)];
+	if ( last.item == item.type ) { return last.look; }
+	Scripting::Event event = monsterEvent("monster_look", monster, stat, 0.0);
+	// A polymorphed variant looks like what it has become.
+	const EnemyDefinition* const variant = Enemies::of(stat);
+	event.variant = variant ? variant->id : "";
+	event.slot = Scripting::slotNames[slot];
+	event.item = itemNameStrings[item.type + 2];
+	event.kind = itemKind(item);
+	session.fire(event);
+	last.item = item.type;
+	last.look = event.hidden ? lookHidden : lookDefault;
+	if ( !event.model.empty() )
+	{
+		const std::string path = "game/models/held/" + event.model + ".vox";
+		const int model = ExtraModels::find(path);
+		if ( model >= 0 ) { last.look = model; }
+		else { printlog("monster_look: there is no %s", path.c_str()); }
+	}
+	return last.look;
+}
+
+int monsterSound(Entity& monster, int stock, int sound, const char* cue)
+{
+	// A sound a script itself sets off is left as it is: scripts are not re-entered.
+	if ( !ready() || session.running() || !session.handles("monster_sound") ) { return sound; }
+	Stat* const stat = monster.getStats();
+	if ( !stat ) { return sound; }
+	const auto among = [stock](Sint32 first, int count)
+	{
+		const int from = static_cast<Uint16>(first);
+		return stock >= from && stock < from + std::max(1, count);
+	};
+	Scripting::Event event = monsterEvent("monster_sound", monster, *stat, 0.0);
+	// A polymorphed variant sounds like what it has become.
+	const EnemyDefinition* const variant = Enemies::of(*stat);
+	event.variant = variant ? variant->id : "";
+	event.moment = cue ? cue
+		: among(monster.skill[11], monster.skill[12]) ? "spot"                 // MONSTER_SPOTSND
+		: among(monster.skill[19], stat->monster_idlevar) ? "idle" : "other";  // MONSTER_IDLESND
+	event.sound = sound;
+	session.fire(event);
+	return event.sound < 0 ? 65535 : event.sound; // no such sound, so nothing plays
+}
+
 void monsterSpawn(Entity& monster, Stat& stat, int defaultItems,
 	std::initializer_list<std::pair<const char*, int>> traits)
 {
@@ -1065,6 +1340,7 @@ void monsterSpawn(Entity& monster, Stat& stat, int defaultItems,
 	event.defaultItems = defaultItems;
 	event.traits.assign(traits.begin(), traits.end());
 	session.fire(event);
+	Enemies::dressed(monster, stat);
 }
 
 bool monsterThink(Entity& monster, Stat& stat, Entity* target, double distance)
@@ -1084,7 +1360,12 @@ bool monsterThink(Entity& monster, Stat& stat, Entity* target, double distance)
 	return session.acting(id) || monster.monsterSpecialState || (!recovering && monster.monsterAttack);
 }
 
-void cancelActions() { session.cancelActions(); }
+void cancelActions()
+{
+	holds.clear();
+	supports.clear();
+	session.cancelActions();
+}
 
 void unequipHand(int player, int hand)
 {
@@ -1142,20 +1423,89 @@ bool preventDurabilityLoss(int player, const Item& item)
 
 bool modifiersSettled() { return elapsed >= 2 * updateInterval; }
 
-void damage(Entity& target, Entity* attacker, const char* type, int& amount)
+void damage(Entity& target, Entity* attacker, const char* type, int& amount, bool reportAbsorbed)
 {
-	if ( amount > 0 && target.behavior == &actPlayer && ready() )
+	const bool absorbed = reportAbsorbed && amount <= 0;
+	int lost = amount;
+	if ( (amount > 0 || absorbed) && target.behavior == &actPlayer && ready() )
 	{
 		const int player = target.skill[2];
 		Scripting::Event event;
 		event.name = "before_damage";
 		event.type = type;
 		event.blocked = stats[player]->defending && stats[player]->shield;
-		event.amount = amount;
+		event.amount = absorbed ? 0 : amount;
 		fire(event, player);
-		amount = event.amount;
+		lost = event.amount;
 	}
-	target.modHP(-amount);
+	else if ( amount > 0 && target.behavior == &actMonster && ready() )
+	{
+		if ( Stat* targetStats = target.getStats() )
+		{
+			Scripting::Event event = monsterEvent("monster_damaged", target, *targetStats, 0.0);
+			event.type = type;
+			event.amount = amount;
+			if ( creature(attacker) && attacker != &target ) { event.attacker = unitId(*attacker); }
+			session.fire(event);
+		}
+	}
+	target.modHP(-lost);
+	if ( !absorbed ) { amount = lost; }
+}
+
+void supported(Entity* caster, Entity& ally, const char* ability)
+{
+	if ( multiplayer == CLIENT || !caster || caster->behavior != &actPlayer || !creature(&ally)
+		|| !caster->checkFriend(&ally) ) { return; }
+	queueSupport(unitId(*caster), unitId(ally), ability);
+}
+
+void playerHealed(Entity* healer, Entity& target, int amount)
+{
+	if ( amount <= 0 || !healer || healer == &target || healer->behavior != &actPlayer || !creature(&target) || !ready() ) { return; }
+	Scripting::Event event;
+	event.name = "player_heal";
+	event.target = unitId(target);
+	event.amount = amount;
+	fire(event, healer->skill[2]);
+}
+
+bool keepsTarget(const Entity& monster, const Entity& other)
+{
+	if ( holds.empty() || !creature(&other) ) { return false; }
+	const auto found = holds.find(monster.getUID());
+	if ( found == holds.end() || elapsed >= found->second.until || monster.monsterTarget != found->second.target ) { return false; }
+	// Fear and confusion outrank a script's choice.
+	if ( Stat* stats = const_cast<Entity&>(monster).getStats(); stats && (stats->getEffectActive(EFF_FEAR) || stats->getEffectActive(EFF_CONFUSED)) ) { return false; }
+	const Entity* held = uidToEntity(monster.monsterTarget);
+	const Stat* heldStats = held ? const_cast<Entity*>(held)->getStats() : nullptr;
+	return held && held != &other && heldStats && heldStats->HP > 0;
+}
+
+// About once a second for every monster that is fighting or chasing, each on its own tick.
+static void monsterTargets()
+{
+	std::vector<Uint32> due;
+	for ( node_t* node = map.creatures ? map.creatures->first : nullptr; node; node = node->next )
+	{
+		Entity* entity = static_cast<Entity*>(node->element);
+		if ( !entity || entity->behavior != &actMonster || (elapsed + entity->getUID()) % TICKS_PER_SECOND ) { continue; }
+		const Sint32 state = entity->monsterState;
+		if ( state == MONSTER_STATE_ATTACK || state == MONSTER_STATE_PATH || state == MONSTER_STATE_HUNT )
+		{
+			due.push_back(entity->getUID());
+		}
+	}
+	for ( Uint32 id : due )
+	{
+		Entity* entity = uidToEntity(id);
+		Stat* monster = entity ? entity->getStats() : nullptr;
+		Entity* target = entity ? uidToEntity(entity->monsterTarget) : nullptr;
+		if ( !monster || monster->HP <= 0 || !creature(target) ) { continue; }
+		Scripting::Event event = monsterEvent("monster_target", *entity, *monster, entityDist(entity, target));
+		event.target = unitId(*target);
+		session.fire(event);
+	}
 }
 
 void consumed(int player, int itemType, const char* category)

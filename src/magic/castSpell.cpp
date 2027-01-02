@@ -1895,6 +1895,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 							{
 								if ( entity->setEffect(EFF_BLESS_FOOD, effectStrength, element->duration, false, true, true) )
 								{
+									Overhaul::GameScripts::supported(caster, *entity, "bless_food");
 									messagePlayerColor(entity->isEntityPlayer(),
 										MESSAGE_HINT, makeColorRGB(0, 255, 0), Language::get(6486));
 									spawnMagicEffectParticles(entity->x, entity->y, entity->z, 174);
@@ -3079,6 +3080,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 
 							if ( target->setEffect(EFF_MAXIMISE, effectStrength, element->duration, true, true, true) )
 							{
+								Overhaul::GameScripts::supported(caster, *target, "spell");
 								if ( targetStats->getEffectActive(EFF_MINIMISE) )
 								{
 									target->setEffect(EFF_MINIMISE, false, 0, true);
@@ -3336,6 +3338,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 
 							if ( target->setEffect(EFF_COURAGE, effectStrength, element->duration, true, true, true) )
 							{
+								Overhaul::GameScripts::supported(caster, *target, "spell");
 								if ( targetStats->getEffectActive(EFF_COWARDICE) )
 								{
 									target->setEffect(EFF_COWARDICE, false, 0, false);
@@ -7075,6 +7078,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 						if ( entityDist(entity, caster) <= HEAL_RADIUS && entity->checkFriend(caster) )
 						{
 							entity->setEffect(EFF_FAST, Uint8(1 | (1 << (i + 1))), duration, false, true, true);
+							Overhaul::GameScripts::supported(caster, *entity, "spell");
 							playSoundEntity(entity, 178, 128);
 							spawnMagicEffectParticles(entity->x, entity->y, entity->z, 174);
 							if ( entity->behavior == &actPlayer )
@@ -7135,6 +7139,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 							int oldHP = entity->getHP();
 							spell_changeHealth(entity, amount, overdrewIntoHP);
 							int heal = std::max(entity->getHP() - oldHP, 0);
+							Overhaul::GameScripts::playerHealed(caster, *entity, heal);
 							totalHeal += heal;
 							if ( heal > 0 )
 							{
@@ -7177,6 +7182,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 								oldHP = entity->getHP();
 								spell_changeHealth(entity, amount);
 								int heal = std::max(entity->getHP() - oldHP, 0);
+								Overhaul::GameScripts::playerHealed(caster, *entity, heal);
 								totalHeal += heal;
 								if ( heal > 0 )
 								{
@@ -7444,6 +7450,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 											}
 											++numAlliesEffectsCured;
 											++entityEffectsCured;
+											Overhaul::GameScripts::supported(caster, *entity, "spell");
 										}
 									}
 								}
@@ -7451,6 +7458,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 								{
 									++numAlliesEffectsCured;
 									++entityEffectsCured;
+									Overhaul::GameScripts::supported(caster, *entity, "spell");
 									entity->setEffect(EFF_WITHDRAWAL, false, EFFECT_WITHDRAWAL_BASE_TIME, true);
 									serverUpdatePlayerGameplayStats(i, STATISTICS_FUNCTIONAL, 1);
 								}
@@ -7458,11 +7466,13 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 								{
 									int bonus = 10 * ((spellBookBonusPercent * 4) / 100.f); // 25% = 10 seconds, 50% = 20 seconds.
 									entity->setEffect(EFF_HP_REGEN, true, std::max(target_stat->EFFECTS_TIMERS[EFF_HP_REGEN], bonus * TICKS_PER_SECOND), true);
+									Overhaul::GameScripts::supported(caster, *entity, "spell");
 								}
 								if ( entity->flags[BURNING] )
 								{
 									++numAlliesEffectsCured;
 									++entityEffectsCured;
+									Overhaul::GameScripts::supported(caster, *entity, "spell");
 									entity->flags[BURNING] = false;
 									serverUpdateEntityFlag(entity, BURNING);
 								}

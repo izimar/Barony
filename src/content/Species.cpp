@@ -1110,11 +1110,14 @@ void die(Entity& my, int type)
 		};
 		const char* const which = arachnophobia_filter && death.HasMember("arachnophobia_sound") ? "arachnophobia_sound" : "sound";
 		const EnemyDefinition* const variant = Enemies::of(my.getUID());
-		if ( variant && variant->deathSounds )
 		{
-			playSoundEntity(&my, enemySoundBase + variant->deathSound + local_rng.rand() % variant->deathSounds, 128);
+			const Enemies::SoundCue cue("death");
+			if ( variant && variant->deathSounds )
+			{
+				playSoundEntity(&my, enemySoundBase + variant->deathSound + local_rng.rand() % variant->deathSounds, 128);
+			}
+			else if ( death.HasMember(which) ) { play(death[which]); }
 		}
-		else if ( death.HasMember(which) ) { play(death[which]); }
 		if ( death.HasMember("also_sound") ) { play(death["also_sound"]); }
 		if ( death.HasMember("smoke") ) { spawnPoof(my.x, my.y, my.z, death["smoke"].GetFloat(), true); }
 	}
