@@ -1231,7 +1231,8 @@ spell_t* spellEffectVampiricAura(Entity* caster, spell_t* spell)
 
 int getCharmMonsterDifficulty(Entity& my, Stat& myStats)
 {
-	int difficulty = Overhaul::charmDifficulty(myStats); // "charm_difficulty" in the species record
+	int difficulty = myStats.hobbitForm() ? Overhaul::charmDifficulty(HUMAN)
+		: Overhaul::charmDifficulty(myStats); // "charm_difficulty" in the species record
 
 	if ( my.monsterCanTradeWith(-1) )
 	{

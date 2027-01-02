@@ -347,7 +347,14 @@ public:
 	// flags to set for future entity behaviour
 	Sint32 MISC_FLAGS[32];
 	static constexpr int kegTicks = 30; // Saved across floor transitions
+	static constexpr int hornTicks = 31; // The Horn of Gondor's recharge, saved and synced
 	bool ironHillsTraits() const;
+	bool sindarElfTraits() const;
+	bool isHobbit() const;
+	bool hobbitTraits() const;
+	// The gnome's perks go with the gnome body, except for a hobbit who only borrows it.
+	bool hobbitForm() const; // a hobbit who is not shapeshifted
+	bool gnomePerks() const;
 
 	// flags for player stats only
 	Sint32 PLAYER_LVL_STAT_BONUS[NUMSTATS];

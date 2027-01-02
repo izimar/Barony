@@ -1871,6 +1871,33 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 		ok = fields.complete();
 		result.nativeAbilities.insert(id);
 	}
+	else if ( key == "abilities/horn_of_gondor" )
+	{
+		if ( !readOwner(doc, id, result) ) { error = path + " expected a class"; return false; }
+		auto& horn = result.horn;
+		Fields fields(doc, error, 4); // version, id, class and the sound
+		fields.integer("horn_cooldown_seconds", horn.cooldown, 1, 3600);
+		fields.integer("horn_soldier_hp", horn.hp, 1, 999);
+		fields.integer("horn_soldier_hp_per_level", horn.hpPerLevel, 0, 100);
+		fields.integer("horn_soldier_str", horn.strength, 0, 100);
+		fields.integer("horn_soldier_str_per_10_levels", horn.strengthPerTen, 0, 100);
+		fields.integer("horn_soldier_dex", horn.dexterity, 0, 100);
+		fields.integer("horn_soldier_dex_per_20_levels", horn.dexterityPerTwenty, 0, 100);
+		fields.integer("horn_soldier_con", horn.constitution, 0, 100);
+		fields.integer("horn_soldier_con_per_10_levels", horn.constitutionPerTen, 0, 100);
+		fields.integer("horn_soldier_skill", horn.skill, 0, 100);
+		fields.integer("horn_soldier_full_skill_level", horn.fullSkillLevel, 2, 999);
+		fields.integer("horn_iron_level", horn.ironLevel, 1, 999);
+		fields.integer("horn_steel_level", horn.steelLevel, 1, 999);
+		ok = fields.complete();
+		if ( ok )
+		{
+			ok = doc.HasMember("horn_sound") && doc["horn_sound"].IsString();
+			if ( ok ) { horn.soundFile = doc["horn_sound"].GetString(); } // read once the game files are listed
+			else { error = "horn_sound must be a sound file in game/sound/"; }
+		}
+		result.nativeAbilities.insert(id);
+	}
 	else if ( key == "abilities/commanding_presence" )
 	{
 		if ( !readOwner(doc, id, result) ) { error = path + " expected a class"; return false; }
@@ -1899,7 +1926,7 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 	}
 	else if ( category == "abilities" )
 	{
-		error = "behavior belongs in lua/ as on(...); only rally, commanding_presence and double_strength are settings";
+		error = "behavior belongs in lua/ as on(...); only rally, horn_of_gondor, commanding_presence and double_strength are settings";
 		ok = false;
 	}
 	if ( !ok ) { error = path + " " + error; }
@@ -2053,6 +2080,11 @@ bool readPackage(Package& result, std::string& error)
 	if ( !loadEnemies(result, error) || !loadSpecies(result, error)
 		|| !loadAnimations(result, error)
 		|| !loadBodies(result, error) ) { return false; }
+	if ( !result.horn.soundFile.empty()
+		&& !enemySound(result, rapidjson::Value(rapidjson::StringRef(result.horn.soundFile.c_str())), result.horn.sound, error) )
+	{
+		return false;
+	}
 	const std::string scenery = "game/models/scenery/";
 	int count = 0;
 	for ( auto file = result.files.lower_bound(scenery); file != result.files.end()

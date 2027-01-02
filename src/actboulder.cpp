@@ -23,6 +23,7 @@
 #include "paths.hpp"
 #include "scores.hpp"
 #include "mod_tools.hpp"
+#include "content/LonelyMountain.hpp"
 
 #define BOULDER_STOPPED my->skill[0]
 #define BOULDER_AMBIENCE my->skill[1]
@@ -395,7 +396,7 @@ int boulderCheckAgainstEntity(Entity* my, Entity* entity, bool ignoreInsideEntit
 				Sint32 oldHP = stats->HP;
 				if ( my->sprite == BOULDER_LAVA_SPRITE )
 				{
-					entity->modHP(-damage);
+					entity->modHP(-LonelyMountain::hit(*entity, damage, false));
 					if ( entity->behavior == &actPlayer && stats->HP < oldHP )
 					{
 						Compendium_t::Events_t::eventUpdateWorld(entity->skill[2], Compendium_t::CPDM_TRAP_DAMAGE, "brimstone boulder", oldHP - stats->HP);
@@ -405,7 +406,7 @@ int boulderCheckAgainstEntity(Entity* my, Entity* entity, bool ignoreInsideEntit
 				}
 				else if ( my->sprite == BOULDER_ARCANE_SPRITE )
 				{
-					entity->modHP(-damage);
+					entity->modHP(-LonelyMountain::hit(*entity, damage, false));
 					if ( entity->behavior == &actPlayer && stats->HP < oldHP )
 					{
 						Compendium_t::Events_t::eventUpdateWorld(entity->skill[2], Compendium_t::CPDM_TRAP_DAMAGE, "arcane boulder", oldHP - stats->HP);
@@ -445,7 +446,7 @@ int boulderCheckAgainstEntity(Entity* my, Entity* entity, bool ignoreInsideEntit
 					}
 					else
 					{
-						entity->modHP(-damage);
+						entity->modHP(-LonelyMountain::hit(*entity, damage, false));
 						if ( entity->behavior == &actPlayer && stats->HP < oldHP )
 						{
 							Compendium_t::Events_t::eventUpdateWorld(entity->skill[2], Compendium_t::CPDM_TRAP_DAMAGE, "boulder trap", oldHP - stats->HP);

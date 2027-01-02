@@ -101,7 +101,7 @@ void actGoldBag(Entity* my)
 		{
 			if ( players[i]->entity && players[i]->entity->isBlind() )
 			{
-				if ( stats[i]->type == GNOME )
+				if ( stats[i]->gnomePerks() )
 				{
 					my->goldTelepathy |= (1 << i);
 				}
@@ -127,7 +127,7 @@ void actGoldBag(Entity* my)
 					{
 						playSoundEntity(players[i]->entity, 242 + local_rng.rand() % 4, 64 );
 					}
-					if ( stats[i]->type == GNOME )
+					if ( stats[i]->gnomePerks() )
 					{
 						my->goldAmount += my->goldAmountBonus;
 						my->goldAmountBonus = 0;

@@ -294,7 +294,8 @@ Entity* entityClicked(bool* clickedOnGUI, bool clickCheckOverride, int player, E
 					sfx = 198 + local_rng.rand() % 3;
 					break;
 				case GNOME:
-					sfx = 835 + local_rng.rand() % 8;
+					// a hobbit is as quiet as a human
+					sfx = stats[player]->hobbitForm() ? 0 : 835 + local_rng.rand() % 8;
 					break;
 				case DRYAD:
 					sfx = 828 + local_rng.rand() % 4;
@@ -1314,15 +1315,18 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 					// client doesn't know about the type of the monster.
 					yourStats->type = static_cast<Monster>(entity->getMonsterTypeFromSprite());
 				}
-				if ( monsterally[myStats->type][yourStats->type] )
+				// a hobbit player is let past others as a human is, not as a gnome
+				const Monster mySide = my->behavior == &actPlayer && myStats->hobbitForm() ? HUMAN : myStats->type;
+				const Monster yourSide = entity->behavior == &actPlayer && yourStats->hobbitForm() ? HUMAN : yourStats->type;
+				if ( monsterally[mySide][yourSide] )
 				{
-					if ( my->behavior == &actPlayer && myStats->type != HUMAN )
+					if ( my->behavior == &actPlayer && mySide != HUMAN )
 					{
 						if ( my->checkFriend(entity) )
 						{
 							continue;
 						}
-						if ( Overhaul::walksThrough(myStats->type, yourStats->type, true) )
+						if ( Overhaul::walksThrough(mySide, yourSide, true) )
 						{
 							continue;
 						}
@@ -1361,7 +1365,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 					{
 						continue;
 					}
-					if ( Overhaul::walksThrough(myStats->type, yourStats->type, false) )
+					if ( Overhaul::walksThrough(mySide, yourSide, false) )
 					{
 						continue;
 					}

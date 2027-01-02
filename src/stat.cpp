@@ -410,6 +410,31 @@ Stat::~Stat()
 	list_FreeAll(&this->void_chest_inventory);
 }
 
+bool Stat::sindarElfTraits() const
+{
+	return playerRace == RACE_SINDAR_ELF && stat_appearance == 0;
+}
+
+bool Stat::isHobbit() const
+{
+	return playerRace == RACE_TUCKBOROUGH_HOBBIT;
+}
+
+bool Stat::hobbitForm() const
+{
+	return isHobbit() && type == GNOME;
+}
+
+bool Stat::gnomePerks() const
+{
+	return type == GNOME && !isHobbit();
+}
+
+bool Stat::hobbitTraits() const
+{
+	return isHobbit() && stat_appearance == 0;
+}
+
 bool Stat::ironHillsTraits() const
 {
 	return playerRace == RACE_IRON_HILLS_DWARF && stat_appearance == 0;

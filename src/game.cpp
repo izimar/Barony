@@ -13,6 +13,7 @@
 #include "draw.hpp"
 #include "game.hpp"
 #include "content/GameScripts.hpp"
+#include "content/GondorHorn.hpp"
 #include "ui/RuneWindow.hpp"
 #include "stat.hpp"
 #include "messages.hpp"
@@ -2037,6 +2038,11 @@ void gameLogic(void)
 							if ( (Uint32*)node->element )
 							{
 								follower = uidToEntity(*((Uint32*)node->element));
+							}
+							// soldiers of the Horn do not come downstairs
+							if ( follower && follower->getStats() && Overhaul::GondorHorn::summoned(*follower->getStats()) )
+							{
+								continue;
 							}
 							if ( follower )
 							{

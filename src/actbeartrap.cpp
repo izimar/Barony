@@ -26,6 +26,7 @@
 #include "prng.hpp"
 #include "paths.hpp"
 #include "mod_tools.hpp"
+#include "content/LonelyMountain.hpp"
 
 /*-------------------------------------------------------------------------------
 
@@ -183,7 +184,7 @@ void actBeartrap(Entity* my)
 					}
 					int oldHP = stat->HP;
 					//messagePlayer(0, "dmg: %d", damage);
-					entity->modHP(-damage);
+					entity->modHP(-LonelyMountain::hit(*entity, damage, false));
 					//// alert the monster! DOES NOT WORK DURING PARALYZE.
 					//if ( entity->behavior == &actMonster && entity->monsterState != MONSTER_STATE_ATTACK && !Overhaul::hasTrait(stat->type, Overhaul::Trait::IgnoresHitAlerts) )
 					//{
@@ -407,7 +408,7 @@ void bombDoEffect(Entity* my, Entity* triggered, real_t entityDistance, bool spa
 	}
 	if ( damage > 0 )
 	{
-		triggered->modHP(-damage);
+		triggered->modHP(-LonelyMountain::hit(*triggered, damage, false));
 	}
 
 	// stumbled into the trap!

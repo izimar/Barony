@@ -1,4 +1,5 @@
 #include "../main.hpp"
+#include "LonelyMountain.hpp"
 #include "../game.hpp"
 #include "../net.hpp"
 #include "../stat.hpp"
@@ -16,6 +17,7 @@
 #include <unordered_map>
 #include "Species.hpp"
 #include "Enemies.hpp"
+#include "GondorHorn.hpp"
 #include "ExtraModels.hpp"
 #include "Scripts.hpp"
 #include "ClassNames.hpp"
@@ -399,7 +401,10 @@ public:
 	{
 		const Unit found = find(id);
 		if ( !found.stats ) { return false; }
-		out.race = found.player >= 0 && found.stats->ironHillsTraits() ? "iron_hills_dwarf" : "";
+		out.race = found.player >= 0 && found.stats->ironHillsTraits() ? "iron_hills_dwarf"
+			: found.player >= 0 && found.stats->sindarElfTraits() ? "sindar_elf"
+			: found.player >= 0 && LonelyMountain::is(*found.stats) ? "lonely_mountain_dwarf"
+			: found.player >= 0 && found.stats->hobbitTraits() ? "tuckborough_hobbit" : "";
 		out.hp = found.stats->HP;
 		out.maxHp = found.stats->MAXHP;
 		out.mp = found.stats->MP;
@@ -458,7 +463,7 @@ public:
 	void addMaxMp(uint32_t id, int amount) override
 	{
 		const Unit found = find(id);
-		if ( !found.stats ) { return; }
+		if ( !found.stats || (found.player >= 0 && LonelyMountain::is(*found.stats)) ) { return; }
 		found.stats->MAXMP += amount;
 		found.stats->MP += amount;
 	}
@@ -1146,6 +1151,7 @@ void update()
 	if ( multiplayer == CLIENT || intro ) { return; }
 	++elapsed;
 	Enemies::update();
+	GondorHorn::update();
 	session.tick();
 	// Expire before the handlers run, so one that keeps setting a modifier never lets it lapse.
 	for ( int i = 0; i < MAXPLAYERS; ++i )
@@ -1164,6 +1170,7 @@ void update()
 		auto& remaining = stats[i]->MISC_FLAGS[Stat::kegTicks];
 		// Clients only display the cooldown, so refresh their copy once a second.
 		if ( remaining > 0 && --remaining % TICKS_PER_SECOND == 0 ) { serverUpdateEntityStatFlag(players[i]->entity, Stat::kegTicks); }
+		LonelyMountain::tick(i, elapsed);
 		const unsigned changed = applyGear(i);
 		if ( changed && ready() )
 		{
@@ -1408,6 +1415,7 @@ bool preventDurabilityLoss(int player, const Item& item)
 	if ( player < 0 || player >= MAXPLAYERS || !ready() ) { return false; }
 	Scripting::Event event;
 	event.name = "before_durability_loss";
+	event.ranged = isRangedWeapon(item);
 	event.item = itemNameStrings[item.type + 2];
 	for ( const auto& set : package().sets )
 	{
@@ -1426,6 +1434,16 @@ bool modifiersSettled() { return elapsed >= 2 * updateInterval; }
 void damage(Entity& target, Entity* attacker, const char* type, int& amount, bool reportAbsorbed)
 {
 	const bool absorbed = reportAbsorbed && amount <= 0;
+	// Arrows, bolts, stones and thrown weapons.
+	if ( amount > 0 && attacker && attacker != &target && attacker->behavior == &actPlayer && !std::strcmp(type, "ranged") )
+	{
+		if ( const int percent = stats[attacker->skill[2]]->modifiers.total(MOD_RANGED_DAMAGE) )
+		{
+			// A fraction of a point is a chance of a point, so small hits keep the whole bonus over time.
+			const int scaled = amount * std::max(0, 100 + percent);
+			amount = scaled / 100 + (local_rng.rand() % 100 < scaled % 100 ? 1 : 0);
+		}
+	}
 	int lost = amount;
 	if ( (amount > 0 || absorbed) && target.behavior == &actPlayer && ready() )
 	{
@@ -1437,6 +1455,11 @@ void damage(Entity& target, Entity* attacker, const char* type, int& amount, boo
 		event.amount = absorbed ? 0 : amount;
 		fire(event, player);
 		lost = event.amount;
+	}
+	if ( (amount > 0 || absorbed) && target.behavior == &actPlayer )
+	{
+		const Stat& hit = *stats[target.skill[2]];
+		lost = LonelyMountain::hit(target, lost, hit.defending && hit.shield);
 	}
 	else if ( amount > 0 && target.behavior == &actMonster && ready() )
 	{

@@ -18,6 +18,7 @@
 #include "collision.hpp"
 #include "player.hpp"
 #include "mod_tools.hpp"
+#include "content/LonelyMountain.hpp"
 
 /*-------------------------------------------------------------------------------
 
@@ -211,7 +212,7 @@ void actSpearTrap(Entity* my)
 									spawnGib(entity);
 
 									Sint32 oldHP = stats->HP;
-									entity->modHP(-damage);
+									entity->modHP(-LonelyMountain::hit(*entity, damage, false));
 
 									if ( oldHP > stats->HP )
 									{

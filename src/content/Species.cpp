@@ -916,7 +916,7 @@ double damageTaken(const Stat& stat, int damageType)
 		const auto found = variant->damageTaken.find(damageType);
 		if ( found != variant->damageTaken.end() ) { return found->second; }
 	}
-	return damagetables[stat.type][damageType];
+	return damagetables[stat.hobbitForm() ? HUMAN : stat.type][damageType]; // no gnome resistances
 }
 double sightRange(const Stat& stat)
 {

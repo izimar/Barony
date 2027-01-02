@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "../main.hpp"
+#include "../content/Hobbit.hpp"
 #include "../game.hpp"
 #include "../stat.hpp"
 #include "../entity.hpp"
@@ -24,6 +25,7 @@
 #include "../prng.hpp"
 #include "../mod_tools.hpp"
 #include "../collision.hpp"
+#include "../content/GondorHorn.hpp"
 
 //The spellcasting animation stages:
 #define ANIM_SPELL_CIRCLE 0 //One circle
@@ -927,6 +929,11 @@ void fireOffSpellAnimation(spellcasting_animation_manager_t* animation_manager, 
 	{
 		return;
 	}
+	// A recharging Horn does not start a cast, so it costs nothing.
+	if ( spell->ID >= firstAddedSpell && spell->ID == Overhaul::GondorHorn::spell() && !Overhaul::GondorHorn::ready(*caster) )
+	{
+		return;
+	}
 	if ( !players[player]->hud.magicLeftHand )
 	{
 		return;
@@ -1471,7 +1478,7 @@ void actLeftHandMagic(Entity* my)
 				my->sprite = 2329;
 				break;
 			case GNOME:
-				my->sprite = 2321;
+				my->sprite = Hobbit::model(stats[HANDMAGIC_PLAYERNUM]->isHobbit(), "hud_left", 2321);
 				break;
 			default:
 				my->sprite = 656;
@@ -2285,7 +2292,7 @@ void actRightHandMagic(Entity* my)
 				my->sprite = 2330;
 				break;
 			case GNOME:
-				my->sprite = 2322;
+				my->sprite = Hobbit::model(stats[HANDMAGIC_PLAYERNUM]->isHobbit(), "hud_right", 2322);
 				break;
 			default:
 				my->sprite = 634;

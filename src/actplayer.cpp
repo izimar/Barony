@@ -10,6 +10,8 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/LonelyMountain.hpp"
+#include "content/Hobbit.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "messages.hpp"
@@ -32,6 +34,7 @@
 #include "ui/MainMenu.hpp"
 #include "content/IronHills.hpp"
 #include "content/Edges.hpp"
+#include "content/AddedRaces.hpp"
 #include "interface/consolecommand.hpp"
 #ifdef USE_PLAYFAB
 #include "playfab.hpp"
@@ -4477,6 +4480,8 @@ real_t Player::PlayerMovement_t::getSpeedFactor(real_t weightratio, Sint32 DEX)
 			}
 		}
 	}
+	// Last, so that it still counts for a character already at the speed cap.
+	speedFactor *= 1.0 + std::max(-75, stats[player.playernum]->modifiers.total(Overhaul::MOD_MOVE_SPEED)) / 100.0;
 	return speedFactor;
 }
 
@@ -5742,10 +5747,18 @@ void doStatueEditor(int player)
 
 int playerHeadSprite(Monster race, sex_t sex, int appearance, int frame, int player) {
 	if ( race == HUMAN && player >= 0 && player < MAXPLAYERS && stats[player]
-		&& stats[player]->playerRace == RACE_IRON_HILLS_DWARF && IronHills::available()
+		&& AddedRaces::humanBody(stats[player]->playerRace) && AddedRaces::available(stats[player]->playerRace)
 		&& (!players[player] || !players[player]->entity || !players[player]->entity->effectPolymorph) )
 	{
-		return IronHills::part("head");
+		// A race may bring a second head, without what a helmet would cover, to show under one.
+		const int covered = stats[player]->helmet ? AddedRaces::part(stats[player]->playerRace, "head_helmet") : -1;
+		return covered >= 0 ? covered : AddedRaces::part(stats[player]->playerRace, "head");
+	}
+	if ( race == GNOME && player >= 0 && player < MAXPLAYERS && stats[player] && stats[player]->isHobbit()
+		&& Hobbit::part("head") >= 0
+		&& (!players[player] || !players[player]->entity || !players[player]->entity->effectPolymorph) )
+	{
+		return Hobbit::part(stats[player]->helmet && Hobbit::part("head_capped") >= 0 ? "head_capped" : "head");
 	}
 	// "player_head" in the species record
 	const Overhaul::PlayerHead& head = Overhaul::playerHead(race);
@@ -12938,10 +12951,15 @@ void actPlayer(Entity* my)
 						|| ((PLAYER_ATTACK == MONSTER_POSE_MAGIC_WINDUP1 || PLAYER_ATTACK == MONSTER_POSE_MAGIC_WINDUP2) && showEquipment)
 						|| (insectoidLevitating && PLAYER_ATTACK == 0 && PLAYER_ATTACKTIME == 0) )
 					{
-						if ( entity->sprite != IronHills::part("armright") ) { entity->sprite += 2 * (stats[PLAYER_NUM]->weapon != NULL); }
-						else if ( stats[PLAYER_NUM]->weapon != NULL && IronHills::part("armright_bent") >= 0 ) { entity->sprite = IronHills::part("armright_bent"); }
+						if ( Hobbit::bent(entity->sprite) >= 0 )
+						{
+							if ( stats[PLAYER_NUM]->weapon != NULL ) { entity->sprite = Hobbit::bent(entity->sprite); }
+						}
+						else if ( !AddedRaces::isPart(entity->sprite, "armright") ) { entity->sprite += 2 * (stats[PLAYER_NUM]->weapon != NULL); }
+						else if ( stats[PLAYER_NUM]->weapon != NULL && AddedRaces::part(stats[PLAYER_NUM]->playerRace, "armright_bent") >= 0 ) { entity->sprite = AddedRaces::part(stats[PLAYER_NUM]->playerRace, "armright_bent"); }
 
-						if ( stats[PLAYER_NUM]->weapon == nullptr && entity->sprite != IronHills::part("armright")
+						if ( stats[PLAYER_NUM]->weapon == nullptr && !AddedRaces::isPart(entity->sprite, "armright")
+							&& Hobbit::bent(entity->sprite) < 0
 							&& (insectoidLevitating || ((PLAYER_ATTACK == MONSTER_POSE_MAGIC_WINDUP1 || PLAYER_ATTACK == MONSTER_POSE_MAGIC_WINDUP2) && showEquipment)) )
 						{
 							entity->sprite += 2;
@@ -13098,8 +13116,12 @@ void actPlayer(Entity* my)
 								bendArm = true;
 							}
 						}
-						if ( entity->sprite != IronHills::part("armleft") ) { entity->sprite += 2 * (bendArm); }
-						else if ( bendArm && IronHills::part("armleft_bent") >= 0 ) { entity->sprite = IronHills::part("armleft_bent"); }
+						if ( Hobbit::bent(entity->sprite) >= 0 )
+						{
+							if ( bendArm ) { entity->sprite = Hobbit::bent(entity->sprite); }
+						}
+						else if ( !AddedRaces::isPart(entity->sprite, "armleft") ) { entity->sprite += 2 * (bendArm); }
+						else if ( bendArm && AddedRaces::part(stats[PLAYER_NUM]->playerRace, "armleft_bent") >= 0 ) { entity->sprite = AddedRaces::part(stats[PLAYER_NUM]->playerRace, "armleft_bent"); }
 					}
 					if ( multiplayer == SERVER )
 					{
@@ -13968,12 +13990,16 @@ void actPlayer(Entity* my)
 					helmet->scalez = helmscalez;
 				}
 
-				// The dwarf's head is broader than a human's and sits lower, so move and widen
-				// what it wears. Moving the limbs, not their focal points, suits turned models too.
-				if ( IronHills::part("head") >= 0 && my->sprite == IronHills::part("head") )
+				// The dwarf's head is broader than a human's and sits lower, and the elf's is shaped
+				// differently again, so each added race moves and widens what it wears. Moving the limbs,
+				// not their focal points, suits turned models too.
+				if ( const auto* wearer = Hobbit::isHead(my->sprite) ? nullptr : AddedRaces::ofHead(my->sprite) )
 				{
-					static ConsoleVariable<Vector4> helmFit("/dwarf_helm", { -0.5f, 1.25f, 1.3f, 0.f }); // forward, down, width
-					static ConsoleVariable<Vector4> maskFit("/dwarf_mask", { 1.25f, 2.25f, 1.2f, 0.f });
+					static ConsoleVariable<Vector4> dwarfHelm("/dwarf_helm", { -0.5f, 1.25f, 1.3f, 0.f }); // forward, down, width
+					static ConsoleVariable<Vector4> dwarfMask("/dwarf_mask", { 1.25f, 2.25f, 1.2f, 0.f });
+					static ConsoleVariable<Vector4> elfHelm("/elf_helm", { 0.f, 0.5f, 1.5f, 0.f });
+					static ConsoleVariable<Vector4> elfMask("/elf_mask", { 1.25f, 1.25f, 1.f, 0.f });
+					const bool elf = wearer->race == RACE_SINDAR_ELF;
 					auto fit = [my](Entity* worn, const Vector4& v)
 					{
 						worn->x += v.x * cos(my->yaw);
@@ -13981,12 +14007,85 @@ void actPlayer(Entity* my)
 						worn->z += v.y;
 						worn->scalex = v.z;
 						worn->scaley = v.z;
-						worn->scalez = v.z;
+						worn->scalez = v.w > 0.f ? v.w : v.z; // height, where it differs from width
 					};
-					if ( helmet ) { fit(helmet, *helmFit); }
-					Vector4 face = *maskFit;
+					// Items the elf's general fit does not suit have their own.
+					static ConsoleVariable<Vector4> elfArtifactHelm("/elf_artifact_helm", { -0.25f, 1.5f, 1.55f, 0.f });
+					static ConsoleVariable<Vector4> elfPlateVisor("/elf_plate_visor", { 0.5f, 0.75f, 1.3f, 0.f });
+					static ConsoleVariable<Vector4> elfArtifactVisor("/elf_artifact_visor", { 0.5f, 1.f, 1.15f, 1.75f });
+					if ( helmet )
+					{
+						const bool own = elf && helmet->sprite == items[ARTIFACT_HELM].index;
+						fit(helmet, own ? *elfArtifactHelm : elf ? *elfHelm : *dwarfHelm);
+					}
+					Vector4 face = !elf ? *dwarfMask
+						: entity->sprite == items[MASK_ARTIFACT_VISOR].index ? *elfArtifactVisor : entity->sprite == items[MASK_STEEL_VISOR].index || entity->sprite == items[MASK_CRYSTAL_VISOR].index ? *elfPlateVisor : *elfMask;
 					if ( entity->sprite == 165 || entity->sprite == 1196 ) { face.x -= 1.f; } // glasses sit flat on the nose
 					fit(entity, face);
+				}
+
+				// The hobbit's curls stand higher and wider than a gnome's head.
+				if ( Hobbit::isHead(my->sprite) )
+				{
+					// forward, down, width, height; depth is apart. A helmet reaches to the chin, so
+					// it is squashed to stop at the jaw; a hat or hood only needs room for the curls.
+					static ConsoleVariable<Vector4> helmFit("/hobbit_helm", { 0.5f, 0.f, 1.25f, 0.75f });
+					static ConsoleVariable<Vector4> hatFit("/hobbit_hat", { 0.5f, 0.75f, 1.25f, 1.f });
+					static ConsoleVariable<float> helmDepth("/hobbit_helm_depth", 1.35f);
+					static ConsoleVariable<Vector4> maskFit("/hobbit_mask", { 0.f, -0.25f, 1.f, 0.9f });
+					auto fit = [my](Entity* worn, const Vector4& v, float depth)
+					{
+						worn->x += v.x * cos(my->yaw);
+						worn->y += v.x * sin(my->yaw);
+						worn->z += v.y;
+						// hats are modelled lying down: rolled upright, their other axis is the height
+						const bool rolled = fabs(sin(worn->roll)) > 0.5;
+						worn->scalex *= depth;
+						worn->scaley *= rolled ? v.z : v.w;
+						worn->scalez *= rolled ? v.w : v.z;
+					};
+					if ( helmet )
+					{
+						// down, for what would otherwise sit over the eyes
+						static ConsoleVariable<float> hatLift("/hobbit_hat_lift", 0.75f);
+						static ConsoleVariable<float> ironLift("/hobbit_iron_lift", 0.5f);
+						const bool rolled = fabs(sin(helmet->roll)) > 0.5;
+						Vector4 v = rolled ? *hatFit : *helmFit;
+						// a hood hangs round the face: higher than a hat, and short of the chest
+						static ConsoleVariable<Vector4> hoodFit("/hobbit_hood", { 0.5f, 0.25f, 1.25f, 0.85f });
+						for ( const int hood : { HAT_HOOD, HAT_HOOD_RED, HAT_HOOD_SILVER, HAT_HOOD_APPRENTICE,
+							HAT_HOOD_ASSASSIN, HAT_HOOD_WHISPERS, PUNISHER_HOOD, HOOD_TEAL } )
+						{
+							const int first = items[hood].index;
+							if ( helmet->sprite >= first && helmet->sprite < first + std::max(1, items[hood].variations) ) { v = *hoodFit; }
+						}
+						if ( helmet->sprite == items[IRON_HELM].index || helmet->sprite == items[HAT_CROWNED_HELM].index
+							|| helmet->sprite == items[HAT_WARM].index ) { v.y -= *ironLift; }
+						for ( const int hat : { HAT_PHRYGIAN, HAT_WIZARD, HAT_JESTER, HAT_TURBAN, HAT_CROWN,
+							HAT_BEAR_HOOD, HAT_WOLF_HOOD, HAT_STAG_HOOD, HAT_BOUNTYHUNTER, HELM_MINING } )
+						{
+							if ( helmet->sprite == items[hat].index ) { v.y -= *hatLift; }
+						}
+						fit(helmet, v, *helmDepth);
+					}
+					Vector4 face = *maskFit;
+					if ( helmet && !helmet->flags[INVISIBLE] )
+					{
+						// what is worn on the face moves with the helmet around it
+						static ConsoleVariable<Vector4> under("/hobbit_mask_helm", { 0.5f, 0.f, 1.f, 1.f });
+						const Vector4 u = *under;
+						face.x += u.x;
+						face.y += u.y;
+						face.z *= u.z;
+						face.w *= u.w;
+					}
+					else if ( entity->sprite == 1196 ) // MonocleWorn.vox
+					{
+						// the lens is thin enough to sink into the hobbit's cheek
+						static ConsoleVariable<float> lens("/hobbit_monocle", 0.5f);
+						face.x += *lens;
+					}
+					fit(entity, face, face.z);
 				}
 				break;
 				}
@@ -15127,7 +15226,7 @@ void Entity::playerLevelEntrySpeechSecond()
 
 bool Entity::isPlayerHeadSprite(const int sprite)
 {
-	if ( sprite >= 0 && sprite == IronHills::part("head") ) { return true; }
+	if ( AddedRaces::ofHead(sprite) || Hobbit::isHead(sprite) ) { return true; }
 	return Overhaul::playerHeadModel(sprite);
 }
 
@@ -15141,6 +15240,8 @@ Monster getMonsterFromPlayerRace(int playerRace)
 	switch ( playerRace )
 	{
 		case RACE_IRON_HILLS_DWARF:
+		case RACE_LONELY_MOUNTAIN_DWARF:
+		case RACE_SINDAR_ELF:
 		case RACE_HUMAN:
 			return HUMAN;
 			break;
@@ -15192,6 +15293,7 @@ Monster getMonsterFromPlayerRace(int playerRace)
 		case RACE_SALAMANDER:
 			return SALAMANDER;
 			break;
+		case RACE_TUCKBOROUGH_HOBBIT:
 		case RACE_GNOME:
 			return GNOME;
 			break;
@@ -15214,7 +15316,7 @@ void Entity::setDefaultPlayerModel(int playernum, Monster playerRace, int limbTy
 		return;
 	}
 
-	if ( playerRace == HUMAN && stats[playernum]->playerRace == RACE_IRON_HILLS_DWARF
+	if ( playerRace == HUMAN && AddedRaces::humanBody(stats[playernum]->playerRace)
 		&& !players[playernum]->entity->effectPolymorph )
 	{
 		const char* part = limbType == LIMB_HUMANOID_TORSO ? "torso" :
@@ -15222,7 +15324,18 @@ void Entity::setDefaultPlayerModel(int playernum, Monster playerRace, int limbTy
 			limbType == LIMB_HUMANOID_LEFTLEG ? "legleft" :
 			limbType == LIMB_HUMANOID_RIGHTARM ? "armright" :
 			limbType == LIMB_HUMANOID_LEFTARM ? "armleft" : nullptr;
-		if ( part && IronHills::part(part) >= 0 ) { sprite = IronHills::part(part); return; }
+		const int model = part ? AddedRaces::part(stats[playernum]->playerRace, part) : -1;
+		if ( model >= 0 ) { sprite = model; return; }
+	}
+	if ( playerRace == GNOME && stats[playernum]->isHobbit()
+		&& !players[playernum]->entity->effectPolymorph )
+	{
+		const char* part = limbType == LIMB_HUMANOID_TORSO ? "torso" :
+			limbType == LIMB_HUMANOID_RIGHTLEG ? "legright" :
+			limbType == LIMB_HUMANOID_LEFTLEG ? "legleft" :
+			limbType == LIMB_HUMANOID_RIGHTARM ? "armright" :
+			limbType == LIMB_HUMANOID_LEFTARM ? "armleft" : nullptr;
+		if ( part && Hobbit::part(part) >= 0 ) { sprite = Hobbit::part(part); return; }
 	}
 	int playerAppearance = stats[playernum]->stat_appearance;
 	if ( players[playernum] && players[playernum]->entity && players[playernum]->entity->effectPolymorph > NUMMONSTERS )
