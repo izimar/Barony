@@ -2481,6 +2481,10 @@ void actFloorDecoration(Entity* my)
 			coords.push_back(std::make_pair(x, y - 1));
 			coords.push_back(std::make_pair(x + 1, y));
 			break;
+		case 9:
+			// the tile it stands on, for the cover of a wall
+			coords.push_back(std::make_pair(x, y));
+			break;
 		default:
 			break;
 		}

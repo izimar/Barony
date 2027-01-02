@@ -41,6 +41,8 @@ struct Settings
 	int trailOff = 0;   // tiles those ends may run on
 	int shortcutLeast = 0, shortcutMost = 0, shortcutSaves = 18;
 	int hiddenLeast = 0, hiddenMost = 0;
+	// The walk through the maze from each entrance to the next has at least this many tiles and turns.
+	int detourSteps = 0, detourTurns = 0;
 	int apart = 9; // tiles between dug walls and nodes
 	int clear = 0; // tiles next to the entrance side kept free of rooms, dug walls and nodes
 	int tries = 200;

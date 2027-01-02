@@ -103,7 +103,7 @@ struct MazeKit
 	struct Model { int model = 0; int height = 0; };
 	struct Art
 	{
-		std::string on;   // a shape of tunnel tile, join, track, trail or crack
+		std::string on;   // a shape of tunnel tile, join, track, trail, crack or span
 		int width = 0;    // 1 tight, 2 wide, 3 room, 0 any
 		int step = 0;     // how far along a tunnel that trails off, 0 any
 		int percent = 100;
@@ -118,6 +118,7 @@ struct MazeKit
 	std::vector<Art> art;
 	std::string door, key; // one tile maps for the locked room's door, one per side, and its key
 	bool darkPutsOut = false; // a dark floor has no lights in the maze
+	Model doorLeaf; // drawn in place of the locked door's native leaf and frame
 };
 
 struct Kit

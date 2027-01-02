@@ -12,6 +12,8 @@ namespace Overhaul {
 namespace FloorKit {
 // What the last floor built by a kit chose, for the floor report. Empty when no kit built it.
 const std::map<std::string, int>& lastBuild();
+// Whether a loaded model is the leaf of a kit's locked door. Clients only learn a door's model.
+bool isDoorLeaf(int model);
 
 class Floor
 {
@@ -44,6 +46,9 @@ public:
 	// Moves an object clear of scenery that stands in front of the walls beside it. It can cross the
 	// tile's edge, so find its tile with tileOf.
 	void settle(Entity& entity) const;
+	// Moves a barrel, crate or the like out of the walls it backs onto, by the size of its model. Only in a maze
+	// kit. Call once its kind is known. False, and nothing done, if it is wider than its tunnel.
+	bool settleBreakable(Entity& entity) const;
 	// Whether the kit wants none of this furnishing from the generator.
 	bool leavesOut(int sprite) const;
 	static int tileOf(double position) { return static_cast<int>(position + 8) / 16; }
@@ -88,6 +93,7 @@ private:
 	bool assembleMaze(list_t& rooms, const Needs& needs, const Pick& pick);
 	bool stamp(const std::string& name, const std::string& role, int left, int top, bool tiles, const Pick& pick);
 	void copyObjects(map_t& source, const std::string& role, int left, int top, const Pick& pick);
+	std::vector<std::pair<int, int>> props; // maze tiles with a model that only some tunnels have
 	std::vector<std::pair<int, int>> passages; // carved beyond the maze, in its own tiles
 	void dressMaze(const Pick& pick);
 	void placeGridNodes(const Pick& pick);

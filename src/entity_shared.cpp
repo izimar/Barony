@@ -11,6 +11,7 @@ See LICENSE for details.
 
 
 #include "entity.hpp"
+#include "content/Scenery.hpp"
 #include "content/Species.hpp"
 Entity::Entity(Sint32 in_sprite, Uint32 pos, list_t* entlist, list_t* creaturelist) :
 	lightBonus(0.f),
@@ -2949,6 +2950,8 @@ void setSpriteAttributes(Entity* entityNew, Entity* entityToCopy, Entity* entity
 			entityNew->doorDisableLockpicks = entityToCopy->doorDisableLockpicks;
 			entityNew->doorForceLockedUnlocked = entityToCopy->doorForceLockedUnlocked;
 			entityNew->doorDisableOpening = entityToCopy->doorDisableOpening;
+			entityNew->skill[Overhaul::Scenery::doorLeafSkill] = entityToCopy->skill[Overhaul::Scenery::doorLeafSkill];
+			entityNew->skill[Overhaul::Scenery::doorLeafHeightSkill] = entityToCopy->skill[Overhaul::Scenery::doorLeafHeightSkill];
 		}
 		else
 		{

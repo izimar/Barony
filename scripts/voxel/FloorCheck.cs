@@ -11,6 +11,8 @@
 //   walk-in      the middle of a player can stand inside a model
 //   looks shut   ground a player can reach only by walking through a model
 //   floating     model cells joined to no wall, floor or roof
+//   buried       ground a player can reach where whatever stands in the middle of the tile is partly in a model
+//   monster      a monster that appears partly in a wall or in a model
 //   clipped      an object (barrel, lock, chest...) with part of its model inside a wall or inside scenery
 using System;
 using System.Collections.Generic;
@@ -112,6 +114,7 @@ static class FloorCheck {
         f.count++;
     }
     static string floorName;
+    static readonly bool Map=Environment.GetEnvironmentVariable("FLOORCHECK_MAP")!=null; // lists every buried tile
 
     // A point is inside a model when the four cells that meet there are all model: touching one is not.
     static int Inside(int x,int y,int h) {
@@ -205,6 +208,16 @@ static class FloorCheck {
         foreach(var pair in inModel)found(names[pair.Key],pair.Value);
     }
 
+    // How much of a body, a square of this half width, is in a wall or a model, in percent.
+    static int Buried(double cx,double cy,int half,out int owner) {
+        int all=0,hit=0; owner=0;
+        for(int x=-half;x<half;x++)for(int y=-half;y<half;y++)for(int h=3;h<13;h++) {
+            int px=(int)Math.Floor(cx+x+.5),py=(int)Math.Floor(cy+y+.5),v=(int)(Get(px,py,h)&0xffff); all++;
+            if(v>1||Wall(px/16,py/16)) { hit++; if(v>1)owner=v; }
+        }
+        return hit*100/all;
+    }
+
     static void Floor(string models_,string layout) {
         floorName=Path.GetFileName(layout).Replace("floor-report.jsonl.","floor ").Replace(".layout","");
         var lines=File.ReadAllLines(layout).Select(l=>l.Split(' ')).ToList();
@@ -230,6 +243,16 @@ static class FloorCheck {
         for(int i=1;i<W*8;i++)for(int j=1;j<H*8;j++) {
             if(!open[i,j])continue;
             for(int h=4;h<11;h+=3) { int v=Inside(i*2,j*2,h); if(v>1) { Report("walk-in",names[v],i*2,j*2,h); break; } }
+        }
+        for(int x=0;x<W;x++)for(int y=0;y<H;y++) {
+            int owner; if(!open[x*8+4,y*8+4])continue;
+            int share=Buried(x*16+8,y*16+8,5,out owner); if(share<10)continue;
+            Report("buried",names[owner],x*16,y*16,share);
+            if(Map)Console.WriteLine("buried {0},{1} {2}% {3}",x,y,share,names[owner]);
+        }
+        foreach(var a in lines.Where(a=>a[0]=="monster")) {
+            int owner; double x=double.Parse(a[2],inv),y=double.Parse(a[3],inv); int share=Buried(x,y,Math.Max(2,int.Parse(a[4])),out owner);
+            if(share>=10) { Report("monster",a[1]+" in "+(owner>1?names[owner]:"a wall"),(int)x,(int)y,0); var f=findings["monster"][a[1]+" in "+(owner>1?names[owner]:"a wall")]; f.share=Math.Max(f.share,share); }
         }
         // A tile looks shut when players can stand on it but no clear way leads to any of it. From each such
         // tile, follow the ways that go through models until they meet clear ground: those models shut it.
@@ -292,7 +315,7 @@ static class FloorCheck {
     static int Main(string[] args) {
         if(args.Length<2) { Console.Error.WriteLine("FloorCheck <scenery folder> <layout>..."); return 2; }
         foreach(string layout in args.Skip(1))Floor(args[0],layout);
-        foreach(string kind in new[]{"see-through","into rock","hole","walk-in","looks shut","z-fight","floating","clipped"}) {
+        foreach(string kind in new[]{"see-through","into rock","hole","walk-in","looks shut","z-fight","floating","buried","monster","clipped"}) {
             Dictionary<string,Found> of;
             if(!findings.TryGetValue(kind,out of)) { Console.WriteLine("{0}: none",kind); continue; }
             Console.WriteLine("{0}: {1} in {2} places",kind,of.Values.Sum(f=>f.count),of.Count);

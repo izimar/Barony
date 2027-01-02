@@ -205,6 +205,13 @@ bool readMaze(const rapidjson::Value& value, Kit& kit, MazeKit& maze, std::strin
 	reader.integer("trail_off", s.trailOff, 0, 12, false);
 	readRange(reader, "shortcuts", s.shortcutLeast, s.shortcutMost, &s.shortcutSaves, error);
 	readRange(reader, "hidden", s.hiddenLeast, s.hiddenMost, nullptr, error);
+	if ( const auto* v = reader.find("detour", false) )
+	{
+		Reader detour(*v, "kit.maze.detour", error);
+		detour.integer("steps", s.detourSteps, 0, 200);
+		detour.integer("turns", s.detourTurns, 0, 40);
+		detour.done();
+	}
 	reader.integer("apart", s.apart, 1, 40, false);
 	reader.integer("clear", s.clear, 0, 40, false);
 	reader.integer("tries", s.tries, 1, 2000, false);
@@ -216,6 +223,13 @@ bool readMaze(const rapidjson::Value& value, Kit& kit, MazeKit& maze, std::strin
 	if ( error.empty() && (maze.door.empty() || maze.key.empty())
 		&& std::any_of(s.rooms.begin(), s.rooms.end(), [](const Maze::Room& room) { return room.locked; }) ) { reader.fail("a locked room needs door and key"); }
 	reader.flag("dark_puts_out", maze.darkPutsOut);
+	if ( const auto* leaf = reader.find("door_leaf", false) )
+	{
+		Reader entry(*leaf, "kit.maze.door_leaf", error);
+		entry.model("model", maze.doorLeaf.model);
+		entry.integer("height", maze.doorLeaf.height, -400, 1000);
+		entry.done();
+	}
 	if ( const auto* list = reader.array("parts", false, 32) )
 	{
 		for ( const auto& item : list->GetArray() )
@@ -252,7 +266,7 @@ bool readMaze(const rapidjson::Value& value, Kit& kit, MazeKit& maze, std::strin
 	}
 	if ( const auto* list = reader.array("art", false, 128) )
 	{
-		const std::set<std::string> kinds = { "straight", "bend", "fork", "cross", "end", "alone", "join", "track", "trail", "crack" };
+		const std::set<std::string> kinds = { "straight", "bend", "fork", "cross", "end", "alone", "join", "track", "trail", "crack", "span" };
 		for ( const auto& item : list->GetArray() )
 		{
 			MazeKit::Art art;

@@ -240,6 +240,17 @@ bool TreasureRoomGenerator::bForceSpawnForCurrentFloor(int secretlevelexit, bool
 	return false;
 }
 
+// Draws an iron door with a leaf from its floor kit, which also draws the stonework round it.
+static void useDoorLeaf(Entity& frame, Entity& door, std::set<int>& sceneryDrawn)
+{
+	const int model = Overhaul::Scenery::resolve(frame.skill[Overhaul::Scenery::doorLeafSkill]);
+	if ( !model ) { return; }
+	door.sprite = model;
+	door.z = 7.5 - frame.skill[Overhaul::Scenery::doorLeafHeightSkill] * 0.25;
+	frame.flags[INVISIBLE] = true;
+	sceneryDrawn.insert(model);
+}
+
 Sint32 doorFrameSprite() {
     if (stringStr(map.name, "Caves", sizeof(map_t::name), 5)) {
         return 1163;
@@ -6220,6 +6231,10 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int> 
 				int picked = map_rng.discrete(chances.data(), chances.size());
 				breakable->colliderDamageTypes = ids[picked];
 			}
+			for ( int tries = 0; floorKit && !floorKit->settleBreakable(*breakable) && tries < 20 && top.id < 0; ++tries )
+			{
+				breakable->colliderDamageTypes = ids[map_rng.discrete(chances.data(), chances.size())]; // one that fits here
+			}
 
 			bool monsterEventExists = false;
 			bool spellEventExists = false;
@@ -10680,6 +10695,7 @@ void assignActions(map_t* map)
 				childEntity->doorForceLockedUnlocked = entity->doorForceLockedUnlocked;
 				childEntity->doorDisableOpening = entity->doorDisableOpening;
 				childEntity->doorUnlockWhenPowered = entity->doorUnlockWhenPowered;
+				useDoorLeaf(*entity, *childEntity, sceneryDrawn);
 
 				childEntity = newEntity(doorFrameSprite(), 0, map->entities, nullptr); //Door entity.
 				childEntity->flags[INVISIBLE] = true;
@@ -10734,6 +10750,7 @@ void assignActions(map_t* map)
 				childEntity->doorForceLockedUnlocked = entity->doorForceLockedUnlocked;
 				childEntity->doorDisableOpening = entity->doorDisableOpening;
 				childEntity->doorUnlockWhenPowered = entity->doorUnlockWhenPowered;
+				useDoorLeaf(*entity, *childEntity, sceneryDrawn);
 
 				childEntity = newEntity(doorFrameSprite(), 0, map->entities, nullptr); //Door entity.
 				childEntity->flags[INVISIBLE] = true;

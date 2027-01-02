@@ -2,7 +2,7 @@
 
 ## 0.10.0 · Unreleased
 
-- Floor kits can build a fixed frame with a random maze in it, and can have open edges that players fall from. Reward nodes pay out once when dug. See [floor kits](FLOOR_KITS.md). The floor report counts nodes, their gold, refused layouts and anything past an edge, and now fixes the per-game draws so that reports repeat exactly. Lobby protocol 20.
+- Floor kits can build a fixed frame with a random maze in it, and can have open edges that players fall from. Reward nodes pay out once when dug. See [floor kits](FLOOR_KITS.md). The floor report counts nodes, their gold, refused layouts and anything past an edge, and now fixes the per-game draws so that reports repeat exactly. Lobby protocol 21. The floor check finds monsters and ground that are partly in a wall or a model.
 - Custom classes put their race's abilities on the hotbar, in the first free slots.
 - Add the Iron Hills Dwarf race with its Keg spell and drinking perks. Cure ailment sobers the dwarf.
 - Add the Runesmith: a second ring slot on the equipment panel, a buff icon for jacinth runes, current rune strength in tooltips and on the stat sheet, a Runes window on the tinkering kit, fifteen gem runes and their icons and models. A Runesmith starts wearing a garnet rune. Classes may start with added items. The Runesmith's starting kit only works runes and salvages, and stays with them through death. Lobby protocol 19.

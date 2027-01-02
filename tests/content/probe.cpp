@@ -366,9 +366,9 @@ std::string checkMazeKits()
 	const std::string text = R"({"open_edges":true,"nodes":["ore"],"guests":[{"kind":"treasure","role":"vault"},{"kind":"shop","role":"stall"},{"kind":"station","role":"bench"}],
 		"maze":{"area":[2,2],"size":[42,48],"grid":[7,8],"spacing":6,"drop":12,"loops":4,"side":"e","entrances":[[0,1],[3,4],[6,7]],"wide":[100,50],"tracks":50,
 		"rooms":[{"role":"vault","locked":true},{"role":"stall"},{"role":"cave"},{"role":"bench"}],"dead_ends":4,"trail_off":5,
-		"shortcuts":{"least":2,"most":3,"saves":18},"hidden":{"least":2,"most":3},"apart":9,"clear":7,"tries":200,"fallback":7,"door":"gate","key":"key",
+		"detour":{"steps":20,"turns":4},"shortcuts":{"least":2,"most":3,"saves":18},"hidden":{"least":2,"most":3},"apart":9,"clear":7,"tries":200,"fallback":7,"door":"gate","key":"key",
 		"parts":[{"id":"span","x":44,"y":10}],"choices":[{"weight":1,"parts":["span"]},{"weight":3}],
-		"art":[{"on":"straight","width":1,"percent":25,"models":[{"model":30000,"height":0}]},{"on":"crack","models":[{"model":30001,"height":0}]},{"on":"fork","most":2,"stamp":"glint"}]}})";
+		"art":[{"on":"straight","width":1,"percent":25,"models":[{"model":30000,"height":0}]},{"on":"crack","models":[{"model":30001,"height":0}]},{"on":"span","width":2,"percent":50,"models":[{"model":30002,"height":0}]},{"on":"fork","most":2,"stamp":"glint"}]}})";
 	rapidjson::Document doc;
 	doc.Parse(text.c_str());
 	kits::Kit kit;
@@ -399,6 +399,11 @@ std::string checkMazeKits()
 		const auto d = layout.distances(layout.mouths[0].x, layout.mouths[0].y);
 		const auto reached = [&](int x, int y) { return d[x + y * layout.width] >= 0; };
 		for ( const auto& mouth : layout.mouths ) { if ( !reached(mouth.x, mouth.y) ) { return "an entrance is cut off" + at; } }
+		for ( size_t n = 0; n + 1 < layout.mouths.size(); ++n )
+		{
+			const auto walk = layout.distances(layout.mouths[n].x, layout.mouths[n].y);
+			if ( !layout.fellBack && walk[layout.mouths[n + 1].x + layout.mouths[n + 1].y * layout.width] < s.detourSteps ) { return "a detour is too short" + at; }
+		}
 		for ( const auto& room : layout.rooms ) { if ( !reached(room.x + s.roomWidth / 2, room.y + s.roomHeight / 2) ) { return "a room needs digging" + at; } }
 		for ( const auto& crack : layout.cracks )
 		{

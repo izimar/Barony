@@ -168,9 +168,12 @@ struct Draw
 		{
 			// Points on the entrance side stay in line, so the face of the maze is even.
 			const bool edge = onSide(n);
-			points[n] = { margin + s.spacing * column(n) + (edge && s.side % 2 == 0 ? 0 : pick(3) - 1),
-				margin + s.spacing * row(n) + (edge && s.side % 2 == 1 ? 0 : pick(3) - 1) };
-			gone[n] = std::find(mouths.begin(), mouths.end(), n) == mouths.end() && chance(s.drop, pick);
+			// An entrance stands exactly where the kit says, so that the frame can be built round it.
+			const bool entrance = std::find(mouths.begin(), mouths.end(), n) != mouths.end();
+			const auto wander = [&](bool fixed) { return fixed || entrance ? 0 : pick(3) - 1; };
+			points[n] = { margin + s.spacing * column(n) + wander(edge && s.side % 2 == 0),
+				margin + s.spacing * row(n) + wander(edge && s.side % 2 == 1) };
+			gone[n] = !entrance && chance(s.drop, pick);
 		}
 		std::vector<Edge> all;
 		for ( int n = 0; n < count; ++n )
@@ -467,13 +470,48 @@ struct Draw
 		return true;
 	}
 
+	// The fewest turns on any walk between two tiles, or -1 without a way.
+	int turns(const Spot& from, const Spot& to) const
+	{
+		std::vector<int> best(out.tiles.size() * 4, -1);
+		std::vector<int> now, next;
+		for ( int d = 0; d < 4; ++d ) { now.push_back((from.x + from.y * s.width) * 4 + d); }
+		for ( int count = 0; !now.empty(); ++count )
+		{
+			for ( size_t n = 0; n < now.size(); ++n )
+			{
+				if ( best[now[n]] >= 0 ) { continue; }
+				best[now[n]] = count;
+				const int at = now[n] / 4, d = now[n] % 4, x = at % s.width, y = at / s.width;
+				if ( x == to.x && y == to.y ) { return count; }
+				if ( out.open(x + dx[d], y + dy[d]) ) { now.push_back((x + dx[d] + (y + dy[d]) * s.width) * 4 + d); }
+				next.push_back(at * 4 + (d + 1) % 4);
+				next.push_back(at * 4 + (d + 3) % 4);
+			}
+			now.swap(next);
+			next.clear();
+		}
+		return -1;
+	}
+	// Nobody gets from one entrance to the next by a short or an almost straight tunnel.
+	bool detours() const
+	{
+		for ( size_t n = 0; n + 1 < out.mouths.size() && (s.detourSteps || s.detourTurns); ++n )
+		{
+			const Spot& a = out.mouths[n];
+			const Spot& b = out.mouths[n + 1];
+			if ( out.distances(a.x, a.y)[b.x + b.y * s.width] < s.detourSteps || turns(a, b) < s.detourTurns ) { return false; }
+		}
+		return true;
+	}
+
 	bool run(const std::vector<int>& wantedRooms, const std::vector<Wanted>& wantedNodes)
 	{
 		out = Layout();
 		out.width = s.width;
 		out.height = s.height;
 		out.tiles.assign(s.width * s.height, Rock);
-		if ( !tunnels() || !rooms(wantedRooms) ) { return false; }
+		if ( !tunnels() || !detours() || !rooms(wantedRooms) ) { return false; }
 		shortcuts();
 		hidden();
 		if ( out.shortcuts < s.shortcutLeast || out.hidden < s.hiddenLeast || !nodes(wantedNodes) ) { return false; }

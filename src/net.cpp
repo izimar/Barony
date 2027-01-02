@@ -1908,9 +1908,16 @@ Entity* receiveEntity(Entity* entity)
 -------------------------------------------------------------------------------*/
 
 #include "content/ExtraModels.hpp"
+#include "content/FloorKitBuild.hpp"
+#include "content/Scenery.hpp"
 void actKeg(Entity* keg);
 void clientActions(Entity* entity)
 {
+	if ( Overhaul::Scenery::isModel(entity->sprite) && Overhaul::FloorKit::isDoorLeaf(entity->sprite) )
+	{
+		entity->behavior = &actIronDoor;
+		return;
+	}
 	if ( entity->sprite >= 0 && entity->sprite == Overhaul::ExtraModels::find("game/models/abilities/keg.vox") )
 	{
 		entity->behavior = &actKeg;

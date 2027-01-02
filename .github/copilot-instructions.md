@@ -7,6 +7,7 @@
 - Check the current branch, base revision, staged and unstaged changes and untracked files in each affected repo. Check the issue, owner, other active branches and pull requests for overlap. Identify the expected result, files in scope and acceptance checks before editing.
 - Use one owner and a unique feature branch per task. Use the same branch name across repos for paired work. Coordinate shared files and IDs before editing. Never have two agents edit the same worktree concurrently.
 - Preserve other contributors' changes. Never force push, reset, clean, stash, overwrite edits or switch a dirty checkout to resolve a conflict. Inspect both sides, preserve intent and rerun tests. Ask the owners to resolve genuinely conflicting decisions.
+- The finished mod will not use any base-game class or race. Leave base classes and races alone, and disregard them in testing, including as controls, unless the user asks. Make and test changes with the custom classes and races only.
 
 ## AI assistant workflow
 - Use one active workspace per contributor. Run `./scripts/Team.ps1 Check` from Engine at task start and before handoff. For public-only work add `-Project Barony`. Inspect GitHub for relevant issues, owners, remote branches and open PRs in each authorized repository. Report unavailable checks and refresh before integration.

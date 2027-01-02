@@ -76,7 +76,7 @@ Two side pieces that stand next to each other, face the same way and have a role
 - Decide first whether the floor shows sky. If not, set the empty level's skybox to 247, which is plain black. Tile 246 is only transparent inside a level and shows as a bright sky here. Dark floors still get their bats with 247.
 - A blank marker (sprite 0) keeps random contents off its tile. On a wall tile it keeps traps off that wall.
 - Wall tile 246 blocks movement but not light or sight. Use it for open drops. Traps never hang on it.
-- To make a wall that a pickaxe or digging magic can open, leave the empty level's no-dig flag off and put a no-dig marker (sprite 216) on every other wall that a player can reach. Cover the wall with a floor decoration (sprite 127) whose sixth value is 8. The engine removes it when the wall behind it is dug.
+- To make a wall that a pickaxe or digging magic can open, leave the empty level's no-dig flag off and put a no-dig marker (sprite 216) on every other wall that a player can reach. Cover the wall with a floor decoration (sprite 127) whose sixth value is 8. Its middle must be on the open tile in front. Use 9 when its middle is on the wall itself. The engine removes it when the wall behind it is dug.
 - `door` pieces also have a one tile doorway in the middle of the west side.
 - Leave the empty level's adjacency flag off. Leave its trap and monster flags off too, unless the floor should have none.
 - Shops and other rooms need about 20 free tiles around the grid. A floor that never has them needs a border of two.
@@ -92,7 +92,7 @@ A kit with `maze` in place of the grid settings builds a fixed frame with a rand
 | `maps/<id>.lmp` | The empty level, at least 5 tiles wider and 4 higher than the frame. |
 | `maps/<id>/frame.lmp` | Everything that is always there: start, exit, lights, scenery, and floor and ceiling under the maze. |
 | `maps/<id>/<part>.lmp` | Small maps laid over the frame on some floors, such as a bridge or its remains. |
-| `maps/<id>/<role>.lmp` | One for each room, `room_size` large. Only its objects are used, except for `guests` rooms. |
+| `maps/<id>/<role>.lmp` | One for each room, `room_size` large. Only its objects are used. A `guests` room also keeps its clear walls (246), to stop players at a counter for example. |
 | `maps/<id>/<door>_0.lmp` to `_3` | One tile: the locked door, by the side that leads out of the room (east, south, west, north). |
 | `maps/<id>/<key>.lmp` | One tile: the key. |
 | `maps/<id>/<stamp>.lmp` | One tile, for each `stamp` in `art`. |
@@ -102,23 +102,25 @@ A kit with `maze` in place of the grid settings builds a fixed frame with a rand
 | `area`, `size` | Where the maze is in the frame, and its width and height in tiles. |
 | `grid`, `spacing`, `drop` | Columns and rows of points the tunnels join, the tiles between them and the percent left out. |
 | `loops` | Joins beyond those that connect everything. |
-| `side`, `entrances`, `wide` | The side the maze opens on, a list for each opening of the grid rows it may use, and the percent chance that the route from each opening to the next is 2 tiles wide. Each opening runs straight on through the frame until it reaches an open tile, so the frame needs floor under that stretch. |
+| `side`, `entrances`, `wide` | The side the maze opens on, a list for each opening of the grid rows it may use, and the percent chance that the route from each opening to the next is 2 tiles wide. An opening stands exactly on the row it uses, so with one row in each list the openings are in the same place every run. Each opening runs straight on through the frame until it reaches an open tile, so the frame needs floor under that stretch. |
 | `tracks` | Percent of straight wide tunnels with tracks. They may stop partway. |
 | `rooms`, `room_size` | Each has a `role`, a `percent` and may be `locked`. A role listed in `guests` appears when the game wants that room. |
 | `dead_ends`, `trail_off` | Tunnel ends that must be left over, and how far they may run on. |
+| `detour` | The least `steps` and `turns` of the walk through the maze from each opening to the next. A layout with an easier way is refused. |
 | `shortcuts`, `hidden` | `least` and `most` of each. A shortcut is a short dig that `saves` that many tiles of walking. A hidden tunnel leads nowhere. |
 | `apart`, `clear` | Distance between dug walls and nodes, and tiles by the entrance side kept free of them and of rooms. |
 | `tries`, `fallback` | Layouts drawn before the fallback seed is used. The package is refused when the fallback gives none. |
-| `door`, `key` | Names of the door and key maps, needed with a locked room. The door map's tile has rock on both sides. The tile outside it has rock on its side one quarter turn clockwise from the way out, so a wall lock can hang there. |
+| `door`, `key` | Names of the door and key maps, needed with a locked room. The door map's tile has rock on both sides. The tile outside it has rock on its side one quarter turn clockwise from the way out, so a wall lock can hang there. A lock powers the tile behind the wall it hangs on, so wire that tile, the tile outside and the door. |
+| `door_leaf` | `model` and `height` of a leaf drawn in place of the native iron door and its frame, facing east. It swings open on its north side, so it must fit an opening 14 wide. |
 | `dark_puts_out` | On a dark floor, remove the light sources inside the maze. Those of the frame stay. |
 | `parts`, `choices` | Each part has an `id` and its `x` and `y` in the frame. One choice is drawn by `weight` and its `parts` are laid. |
 | `art` | Scenery by shape, see below. |
 
-Each `art` rule has `on` and `models` (`model`, `height`; one is picked) or a `stamp`. `on` is a tunnel tile's shape, `straight`, `bend`, `fork`, `cross`, `end` or `alone`, or `join` between two open tiles, `track`, `trail` (a tunnel that goes nowhere) or `crack` (the cover of a wall that can be dug). `width` limits it to tight (1), wide (2) or room (3) tiles, `step` to one place along a trail, and `percent` and `most` to some of them. Draw a straight open east and west, an end open east, a bend open east and south, a fork open east, south and west, a join or track running east, and a cover facing east, on the tile of its wall.
+Each `art` rule has `on` and `models` (`model`, `height`; one is picked) or a `stamp`. `on` is a tunnel tile's shape, `straight`, `bend`, `fork`, `cross`, `end` or `alone`, or `join` between two open tiles, `track`, `trail` (a tunnel that goes nowhere) `crack` (the cover of a wall that can be dug) or `span` (one frame across a tunnel 2 tiles wide, where it runs straight between two walls). `width` limits it to tight (1), wide (2) or room (3) tiles, `step` to one place along a trail, and `percent` and `most` to some of them. Models with a `percent` are left out in front of a wall that can be dug and outside the locked door, spans keep a few tiles from them, and traps stay off their tiles. Draw a straight open east and west, an end open east, a bend open east and south, a fork open east, south and west, a join, track or span running east, and a cover facing east, on the tile of its wall.
 
 Scenery does not keep monsters, loot or props off its tile on a maze floor.
 
-Every rule holds without digging: all rooms and openings are reached, and the key lies outside its door. Only cracked walls and nodes can be dug. Loot and monsters stay out of hidden tunnels, and chests and other furnishings go to rooms and tunnel ends.
+Every rule holds without digging: all rooms and openings are reached, and the key lies outside its door. Only cracked walls and nodes can be dug. Loot and monsters stay out of hidden tunnels, and chests and other furnishings go to rooms and tunnel ends. Breakables are moved clear of the walls by the size of their models.
 
 ## Reward nodes
 

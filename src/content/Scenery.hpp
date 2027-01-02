@@ -19,6 +19,9 @@ constexpr float scale = 2.f;
 // Cell values with a meaning beyond their palette color.
 constexpr int hidden = 254; // solid, but never drawn
 constexpr int empty = 255;
+// Spare skills of an iron door in a map, for a leaf of scenery instead of the native one. Zero for none.
+constexpr int doorLeafSkill = 17;
+constexpr int doorLeafHeightSkill = 18;
 
 struct Models
 {

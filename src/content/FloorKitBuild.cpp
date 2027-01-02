@@ -1,9 +1,11 @@
 #include "FloorKitBuild.hpp"
 #include "Edges.hpp"
 #include "NodeSpots.hpp"
+#include "Scenery.hpp"
 
 #include "../entity.hpp"
 #include "../files.hpp"
+#include "../mod_tools.hpp"
 #include "ContentManager.hpp"
 #include <algorithm>
 #include <cmath>
@@ -20,7 +22,9 @@ constexpr int playerStart = 1;
 constexpr int chest = 21;
 constexpr int decoration = 127;
 constexpr int lightSource = 131;
+constexpr int ironDoorEast = 217, ironDoorNorth = 218;
 constexpr int noDigging = 216;
+constexpr int onOwnWall = 9; // a decoration that goes when the tile it stands on loses its wall
 constexpr int solidTile = 20;
 constexpr int clearTile = 246; // blocks the way, but not sight or light
 constexpr int border = 2; // tiles the generator keeps free at the map's edge
@@ -81,6 +85,15 @@ void addScenery(map_t& level, int model, int height, int turn, double x, double 
 }
 
 const std::map<std::string, int>& lastBuild() { return built; }
+
+bool isDoorLeaf(int model)
+{
+	for ( const auto& kit : package().floorKits )
+	{
+		if ( kit.second.maze && kit.second.maze->doorLeaf.model && Scenery::resolve(kit.second.maze->doorLeaf.model) == model ) { return true; }
+	}
+	return false;
+}
 
 std::unique_ptr<Floor> Floor::find(const std::string& levelset)
 {
@@ -152,6 +165,11 @@ void Floor::copyObjects(map_t& source, const std::string& role, int left, int to
 		to->mapGenerationRoomY = top;
 		to->x = from->x + left * 16;
 		to->y = from->y + top * 16;
+		if ( kit.maze && role == "door" && (to->sprite == ironDoorEast || to->sprite == ironDoorNorth) )
+		{
+			to->skill[Scenery::doorLeafSkill] = kit.maze->doorLeaf.model;
+			to->skill[Scenery::doorLeafHeightSkill] = kit.maze->doorLeaf.height;
+		}
 	}
 }
 
@@ -327,6 +345,12 @@ void Floor::dressMaze(const Pick& pick)
 	const MazeKit& kitArt = *kit.maze;
 	const FloorMaze::Layout& plan = *maze;
 	std::vector<int> used(kitArt.art.size(), 0);
+	// Tiles in front of a wall that can be dug, and of the locked door. Timber that only some tunnels have would hide it.
+	std::set<std::pair<int, int>> fronts;
+	const auto front = [&](const FloorMaze::Face& face) { fronts.insert({ face.x + FloorMaze::dx[face.side], face.y + FloorMaze::dy[face.side] }); };
+	for ( const auto& crack : plan.cracks ) { front(crack); }
+	for ( const auto& node : plan.nodes ) { front(node.face); }
+	if ( plan.hasDoor ) { front(plan.door); } // the lock hangs there
 	// Places every rule for one spot, at x and y in tiles of the maze.
 	const auto dress = [&](const char* on, int width, int step, double x, double y, int turn)
 	{
@@ -335,7 +359,13 @@ void Floor::dressMaze(const Pick& pick)
 			const auto& art = kitArt.art[n];
 			if ( art.on != on || (art.width && art.width != width) || (art.step && art.step != step) || (art.most && used[n] >= art.most) ) { continue; }
 			if ( art.percent < 100 && pick(100) >= art.percent ) { continue; }
+			if ( art.percent < 100 && !art.models.empty() && fronts.count({ static_cast<int>(x), static_cast<int>(y) }) ) { continue; }
 			++used[n];
+			if ( art.percent < 100 && !art.models.empty() )
+			{
+				props.push_back({ static_cast<int>(x), static_cast<int>(y) }); // a frame stands across two tiles
+				props.push_back({ static_cast<int>(std::ceil(x)), static_cast<int>(std::ceil(y)) });
+			}
 			if ( !art.models.empty() )
 			{
 				const auto& model = art.models[pick(static_cast<int>(art.models.size()))];
@@ -373,6 +403,23 @@ void Floor::dressMaze(const Pick& pick)
 				if ( !plan.open(x + FloorMaze::dx[d], y + FloorMaze::dy[d]) ) { continue; }
 				const int other = plan.at(x + FloorMaze::dx[d], y + FloorMaze::dy[d]);
 				dress("join", std::min(width, other == FloorMaze::Hidden ? 1 : other), 0, x + FloorMaze::dx[d] * .5, y + FloorMaze::dy[d] * .5, d);
+			}
+		}
+	}
+	// Whole frames across a tunnel two tiles wide, where it runs straight between two walls. Each is one model,
+	// so its two sides always meet.
+	for ( int x = 1; x < plan.width - 1; ++x )
+	{
+		for ( int y = 1; y < plan.height - 1; ++y )
+		{
+			for ( int along = 0; along < 2; ++along )
+			{
+				const int ax = FloorMaze::dx[along], ay = FloorMaze::dy[along], sx = ay, sy = ax;
+				const auto both = [&](int step) { return plan.at(x + ax * step, y + ay * step) == FloorMaze::Wide && plan.at(x + sx + ax * step, y + sy + ay * step) == FloorMaze::Wide; };
+				if ( !both(0) || !both(-1) || !both(1) || plan.open(x - sx, y - sy) || plan.open(x + sx * 2, y + sy * 2)
+					|| fronts.count({ x, y }) || fronts.count({ x + sx, y + sy }) ) { continue; }
+				if ( std::any_of(props.begin(), props.end(), [&](const auto& o) { return std::max(std::abs(o.first - x), std::abs(o.second - y)) < 4; }) ) { continue; }
+				dress("span", 2, 0, x + sx * .5, y + sy * .5, along);
 			}
 		}
 	}
@@ -414,10 +461,11 @@ void Floor::dressMaze(const Pick& pick)
 		entity->y = (y + sy) * 16;
 		entity->floorDecorationModel = model;
 		entity->floorDecorationRotation = face.side * 2;
-		entity->floorDecorationHeightOffset = height;
-		entity->floorDecorationXOffset = -sx * 64; // quarter units, back onto the wall
-		entity->floorDecorationYOffset = -sy * 64;
-		entity->floorDecorationDestroyIfNoWall = 8;
+		entity->floorDecorationHeightOffset = height - 1;
+		// Quarter units, back onto the wall. One more keeps its sides out of line with the tunnel's.
+		entity->floorDecorationXOffset = -sx * 64 - 1;
+		entity->floorDecorationYOffset = -sy * 64 - 1;
+		entity->floorDecorationDestroyIfNoWall = onOwnWall;
 		addMarker(*room, x + sx, y + sy); // nothing is left lying in front of it
 	};
 	for ( const auto& crack : plan.cracks )
@@ -490,7 +538,7 @@ void Floor::placeGridNodes(const Pick& pick)
 			entity->floorDecorationHeightOffset = def.closed.height;
 			entity->floorDecorationXOffset = -FloorMaze::dx[face.side] * 64;
 			entity->floorDecorationYOffset = -FloorMaze::dy[face.side] * 64;
-			entity->floorDecorationDestroyIfNoWall = 8;
+			entity->floorDecorationDestroyIfNoWall = onOwnWall;
 			addMarker(*room, x, y);
 			addScenery(*room, def.opened.model, def.opened.height, face.side, (face.x + .5) * 16, (face.y + .5) * 16);
 		}
@@ -750,9 +798,67 @@ void Floor::settle(Entity& entity) const
 	}
 }
 
+bool Floor::settleBreakable(Entity& entity) const
+{
+	const auto kind = EditorEntityData_t::colliderData.find(entity.colliderDamageTypes);
+	if ( !kit.maze || kind == EditorEntityData_t::colliderData.end() ) { return true; }
+	auto& data = kind->second;
+	const int model = data.hasOverride("model") ? data.getOverride("model") : 0;
+	if ( model <= 0 || model >= static_cast<int>(nummodels) || !models[model] ) { return true; }
+	const int before = entity.colliderDecorationRotation;
+	const int x = tileOf(entity.x), y = tileOf(entity.y);
+	const auto wall = [&](int axis, int side)
+	{
+		const int a = x + (axis ? 0 : side), b = y + (axis ? side : 0);
+		return a < 0 || b < 0 || a >= static_cast<int>(map.width) || b >= static_cast<int>(map.height) || tile(map, a, b, OBSTACLELAYER);
+	};
+	constexpr double room = 7; // from the middle of a tile; the rock of a maze's walls stands a little in front of them
+	for ( int turned = 0; turned < 2; ++turned )
+	{
+		// where the game will stand it, in units from the middle of its tile
+		static const char* const sides[] = { "east", "south", "west", "north" };
+		const int dir = entity.colliderDecorationRotation;
+		const double yaw = (dir + (data.hasOverride("dir_offset") ? data.getOverride("dir_offset") : 0)) * (PI / 4);
+		const double c = std::abs(std::cos(yaw)), s = std::abs(std::sin(yaw));
+		const double half[2] = { (models[model]->sizex * c + models[model]->sizey * s) / 2, (models[model]->sizex * s + models[model]->sizey * c) / 2 };
+		double move[2] = { 0, 0 };
+		bool fits = true;
+		for ( int axis = 0; axis < 2; ++axis )
+		{
+			double at = 0;
+			if ( dir >= 0 && dir < 8 && dir % 2 == 0 )
+			{
+				const std::string key = std::string(sides[dir / 2]) + (axis ? "_y" : "_x");
+				if ( data.hasOverride(key) ) { at = data.getOverride(key) * .25; }
+			}
+			const double most = room - half[axis]; // how far its middle can be from the tile's
+			double to = at;
+			if ( wall(axis, 1) && wall(axis, -1) )
+			{
+				fits = fits && most > -2; // the rock of both sides may close in on it a little
+				to = most > 0 ? std::max(-most, std::min(most, at)) : 0;
+			}
+			else if ( wall(axis, 1) ) { to = std::min(most, at); }
+			else if ( wall(axis, -1) ) { to = std::max(-most, at); }
+			move[axis] = to - at;
+		}
+		if ( fits )
+		{
+			entity.x += move[0];
+			entity.y += move[1];
+			return true;
+		}
+		if ( dir < 0 ) { break; }
+		entity.colliderDecorationRotation = (dir + 2) % 8; // it may lie along the tunnel
+	}
+	entity.colliderDecorationRotation = before;
+	return false;
+}
+
 bool Floor::keeps(const map_t& copied, int x, int y) const
 {
-	if ( &copied != room ) { return false; }
+	// A maze draws the walls of its guests' rooms itself, so there it works the other way round too.
+	if ( &copied != room && !kit.maze ) { return false; }
 	return std::any_of(hosted.begin(), hosted.end(), [&](const Hosted& own)
 	{
 		const int a = x - originX - own.x, b = y - originY - own.y;
@@ -797,7 +903,10 @@ bool Floor::place(map_t& guest, const std::string& kind, bool first, const bool*
 		{
 			for ( int b = 0; b < own->height; ++b )
 			{
+				// a clear wall in the room's own map stays, for a counter and the like
+				const bool blocked = tile(guest, a, b, OBSTACLELAYER) == clearTile && !tile(*room, own->x + a, own->y + b, OBSTACLELAYER);
 				for ( int z = 0; z < MAPLAYERS; ++z ) { tile(guest, a, b, z) = tile(*room, own->x + a, own->y + b, z); }
+				if ( blocked ) { tile(guest, a, b, OBSTACLELAYER) = tile(*room, own->x + a, own->y + b, OBSTACLELAYER) = clearTile; }
 			}
 		}
 		own->placed = true;
@@ -968,6 +1077,8 @@ bool Floor::trapFits(int x, int y, int side)
 			{
 				const FloorMaze::Tile at = maze->at(a - originX - kit.maze->x, b - originY - kit.maze->y);
 				if ( ahead && at != FloorMaze::Tight && at != FloorMaze::Wide ) { return false; }
+				// Timber would stand in the trap's own scenery.
+				if ( ahead && std::count(props.begin(), props.end(), std::make_pair(a - originX - kit.maze->x, b - originY - kit.maze->y)) ) { return false; }
 			}
 			else if ( layout.at((a - originX) / kit.cell, (b - originY) / kit.cell).role != "path" ) { return false; }
 			if ( ahead && (taken[a + b * map.width] || steps[a - originX + (b - originY) * width] <= kit.quiet) ) { return false; }

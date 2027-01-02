@@ -151,7 +151,11 @@ void writeLayout(int floor)
 		Entity& entity = *static_cast<Entity*>(node->element);
 		if ( !Scenery::isModel(entity.sprite) )
 		{
-			// Monsters walk away from where they stand, and things lying flat are too small to matter.
+			if ( entity.behavior == &actMonster && entity.getStats() )
+			{
+				fprintf(file, "monster %s %.2f %.2f %d\n", monstertypename[entity.getStats()->type], entity.x, entity.y, static_cast<int>(entity.sizex));
+			}
+			// Monsters move, and things lying flat are too small to matter.
 			if ( entity.behavior == &actMonster || entity.flags[INVISIBLE] || entity.flags[SPRITE]
 				|| entity.sprite < 0 || entity.sprite >= static_cast<int>(nummodels) || !models[entity.sprite]
 				|| std::abs(entity.pitch) > .01 || std::abs(entity.roll) > .01 ) { continue; }
