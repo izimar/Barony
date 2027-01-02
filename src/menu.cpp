@@ -495,9 +495,16 @@ int isCharacterValidFromDLC(int player, int characterClass, int race, int appear
 	return result;
 }
 
+bool isClassOffered(int characterClass)
+{
+	auto& challenge = gameModeManager.currentSession.challengeRun;
+	return Overhaul::classSelectable(characterClass)
+		|| (challenge.isActive() && challenge.classnum == characterClass && Overhaul::classExists(characterClass));
+}
+
 int isCharacterValidFromDLC(Stat& myStats, int characterClass)
 {
-	if ( !Overhaul::classExists(characterClass) || (myStats.playerRace > RACE_SALAMANDER && !AddedRaces::available(myStats.playerRace)) )
+	if ( !isClassOffered(characterClass) || (myStats.playerRace > RACE_SALAMANDER && !AddedRaces::available(myStats.playerRace)) )
 	{
 		return INVALID_CHARACTER;
 	}
@@ -11817,6 +11824,8 @@ bool replayLastCharacter(const int index, int multiplayer)
 		stats[index]->sex = static_cast<sex_t>(std::min(lastSex, (int)sex_t::FEMALE));
 		stats[index]->playerRace = std::min(std::max(static_cast<int>(RACE_HUMAN), lastRace), static_cast<int>(RACE_ENUM_END - 1));
 		stats[index]->stat_appearance = lastAppearance;
+		// A class that is no longer offered gives way without resetting the rest of the character.
+		if ( Overhaul::classExists(lastClass) && !isClassOffered(lastClass) ) { lastClass = Overhaul::defaultClass(); }
 		client_classes[index] = std::min(std::max(0, lastClass), static_cast<int>(NUMCLASSES - 1));
 
 		switch ( isCharacterValidFromDLC(*stats[index], lastClass) )
@@ -11834,22 +11843,22 @@ bool replayLastCharacter(const int index, int multiplayer)
 				}
 				if ( client_classes[index] > CLASS_MONK )
 				{
-					client_classes[index] = CLASS_BARBARIAN;
+					client_classes[index] = Overhaul::defaultClass();
 				}
 				break;
 			case INVALID_CHARACTER:
 				// invalid for whatever reason, reset.
 				stats[index]->playerRace = RACE_HUMAN;
-				client_classes[index] = CLASS_BARBARIAN;
+				client_classes[index] = Overhaul::defaultClass();
 				break;
 			case INVALID_REQUIRE_ACHIEVEMENT:
 				// required achievement for class mixing among races, so race is valid.
-				client_classes[index] = CLASS_BARBARIAN;
+				client_classes[index] = Overhaul::defaultClass();
 				break;
 			default:
 				// invalid for whatever reason, reset.
 				stats[index]->playerRace = RACE_HUMAN;
-				client_classes[index] = CLASS_BARBARIAN;
+				client_classes[index] = Overhaul::defaultClass();
 				break;
 		}
 		

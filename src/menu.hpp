@@ -290,6 +290,7 @@ void revertResolution();
 
 class Stat;
 int isCharacterValidFromDLC(Stat& myStats, int characterClass);
+bool isClassOffered(int characterClass); // selectable, or forced by a challenge run
 int isCharacterValidFromDLC(int player, int characterClass, int race, int appearance);
 
 // handle intro stage stuff

@@ -2,6 +2,7 @@
 
 ## 0.10.0 · Unreleased
 
+- A package can keep the base game's classes out of character selection, random picks and the assist shrine with `progression/class_choice`. They stay in the game, and saved characters still load.
 - Packages can add status effects that scripts set and that show their strength as a number, set the skill a spell needs, and make an area spell that only scripts act on. The new `healing` modifier raises what healing spells and potions give, and scripts can read it. Lobby protocol 24.
 - The Lonely Mountain Dwarf's plate only halves a hit it can pay for in full, and is kept otherwise.
 - Enemy variants can set a `glow`, a package can give a bestiary entry its own model, and a package data file can choose how props look. Engine API 17. Lobby protocol 23.

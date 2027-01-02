@@ -296,6 +296,8 @@ function Assert-RuleContent([string]$Key, [string]$Path, [string]$Id, [string[]]
         $required = @('version','id','floors','camp_radius','camp_pieces','camp_anchors','keep_pieces','skins'); $optional = @()
     } elseif ($Key -clike 'effects/*') {
         $required = @('version','id','name','tooltip','icon'); $optional = @()
+    } elseif ($Key -ceq 'progression/class_choice') {
+        $required = @('version','id','base_classes'); $optional = @()
     } elseif ($Key -ceq 'progression/tinkering') {
         $required = @('version','id','learn_rate_percent','novice_chance_percent'); $optional = @()
     } else {
@@ -330,6 +332,11 @@ function Assert-RuleContent([string]$Key, [string]$Path, [string]$Id, [string[]]
                 if ($variant.PSObject.Properties['model'] -and ($variant.model -cnotlike 'game/models/skins/*.vox' -or
                     !(Test-Path -LiteralPath (Join-Path $root $variant.model)))) { throw "$Path names no skin model: $($variant.model)" }
             }
+        }
+    } elseif ($Key -ceq 'progression/class_choice') {
+        if ($record.base_classes -isnot [bool]) { throw "$Path base_classes must be true or false" }
+        if (!$record.base_classes -and !(Get-ChildItem -LiteralPath (Join-Path $root 'definitions/classes') -Recurse -File -Filter '*.json' -ErrorAction SilentlyContinue)) {
+            throw "$Path leaves no class to play"
         }
     } elseif ($Key -ceq 'progression/tinkering') {
         Assert-Whole $record.learn_rate_percent 100 1000 "$Path learn_rate_percent"
@@ -578,7 +585,7 @@ foreach ($file in $files) {
                 }
             }
         }
-    } elseif ($category -cin 'spells','effects' -or $key -cin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules') {
+    } elseif ($category -cin 'spells','effects' -or $key -cin 'items/potion_duplication','progression/tinkering','progression/class_choice','dungeons/floor_rules') {
         Assert-RuleContent $key $entry.FullName $id $spellNames
         continue
     } elseif (!$isSetting -and $category -cnotin 'classes','equipment','sets','loot') {
@@ -649,7 +656,7 @@ $usedData = @([regex]::Matches($lua, 'content\.get\s*\(?\s*["'']([^"'']+)["'']')
     if ($definitions.Keys -ccontains $reference) { $definitions[$reference] } else { $reference }
 })
 $kits = @($definitions.Keys | Where-Object { $_ -cmatch '^dungeons/' -and (Get-Content (Join-Path $root $definitions[$_]) -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties.Name -cmatch '^(kit|node)$' })
-$unbound = @($definitions.Keys | Where-Object { $_ -cnotin $kits -and $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(animations|bodies|classes|enemies|equipment|sets|loot|species|spells|effects)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules','dungeons/prop_skins' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
+$unbound = @($definitions.Keys | Where-Object { $_ -cnotin $kits -and $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(animations|bodies|classes|enemies|equipment|sets|loot|species|spells|effects)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering','progression/class_choice','dungeons/floor_rules','dungeons/prop_skins' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
 $unbound += @($patches | Where-Object { $_ -cnotin $usedData })
 if ($unbound.Count) { Write-Warning "Registered data with no gameplay consumer: $($unbound -join ', ')" }
 if (($config.version -isnot [int] -and $config.version -isnot [long]) -or $config.version -ne 1) {

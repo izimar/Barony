@@ -39,6 +39,12 @@
       },
       {
         "fileMatch": [
+          "**/definitions/progression/class_choice.json"
+        ],
+        "url": "./schemas/progression/class_choice.schema.json"
+      },
+      {
+        "fileMatch": [
           "**/definitions/classes/*.json"
         ],
         "url": "./schemas/classes/class.schema.json"
