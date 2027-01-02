@@ -43,9 +43,13 @@ int hit(Entity& target, int amount, bool blocked)
 	Stat* stats = target.getStats();
 	if ( multiplayer == CLIENT || target.behavior != &actPlayer || !stats || stats->HP <= 0 || !is(*stats) ) { return amount; }
 	const int before = plate(*stats);
-	if ( before >= threshold && amount > 0 ) { amount -= amount * reductionPercent / 100; }
-	setPlate(target, *stats, before - (blocked ? blockedCost : hitCost));
-	return amount;
+	const int reduced = amount * reductionPercent / 100;
+	// The plate works only if it can pay for the hit in full. A hit it cannot pay for, or with
+	// nothing to halve, leaves it as it was.
+	const int cost = blocked ? blockedCost : hitCost;
+	if ( before < cost || reduced <= 0 ) { return amount; }
+	setPlate(target, *stats, before - cost);
+	return amount - reduced;
 }
 
 void tick(int player, Uint32 elapsed)

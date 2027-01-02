@@ -90,7 +90,7 @@ bool mountBaseDataFolders() {
         addedItemLooks[i] = static_cast<ItemType>(base < 0 ? firstAddedItem + i : base);
     }
     if (!package.root.empty()) {
-        printlog("[Content] Mounted %s (schema 17, API 16, files=%zu, definitions=%zu, Lua scripts=%zu, native abilities=%zu)",
+        printlog("[Content] Mounted %s (schema 17, API 17, files=%zu, definitions=%zu, Lua scripts=%zu, native abilities=%zu)",
             package.root.c_str(), package.files.size(), package.definitions.size(), package.scripts.size(),
             package.nativeAbilities.size());
     }
@@ -785,7 +785,8 @@ int initApp(char const * const title, int fullscreen)
 			const bool ability = file.compare(0, 22, "game/models/abilities/") == 0;
 			const bool player = file.compare(0, 25, "game/models/player_races/") == 0;
 			const bool held = file.compare(0, 17, "game/models/held/") == 0;
-			if ( (ability || player || held) && file.size() > 4
+			const bool skin = file.compare(0, 18, "game/models/skins/") == 0;
+			if ( (ability || player || held || skin) && file.size() > 4
 				&& file.compare(file.size() - 4, 4, ".vox") == 0 )
 			{
 				extraModels.emplace(file, nummodels++);

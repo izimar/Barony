@@ -53,6 +53,8 @@
 	initializes certain game specific resources
 
 -------------------------------------------------------------------------------*/
+static void loadAchievementText();
+
 
 void initGameDatafiles(bool moddedReload)
 {
@@ -439,6 +441,7 @@ int initGame()
 		}
 
 		loadAchievementData("/data/achievements.json");
+		loadAchievementText();
 #ifdef LOCAL_ACHIEVEMENTS
 		LocalAchievements.readFromFile();
 #endif
@@ -871,6 +874,37 @@ void deinitGame()
 #ifdef USE_PLAYFAB
 	playfabUser.postScoreHandler.deinit();
 #endif
+}
+
+// Content rewords stock achievements without replacing the stock file, so progress is untouched.
+static void loadAchievementText()
+{
+	const char* const path = "/data/achievements_text.json";
+	if ( !PHYSFS_getRealDir(path) ) { return; }
+	std::string inputPath = PHYSFS_getRealDir(path);
+	inputPath.append(path);
+	File* fp = FileIO::open(inputPath.c_str(), "rb");
+	if ( !fp ) { return; }
+	char buf[4096];
+	const int count = (int)fp->read(buf, sizeof(buf[0]), sizeof(buf) - 1);
+	buf[count] = '\0';
+	FileIO::close(fp);
+	rapidjson::Document d;
+	d.Parse(buf);
+	if ( d.HasParseError() || !d.IsObject() )
+	{
+		printlog("[JSON]: Error: could not parse %s", path);
+		return;
+	}
+	for ( const auto& it : d.GetObject() )
+	{
+		const auto found = Compendium_t::achievements.find(it.name.GetString());
+		if ( found != Compendium_t::achievements.end() && it.value.IsObject()
+			&& it.value.HasMember("description") && it.value["description"].IsString() )
+		{
+			found->second.desc = it.value["description"].GetString();
+		}
+	}
 }
 
 void loadAchievementData(const char* path) {

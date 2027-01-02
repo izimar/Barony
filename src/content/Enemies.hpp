@@ -31,6 +31,10 @@ void dressed(Entity& monster, Stat& stat);
 // The number of a variant's look an entity UID has, -1 for the variant's own models.
 int look(uint32_t uid);
 void received(uint32_t uid, int number, int look); // a client was told
+// The compendium draws a named monster from parts that belong to no entity. While preview() names
+// it, parts with this parent look like the variant that always takes its place.
+constexpr uint32_t previewUid = 0xFFFFFFF0;
+void preview(const char* special); // null for none
 // The variant an entity UID is on this floor, else null.
 const EnemyDefinition* of(uint32_t uid);
 // The variant a monster's stats belong to, else null. Host only: clients have no monster stats.

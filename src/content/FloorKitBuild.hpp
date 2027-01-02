@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FloorKit.hpp"
+#include "PropSkins.hpp"
 #include "../main.hpp"
 #include <memory>
 
@@ -76,6 +77,7 @@ private:
 	std::vector<Hosted> hosted; // native rooms the kit draws itself
 	std::vector<std::pair<int, int>> walkways; // tiles opened between joined pieces
 	std::vector<Rules> pieceRules; // pieces whose maps switch random contents off
+	std::vector<PropSkins::Zone> zones; // where each piece lies, for prop skins
 	std::vector<int> steps; // walking distance from the start, -1 for walls
 	int originX = 0, originY = 0;
 	int stationX = -1, stationY = -1; // in the kit's own room

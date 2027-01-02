@@ -966,6 +966,15 @@ bool readEnemy(const rapidjson::Value& doc, Package& result, EnemyDefinition& en
 			ok = value.IsNumber() && value.GetDouble() >= 0.5 && value.GetDouble() <= 3.0;
 			if ( ok ) { enemy.size = value.GetDouble(); }
 		}
+		else if ( key == "glow" )
+		{
+			ok = value.IsArray() && value.Size() == 3;
+			for ( int i = 0; ok && i < 3; ++i )
+			{
+				ok = value[i].IsNumber() && value[i].GetDouble() >= 0.0 && value[i].GetDouble() <= 0.5;
+				if ( ok ) { enemy.glow[i] = value[i].GetDouble(); }
+			}
+		}
 		else if ( key == "spawn" )
 		{
 			ok = value.IsObject();
@@ -1793,6 +1802,85 @@ bool loadBodies(Package& result, std::string& error)
 	return true;
 }
 
+// Which props to draw otherwise, and where. See docs/ABILITIES.md.
+bool readPropSkins(const rapidjson::Document& doc, Package& result, std::string& error)
+{
+	if ( !checkMembers(doc, { "floors", "camp_radius", "camp_pieces", "camp_anchors", "keep_pieces", "skins" }, {}, error) ) { return false; }
+	PropSkinRules& rules = result.propSkins;
+	const auto names = [&](const rapidjson::Value& list, std::set<std::string>& out) {
+		if ( !list.IsArray() || list.Size() > 64 ) { return false; }
+		for ( const auto& name : list.GetArray() )
+		{
+			if ( !name.IsString() || !name.GetStringLength() ) { return false; }
+			out.insert(name.GetString());
+		}
+		return true;
+	};
+	const auto& floors = doc["floors"];
+	const auto& skins = doc["skins"];
+	if ( !floors.IsArray() || floors.Size() > 100 || !wholeNumber(doc["camp_radius"], 0, 32)
+		|| !names(doc["camp_pieces"], rules.campPieces) || !names(doc["camp_anchors"], rules.campAnchors)
+		|| !names(doc["keep_pieces"], rules.keepPieces) || !skins.IsArray() || skins.Size() > 128 )
+	{
+		error = "has an invalid floor, camp or skin list";
+		return false;
+	}
+	for ( const auto& floor : floors.GetArray() )
+	{
+		if ( !wholeNumber(floor, 0, 100) ) { error = "floors must be from 0 to 100"; return false; }
+		rules.floors.insert(floor.GetInt());
+	}
+	rules.campRadius = doc["camp_radius"].GetInt();
+	for ( const auto& entry : skins.GetArray() )
+	{
+		PropSkinRules::Skin skin;
+		if ( !entry.IsObject() || entry.MemberCount() != 3 || !entry.HasMember("prop") || !entry["prop"].IsString()
+			|| !entry.HasMember("where") || !(entry["where"] == "camp" || entry["where"] == "floor")
+			|| !entry.HasMember("variants") || !entry["variants"].IsArray() || !entry["variants"].Size()
+			|| entry["variants"].Size() > 16 )
+		{
+			error = "each skin needs prop, where (camp or floor) and variants";
+			return false;
+		}
+		skin.prop = entry["prop"].GetString();
+		skin.camp = entry["where"] == "camp";
+		for ( const auto& choice : entry["variants"].GetArray() )
+		{
+			PropSkinRules::Variant variant;
+			if ( !choice.IsObject() || !choice.HasMember("weight") || !wholeNumber(choice["weight"], 1, 1000)
+				|| choice.MemberCount() != (choice.HasMember("model") ? 2u : 1u) )
+			{
+				error = "each variant needs a weight from 1 to 1000 and at most a model";
+				return false;
+			}
+			variant.weight = choice["weight"].GetInt();
+			if ( choice.HasMember("model") )
+			{
+				variant.model = choice["model"].IsString() ? choice["model"].GetString() : "";
+				if ( variant.model.compare(0, 18, "game/models/skins/") || !result.files.count(variant.model) )
+				{
+					error = "names a skin model that is not in game/models/skins";
+					return false;
+				}
+			}
+			skin.variants.push_back(std::move(variant));
+		}
+		rules.skins.push_back(std::move(skin));
+	}
+	return true;
+}
+
+bool loadPropSkins(Package& result, std::string& error)
+{
+	const auto entry = result.definitions.find("dungeons/prop_skins");
+	if ( entry == result.definitions.end() ) { return true; }
+	rapidjson::Document doc;
+	doc.Parse(entry->second.c_str());
+	if ( readPropSkins(doc, result, error) ) { return true; }
+	error = "dungeons/prop_skins " + error;
+	return false;
+}
+
 bool loadEnemies(Package& result, std::string& error)
 {
 	// definitions is sorted by category/id, so every peer numbers them alike.
@@ -1831,7 +1919,7 @@ bool readDefinition(const std::string& path, const std::string& category, const 
 	if ( category == "classes" || category == "equipment" || category == "sets" || category == "loot"
 		|| category == "spells" || category == "enemies"
 		|| category == "species" || category == "animations"
-		|| category == "bodies" )
+		|| category == "bodies" || key == "dungeons/prop_skins" )
 	{
 		// read once every file is known
 	}
@@ -2057,10 +2145,10 @@ bool readPackage(Package& result, std::string& error)
 		|| !manifest.HasMember("version") || !manifest["version"].IsString() || !manifest["version"].GetStringLength()
 		|| !manifest.HasMember("base_game") || manifest["base_game"] != "5.0.2"
 		|| !manifest.HasMember("content_schema") || !manifest["content_schema"].IsInt() || manifest["content_schema"].GetInt() != 17
-		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 16
+		|| !manifest.HasMember("requires_engine_api") || !manifest["requires_engine_api"].IsInt() || manifest["requires_engine_api"].GetInt() != 17
 		|| !manifest.HasMember("enabled") || !manifest["enabled"].IsBool() || !manifest["enabled"].GetBool() )
 	{
-		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 17, API 16)";
+		error = "Incompatible content.json (expected enabled v5.0.2 package, schema 17, API 17)";
 		return false;
 	}
 	rapidjson::Document globals;
@@ -2079,7 +2167,7 @@ bool readPackage(Package& result, std::string& error)
 		|| !loadClasses(result, lock, error) ) { return false; }
 	if ( !loadEnemies(result, error) || !loadSpecies(result, error)
 		|| !loadAnimations(result, error)
-		|| !loadBodies(result, error) ) { return false; }
+		|| !loadBodies(result, error) || !loadPropSkins(result, error) ) { return false; }
 	if ( !result.horn.soundFile.empty()
 		&& !enemySound(result, rapidjson::Value(rapidjson::StringRef(result.horn.soundFile.c_str())), result.horn.sound, error) )
 	{
@@ -2106,7 +2194,7 @@ bool readPackage(Package& result, std::string& error)
 		}
 	}
 	int extraModelCount = 0;
-	for ( const std::string prefix : { "game/models/abilities/", "game/models/player_races/", "game/models/held/" } )
+	for ( const std::string prefix : { "game/models/abilities/", "game/models/player_races/", "game/models/held/", "game/models/skins/" } )
 	{
 		for ( auto file = result.files.lower_bound(prefix); file != result.files.end()
 			&& file->compare(0, prefix.size(), prefix) == 0; ++file )

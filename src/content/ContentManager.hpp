@@ -2,6 +2,7 @@
 
 #include "FloorKit.hpp"
 #include "Nodes.hpp"
+#include "PropSkins.hpp"
 #include "Modifiers.hpp"
 #include "AnimationData.hpp"
 #include "BodyData.hpp"
@@ -203,6 +204,8 @@ struct EnemyDefinition
 	std::vector<int> frames;
 	bool grave = false;              // sleeps where a gravestone stood until disturbed
 	int sex = -1;                    // 0 male, 1 female, -1 as the species rolls
+	// The light it gives off by itself, as red, green and blue added to how it is lit.
+	double glow[3] = { 0.0, 0.0, 0.0 };
 };
 
 // Read natively because clients show these or the engine draws with them.
@@ -259,6 +262,7 @@ struct Package
 	std::map<std::string, Held> held;
 	std::map<std::string, Models> models;
 	std::vector<LootTable> loot;
+	PropSkinRules propSkins; // dungeons/prop_skins
 	std::vector<SpellDefinition> spells;
 	std::map<std::string, HeldLook> heldLooks; // by the package path of the model
 	// Floor rules, from dungeons/floor_rules: main dungeon floors where no minotaur hunts, and

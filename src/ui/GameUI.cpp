@@ -25015,6 +25015,16 @@ void drawObjectPreview(std::string modelsPath, Entity* object, SDL_Rect pos, rea
 		return;
 	}
 
+	struct Preview
+	{
+		~Preview() { Overhaul::Enemies::preview(nullptr); }
+	} preview;
+	if ( limbsArray )
+	{
+		Overhaul::Enemies::preview(Compendium_t::compendiumEntityCurrent.contentsName.c_str());
+		for ( auto& limb : *limbsArray ) { limb.parent = Overhaul::Enemies::previewUid; }
+	}
+
 	view_t& view = monsterPortraitView;
 	auto ofov = ::fov;
 	::fov = fov;

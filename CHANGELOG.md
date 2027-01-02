@@ -2,6 +2,8 @@
 
 ## 0.10.0 · Unreleased
 
+- The Lonely Mountain Dwarf's plate only halves a hit it can pay for in full, and is kept otherwise.
+- Enemy variants can set a `glow`, a package can give a bestiary entry its own model, and a package data file can choose how props look. Engine API 17. Lobby protocol 23.
 - Floor kits can build a fixed frame with a random maze in it, and can have open edges that players fall from. Reward nodes pay out once when dug. See [floor kits](FLOOR_KITS.md). The floor report counts nodes, their gold, refused layouts and anything past an edge, and now fixes the per-game draws so that reports repeat exactly. Lobby protocol 21. The floor check finds monsters and ground that are partly in a wall or a model.
 - Enemy variants can have named `looks`, other bodies a script picks with the `body_look` attribute. Lobby peers need the same build.
 - Add the `monster_look` Lua event and held models in `game/models/held/`, which change how a monster's gear looks without changing the gear. Engine API 16.

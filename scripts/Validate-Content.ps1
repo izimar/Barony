@@ -292,6 +292,8 @@ function Assert-RuleContent([string]$Key, [string]$Path, [string]$Id, [string[]]
         $required = @('version','id','potency_percent','potency_percent_per_skill'); $optional = @()
     } elseif ($Key -ceq 'dungeons/floor_rules') {
         $required = @('version','id','no_minotaur_floors','baron_ends_classic_run'); $optional = @('monster_spawn_percent')
+    } elseif ($Key -ceq 'dungeons/prop_skins') {
+        $required = @('version','id','floors','camp_radius','camp_pieces','camp_anchors','keep_pieces','skins'); $optional = @()
     } elseif ($Key -ceq 'progression/tinkering') {
         $required = @('version','id','learn_rate_percent','novice_chance_percent'); $optional = @()
     } else {
@@ -312,6 +314,21 @@ function Assert-RuleContent([string]$Key, [string]$Path, [string]$Id, [string[]]
         }
         foreach ($floor in $floors) { Assert-Whole $floor 0 100 "$Path floor" }
         if ($record.PSObject.Properties['monster_spawn_percent']) { Assert-Whole $record.monster_spawn_percent 100 200 "$Path monster_spawn_percent" }
+    } elseif ($Key -ceq 'dungeons/prop_skins') {
+        foreach ($floor in $record.floors) { Assert-Whole $floor 0 100 "$Path floor" }
+        Assert-Whole $record.camp_radius 0 32 "$Path camp_radius"
+        foreach ($skin in $record.skins) {
+            Assert-Keys $skin @('prop','where','variants') $Path
+            if ($skin.where -cnotin 'camp','floor' -or $skin.prop -isnot [string] -or $skin.variants -isnot [array] -or !$skin.variants.Count) {
+                throw "$Path each skin needs prop, where (camp or floor) and variants"
+            }
+            foreach ($variant in $skin.variants) {
+                Assert-Keys $variant @('model','weight') $Path
+                Assert-Whole $variant.weight 1 1000 "$Path weight"
+                if ($variant.PSObject.Properties['model'] -and ($variant.model -cnotlike 'game/models/skins/*.vox' -or
+                    !(Test-Path -LiteralPath (Join-Path $root $variant.model)))) { throw "$Path names no skin model: $($variant.model)" }
+            }
+        }
     } elseif ($Key -ceq 'progression/tinkering') {
         Assert-Whole $record.learn_rate_percent 100 1000 "$Path learn_rate_percent"
         Assert-Whole $record.novice_chance_percent 0 100 "$Path novice_chance_percent"
@@ -428,10 +445,10 @@ for ($slot = 0; $slot -lt $scenery.Count; ++$slot) {
         if ($reader.BaseStream.Length -ne (780 + $size)) { throw "Invalid size in $path" }
     } finally { $reader.Dispose() }
 }
-$extraModels = @($files -cmatch '^game/models/(abilities|player_races|held)/.+(?<!\.json)$')
+$extraModels = @($files -cmatch '^game/models/(abilities|player_races|held|skins)/.+(?<!\.json)$')
 if ($extraModels.Count -gt 256) { throw 'At most 256 additional models.' }
 foreach ($path in $extraModels) {
-    if ($path -cnotmatch '^game/models/(abilities|player_races|held)/.+\.vox$') { throw "Invalid model path $path" }
+    if ($path -cnotmatch '^game/models/(abilities|player_races|held|skins)/.+\.vox$') { throw "Invalid model path $path" }
     $reader = [IO.BinaryReader]::new([IO.File]::OpenRead("$root/$path"))
     try {
         if ($reader.BaseStream.Length -lt 781) { throw "Invalid size in $path" }
@@ -450,7 +467,7 @@ if ($manifest.id -isnot [string] -or $manifest.id -cne 'barony-overhaul' -or
     $manifest.base_game -isnot [string] -or $manifest.base_game -cne '5.0.2' -or
     $manifest.version -isnot [string] -or $manifest.version -cnotmatch '^\d+\.\d+\.\d+(-poc\.\d+)?$' -or
     ($manifest.content_schema -isnot [int] -and $manifest.content_schema -isnot [long]) -or $manifest.content_schema -ne 17 -or
-    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 16 -or
+    ($manifest.requires_engine_api -isnot [int] -and $manifest.requires_engine_api -isnot [long]) -or $manifest.requires_engine_api -ne 17 -or
     $manifest.enabled -isnot [bool]) { throw 'Incompatible game content manifest.' }
 $payload = Join-Path $root 'game/data/gameplaymodifiers.json'
 if ($files -cnotcontains 'game/data/gameplaymodifiers.json') { throw 'Missing gameplaymodifiers.json' }
@@ -621,7 +638,7 @@ $usedData = @([regex]::Matches($lua, 'content\.get\s*\(?\s*["'']([^"'']+)["'']')
     if ($definitions.Keys -ccontains $reference) { $definitions[$reference] } else { $reference }
 })
 $kits = @($definitions.Keys | Where-Object { $_ -cmatch '^dungeons/' -and (Get-Content (Join-Path $root $definitions[$_]) -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties.Name -cmatch '^(kit|node)$' })
-$unbound = @($definitions.Keys | Where-Object { $_ -cnotin $kits -and $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(animations|bodies|classes|enemies|equipment|sets|loot|species|spells)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
+$unbound = @($definitions.Keys | Where-Object { $_ -cnotin $kits -and $_ -cne 'items/scroll_magicmapping' -and $_ -cnotmatch '^(animations|bodies|classes|enemies|equipment|sets|loot|species|spells)/' -and $_ -cnotin 'items/potion_duplication','progression/tinkering','dungeons/floor_rules','dungeons/prop_skins' -and $_ -cnotmatch '^abilities/' -and $definitions[$_] -cnotin $usedData })
 $unbound += @($patches | Where-Object { $_ -cnotin $usedData })
 if ($unbound.Count) { Write-Warning "Registered data with no gameplay consumer: $($unbound -join ', ')" }
 if (($config.version -isnot [int] -and $config.version -isnot [long]) -or $config.version -ne 1) {

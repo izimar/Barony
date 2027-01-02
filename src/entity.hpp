@@ -159,6 +159,8 @@ public:
 	real_t scalex, scaley, scalez; // stretches/squashes the entity visually
 	Sint32 sizex, sizey;           // entity bounding box size
 	Sint32 sprite;                 // the entity's sprite index
+	Sint32 skinModel = 0;          // drawn instead of the sprite while it is still skinOf (content prop skins)
+	Sint32 skinOf = 0;
 
 	// network stuff
 	Uint32 lastupdate;                   // last time since the entity was updated
